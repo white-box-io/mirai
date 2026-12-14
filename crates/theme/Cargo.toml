@@ -13,3 +13,4 @@ path = "src/theme.rs"
 anyhow.workspace = true
 gpui-kit.workspace = true
 serde_json.workspace = true
+vscode_ext = { path = "../vscode_ext" }

@@ -7737,6 +7737,7 @@ dependencies = [
  "anyhow",
  "gpui-kit",
  "serde_json",
+ "vscode_ext",
 ]
 
 [[package]]

@@ -7,6 +7,8 @@ use gpui_kit::{App, px};
 mod synara_roles;
 pub use synara_roles::SynaraRoles;
 mod user_themes;
+mod vscode_themes;
+pub use vscode_themes::load_vscode_extension_themes;
 mod zed_theme;
 
 /// Families with both a dark and a light theme.
@@ -84,6 +86,7 @@ pub fn init(dark: bool, dark_name: &str, light_name: &str, cx: &mut App) {
         }
     }
     user_themes::load_user_themes(cx);
+    vscode_themes::load_installed_vscode_themes(cx);
     set_theme_names(dark_name, light_name, cx);
     set_dark(dark, cx);
 }
