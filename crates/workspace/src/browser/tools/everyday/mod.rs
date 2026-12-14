@@ -7,6 +7,6 @@ mod lorem;
 mod lorem_text;
 mod password;
 mod password_rules;
-mod screenshot;
-mod screenshot_files;
+pub(super) mod screenshot;
+pub(super) mod screenshot_files;
 mod timestamp;

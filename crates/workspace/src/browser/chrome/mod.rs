@@ -2,6 +2,7 @@
 
 mod address_field;
 mod bookmark_menu;
+mod bookmark_organiser;
 mod bookmark_search;
 mod bookmarks_dropdown;
 mod downloads_menu;
