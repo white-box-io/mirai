@@ -1,0 +1,10 @@
+[package]
+name = "git_core"
+version = "0.1.0"
+description = "Plain git CLI helpers with no UI dependencies: status, branches, commit, push, pull, diff."
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lib]
+path = "src/lib.rs"

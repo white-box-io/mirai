@@ -1,0 +1,18 @@
+[package]
+name = "usage"
+version = "0.1.0"
+description = "Token and cost report: reads Claude Code, Codex and OpenCode logs (like T3's usage page), cached in ~/.mirai/usage.db."
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lib]
+path = "src/usage.rs"
+
+[dependencies]
+anyhow.workspace = true
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+paths.workspace = true
+rusqlite = { version = "0.32", features = ["bundled"] }
+serde.workspace = true
+serde_json.workspace = true

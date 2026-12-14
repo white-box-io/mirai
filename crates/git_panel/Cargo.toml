@@ -1,0 +1,17 @@
+[package]
+name = "git_panel"
+version = "0.1.0"
+description = "A GitHub Desktop style git panel: changes, commit, history, branches, fetch, pull and push."
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lib]
+path = "src/git_panel.rs"
+
+[dependencies]
+agent.workspace = true
+gpui-kit.workspace = true
+office.workspace = true
+theme.workspace = true
+ui.workspace = true

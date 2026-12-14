@@ -1,0 +1,60 @@
+[package]
+name = "workspace"
+version = "0.1.0"
+description = "Mirai's window: title bar, sidebar (workspaces, projects, threads), thread view, Claude panel, status bar, settings."
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lib]
+path = "src/workspace.rs"
+
+[dependencies]
+agent.workspace = true
+anyhow.workspace = true
+base64 = "0.22"
+futures = "0.3"
+notify = "8"
+browser_bridge.workspace = true
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+chat_transcript.workspace = true
+claude_panel.workspace = true
+composer_input.workspace = true
+compress.workspace = true
+context.workspace = true
+editor_pane.workspace = true
+extensions.workspace = true
+git_panel.workspace = true
+gpui-kit.workspace = true
+mirai_dev_mcp.workspace = true
+mirai_mcp.workspace = true
+hub.workspace = true
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+ignore = "0.4"
+lsp_client.workspace = true
+office.workspace = true
+paths.workspace = true
+project_panel.workspace = true
+search_panel.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+theme.workspace = true
+tokio = { version = "1", features = ["rt"] }
+qr_studio.workspace = true
+qrcode = { version = "0.14", default-features = false }
+rand = "0.8"
+raw-window-handle = "0.6"
+ui.workspace = true
+ui_probe.workspace = true
+usage.workspace = true
+video_dl.workspace = true
+voice.workspace = true
+zed_bridge.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse", "Win32_System_SystemInformation"] }
+webview2-com = "0.39"
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_System_Com"] }
+
+[dev-dependencies]
+tempfile = "3"

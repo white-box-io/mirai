@@ -1,0 +1,119 @@
+use super::*;
+
+impl Render for EditorPane {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.reload_changed_markdown(window, cx);
+        self.reload_changed_files(window, cx);
+        self.ensure_split_mirror(window, cx);
+        self.request_blame(cx);
+        let background = cx.theme().background;
+        let overlay = match &self.overlay {
+            Some(Overlay::Rename(rename)) => Some(symbol_actions::render_rename_box(rename, cx).into_any_element()),
+            Some(Overlay::References(list)) => Some(render_references(list, cx).into_any_element()),
+            Some(Overlay::AiPrompt(prompt)) => Some(inline_ai::render_ai_prompt(prompt, cx)),
+            None => None,
+        };
+        let active = self.active;
+        let body = match self.files.get(active) {
+            Some(file) if file.loading && !file.loading_note_shown => div().flex_1().into_any_element(),
+            Some(file) if file.loading => render_file_loader(&file.path, cx),
+            Some(file) if file.markdown_view => {
+                let cached = self.markdown_text.borrow().as_ref().filter(|(editor_id, _)| *editor_id == file.editor.entity_id()).map(|(_, text)| text.clone());
+                let text = cached.unwrap_or_else(|| {
+                    let text = SharedString::from(file.editor.read(cx).value().to_string());
+                    *self.markdown_text.borrow_mut() = Some((file.editor.entity_id(), text.clone()));
+                    text
+                });
+                self.render_markdown_view(&text)
+            }
+            Some(file) if file.image_view => {
+                image_view::render_image(&file.path, file.image_info.as_ref(), cx).into_any_element()
+            }
+            Some(file) if file.is_pdf => {
+                pdf_view::render_pdf(&file.path, file.file_size, cx).into_any_element()
+            }
+            Some(file) if file.is_audio => {
+                audio_view::render_audio(&file.path, file.file_size, cx).into_any_element()
+            }
+            Some(file) => {
+                let lines = if file.heavy { Default::default() } else { self.minimap.lines_for(file.editor.entity_id().as_u64(), file.revision, file.editor.read(cx)) };
+                let editor = Editor::new(&file.editor)
+                    .disabled(file.read_only || file.large_readonly)
+                    .bordered(false)
+                    .p_0()
+                    .h(relative(1.))
+                    .font_family(theme::CODE_FONT)
+                    .text_size(px(theme::CODE_FONT_SIZE));
+                let focus_handle = file.editor.read(cx).focus_handle(cx);
+                let read_only = file.read_only;
+                div()
+                    .id("editor-body")
+                    .flex()
+                    .flex_row()
+                    .flex_1()
+                    .min_h_0()
+                    .w_full()
+                    .min_w_0()
+                    .on_action(cx.listener(|this, _: &DuplicateSelection, window, cx| this.duplicate_selection(window, cx)))
+                    .on_action(cx.listener(|this, _: &AddNextOccurrence, window, cx| this.add_next_occurrence(window, cx)))
+                    .on_action(cx.listener(|this, _: &SelectAllOccurrences, _, cx| this.select_all_occurrences(cx)))
+                    .on_action(cx.listener(|this, _: &AddCursorAbove, _, cx| this.add_cursor_above(cx)))
+                    .on_action(cx.listener(|this, _: &AddCursorBelow, _, cx| this.add_cursor_below(cx)))
+                    .on_action(cx.listener(|this, _: &ExpandSelection, _, cx| this.expand_selection(cx)))
+                    .on_action(cx.listener(|this, _: &ShrinkSelection, _, cx| this.shrink_selection(cx)))
+                    .on_action(cx.listener(|this, _: &crate::GoBack, window, cx| this.go_back(window, cx)))
+                    .on_action(cx.listener(|this, _: &crate::GoForward, window, cx| this.go_forward(window, cx)))
+                    .on_action(cx.listener(|this, _: &crate::NextProblem, window, cx| this.jump_to_problem(true, window, cx)))
+                    .on_action(cx.listener(|this, _: &crate::PreviousProblem, window, cx| this.jump_to_problem(false, window, cx)))
+                    .capture_action(cx.listener(|this, _: &IndentInline, window, cx| {
+                        if this.next_snippet_stop(cx) || this.expand_emmet(window, cx) {
+                            cx.stop_propagation();
+                        }
+                    }))
+                    .child(div().relative().flex_1().min_w_0().h_full().child(editor).children(self.render_sticky_scroll(cx)).child(self.text_area_probe()).children(self.render_inline_blame(cx)).children(self.render_code_action_bulb(cx)).children(self.render_agent_caption(cx)))
+                    .when(self.minimap_on && !file.heavy, |body| body.child(minimap::minimap(file.editor.clone(), lines, cx)))
+                    .context_menu(move |menu, _, _| editor_menu(menu, focus_handle.clone(), read_only))
+                    .into_any_element()
+            }
+            None => div().into_any_element(),
+        };
+        div()
+            .relative()
+            .size_full()
+            .min_w_0()
+            .flex()
+            .flex_col()
+            .bg(background)
+            .on_key_down(cx.listener(|pane, event: &KeyDownEvent, window, cx| {
+                if event.keystroke.key == "escape" {
+                    pane.close_overlay(window, cx);
+                    pane.signature = None;
+                    if let Some(file) = pane.files.get(pane.active) {
+                        file.editor.update(cx, |state, _| state.cancel_snippet());
+                    }
+                }
+            }))
+            .children(self.render_disk_conflict_bar(cx))
+            .children(self.render_large_file_banner(cx))
+            .child(self.with_side_preview(self.with_split(body, cx), cx))
+            .children(overlay)
+            .children(self.render_signature_help(cx))
+    }
+}
+
+/// Spinner, file name and a quiet "Opening…" in the middle of the editor while a file is read.
+fn render_file_loader(path: &std::path::Path, cx: &App) -> AnyElement {
+    let theme = cx.theme();
+    let name = path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
+    div()
+        .flex()
+        .flex_col()
+        .flex_1()
+        .items_center()
+        .justify_center()
+        .gap_2()
+        .child(ui::spinner(theme.primary))
+        .child(div().text_sm().text_color(theme.foreground).child(name))
+        .child(div().text_xs().text_color(theme.muted_foreground).child("Opening\u{2026}"))
+        .into_any_element()
+}

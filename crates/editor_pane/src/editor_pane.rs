@@ -1,0 +1,464 @@
+//! Open files as code editors: syntax colors, line numbers, dirty marks, save.
+
+mod ai_actions;
+mod agent_flash;
+mod atomic_write;
+mod audio_view;
+mod open_external;
+mod process_limit;
+mod text_encoding;
+mod bracket_colors;
+mod breadcrumbs;
+mod cursor_lines;
+mod diagnostic_lens;
+mod disk_conflict_bar;
+mod disk_snippets;
+mod syntax_selection;
+mod select_all_occurrences;
+mod emmet;
+mod emmet_abbreviation;
+mod formatter;
+mod stdin_formatters;
+mod tree_symbols;
+mod code_action_bulb;
+mod git_marks;
+mod sticky_scroll;
+mod image_view;
+mod inlay_requests;
+mod inline_ai;
+mod language;
+mod lsp_bridge;
+mod markdown_view;
+mod minimap;
+mod nav_history;
+mod diagnostic_jump;
+mod extension_servers;
+mod pdf_view;
+mod prettier;
+pub mod recovery;
+mod references;
+mod rename_preview;
+mod side_preview;
+mod signature_help;
+mod split_sync;
+mod split_view;
+mod status;
+mod suggestions;
+mod tab_state;
+mod symbol_actions;
+pub mod symbols;
+mod text_edits;
+
+pub use ai_actions::{FORMAT_GROUPS, format_group};
+pub use inline_ai::AiEditRequest;
+pub use split_view::SplitDirection;
+pub use status::{EditorStatus, FileProblems, Problem, ProblemSeverity, language_label};
+
+use gpui_component::input::{Copy, Cut, Editor, EditorState, GoToDefinition, IndentInline, InputEvent, Paste, SelectAll, ShowCompletions, TabSize, ToggleCodeActions};
+use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenu};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use lsp_bridge::SharedPath;
+use references::{ReferenceList, render_references};
+use symbol_actions::RenameBox;
+use lsp_client::{LspClient, LspManager, ServerInfo};
+use lsp_types::Position;
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+pub const MAX_FILE_BYTES: u64 = 5 * 1024 * 1024;
+/// Files above MAX_FILE_BYTES open read-only; above this they do not open at all.
+const HARD_FILE_LIMIT: u64 = 50 * 1024 * 1024;
+/// Above this a file opens read-only for good: no "Open anyway", and no second copy of the text is kept.
+pub const VERY_LARGE_FILE_BYTES: u64 = 20 * 1024 * 1024;
+const IDLE_CHECK: Duration = Duration::from_secs(60);
+const SYNC_DELAY: Duration = Duration::from_millis(150);
+const DIAGNOSTICS_POLL: Duration = Duration::from_millis(300);
+const EXTENSION_POLL: Duration = Duration::from_millis(500);
+const MARKDOWN_WATCH: Duration = Duration::from_secs(2);
+const FILE_WATCH: Duration = Duration::from_secs(5);
+/// After a save stopped by a change on disk, this long a second save overwrites the file.
+const OVERWRITE_CONFIRM_WINDOW: Duration = Duration::from_secs(10);
+const EDITOR_KEY_CONTEXT: &str = "Input && mode == editor";
+
+actions!(editor_pane, [DuplicateSelection, AddNextOccurrence, SelectAllOccurrences, AddCursorAbove, AddCursorBelow, AskAiAboutSelection, FindAllReferences, InlineAiEdit, ExpandSelection, ShrinkSelection, GoBack, GoForward, NextProblem, PreviousProblem]);
+
+pub fn bind_keys(cx: &mut App) {
+    cx.bind_keys([
+        KeyBinding::new("ctrl-d", AddNextOccurrence, Some(EDITOR_KEY_CONTEXT)),
+        KeyBinding::new("ctrl-shift-l", SelectAllOccurrences, Some(EDITOR_KEY_CONTEXT)),
+        KeyBinding::new("shift-alt-up", AddCursorAbove, Some(EDITOR_KEY_CONTEXT)),
+        KeyBinding::new("shift-alt-down", AddCursorBelow, Some(EDITOR_KEY_CONTEXT)),
+        KeyBinding::new("ctrl-alt-up", AddCursorAbove, Some(EDITOR_KEY_CONTEXT)),
+        KeyBinding::new("ctrl-alt-down", AddCursorBelow, Some(EDITOR_KEY_CONTEXT)),
+        KeyBinding::new("shift-alt-right", ExpandSelection, Some(EDITOR_KEY_CONTEXT)),
+        KeyBinding::new("shift-alt-left", ShrinkSelection, Some(EDITOR_KEY_CONTEXT)),
+        KeyBinding::new("ctrl-shift-alt-d", DuplicateSelection, Some(EDITOR_KEY_CONTEXT)),
+        KeyBinding::new("ctrl-i", InlineAiEdit, Some(EDITOR_KEY_CONTEXT)),
+        KeyBinding::new("f12", GoToDefinition, Some(EDITOR_KEY_CONTEXT)),
+        KeyBinding::new("ctrl-space", ShowCompletions, Some(EDITOR_KEY_CONTEXT)),
+        KeyBinding::new("alt-left", GoBack, Some(EDITOR_KEY_CONTEXT)),
+        KeyBinding::new("alt-right", GoForward, Some(EDITOR_KEY_CONTEXT)),
+        KeyBinding::new("f8", NextProblem, Some(EDITOR_KEY_CONTEXT)),
+        KeyBinding::new("shift-f8", PreviousProblem, Some(EDITOR_KEY_CONTEXT)),
+    ]);
+}
+
+/// The editor's right-click menu, styled like Mirai's other menus, with each item's shortcut.
+fn editor_menu(menu: PopupMenu, focus_handle: FocusHandle, read_only: bool) -> PopupMenu {
+    ui::picker_menu(menu)
+        .action_context(focus_handle)
+        .menu("Go to Definition", Box::new(GoToDefinition))
+        .menu("Find All References", Box::new(FindAllReferences))
+        .menu_with_disabled("Show Code Actions", Box::new(ToggleCodeActions), read_only)
+        .separator()
+        .menu_with_disabled("Cut", Box::new(Cut), read_only)
+        .menu("Copy", Box::new(Copy))
+        .menu_with_disabled("Paste", Box::new(Paste), read_only)
+        .menu_with_disabled("Duplicate", Box::new(DuplicateSelection), read_only)
+        .menu_with_disabled("Ask AI about selection", Box::new(AskAiAboutSelection), read_only)
+        .menu_with_disabled("Edit selection with AI", Box::new(InlineAiEdit), read_only)
+        .separator()
+        .menu("Select All", Box::new(SelectAll))
+}
+
+/// What floats over the editor: the rename box or the list of references.
+enum Overlay {
+    Rename(RenameBox),
+    References(ReferenceList),
+    AiPrompt(inline_ai::AiPromptBox),
+}
+
+struct ServerLink {
+    client: Arc<LspClient>,
+    language_id: &'static str,
+}
+
+pub struct OpenFile {
+    path: PathBuf,
+    server_path: SharedPath,
+    editor: Entity<EditorState>,
+    server: Option<ServerLink>,
+    shown_diagnostics: u64,
+    _sync_task: Task<()>,
+    saved_text: String,
+    dirty: bool,
+    read_only: bool,
+    bracket_colors: Option<gpui_component::input::TextDecorationCollection>,
+    git: git_marks::GitState,
+    /// Text length after the last change: one more byte means a single typed character.
+    last_length: usize,
+    /// A preview tab (single click in the tree): the next preview replaces it until you edit or keep it.
+    preview: bool,
+    /// Pinned tabs stay at the left and have no close button.
+    pinned: bool,
+    /// Over 5 MB: read-only, no highlighting, no language server, until "Open anyway".
+    large_readonly: bool,
+    /// Over 20 MB: read-only for good; `saved_text` stays empty to save memory.
+    very_large: bool,
+    /// Many lines or bytes: no soft wrap, minimap, bracket colours or sticky lines, so typing stays fast.
+    heavy: bool,
+    /// Still being read on a background thread: the tab shows "Loading…".
+    loading: bool,
+    /// The "Loading…" note shows only when the read is slow, so fast opens never flash it.
+    loading_note_shown: bool,
+    /// Where the caret goes once a loading file arrives.
+    pending_position: Option<Position>,
+    bracket_task: Task<()>,
+    /// Debounced inlay hint request, replaced on each edit.
+    inlay_task: Task<()>,
+    /// When the text last changed, for auto-save after a delay.
+    edited_at: Option<Instant>,
+    /// Markdown shown rendered instead of as text (plan files start this way).
+    markdown_view: bool,
+    /// Image shown as preview instead of trying to open as text.
+    image_view: bool,
+    /// PDF file (shows preview card, opens in default viewer).
+    is_pdf: bool,
+    /// Audio file (shows preview card, plays in default player).
+    is_audio: bool,
+    /// File size for media previews.
+    file_size: u64,
+    /// The file's modified time when last read, so a rendered plan picks up an agent's edits.
+    seen_modified: Option<std::time::SystemTime>,
+    /// How the file is encoded on disk (BOM, UTF-16), so a save writes it back the same way.
+    encoding: TextEncoding,
+    /// Counts every edit, so caches (the minimap) notice changes that keep the text length.
+    revision: u64,
+    /// Size and dimensions of an image tab: None while being read on a background thread.
+    image_info: Option<Result<image_view::ImageInfo, String>>,
+    agent_flash: agent_flash::AgentFlash,
+    _subscription: Subscription,
+    _cursor_watch: Subscription,
+}
+
+impl OpenFile {
+    pub fn is_preview(&self) -> bool {
+        self.preview
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    pub fn is_dirty(&self) -> bool {
+        self.dirty
+    }
+}
+
+impl Drop for OpenFile {
+    fn drop(&mut self) {
+        if let Some(server) = &self.server {
+            server.client.close_document(&self.path);
+        }
+    }
+}
+
+pub struct EditorPane {
+    files: Vec<OpenFile>,
+    active: usize,
+    servers: LspManager,
+    project_root: PathBuf,
+    notice: Option<String>,
+    diagnostics_task: Option<Task<()>>,
+    extension_task: Option<Task<()>>,
+    idle_task: Option<Task<()>>,
+    soft_wrap: bool,
+    tab_size: usize,
+    show_whitespace: bool,
+    preview_tabs: bool,
+    minimap: minimap::MinimapCache,
+    format_on_save: bool,
+    format_languages: HashMap<String, bool>,
+    minimap_on: bool,
+    last_status: Option<EditorStatus>,
+    problem_counts: (usize, usize),
+    overlay: Option<Overlay>,
+    symbol_task: Option<Task<()>>,
+    markdown_watch: Option<Task<()>>,
+    markdown_changed_on_disk: bool,
+    file_watch: Option<Task<()>>,
+    /// Paths of files changed on disk (by an agent) that need reloading on the next render.
+    files_changed_on_disk: Vec<PathBuf>,
+    /// Files with unsaved edits that also changed on disk: the conflict bar offers Reload or Keep mine.
+    disk_conflicts: Vec<PathBuf>,
+    /// A manual save stopped by a change on disk: saving that file again before this time overwrites it.
+    overwrite_armed: Option<(PathBuf, Instant)>,
+    last_recovery_save: HashMap<PathBuf, Instant>,
+    /// Breadcrumb symbols for (file, cursor line), worked out only when either changes.
+    crumb_symbols: Option<(PathBuf, u32, Vec<String>)>,
+    /// Parameter hint shown above the caret: (editor it belongs to, what it shows).
+    signature: Option<(EntityId, signature_help::SignatureView)>,
+    inline_blame: bool,
+    /// Text area bounds (minimap excluded) from the last frame, for clipping inline blame.
+    text_area: Rc<std::cell::Cell<Bounds<Pixels>>>,
+    sticky_scroll: bool,
+    /// Path of the open file shown in the second (split) pane.
+    split: Option<PathBuf>,
+    split_mirror: Option<split_sync::SplitMirror>,
+    split_layout: split_view::SplitLayout,
+    /// Paths of closed tabs, newest last, for Ctrl+Shift+T.
+    closed_paths: Vec<PathBuf>,
+    ai_request: Option<AiEditRequest>,
+    side_preview: side_preview::SidePreview,
+    /// The shown markdown tab's text, copied out of the editor once per edit instead of once per frame.
+    markdown_text: std::cell::RefCell<Option<(EntityId, SharedString)>>,
+    syntax_selection: syntax_selection::SelectionHistory,
+    nav_history: nav_history::NavHistory,
+    /// True while Go Back / Go Forward moves the caret, so that move is not recorded.
+    navigating: bool,
+}
+
+fn modified_time(path: &Path) -> Option<std::time::SystemTime> {
+    std::fs::metadata(path).and_then(|metadata| metadata.modified()).ok()
+}
+
+impl EditorPane {
+    pub fn new() -> Self {
+        Self {
+            files: Vec::new(),
+            active: 0,
+            servers: extension_servers::lsp_manager_with_extensions(),
+            project_root: PathBuf::new(),
+            crumb_symbols: None,
+            syntax_selection: Default::default(),
+            nav_history: Default::default(),
+            navigating: false,
+            signature: None,
+            inline_blame: true,
+            text_area: Rc::new(std::cell::Cell::new(Bounds::default())),
+            sticky_scroll: true,
+            split: None,
+            split_mirror: None,
+            split_layout: Default::default(),
+            closed_paths: Vec::new(),
+            ai_request: None,
+            side_preview: Default::default(),
+            markdown_text: Default::default(),
+            notice: None,
+            diagnostics_task: None,
+            extension_task: None,
+            idle_task: None,
+            soft_wrap: true,
+            tab_size: 4,
+            show_whitespace: false,
+            preview_tabs: true,
+            minimap: Default::default(),
+            format_on_save: true,
+            format_languages: HashMap::new(),
+            minimap_on: true,
+            last_status: None,
+            problem_counts: (0, 0),
+            overlay: None,
+            symbol_task: None,
+            markdown_watch: None,
+            markdown_changed_on_disk: false,
+            file_watch: None,
+            files_changed_on_disk: Vec::new(),
+            disk_conflicts: Vec::new(),
+            overwrite_armed: None,
+            last_recovery_save: HashMap::new(),
+        }
+    }
+
+    /// Running language servers, for Settings → Language servers.
+    pub fn lsp_servers(&self) -> Vec<ServerInfo> {
+        self.servers.running()
+    }
+
+    /// Ends every language server and waits briefly for them; called when the app quits.
+    pub fn stop_language_servers(&mut self) {
+        self.servers.stop_all();
+    }
+
+    pub fn set_project_root(&mut self, root: PathBuf) {
+        self.project_root = root;
+    }
+
+    /// Language groups (rust, php, typescript, python, css, html, json) that get no language server.
+    pub fn set_lsp_disabled(&mut self, languages: Vec<String>) {
+        self.servers.set_disabled(languages);
+    }
+
+    /// Long lines wrap at the pane edge when on (Settings → Appearance).
+    pub fn set_soft_wrap(&mut self, wrap: bool, window: &mut Window, cx: &mut Context<Self>) {
+        self.soft_wrap = wrap;
+        for file in &self.files {
+            let file_wrap = wrap && !file.heavy;
+            file.editor.update(cx, |editor, cx| editor.set_soft_wrap(file_wrap, window, cx));
+        }
+        self.split_mirror = None;
+        cx.notify();
+    }
+
+    pub fn soft_wrap(&self) -> bool {
+        self.soft_wrap
+    }
+
+    pub fn tab_size(&self) -> usize {
+        self.tab_size
+    }
+
+    pub fn show_whitespace(&self) -> bool {
+        self.show_whitespace
+    }
+
+    pub fn preview_tabs(&self) -> bool {
+        self.preview_tabs
+    }
+
+    /// Saved editor options, before any file opens.
+    pub fn set_initial_options(&mut self, tab_size: usize, show_whitespace: bool, preview_tabs: bool) {
+        self.tab_size = tab_size;
+        self.show_whitespace = show_whitespace;
+        self.preview_tabs = preview_tabs;
+    }
+
+    pub fn set_tab_size(&mut self, tab_size: usize, cx: &mut Context<Self>) {
+        self.tab_size = tab_size;
+        for file in &self.files {
+            file.editor.update(cx, |editor, cx| editor.set_tab_size(TabSize { tab_size, hard_tabs: false }, cx));
+        }
+        cx.notify();
+    }
+
+    pub fn set_show_whitespace(&mut self, show: bool, window: &mut Window, cx: &mut Context<Self>) {
+        self.show_whitespace = show;
+        for file in &self.files {
+            file.editor.update(cx, |editor, cx| editor.set_show_whitespaces(show, window, cx));
+        }
+        cx.notify();
+    }
+
+    pub fn set_preview_tabs(&mut self, on: bool, cx: &mut Context<Self>) {
+        self.preview_tabs = on;
+        if !on {
+            self.files.iter_mut().for_each(|file| file.preview = false);
+        }
+        cx.notify();
+    }
+
+    /// Double-click on a preview tab: keep it open.
+    pub fn keep_open(&mut self, index: usize, cx: &mut Context<Self>) {
+        if let Some(file) = self.files.get_mut(index) {
+            file.preview = false;
+            cx.notify();
+        }
+    }
+
+    pub fn move_tab(&mut self, from: usize, to: usize, cx: &mut Context<Self>) {
+        if self.files.get(from).map(|file| file.pinned) != self.files.get(to).map(|file| file.pinned) {
+            return;
+        }
+        self.active = ui::reorder_tabs(&mut self.files, self.active, from, to);
+        cx.notify();
+    }
+
+    pub fn set_soft_wrap_initial(&mut self, wrap: bool) {
+        self.soft_wrap = wrap;
+    }
+
+    /// Run Prettier after each save when the project (or npm global) has it.
+    pub fn set_format_on_save(&mut self, on: bool) {
+        self.format_on_save = on;
+    }
+
+    /// A one-line note for the status bar (a missing language server); given out once.
+    pub fn take_notice(&mut self) -> Option<String> {
+        self.notice.take()
+    }
+
+    /// "LSP: rust-analyzer" for the shown file, "LSP: none" otherwise.
+    pub fn lsp_label(&self) -> String {
+        let server = self.files.get(self.active).and_then(|file| file.server.as_ref()).filter(|server| server.client.is_alive());
+        format!("LSP: {}", server.map_or("none", |server| server.client.name()))
+    }
+
+    pub fn files(&self) -> &[OpenFile] {
+        &self.files
+    }
+
+    pub fn active_index(&self) -> usize {
+        self.active
+    }
+
+    pub fn has_files(&self) -> bool {
+        !self.files.is_empty()
+    }
+}
+
+mod pane_opening;
+mod pane_watchers;
+mod pane_saving;
+mod pane_editing;
+mod pane_file_ops;
+mod pane_file_reading;
+mod pane_render;
+use pane_file_reading::*;
+use pane_watchers::is_outside_change;
+use text_encoding::TextEncoding;

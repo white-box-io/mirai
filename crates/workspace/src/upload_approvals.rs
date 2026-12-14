@@ -1,0 +1,82 @@
+//! An agent's upload waits here for the user: each new plan from `office::upload_gate` opens one dialog.
+//! Upload approves it; Cancel, Escape or closing refuses it (the agent is told nothing was sent).
+
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::dialog::{DialogAction, DialogClose, DialogFooter};
+use gpui_kit::component::{ActiveTheme as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::*;
+use office::upload_gate::{PlanAction, PlanRow, Waiting};
+
+use crate::{MiraiWindow, NoticeExt as _};
+
+fn action_label(action: PlanAction) -> &'static str {
+    match action {
+        PlanAction::Overwrite => "overwrite",
+        PlanAction::Create => "create",
+        PlanAction::Skip => "skip",
+    }
+}
+
+fn plan_row(row: &PlanRow, cx: &App) -> Div {
+    let theme = cx.theme();
+    let color = match row.action {
+        PlanAction::Overwrite => theme.warning,
+        PlanAction::Create => theme.success,
+        PlanAction::Skip => theme.muted_foreground,
+    };
+    h_flex()
+        .gap_2()
+        .text_xs()
+        .child(div().w(px(64.)).flex_none().text_color(color).child(action_label(row.action)))
+        .child(v_flex().flex_1().min_w_0().child(div().font_family(theme.mono_font_family.clone()).child(row.file.clone())).child(div().text_color(theme.muted_foreground).child(row.reason.clone())))
+}
+
+impl MiraiWindow {
+    /// Opens a dialog for every plan not shown yet. Called on each hub change (at least twice a second).
+    pub(crate) fn show_upload_approvals(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        for plan in office::upload_gate::waiting() {
+            if self.shown_upload_approvals.insert(plan.id) {
+                open_approval_dialog(plan, window, cx);
+            }
+        }
+    }
+}
+
+fn open_approval_dialog(plan: Waiting, window: &mut Window, cx: &mut Context<MiraiWindow>) {
+    let going = plan.rows.iter().filter(|row| row.action != PlanAction::Skip).count();
+    let mirai = cx.entity().downgrade();
+    window.open_dialog(cx, move |dialog, _, cx| {
+        let id = plan.id;
+        let mirai_on_ok = mirai.clone();
+        let mut rows = v_flex().gap_1p5().p_2().max_h(px(320.)).overflow_hidden().rounded(cx.theme().radius).bg(cx.theme().background);
+        for row in &plan.rows {
+            rows = rows.child(plan_row(row, cx));
+        }
+        dialog
+            .title(format!("Upload {going} file(s) to the server?"))
+            .overlay_closable(false)
+            .child(
+                v_flex()
+                    .gap_2()
+                    .child(div().text_sm().child(format!("{} asks to upload to project {}.", plan.asked_by, plan.project)))
+                    .child(div().text_xs().font_family(cx.theme().mono_font_family.clone()).text_color(cx.theme().muted_foreground).child(plan.destination.clone()))
+                    .child(rows)
+                    .child(div().text_xs().text_color(cx.theme().muted_foreground).child("Each server copy is backed up first. Skipped files are not sent.")),
+            )
+            .footer(
+                DialogFooter::new()
+                    .child(DialogClose::new().child(Button::new("agent-upload-cancel").label("Cancel").outline()))
+                    .child(DialogAction::new().child(Button::new("agent-upload-ok").label("Upload").danger())),
+            )
+            .on_ok(move |_, _, cx| {
+                office::upload_gate::answer(id, true);
+                mirai_on_ok.update(cx, |this, cx| {
+                    this.hub.read_notice(format!("Upload approved: {going} file(s) going to the server"));
+                    cx.notify();
+                })
+                .ok();
+                true
+            })
+            .on_close(move |_, _, _| office::upload_gate::answer(id, false))
+    });
+}

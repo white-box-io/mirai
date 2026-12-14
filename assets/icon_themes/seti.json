@@ -1,0 +1,1201 @@
+{
+"file": "_default",
+"fileExtensions": {
+"3dm": "_svg_1",
+"3ds": "_svg_1",
+"ad": "_argdown",
+"ai": "_illustrator",
+"apex": "_salesforce",
+"argdown": "_argdown",
+"article": "_go",
+"asax": "_html_2",
+"ascx": "_html_1",
+"asm": "_asm",
+"aspx": "_html",
+"avi": "_video",
+"avif": "_image",
+"babelrc": "_babel",
+"babelrc.cjs": "_babel",
+"babelrc.js": "_babel",
+"bazel": "_bazel",
+"bazelignore": "_bazel",
+"bazelrc": "_bazel_1",
+"bazelversion": "_bazel",
+"bicep": "_bicep",
+"bowerrc": "_bower",
+"bsl": "_bsl",
+"build": "_bazel",
+"bzl": "_bazel",
+"cake": "_cake",
+"cer": "_lock",
+"cert": "_lock",
+"cfc": "_coldfusion",
+"cfm": "_coldfusion",
+"cjs.map": "_javascript",
+"cjsx": "_react",
+"class": "_java_1",
+"classpath": "_java",
+"cls": "_salesforce",
+"cmx": "_ocaml",
+"cmxa": "_ocaml",
+"codeclimate.yml": "_code-climate",
+"component": "_html_3",
+"config": "_config",
+"cr": "_crystal",
+"crt": "_lock",
+"cson": "_json",
+"css.map": "_css",
+"csv": "_csv",
+"ctp": "_cake_php",
+"cuh": "_cu_1",
+"d": "_d",
+"dae": "_svg_1",
+"direnv": "_config",
+"doc": "_word",
+"dockerignore": "_docker_1",
+"docx": "_word",
+"ds_store": "_ignored",
+"dtx": "_tex_2",
+"ecr": "_crystal_embedded",
+"edn": "_clojure_1",
+"ejs": "_ejs",
+"elm": "_elm",
+"eot": "_font",
+"epp": "_puppet",
+"erb": "_html_erb",
+"erb.html": "_html_erb",
+"es": "_javascript",
+"es5": "_javascript",
+"es7": "_javascript",
+"eslintignore": "_eslint_1",
+"eslintrc": "_eslint",
+"eslintrc.cjs": "_eslint",
+"eslintrc.js": "_eslint",
+"eslintrc.json": "_eslint",
+"eslintrc.yaml": "_eslint",
+"eslintrc.yml": "_eslint",
+"ex": "_elixir",
+"exs": "_elixir_script",
+"firebaserc": "_firebase",
+"flac": "_audio",
+"gd": "_godot",
+"gif": "_image",
+"gitattributes": "_git",
+"gitconfig": "_git",
+"github-issues": "_github",
+"gitkeep": "_git",
+"gitlab-ci.yml": "_gitlab",
+"gitmodules": "_git",
+"godot": "_godot_1",
+"gql": "_graphql",
+"gradle": "_gradle",
+"graphql": "_graphql",
+"graphqls": "_graphql",
+"gsp": "_grails",
+"h": "_c_1",
+"h++": "_cpp_1",
+"hack": "_hacklang",
+"haml": "_haml",
+"happenings": "_happenings",
+"hh": "_cpp_1",
+"hpp": "_cpp_1",
+"hs": "_haskell",
+"htaccess": "_config",
+"html.erb": "_html_erb",
+"hu": "_cu_1",
+"hx": "_haxe",
+"hxml": "_haxe_3",
+"hxp": "_haxe_2",
+"hxs": "_haxe_1",
+"hxx": "_cpp_1",
+"ico": "_favicon",
+"ins": "_tex_3",
+"ipynb": "_notebook",
+"jade": "_jade",
+"jar": "_zip",
+"jinja": "_jinja",
+"jinja2": "_jinja",
+"jpeg": "_image",
+"jpg": "_image",
+"js.map": "_javascript",
+"jscsrc": "_javascript_2",
+"jshintrc": "_javascript_2",
+"key": "_lock",
+"kt": "_kotlin",
+"kts": "_kotlin",
+"lhs": "_haskell",
+"liquid": "_liquid",
+"litcoffee": "_coffee",
+"ls": "_livescript",
+"master": "_html_2",
+"mdo": "_mdo",
+"mjs.map": "_javascript",
+"ml": "_ocaml",
+"mli": "_ocaml",
+"mov": "_video",
+"mp3": "_audio",
+"mp4": "_video",
+"mpg": "_video",
+"mustache": "_mustache",
+"nim": "_nim",
+"nims": "_nim",
+"nj": "_nunjucks",
+"njk": "_nunjucks",
+"njs": "_nunjucks",
+"npm-debug.log": "_npm",
+"npmignore": "_npm_1",
+"npmrc": "_npm_1",
+"nunj": "_nunjucks",
+"nunjs": "_nunjucks",
+"nunjucks": "_nunjucks",
+"obj": "_svg_1",
+"odata": "_odata",
+"ogg": "_audio",
+"ogv": "_video",
+"otf": "_font",
+"pddl": "_pddl",
+"pdf": "_pdf",
+"pem": "_lock",
+"php.inc": "_php",
+"pipeline": "_pipeline",
+"plan": "_plan",
+"png": "_image",
+"pp": "_puppet",
+"prisma": "_prisma",
+"pro": "_prolog",
+"psd": "_photoshop",
+"purs": "_purescript",
+"pxm": "_image",
+"r": "_R",
+"re": "_reasonml",
+"res": "_rescript",
+"resi": "_rescript_1",
+"rmd": "_R",
+"s": "_asm",
+"sass": "_sass",
+"sbt": "_sbt",
+"scala": "_scala",
+"slang": "_crystal_embedded",
+"slide": "_go",
+"slim": "_slim",
+"slugignore": "_config",
+"smarty.tpl": "_smarty",
+"sol": "_ethereum",
+"soql": "_db_1",
+"spec.cjs": "_javascript_1",
+"spec.js": "_javascript_1",
+"spec.jsx": "_react_1",
+"spec.mjs": "_javascript_1",
+"spec.ts": "_typescript_1",
+"spec.tsx": "_react_1",
+"springbeans": "_spring",
+"sss": "_css",
+"stache": "_mustache",
+"static": "_config",
+"stl": "_svg_1",
+"styl": "_stylus",
+"stylelintignore": "_stylelint_1",
+"stylelintrc": "_stylelint",
+"stylelintrc.js": "_stylelint",
+"stylelintrc.json": "_stylelint",
+"stylelintrc.yaml": "_stylelint",
+"stylelintrc.yml": "_stylelint",
+"sublime-project": "_sublime",
+"sublime-workspace": "_sublime",
+"svelte": "_svelte",
+"svg": "_svg",
+"svgx": "_image",
+"test.cjs": "_javascript_1",
+"test.js": "_javascript_1",
+"test.jsx": "_react_1",
+"test.mjs": "_javascript_1",
+"test.ts": "_typescript_1",
+"test.tsx": "_react_1",
+"tf": "_terraform",
+"tf.json": "_terraform",
+"tfvars": "_terraform",
+"tfvars.json": "_terraform",
+"tiff": "_image",
+"tmp": "_clock_1",
+"toml": "_config",
+"tpl": "_smarty",
+"tres": "_godot_2",
+"tscn": "_godot_3",
+"ttf": "_font",
+"twig": "_twig",
+"vala": "_vala",
+"vapi": "_vala",
+"vue": "_vue",
+"wasm": "_wasm",
+"wat": "_wat",
+"wav": "_audio",
+"webm": "_video",
+"webp": "_image",
+"wgt": "_wgt",
+"woff": "_font",
+"woff2": "_font",
+"workspace": "_bazel",
+"xls": "_xls",
+"xlsx": "_xls",
+"zig": "_zig",
+"zip": "_zip_1"
+},
+"fileNames": {
+"babel.config.cjs": "_babel",
+"babel.config.js": "_babel",
+"babel.config.json": "_babel",
+"bower.json": "_bower",
+"build": "_bazel",
+"build.bazel": "_bazel",
+"changelog": "_clock",
+"changelog.md": "_clock",
+"changelog.txt": "_clock",
+"changes": "_clock",
+"changes.md": "_clock",
+"changes.txt": "_clock",
+"cmakelists.txt": "_makefile_3",
+"compiling": "_license_1",
+"compiling.md": "_license_1",
+"compiling.txt": "_license_1",
+"contributing": "_license_2",
+"contributing.md": "_license_2",
+"contributing.txt": "_license_2",
+"copying": "_license",
+"copying.md": "_license",
+"copying.txt": "_license",
+"docker-healthcheck": "_docker_2",
+"eslint.config.js": "_eslint",
+"firebase.json": "_firebase",
+"geckodriver": "_firefox",
+"gruntfile.babel.js": "_grunt",
+"gruntfile.coffee": "_grunt",
+"gruntfile.js": "_grunt",
+"gulpfile": "_gulp",
+"gulpfile.js": "_gulp",
+"ionic.config.json": "_ionic",
+"ionic.project": "_ionic",
+"jenkinsfile": "_jenkins",
+"karma.conf.cjs": "_karma",
+"karma.conf.coffee": "_karma",
+"karma.conf.js": "_karma",
+"karma.conf.mjs": "_karma",
+"licence": "_license",
+"licence.md": "_license",
+"licence.txt": "_license",
+"license": "_license",
+"license.md": "_license",
+"license.txt": "_license",
+"mime.types": "_config",
+"mix": "_hex",
+"mvnw": "_maven",
+"npm-debug.log": "_npm_ignored",
+"omakefile": "_makefile_2",
+"platformio.ini": "_platformio",
+"pom.xml": "_maven",
+"procfile": "_heroku",
+"qmakefile": "_makefile_1",
+"readme": "_info",
+"readme.md": "_info",
+"readme.txt": "_info",
+"rollup.config.js": "_rollup",
+"sass-lint.yml": "_sass",
+"stylelint.config.cjs": "_stylelint",
+"stylelint.config.js": "_stylelint",
+"stylelint.config.mjs": "_stylelint",
+"swagger.json": "_json_1",
+"swagger.yaml": "_json_1",
+"swagger.yml": "_json_1",
+"todo": "_todo",
+"todo.md": "_todo",
+"todo.txt": "_todo",
+"tsconfig.json": "_tsconfig",
+"version": "_clock",
+"version.md": "_clock",
+"version.txt": "_clock",
+"vite.config.cjs": "_vite",
+"vite.config.cts": "_vite",
+"vite.config.js": "_vite",
+"vite.config.mjs": "_vite",
+"vite.config.mts": "_vite",
+"vite.config.ts": "_vite",
+"webpack.common.cjs": "_webpack",
+"webpack.common.js": "_webpack",
+"webpack.common.mjs": "_webpack",
+"webpack.common.ts": "_webpack",
+"webpack.config.build.cjs": "_webpack",
+"webpack.config.build.js": "_webpack",
+"webpack.config.build.mjs": "_webpack",
+"webpack.config.build.ts": "_webpack",
+"webpack.config.cjs": "_webpack",
+"webpack.config.js": "_webpack",
+"webpack.config.mjs": "_webpack",
+"webpack.config.ts": "_webpack",
+"webpack.dev.cjs": "_webpack",
+"webpack.dev.js": "_webpack",
+"webpack.dev.mjs": "_webpack",
+"webpack.dev.ts": "_webpack",
+"webpack.prod.cjs": "_webpack",
+"webpack.prod.js": "_webpack",
+"webpack.prod.mjs": "_webpack",
+"webpack.prod.ts": "_webpack",
+"workspace": "_bazel",
+"workspace.bazel": "_bazel",
+"yarn.clean": "_yarn",
+"yarn.lock": "_yarn"
+},
+"iconDefinitions": {
+"_R": {
+"char": "E001",
+"color": "#519aba"
+},
+"_argdown": {
+"char": "E003",
+"color": "#519aba"
+},
+"_asm": {
+"char": "E004",
+"color": "#cc3e44"
+},
+"_audio": {
+"char": "E005",
+"color": "#a074c4"
+},
+"_babel": {
+"char": "E006",
+"color": "#cbcb41"
+},
+"_bazel": {
+"char": "E007",
+"color": "#8dc149"
+},
+"_bazel_1": {
+"char": "E007",
+"color": "#4d5a5e"
+},
+"_bicep": {
+"char": "E008",
+"color": "#519aba"
+},
+"_bower": {
+"char": "E009",
+"color": "#e37933"
+},
+"_bsl": {
+"char": "E00A",
+"color": "#cc3e44"
+},
+"_c": {
+"char": "E00C",
+"color": "#519aba"
+},
+"_c-sharp": {
+"char": "E00B",
+"color": "#519aba"
+},
+"_c_1": {
+"char": "E00C",
+"color": "#a074c4"
+},
+"_c_2": {
+"char": "E00C",
+"color": "#cbcb41"
+},
+"_cake": {
+"char": "E00D",
+"color": "#cc3e44"
+},
+"_cake_php": {
+"char": "E00E",
+"color": "#cc3e44"
+},
+"_clock": {
+"char": "E012",
+"color": "#519aba"
+},
+"_clock_1": {
+"char": "E012",
+"color": "#6d8086"
+},
+"_clojure": {
+"char": "E013",
+"color": "#8dc149"
+},
+"_clojure_1": {
+"char": "E013",
+"color": "#519aba"
+},
+"_code-climate": {
+"char": "E014",
+"color": "#8dc149"
+},
+"_code-search": {
+"char": "E015",
+"color": "#a074c4"
+},
+"_coffee": {
+"char": "E016",
+"color": "#cbcb41"
+},
+"_coldfusion": {
+"char": "E018",
+"color": "#519aba"
+},
+"_config": {
+"char": "E019",
+"color": "#6d8086"
+},
+"_cpp": {
+"char": "E01A",
+"color": "#519aba"
+},
+"_cpp_1": {
+"char": "E01A",
+"color": "#a074c4"
+},
+"_cpp_2": {
+"char": "E01A",
+"color": "#cbcb41"
+},
+"_crystal": {
+"char": "E01B",
+"color": "#d4d7d6"
+},
+"_crystal_embedded": {
+"char": "E01C",
+"color": "#d4d7d6"
+},
+"_css": {
+"char": "E01D",
+"color": "#519aba"
+},
+"_csv": {
+"char": "E01E",
+"color": "#8dc149"
+},
+"_cu": {
+"char": "E01F",
+"color": "#8dc149"
+},
+"_cu_1": {
+"char": "E01F",
+"color": "#a074c4"
+},
+"_d": {
+"char": "E020",
+"color": "#cc3e44"
+},
+"_dart": {
+"char": "E021",
+"color": "#519aba"
+},
+"_db": {
+"char": "E022",
+"color": "#f55385"
+},
+"_db_1": {
+"char": "E022",
+"color": "#519aba"
+},
+"_default": {
+"char": "E023",
+"color": "#d4d7d6"
+},
+"_docker": {
+"char": "E025",
+"color": "#519aba"
+},
+"_docker_1": {
+"char": "E025",
+"color": "#4d5a5e"
+},
+"_docker_2": {
+"char": "E025",
+"color": "#8dc149"
+},
+"_docker_3": {
+"char": "E025",
+"color": "#f55385"
+},
+"_ejs": {
+"char": "E027",
+"color": "#cbcb41"
+},
+"_elixir": {
+"char": "E028",
+"color": "#a074c4"
+},
+"_elixir_script": {
+"char": "E029",
+"color": "#a074c4"
+},
+"_elm": {
+"char": "E02A",
+"color": "#519aba"
+},
+"_eslint": {
+"char": "E02C",
+"color": "#a074c4"
+},
+"_eslint_1": {
+"char": "E02C",
+"color": "#4d5a5e"
+},
+"_ethereum": {
+"char": "E02D",
+"color": "#519aba"
+},
+"_f-sharp": {
+"char": "E02E",
+"color": "#519aba"
+},
+"_favicon": {
+"char": "E02F",
+"color": "#cbcb41"
+},
+"_firebase": {
+"char": "E030",
+"color": "#e37933"
+},
+"_firefox": {
+"char": "E031",
+"color": "#e37933"
+},
+"_font": {
+"char": "E033",
+"color": "#cc3e44"
+},
+"_git": {
+"char": "E034",
+"color": "#41535b"
+},
+"_github": {
+"char": "E037",
+"color": "#d4d7d6"
+},
+"_gitlab": {
+"char": "E038",
+"color": "#e37933"
+},
+"_go": {
+"char": "E039",
+"color": "#519aba"
+},
+"_go2": {
+"char": "E03A",
+"color": "#519aba"
+},
+"_godot": {
+"char": "E03B",
+"color": "#519aba"
+},
+"_godot_1": {
+"char": "E03B",
+"color": "#cc3e44"
+},
+"_godot_2": {
+"char": "E03B",
+"color": "#cbcb41"
+},
+"_godot_3": {
+"char": "E03B",
+"color": "#a074c4"
+},
+"_gradle": {
+"char": "E03C",
+"color": "#519aba"
+},
+"_grails": {
+"char": "E03D",
+"color": "#8dc149"
+},
+"_graphql": {
+"char": "E03E",
+"color": "#f55385"
+},
+"_grunt": {
+"char": "E03F",
+"color": "#e37933"
+},
+"_gulp": {
+"char": "E040",
+"color": "#cc3e44"
+},
+"_hacklang": {
+"char": "E041",
+"color": "#e37933"
+},
+"_haml": {
+"char": "E042",
+"color": "#cc3e44"
+},
+"_happenings": {
+"char": "E043",
+"color": "#519aba"
+},
+"_haskell": {
+"char": "E044",
+"color": "#a074c4"
+},
+"_haxe": {
+"char": "E045",
+"color": "#e37933"
+},
+"_haxe_1": {
+"char": "E045",
+"color": "#cbcb41"
+},
+"_haxe_2": {
+"char": "E045",
+"color": "#519aba"
+},
+"_haxe_3": {
+"char": "E045",
+"color": "#a074c4"
+},
+"_heroku": {
+"char": "E046",
+"color": "#a074c4"
+},
+"_hex": {
+"char": "E047",
+"color": "#cc3e44"
+},
+"_html": {
+"char": "E048",
+"color": "#519aba"
+},
+"_html_1": {
+"char": "E048",
+"color": "#8dc149"
+},
+"_html_2": {
+"char": "E048",
+"color": "#cbcb41"
+},
+"_html_3": {
+"char": "E048",
+"color": "#e37933"
+},
+"_html_erb": {
+"char": "E049",
+"color": "#cc3e44"
+},
+"_ignored": {
+"char": "E04A",
+"color": "#41535b"
+},
+"_illustrator": {
+"char": "E04B",
+"color": "#cbcb41"
+},
+"_image": {
+"char": "E04C",
+"color": "#a074c4"
+},
+"_info": {
+"char": "E04D",
+"color": "#519aba"
+},
+"_ionic": {
+"char": "E04E",
+"color": "#519aba"
+},
+"_jade": {
+"char": "E04F",
+"color": "#cc3e44"
+},
+"_java": {
+"char": "E050",
+"color": "#cc3e44"
+},
+"_java_1": {
+"char": "E050",
+"color": "#519aba"
+},
+"_javascript": {
+"char": "E051",
+"color": "#cbcb41"
+},
+"_javascript_1": {
+"char": "E051",
+"color": "#e37933"
+},
+"_javascript_2": {
+"char": "E051",
+"color": "#519aba"
+},
+"_jenkins": {
+"char": "E052",
+"color": "#cc3e44"
+},
+"_jinja": {
+"char": "E053",
+"color": "#cc3e44"
+},
+"_json": {
+"char": "E055",
+"color": "#cbcb41"
+},
+"_json_1": {
+"char": "E055",
+"color": "#8dc149"
+},
+"_julia": {
+"char": "E056",
+"color": "#a074c4"
+},
+"_karma": {
+"char": "E057",
+"color": "#8dc149"
+},
+"_kotlin": {
+"char": "E058",
+"color": "#e37933"
+},
+"_less": {
+"char": "E059",
+"color": "#519aba"
+},
+"_license": {
+"char": "E05A",
+"color": "#cbcb41"
+},
+"_license_1": {
+"char": "E05A",
+"color": "#e37933"
+},
+"_license_2": {
+"char": "E05A",
+"color": "#cc3e44"
+},
+"_liquid": {
+"char": "E05B",
+"color": "#8dc149"
+},
+"_livescript": {
+"char": "E05C",
+"color": "#519aba"
+},
+"_lock": {
+"char": "E05D",
+"color": "#8dc149"
+},
+"_lua": {
+"char": "E05E",
+"color": "#519aba"
+},
+"_makefile": {
+"char": "E05F",
+"color": "#e37933"
+},
+"_makefile_1": {
+"char": "E05F",
+"color": "#a074c4"
+},
+"_makefile_2": {
+"char": "E05F",
+"color": "#6d8086"
+},
+"_makefile_3": {
+"char": "E05F",
+"color": "#519aba"
+},
+"_markdown": {
+"char": "E060",
+"color": "#519aba"
+},
+"_maven": {
+"char": "E061",
+"color": "#cc3e44"
+},
+"_mdo": {
+"char": "E062",
+"color": "#cc3e44"
+},
+"_mustache": {
+"char": "E063",
+"color": "#e37933"
+},
+"_nim": {
+"char": "E065",
+"color": "#cbcb41"
+},
+"_notebook": {
+"char": "E066",
+"color": "#519aba"
+},
+"_npm": {
+"char": "E067",
+"color": "#41535b"
+},
+"_npm_1": {
+"char": "E067",
+"color": "#cc3e44"
+},
+"_npm_ignored": {
+"char": "E068",
+"color": "#41535b"
+},
+"_nunjucks": {
+"char": "E069",
+"color": "#8dc149"
+},
+"_ocaml": {
+"char": "E06A",
+"color": "#e37933"
+},
+"_odata": {
+"char": "E06B",
+"color": "#e37933"
+},
+"_pddl": {
+"char": "E06C",
+"color": "#a074c4"
+},
+"_pdf": {
+"char": "E06D",
+"color": "#cc3e44"
+},
+"_perl": {
+"char": "E06E",
+"color": "#519aba"
+},
+"_photoshop": {
+"char": "E06F",
+"color": "#519aba"
+},
+"_php": {
+"char": "E070",
+"color": "#a074c4"
+},
+"_pipeline": {
+"char": "E071",
+"color": "#e37933"
+},
+"_plan": {
+"char": "E072",
+"color": "#8dc149"
+},
+"_platformio": {
+"char": "E073",
+"color": "#e37933"
+},
+"_powershell": {
+"char": "E074",
+"color": "#519aba"
+},
+"_prisma": {
+"char": "E075",
+"color": "#519aba"
+},
+"_prolog": {
+"char": "E077",
+"color": "#e37933"
+},
+"_pug": {
+"char": "E078",
+"color": "#cc3e44"
+},
+"_puppet": {
+"char": "E079",
+"color": "#cbcb41"
+},
+"_purescript": {
+"char": "E07A",
+"color": "#d4d7d6"
+},
+"_python": {
+"char": "E07B",
+"color": "#519aba"
+},
+"_react": {
+"char": "E07D",
+"color": "#519aba"
+},
+"_react_1": {
+"char": "E07D",
+"color": "#e37933"
+},
+"_reasonml": {
+"char": "E07E",
+"color": "#cc3e44"
+},
+"_rescript": {
+"char": "E07F",
+"color": "#cc3e44"
+},
+"_rescript_1": {
+"char": "E07F",
+"color": "#f55385"
+},
+"_rollup": {
+"char": "E080",
+"color": "#cc3e44"
+},
+"_ruby": {
+"char": "E081",
+"color": "#cc3e44"
+},
+"_rust": {
+"char": "E082",
+"color": "#6d8086"
+},
+"_salesforce": {
+"char": "E083",
+"color": "#519aba"
+},
+"_sass": {
+"char": "E084",
+"color": "#f55385"
+},
+"_sbt": {
+"char": "E085",
+"color": "#519aba"
+},
+"_scala": {
+"char": "E086",
+"color": "#cc3e44"
+},
+"_shell": {
+"char": "E089",
+"color": "#8dc149"
+},
+"_slim": {
+"char": "E08A",
+"color": "#e37933"
+},
+"_smarty": {
+"char": "E08B",
+"color": "#cbcb41"
+},
+"_spring": {
+"char": "E08C",
+"color": "#8dc149"
+},
+"_stylelint": {
+"char": "E08D",
+"color": "#d4d7d6"
+},
+"_stylelint_1": {
+"char": "E08D",
+"color": "#4d5a5e"
+},
+"_stylus": {
+"char": "E08E",
+"color": "#8dc149"
+},
+"_sublime": {
+"char": "E08F",
+"color": "#e37933"
+},
+"_svelte": {
+"char": "E090",
+"color": "#cc3e44"
+},
+"_svg": {
+"char": "E091",
+"color": "#a074c4"
+},
+"_svg_1": {
+"char": "E091",
+"color": "#519aba"
+},
+"_swift": {
+"char": "E092",
+"color": "#e37933"
+},
+"_terraform": {
+"char": "E093",
+"color": "#a074c4"
+},
+"_tex": {
+"char": "E094",
+"color": "#519aba"
+},
+"_tex_1": {
+"char": "E094",
+"color": "#cbcb41"
+},
+"_tex_2": {
+"char": "E094",
+"color": "#e37933"
+},
+"_tex_3": {
+"char": "E094",
+"color": "#d4d7d6"
+},
+"_todo": {
+"char": "E096",
+"color": ""
+},
+"_tsconfig": {
+"char": "E097",
+"color": "#519aba"
+},
+"_twig": {
+"char": "E098",
+"color": "#8dc149"
+},
+"_typescript": {
+"char": "E099",
+"color": "#519aba"
+},
+"_typescript_1": {
+"char": "E099",
+"color": "#e37933"
+},
+"_vala": {
+"char": "E09A",
+"color": "#6d8086"
+},
+"_video": {
+"char": "E09B",
+"color": "#f55385"
+},
+"_vite": {
+"char": "E09C",
+"color": "#cbcb41"
+},
+"_vue": {
+"char": "E09D",
+"color": "#8dc149"
+},
+"_wasm": {
+"char": "E09E",
+"color": "#a074c4"
+},
+"_wat": {
+"char": "E09F",
+"color": "#a074c4"
+},
+"_webpack": {
+"char": "E0A0",
+"color": "#519aba"
+},
+"_wgt": {
+"char": "E0A1",
+"color": "#519aba"
+},
+"_windows": {
+"char": "E0A2",
+"color": "#519aba"
+},
+"_word": {
+"char": "E0A3",
+"color": "#519aba"
+},
+"_xls": {
+"char": "E0A4",
+"color": "#8dc149"
+},
+"_xml": {
+"char": "E0A5",
+"color": "#e37933"
+},
+"_yarn": {
+"char": "E0A6",
+"color": "#519aba"
+},
+"_yml": {
+"char": "E0A7",
+"color": "#a074c4"
+},
+"_zig": {
+"char": "E0A8",
+"color": "#e37933"
+},
+"_zip": {
+"char": "E0A9",
+"color": "#cc3e44"
+},
+"_zip_1": {
+"char": "E0A9",
+"color": "#6d8086"
+}
+},
+"languageIds": {
+"argdown": "_argdown",
+"bat": "_windows",
+"bicep": "_bicep",
+"blade": "_php",
+"c": "_c",
+"chatagent": "_markdown",
+"clojure": "_clojure",
+"coffeescript": "_coffee",
+"cpp": "_cpp",
+"csharp": "_c-sharp",
+"css": "_css",
+"cuda-cpp": "_cu",
+"dart": "_dart",
+"django-html": "_html_3",
+"dockercompose": "_docker_3",
+"dockerfile": "_docker",
+"dotenv": "_config",
+"elixir": "_elixir",
+"elm": "_elm",
+"erb": "_html_erb",
+"fsharp": "_f-sharp",
+"git-commit": "_git",
+"github-issues": "_github",
+"go": "_go2",
+"godot": "_godot",
+"gradle": "_gradle",
+"groovy": "_grails",
+"haml": "_haml",
+"handlebars": "_mustache",
+"haskell": "_haskell",
+"haxe": "_haxe",
+"html": "_html_3",
+"ignore": "_git",
+"instructions": "_markdown",
+"jade": "_pug",
+"java": "_java",
+"javascript": "_javascript",
+"javascriptreact": "_react",
+"jinja": "_jinja",
+"json": "_json",
+"jsonc": "_json",
+"jsonl": "_json",
+"julia": "_julia",
+"kotlin": "_kotlin",
+"latex": "_tex",
+"less": "_less",
+"lua": "_lua",
+"makefile": "_makefile",
+"markdown": "_markdown",
+"mustache": "_mustache",
+"nunjucks": "_nunjucks",
+"objective-c": "_c_2",
+"objective-cpp": "_cpp_2",
+"ocaml": "_ocaml",
+"perl": "_perl",
+"php": "_php",
+"postcss": "_css",
+"powershell": "_powershell",
+"prompt": "_markdown",
+"properties": "_config",
+"python": "_python",
+"r": "_R",
+"razor": "_html",
+"rescript": "_rescript",
+"ruby": "_ruby",
+"rust": "_rust",
+"sass": "_sass",
+"scss": "_sass",
+"search-result": "_code-search",
+"shellscript": "_shell",
+"skill": "_markdown",
+"sql": "_db",
+"stylus": "_stylus",
+"swift": "_swift",
+"terraform": "_terraform",
+"tex": "_tex_1",
+"todo": "_todo",
+"typescript": "_typescript",
+"typescriptreact": "_react",
+"vala": "_vala",
+"vue": "_vue",
+"xml": "_xml",
+"yaml": "_yml"
+}
+}

@@ -1,0 +1,58 @@
+Mirai
+Copyright (C) 2026 Akash Debnath and the Mirai contributors
+Licensed under the GNU General Public License v3.0 or later. See LICENSE.
+
+This product includes software, artwork and sounds made by third parties.
+Each item below keeps its own license; the full text sits in the file named.
+
+Vendored source code
+--------------------
+- vendor/gpui-base
+  GPUI, the UI engine behind Zed. Copyright Zed Industries, Inc.
+  Apache License 2.0: vendor/gpui-base/LICENSE-APACHE
+  Modified by Mirai; changes are marked "Mirai patch".
+
+- vendor/gpui-component
+  gpui-component widgets. Copyright 2024-2026 Longbridge.
+  Apache License 2.0: vendor/gpui-component/LICENSE-APACHE
+  Modified by Mirai; changes are marked "Mirai patch".
+
+Assets
+------
+- assets/codicons
+  VS Code Codicons. Copyright Microsoft Corporation.
+  Creative Commons Attribution 4.0: assets/codicons/LICENSE
+
+- assets/icon_themes (seti.ttf theme data)
+  Based on Microsoft vscode-theme-seti.
+  MIT and third-party notices: assets/icon_themes/seti-LICENSE.txt
+
+- assets/fonts
+  Geist: Copyright 2026 The Geist Project Authors.
+  JetBrains Mono: Copyright 2020 The JetBrains Mono Project Authors.
+  SIL Open Font License 1.1: assets/fonts/LICENSE.txt
+
+- assets/sounds/ui/material
+  Material Design sound resources. Copyright Google LLC.
+  Creative Commons Attribution 4.0: assets/sounds/ui/material/LICENSE.txt
+
+- crates/ui/assets/hairline-icons
+  Original Mirai artwork, released with Mirai under GPL-3.0-or-later.
+
+Rust dependencies
+-----------------
+Mirai links many crates from crates.io, each under its own license
+(mostly MIT or Apache-2.0). The exact versions are pinned in Cargo.lock;
+run `cargo metadata` or `cargo license` for the per-crate list.
+
+Runtime downloads (not bundled)
+-------------------------------
+Agent adapters and tools such as the ACP adapters, Codex, Kiro, Qoder and
+Antigravity CLIs are installed by the user at runtime and keep their own
+licenses and terms.
+
+Trademarks
+----------
+Claude, Codex, Kiro, Qoder, Antigravity, Kaggle, OpenCode, Zed, GitHub,
+Microsoft and Google are trademarks of their respective owners. Their names
+and logos appear here only to identify the tools Mirai can run.

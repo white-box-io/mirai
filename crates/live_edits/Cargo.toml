@@ -1,0 +1,10 @@
+[package]
+name = "live_edits"
+version = "0.1.0"
+description = "Which agent last edited each file, for the live edit caption in the editor."
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lib]
+path = "src/live_edits.rs"

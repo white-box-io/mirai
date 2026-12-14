@@ -1,0 +1,24 @@
+[package]
+name = "lsp_client"
+version = "0.1.0"
+description = "A small JSON-RPC over stdio language server client: start, document sync, completion, hover, definition, diagnostics."
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lib]
+path = "src/lsp_client.rs"
+
+[dependencies]
+lsp-types = "0.97"
+paths.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_System_JobObjects",
+    "Win32_System_Threading",
+] }

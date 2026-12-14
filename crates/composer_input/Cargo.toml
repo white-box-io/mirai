@@ -1,0 +1,28 @@
+[package]
+name = "composer_input"
+version = "0.1.0"
+description = "Pieces of the message box that do not need the window: paste, mic, pickers, @file and @table mentions, token count, follow-ups."
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lib]
+path = "src/composer_input.rs"
+
+[dependencies]
+agent.workspace = true
+anyhow.workspace = true
+context.workspace = true
+gpui-kit.workspace = true
+hub.workspace = true
+ignore = "0.4"
+office.workspace = true
+paths.workspace = true
+ui.workspace = true
+voice.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_UI_Input_KeyboardAndMouse"] }
+
+[dev-dependencies]
+tempfile = "3"

@@ -1,0 +1,18 @@
+[package]
+name = "chat_transcript"
+version = "0.1.0"
+description = "The conversation list of a chat: virtual rows, step groups, read-aloud button, empty-chat backdrop."
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lib]
+path = "src/chat_transcript.rs"
+
+[dependencies]
+agent.workspace = true
+gpui-kit.workspace = true
+hub.workspace = true
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+ui.workspace = true
+voice.workspace = true

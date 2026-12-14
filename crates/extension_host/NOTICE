@@ -1,0 +1,3 @@
+The WIT files under wit/ are copied from the zed_extension_api crate (https://crates.io/crates/zed_extension_api),
+Copyright Zed Industries, licensed under the Apache License 2.0 (see wit/LICENSE-APACHE).
+The host code in src/ is written for Mirai and is not derived from Zed's host.

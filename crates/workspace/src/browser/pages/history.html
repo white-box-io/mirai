@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>History</title>
+<style>
+  :root { color-scheme: light dark; font-family: "Segoe UI", system-ui, sans-serif; }
+  body { margin: 0; padding: 24px 32px; }
+  h1 { font-size: 20px; margin: 0 0 12px; }
+  input { width: 100%; max-width: 420px; padding: 6px 10px; font-size: 14px; margin-bottom: 16px; }
+  .day { font-size: 12px; opacity: 0.6; margin: 18px 0 6px; text-transform: uppercase; letter-spacing: 0.04em; }
+  a.row { display: flex; gap: 12px; padding: 6px 4px; text-decoration: none; color: inherit; border-radius: 6px; }
+  a.row:hover { background: rgba(127, 127, 127, 0.15); }
+  .time { flex: none; width: 56px; opacity: 0.6; font-size: 13px; }
+  .title { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .url { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: 0.6; font-size: 13px; }
+  .empty { opacity: 0.6; }
+</style>
+</head>
+<body>
+<h1>History</h1>
+<input id="filter" type="search" placeholder="Search history" autofocus>
+<div id="list"></div>
+<script>
+  const DATA = {{DATA}};
+  const list = document.getElementById('list');
+  const filter = document.getElementById('filter');
+
+  function dayLabel(seconds) {
+    return new Date(seconds * 1000).toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+  }
+
+  function timeLabel(seconds) {
+    return new Date(seconds * 1000).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+  }
+
+  function makeRow(visit) {
+    const row = document.createElement('a');
+    row.className = 'row';
+    row.href = visit.url;
+    const time = document.createElement('span');
+    time.className = 'time';
+    time.textContent = timeLabel(visit.last_seen);
+    const title = document.createElement('span');
+    title.className = 'title';
+    title.textContent = visit.title || visit.url;
+    const url = document.createElement('span');
+    url.className = 'url';
+    url.textContent = visit.url;
+    row.append(time, title, url);
+    return row;
+  }
+
+  function render() {
+    const needle = filter.value.trim().toLowerCase();
+    const shown = DATA.filter((visit) => !needle || (visit.title + ' ' + visit.url).toLowerCase().includes(needle));
+    list.replaceChildren();
+    if (shown.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'empty';
+      empty.textContent = 'Nothing here yet.';
+      list.append(empty);
+      return;
+    }
+    let lastDay = '';
+    for (const visit of shown) {
+      const day = dayLabel(visit.last_seen);
+      if (day !== lastDay) {
+        const heading = document.createElement('div');
+        heading.className = 'day';
+        heading.textContent = day;
+        list.append(heading);
+        lastDay = day;
+      }
+      list.append(makeRow(visit));
+    }
+  }
+
+  filter.addEventListener('input', render);
+  render();
+</script>
+</body>
+</html>

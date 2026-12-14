@@ -1,0 +1,21 @@
+[package]
+name = "project_panel"
+version = "0.1.0"
+description = "The file tree of the open project, drawn like Zed's project panel."
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lib]
+path = "src/project_panel.rs"
+
+[dependencies]
+gpui-kit.workspace = true
+icon_theme.workspace = true
+ignore = "0.4"
+notify = "8"
+serde.workspace = true
+serde_json.workspace = true
+theme.workspace = true
+ui.workspace = true
+ui_probe.workspace = true

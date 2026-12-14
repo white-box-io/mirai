@@ -1,0 +1,26 @@
+[package]
+name = "terminal"
+version = "0.1.0"
+description = "A real terminal inside Mirai (alacritty_terminal + ConPTY), drawn like Zed's terminal view."
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lib]
+path = "src/terminal.rs"
+
+[dependencies]
+paths.workspace = true
+alacritty_terminal = "0.26"
+anyhow.workspace = true
+futures = "0.3"
+gpui-kit.workspace = true
+theme.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_System_JobObjects",
+    "Win32_System_Threading",
+] }

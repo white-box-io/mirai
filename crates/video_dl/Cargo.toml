@@ -1,0 +1,22 @@
+[package]
+name = "video_dl"
+version = "0.1.0"
+description = "Video downloader core: yt-dlp + ffmpeg setup, probe, download with progress. No UI."
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lib]
+path = "src/video_dl.rs"
+
+[dependencies]
+anyhow.workspace = true
+paths.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+ureq = "2"
+zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+
+[dev-dependencies]
+tempfile = "3"

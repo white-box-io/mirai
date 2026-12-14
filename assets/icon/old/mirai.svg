@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" aria-hidden="true">
+  <defs>
+    <linearGradient id="mirai-plate" x1="36" y1="20" x2="220" y2="236" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#3b414d"/>
+      <stop offset="1" stop-color="#21252b"/>
+    </linearGradient>
+    <linearGradient id="mirai-cell" x1="60" y1="60" x2="196" y2="200" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#8cbcec"/>
+      <stop offset="1" stop-color="#5d9de4"/>
+    </linearGradient>
+    <linearGradient id="mirai-leader" x1="128" y1="58" x2="128" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#f0d49a"/>
+      <stop offset="1" stop-color="#dea33f"/>
+    </linearGradient>
+  </defs>
+  <!-- rounded plate, like a Windows/Zed app tile -->
+  <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#mirai-plate)"/>
+  <!-- leader cell (Claude): top, honey -->
+  <path d="M128 52 L161 71 L161 109 L128 128 L95 109 L95 71 Z" fill="url(#mirai-leader)"/>
+  <!-- worker cells: lower left, lower right, bottom -->
+  <path d="M91 116 L124 135 L124 173 L91 192 L58 173 L58 135 Z" fill="url(#mirai-cell)"/>
+  <path d="M165 116 L198 135 L198 173 L165 192 L132 173 L132 135 Z" fill="url(#mirai-cell)" opacity="0.85"/>
+  <!-- small spark: work in motion -->
+  <circle cx="178" cy="70" r="9" fill="#dec184"/>
+</svg>

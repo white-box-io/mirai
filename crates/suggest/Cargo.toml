@@ -1,0 +1,12 @@
+[package]
+name = "suggest"
+version = "0.1.0"
+description = "VS Code's suggestion matching and sorting, ported to Rust."
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lib]
+path = "src/suggest.rs"
+
+[dependencies]

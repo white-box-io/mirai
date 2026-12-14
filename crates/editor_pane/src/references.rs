@@ -1,0 +1,156 @@
+//! The list of places a symbol is used: rows grouped by file, and how the list is drawn.
+
+use crate::EditorPane;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::scroll::ScrollableElement as _;
+use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::*;
+use lsp_types::Position;
+use std::ops::Range;
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+
+pub const MAX_REFERENCES: usize = 500;
+const PREVIEW_CHARS: usize = 200;
+const LIST_HEIGHT: Pixels = px(240.);
+const LINE_NUMBER_WIDTH: Pixels = px(36.);
+
+pub enum ReferenceRow {
+    File { name: String, folder: String },
+    Line { path: PathBuf, position: Position, preview: String },
+}
+
+pub struct ReferenceList {
+    symbol: String,
+    count: usize,
+    rows: Rc<Vec<ReferenceRow>>,
+    scroll: UniformListScrollHandle,
+}
+
+impl ReferenceList {
+    pub fn new(symbol: String, count: usize, rows: Vec<ReferenceRow>) -> Self {
+        Self { symbol, count, rows: Rc::new(rows), scroll: UniformListScrollHandle::new() }
+    }
+}
+
+/// Sorts the places by file and position and groups them under one header row per file.
+/// `line_text` gives the text of a line, shown as the preview.
+pub fn group_references(mut places: Vec<(PathBuf, Position)>, root: &Path, mut line_text: impl FnMut(&Path, u32) -> String) -> Vec<ReferenceRow> {
+    places.sort_by(|first, second| (&first.0, first.1.line, first.1.character).cmp(&(&second.0, second.1.line, second.1.character)));
+    places.dedup();
+    let mut rows = Vec::new();
+    let mut current: Option<PathBuf> = None;
+    for (path, position) in places {
+        if current.as_ref() != Some(&path) {
+            let (name, folder) = split_name(&relative_text(&path, root));
+            rows.push(ReferenceRow::File { name, folder });
+            current = Some(path.clone());
+        }
+        let preview = preview_of(&line_text(&path, position.line));
+        rows.push(ReferenceRow::Line { path, position, preview });
+    }
+    rows
+}
+
+fn relative_text(path: &Path, root: &Path) -> String {
+    path.strip_prefix(root).unwrap_or(path).to_string_lossy().replace('\\', "/")
+}
+
+fn split_name(relative: &str) -> (String, String) {
+    match relative.rsplit_once('/') {
+        Some((folder, name)) => (name.to_string(), folder.to_string()),
+        None => (relative.to_string(), String::new()),
+    }
+}
+
+fn preview_of(line: &str) -> String {
+    line.trim().chars().take(PREVIEW_CHARS).collect()
+}
+
+pub fn render_references(list: &ReferenceList, cx: &mut Context<EditorPane>) -> impl IntoElement + use<> {
+    let theme = cx.theme().clone();
+    let rows = list.rows.clone();
+    let title = format!("References to {}: {}", list.symbol, list.count);
+    let header = h_flex()
+        .h(theme::sizes::PANEL_HEADER_HEIGHT)
+        .flex_none()
+        .px_2()
+        .gap_2()
+        .items_center()
+        .border_b_1()
+        .border_color(theme.border)
+        .child(div().flex_1().min_w_0().truncate().text_sm().child(title))
+        .child(Button::new("references-close").ghost().with_size(ui::ICON_BUTTON).icon(ui::mirai_icon("close")).tooltip("Close").on_click(cx.listener(|pane, _, window, cx| pane.close_overlay(window, cx))));
+    let body = div().relative().flex_1().min_h_0().child(
+        uniform_list("reference-rows", rows.len(), cx.processor(move |_, range: Range<usize>, _, cx| render_rows(&rows, range, cx))).track_scroll(&list.scroll).size_full(),
+    );
+    v_flex().absolute().left_0().right_0().bottom_0().h(LIST_HEIGHT).occlude().bg(theme.popover).border_t_1().border_color(theme.border).child(header).child(body.vertical_scrollbar(&list.scroll))
+}
+
+fn render_rows(rows: &[ReferenceRow], range: Range<usize>, cx: &mut Context<EditorPane>) -> Vec<AnyElement> {
+    range.filter_map(|index| rows.get(index).map(|row| render_row(index, row, cx))).collect()
+}
+
+fn render_row(index: usize, row: &ReferenceRow, cx: &mut Context<EditorPane>) -> AnyElement {
+    let theme = cx.theme().clone();
+    match row {
+        ReferenceRow::File { name, folder } => h_flex()
+            .id(("reference-file", index))
+            .h(theme::sizes::ROW_HEIGHT)
+            .w_full()
+            .px_2()
+            .gap_2()
+            .items_center()
+            .child(div().min_w_0().truncate().text_sm().font_weight(FontWeight::SEMIBOLD).child(name.clone()))
+            .child(div().flex_1().min_w_0().truncate().text_xs().text_color(theme.muted_foreground).child(folder.clone()))
+            .into_any_element(),
+        ReferenceRow::Line { path, position, preview } => {
+            let (path, position) = (path.clone(), *position);
+            h_flex()
+                .id(("reference-line", index))
+                .h(theme::sizes::ROW_HEIGHT)
+                .w_full()
+                .pl_6()
+                .pr_2()
+                .gap_2()
+                .items_center()
+                .cursor_pointer()
+                .hover(|style| style.bg(theme.list_hover))
+                .child(div().flex_none().w(LINE_NUMBER_WIDTH).text_xs().text_right().text_color(theme.muted_foreground).child((position.line + 1).to_string()))
+                .child(div().flex_1().min_w_0().truncate().text_xs().font_family(theme::CODE_FONT).child(preview.clone()))
+                .on_click(cx.listener(move |pane, _, window, cx| pane.open_at(path.clone(), Some(position), window, cx)))
+                .into_any_element()
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{PREVIEW_CHARS, ReferenceRow, group_references, preview_of};
+    use lsp_types::Position;
+    use std::path::{Path, PathBuf};
+
+    fn place(path: &str, line: u32) -> (PathBuf, Position) {
+        (PathBuf::from(path), Position::new(line, 0))
+    }
+
+    #[test]
+    fn places_group_under_one_header_per_file_in_order() {
+        let places = vec![place("C:/p/src/b.rs", 4), place("C:/p/a.rs", 9), place("C:/p/src/b.rs", 1), place("C:/p/a.rs", 9)];
+        let rows = group_references(places, Path::new("C:/p"), |_, line| format!("  line {line}  "));
+        let labels: Vec<String> = rows
+            .iter()
+            .map(|row| match row {
+                ReferenceRow::File { name, folder } => format!("file {name} [{folder}]"),
+                ReferenceRow::Line { position, preview, .. } => format!("{} {preview}", position.line),
+            })
+            .collect();
+        assert_eq!(labels, ["file a.rs []", "9 line 9", "file b.rs [src]", "1 line 1", "4 line 4"]);
+    }
+
+    #[test]
+    fn previews_are_trimmed_and_cut() {
+        assert_eq!(preview_of("    let x = 1;\n"), "let x = 1;");
+        assert_eq!(preview_of(&"y".repeat(500)).len(), PREVIEW_CHARS);
+    }
+}

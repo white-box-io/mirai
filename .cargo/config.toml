@@ -1,0 +1,11 @@
+# Mirai build settings. Global ones (rust-lld, less debug info) live in ~/.cargo/config.toml.
+
+[build]
+jobs = 8
+# Reuse compiled crates across clean builds and projects.
+rustc-wrapper = "sccache"
+
+[env]
+# tree-sitter's C code includes wasmtime's headers, which mark the API as dllimport on Windows.
+# wasmtime is linked statically, so those imports point nowhere and loading a .wasm grammar crashes.
+CFLAGS_x86_64_pc_windows_msvc = "/DWASM_API_EXTERN= /DWASI_API_EXTERN="

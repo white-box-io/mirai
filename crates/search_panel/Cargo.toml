@@ -1,0 +1,17 @@
+[package]
+name = "search_panel"
+version = "0.1.0"
+description = "Search and replace across the files of a project: query, globs, grouped results."
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lib]
+path = "src/search_panel.rs"
+
+[dependencies]
+gpui-kit.workspace = true
+ignore = "0.4"
+regex = "1"
+theme.workspace = true
+ui.workspace = true

@@ -1,0 +1,84 @@
+use super::*;
+use std::path::PathBuf;
+use std::sync::Arc;
+
+pub const BUILT_IN_ICON_THEME: &str = "Seti (built-in)";
+
+#[derive(Default)]
+pub struct ActiveIconTheme(pub Option<Arc<icon_theme::IconTheme>>);
+
+impl Global for ActiveIconTheme {}
+
+fn extensions_root() -> Option<PathBuf> {
+    let home = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME"))?;
+    Some(PathBuf::from(home).join(".mirai").join("extensions"))
+}
+
+fn scan_icon_themes() -> Vec<icon_theme::IconTheme> {
+    match extensions_root() {
+        Some(root) => icon_theme::load_icon_themes(&root),
+        None => Vec::new(),
+    }
+}
+
+pub fn available_icon_themes() -> Vec<String> {
+    let mut names = vec![BUILT_IN_ICON_THEME.to_string()];
+    for theme in scan_icon_themes() {
+        if !names.contains(&theme.name) {
+            names.push(theme.name);
+        }
+    }
+    names
+}
+
+fn pick_by_name(themes: Vec<icon_theme::IconTheme>, name: &str, dark: bool) -> Option<icon_theme::IconTheme> {
+    if name.is_empty() || name == BUILT_IN_ICON_THEME {
+        return None;
+    }
+    let mut matching: Vec<icon_theme::IconTheme> = themes.into_iter().filter(|theme| theme.name == name).collect();
+    let position = matching.iter().position(|theme| theme.dark == dark).unwrap_or(0);
+    (!matching.is_empty()).then(|| matching.swap_remove(position))
+}
+
+pub fn set_icon_theme(name: &str, cx: &mut App) {
+    let chosen = pick_by_name(scan_icon_themes(), name, theme::is_dark(cx));
+    cx.set_global(ActiveIconTheme(chosen.map(Arc::new)));
+    cx.refresh_windows();
+}
+
+fn active_theme(cx: &App) -> Option<Arc<icon_theme::IconTheme>> {
+    cx.try_global::<ActiveIconTheme>().and_then(|active| active.0.clone())
+}
+
+/// `svg()` draws a one-colour mask; icon themes are full colour, so they render as images from disk.
+fn themed_svg(path: String, size: Pixels) -> AnyElement {
+    let file = PathBuf::from(path.strip_prefix("disk:").unwrap_or(&path));
+    img(file).size(size).flex_none().into_any_element()
+}
+
+pub(super) fn themed_file_icon(file_name: &str, cx: &App) -> Option<AnyElement> {
+    let path = active_theme(cx)?.file_icon(file_name)?;
+    Some(themed_svg(path, ui::kit::tokens::ICON_14))
+}
+
+pub(super) fn themed_folder_icon(folder_name: &str, open: bool, cx: &App) -> Option<AnyElement> {
+    let path = active_theme(cx)?.folder_icon(folder_name, open)?;
+    Some(themed_svg(path, ui::kit::tokens::ICON_14))
+}
+
+pub(super) fn themed_chevron(open: bool, cx: &App) -> Option<AnyElement> {
+    let path = active_theme(cx)?.chevron(open)?;
+    Some(themed_svg(path, ui::kit::tokens::ICON_12))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[::core::prelude::v1::test]
+    fn test_empty_and_built_in_names_pick_nothing() {
+        assert!(pick_by_name(Vec::new(), "", true).is_none());
+        assert!(pick_by_name(Vec::new(), BUILT_IN_ICON_THEME, true).is_none());
+        assert!(pick_by_name(Vec::new(), "Unknown", false).is_none());
+    }
+}

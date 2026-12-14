@@ -1,0 +1,29 @@
+[package]
+name = "context"
+version = "0.1.0"
+description = "Token-saving helpers: repo map, output trimming, token estimate, file deltas. No UI."
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lib]
+path = "src/context.rs"
+
+[dependencies]
+compress.workspace = true
+ignore = "0.4"
+paths.workspace = true
+regex = "1"
+serde.workspace = true
+serde_json.workspace = true
+similar = "2"
+streaming-iterator = "0.1.9"
+tree-sitter = "0.26.13"
+tree-sitter-css = "0.23.2"
+tree-sitter-php = "0.24.2"
+tree-sitter-python = "0.23.6"
+tree-sitter-rust = "0.24.2"
+tree-sitter-typescript = "0.23.2"
+
+[dev-dependencies]
+tempfile = "3"

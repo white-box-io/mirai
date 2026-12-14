@@ -1,0 +1,12 @@
+{
+  // rust-analyzer checks into its own folder (target/rust-analyzer), so it never waits on
+  // or blocks the preview/release build's lock on target/.
+  "rust-analyzer.cargo.targetDir": true,
+  // Check only when a file is saved, not on every change.
+  "rust-analyzer.checkOnSave": false,
+  "rust-analyzer.check.command": "check",
+  // Only the crate you are editing, not the whole workspace, on each save.
+  "rust-analyzer.check.workspace": false,
+  // Skip building proc-macro helpers' tests and benches.
+  "rust-analyzer.cargo.allTargets": false
+}

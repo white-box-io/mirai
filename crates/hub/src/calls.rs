@@ -1,0 +1,139 @@
+//! Every action on Mirai, from the window, the Claude panel or mirai-mcp. Each answers with JSON.
+
+use agent::changes::DiffLineKind;
+use agent::orchestration;
+use agent::projects;
+use agent::thread::{ChatItem, Review, Thread, ThreadState};
+use serde_json::{Value, json};
+
+use crate::{Hub, HubMessage, owns_guard, output_trim};
+
+pub enum HubCall {
+    ListAgents,
+    ListThreads,
+    /// `agent_id` may also be "auto" or a provider name (codex, kiro, …): the best free account is picked.
+    /// `parent_thread_id`: the thread that started it through MCP, which reviews it. None = you started it.
+    StartTask { agent_id: String, prompt: String, cwd: Option<String>, model: Option<String>, owns: Vec<String>, template: Option<String>, parent_thread_id: Option<String> },
+    /// Empty thread, ready for a first message. `agent_id` None = the default agent.
+    NewThread { agent_id: Option<String>, cwd: Option<String> },
+    /// New thread whose first message tells the agent to read `file_path`. `agent_index` None = the default agent.
+    ThreadFromFile { project_folder: String, agent_index: Option<usize>, title: String, file_path: String },
+    /// Sessions an agent stored for a folder (Claude Code's own history). Answered asynchronously.
+    StoredSessions { agent_id: String, cwd: String },
+    /// One plain-text question through a throwaway session on this account (prompt improver without an API key). Answered asynchronously.
+    OneShot { agent_id: String, cwd: String, prompt: String },
+    /// Start an added MCP server if needed and save its tool list (Settings → MCP servers).
+    ListMcpTools { server: String },
+    /// A thread that reopens one of those stored sessions.
+    OpenStoredSession { agent_id: String, cwd: String, session_id: String, title: String },
+    PickAgent { provider: Option<String> },
+    ThreadDiff { thread_id: String },
+    ReviewWithWorker { thread_id: String, agent_id: Option<String> },
+    ThreadArchive { thread_id: String, archived: bool },
+    /// Points an idle thread at another folder (a race winner goes back to the main project). The chat carries over.
+    ThreadSetCwd { thread_id: String, cwd: String },
+    ThreadExport { thread_id: String, folder: Option<String> },
+    ThreadRename { thread_id: String, title: String },
+    /// New thread in the same folder holding the chat up to and including item `upto_item`.
+    ThreadBranch { thread_id: String, upto_item: usize },
+    ThreadDelete { thread_id: String },
+    /// Deletes several threads and saves once.
+    ThreadDeleteMany { thread_ids: Vec<String> },
+    /// Move a thread to another account or provider; the chat carries over.
+    ThreadMove { thread_id: String, agent_id: String },
+    ThreadSetModel { thread_id: String, model: String },
+    ThreadSetEffort { thread_id: String, effort: String },
+    /// Smart routing for one thread, whatever the Settings switch says.
+    ThreadSetRouting { thread_id: String, on: bool },
+    /// Opens the thread's session now (models and modes load), without sending anything.
+    ThreadWarm { thread_id: String },
+    Usage,
+    TemplatesList,
+    SendMessage { thread_id: String, prompt: String },
+    /// A new thread in the same project that starts by reading this thread's session summary file.
+    ThreadContinueFromFile { thread_id: String },
+    /// Shrinks a long thread with the agent's own /compact command (agents that have one).
+    CompactThread { thread_id: String },
+    /// Sends a cached answer's question to the agent again.
+    RunAgain { thread_id: String },
+    /// Removes one queued follow-up and returns its text (to edit it, or drop it).
+    FollowUpTake { thread_id: String, index: usize },
+    /// Stops the running turn so the queued follow-ups go now; sends them at once when nothing runs.
+    FollowUpSendNow { thread_id: String },
+    ReadThread { thread_id: String },
+    StopThread { thread_id: String },
+    Project(ProjectCall),
+    /// The OpenCode config changed (kaggle switch): restart all OpenCode agents.
+    RestartOpencode,
+    RestartAgent { agent_id: String },
+    SetDefaultAgent { agent_id: String },
+    /// "Keep agents ready" switch: a spare session on the default account.
+    SetKeepReady { enabled: bool },
+    SetKeepWarm { agent_id: String, on: bool },
+    /// Hide an account (it stops and takes no work) or show it again. Saved in agents.json.
+    SetAgentHidden { agent_id: String, hidden: bool },
+    /// Mirai agent on or off for one API-key provider (base id). Saved in agents.json under `miraiAgent`.
+    SetMiraiAgent { provider: String, enabled: bool, model: Option<String> },
+    /// Remove an account from agents.json (leaves its local data folder intact on disk).
+    RemoveAgent { agent_id: String },
+    SetTheme { dark: bool },
+    KaggleRefresh,
+    /// Ask every Codex account for its quota (other providers have no quota API).
+    RefreshQuotas,
+    SetNotifications { on: bool },
+    SetSpeakResults { on: bool },
+    /// `reader_thread` read this thread's result or diff: the review is done when the reader started the thread.
+    ReviewSeen { thread_id: String, reader_thread: Option<String> },
+    /// Threads whose finished work waits for review: those `caller_thread` started, or all when you ask (None).
+    ListReviews { caller_thread: Option<String> },
+    /// Send a fix note back to the worker (marks the review "fix sent"). A thread may fix only its own workers.
+    ReviewFix { thread_id: String, note: String, caller_thread: Option<String> },
+    /// Answer a pending permission prompt on a thread. `option_id` None = cancel.
+    PermissionAnswer { thread_id: String, request_id: u64, option_id: Option<String> },
+    /// Change the session mode on a thread.
+    ThreadSetMode { thread_id: String, mode_id: String },
+    /// Success rate, time and fix rounds per provider and account, over the last `days`.
+    Scorecard { days: u32 },
+    /// Steps run one after another in `cwd`; each gets the previous step's last reply.
+    StartChain { cwd: Option<String>, steps: Vec<crate::ChainStep>, parent_thread_id: Option<String> },
+    ListChains,
+    CancelChain { chain_id: String },
+    ClearNotice,
+}
+
+pub enum ProjectCall {
+    List,
+    /// Makes the folder if missing (its parent must exist), then adds it.
+    Create { folder: String },
+    Select { folder: String },
+    Rename { folder: String, name: String },
+    Archive { folder: String, archived: bool },
+    /// Takes it off the list. Never deletes anything on disk.
+    Remove { folder: String },
+    ToggleFolded { folder: String },
+    SetRules { folder: String, rules: String },
+    /// Paths relative to the project folder.
+    SetPinned { folder: String, files: Vec<String> },
+    /// Shell command run after a worker turn ends with file changes. Empty string clears it.
+    SetCheckCommand { folder: String, command: String },
+    /// action: create | rename | remove | show | assign (folder into `name`; empty name = none).
+    Workspace { action: String, name: String, new_name: String, folder: String },
+}
+
+/// "F:/a/b/" -> "F:\a\b", so folders from MCP match ones picked in the window.
+pub fn windows_folder(folder: &str) -> String {
+    let folder = folder.trim().replace('/', "\\");
+    let trimmed = folder.trim_end_matches('\\');
+    if trimmed.ends_with(':') { format!("{trimmed}\\") } else { trimmed.to_string() }
+}
+
+fn error(message: impl Into<String>) -> Value {
+    json!({ "error": message.into() })
+}
+
+mod call_dispatch;
+mod agent_calls;
+mod mirai_agent_calls;
+mod project_calls;
+mod scorecard_diff;
+pub use scorecard_diff::*;

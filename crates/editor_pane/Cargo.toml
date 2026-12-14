@@ -1,0 +1,32 @@
+[package]
+name = "editor_pane"
+version = "0.1.0"
+description = "Open files as code editors with syntax colors, dirty marks, save and language server help."
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lib]
+path = "src/editor_pane.rs"
+
+[dependencies]
+extension_host = { path = "../extension_host" }
+extension_languages = { path = "../extension_languages" }
+anyhow.workspace = true
+gpui-component = { version = "=0.10.0", features = ["tree-sitter-languages"] }
+gpui-kit.workspace = true
+ropey = { version = "=2.0.0-beta.1", features = ["metric_lines_lf"] }
+similar = "2.7.0"
+lsp-types = "0.97"
+lsp_client.workspace = true
+live_edits.workspace = true
+paths.workspace = true
+serde_json.workspace = true
+suggest.workspace = true
+theme.workspace = true
+tree-sitter = "0.26.13"
+ui.workspace = true
+
+# Note: Audio and PDF files open in Windows default viewer
+# Built-in playback would need rodio (audio) + pdfium/pdf.js (PDF) = heavy deps
+# Current approach: show file info + "Open" button (fast, simple, works)

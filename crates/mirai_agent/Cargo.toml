@@ -1,0 +1,20 @@
+[package]
+name = "mirai_agent"
+version = "0.1.0"
+description = "Mirai's own coding agent: provider client, turn loop, tools and ACP server."
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lib]
+path = "src/mirai_agent.rs"
+
+[dependencies]
+anyhow.workspace = true
+compress.workspace = true
+ignore = "0.4"
+paths.workspace = true
+regex = "1"
+serde.workspace = true
+serde_json.workspace = true
+tokio = { version = "1", features = ["rt", "macros", "process", "io-util", "io-std", "sync", "time", "net"] }

@@ -1,0 +1,36 @@
+[package]
+name = "mirai_pty"
+version = "1.13.11"
+edition = "2024"
+publish = false
+description = "Runs a console program as another Windows user inside a Mirai terminal tab (ConPTY relay)."
+
+# Built on its own by claude_panel's build script and embedded in mirai.exe, so it stays tiny.
+[workspace]
+
+[[bin]]
+name = "mirai-pty"
+path = "src/main.rs"
+
+[dependencies]
+serde_json = "1"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Security_Authorization",
+    "Win32_Security_Cryptography",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Console",
+    "Win32_System_Pipes",
+    "Win32_System_Registry",
+    "Win32_System_Threading",
+] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

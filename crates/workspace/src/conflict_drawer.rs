@@ -1,0 +1,339 @@
+//! Merge conflict helper: one conflicted file in a drawer, each hunk as Ours / Result / Theirs.
+
+use std::path::PathBuf;
+
+use git_panel::conflicts::{self, Hunk, Segment};
+use git_panel::{GitPanel, GitPanelEvent};
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::scroll::ScrollableElement as _;
+use gpui_kit::component::{ActiveTheme as _, Disableable as _, h_flex, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+
+use crate::MiraiWindow;
+use crate::drawer::Drawer;
+use crate::git_ai;
+
+const COLUMN_MAX_HEIGHT: Pixels = px(180.);
+const CONTEXT_SHOWN_LINES: usize = 6;
+
+struct ConflictView {
+    top: PathBuf,
+    path: String,
+    segments: Vec<Segment>,
+    resolutions: Vec<Option<String>>,
+    proposals: Vec<Option<String>>,
+    asking: Option<usize>,
+    load_error: Option<String>,
+    saving: bool,
+    panel: Entity<GitPanel>,
+    mirai: WeakEntity<MiraiWindow>,
+    scroll: ScrollHandle,
+    tasks: Vec<Task<()>>,
+}
+
+impl ConflictView {
+    fn new(top: PathBuf, path: String, panel: Entity<GitPanel>, mirai: WeakEntity<MiraiWindow>) -> Self {
+        let (segments, load_error) = match conflicts::read_file(&top, &path) {
+            Ok(text) => (conflicts::parse(&text), None),
+            Err(error) => (Vec::new(), Some(error)),
+        };
+        let hunk_total = conflicts::hunk_count(&segments);
+        Self {
+            top,
+            path,
+            segments,
+            resolutions: vec![None; hunk_total],
+            proposals: vec![None; hunk_total],
+            asking: None,
+            load_error,
+            saving: false,
+            panel,
+            mirai,
+            scroll: ScrollHandle::new(),
+            tasks: Vec::new(),
+        }
+    }
+
+    fn tell(&self, text: String, cx: &mut Context<Self>) {
+        self.panel.update(cx, |_, cx| cx.emit(GitPanelEvent::Notice(text)));
+    }
+
+    fn hunks(&self) -> Vec<&Hunk> {
+        self.segments
+            .iter()
+            .filter_map(|segment| match segment {
+                Segment::Conflict(hunk) => Some(hunk),
+                Segment::Text(_) => None,
+            })
+            .collect()
+    }
+
+    fn unresolved_count(&self) -> usize {
+        self.resolutions.iter().filter(|resolution| resolution.is_none()).count()
+    }
+
+    fn resolve(&mut self, hunk_index: usize, text: String, cx: &mut Context<Self>) {
+        self.resolutions[hunk_index] = Some(text);
+        self.proposals[hunk_index] = None;
+        cx.notify();
+    }
+
+    fn accept_ours(&mut self, hunk_index: usize, cx: &mut Context<Self>) {
+        let text = self.hunks()[hunk_index].ours.clone();
+        self.resolve(hunk_index, text, cx);
+    }
+
+    fn accept_theirs(&mut self, hunk_index: usize, cx: &mut Context<Self>) {
+        let text = self.hunks()[hunk_index].theirs.clone();
+        self.resolve(hunk_index, text, cx);
+    }
+
+    fn accept_both(&mut self, hunk_index: usize, cx: &mut Context<Self>) {
+        let hunk = self.hunks()[hunk_index];
+        let text = conflicts::both_sides(&hunk.ours, &hunk.theirs);
+        self.resolve(hunk_index, text, cx);
+    }
+
+    fn accept_proposal(&mut self, hunk_index: usize, cx: &mut Context<Self>) {
+        if let Some(text) = self.proposals[hunk_index].clone() {
+            self.resolve(hunk_index, text, cx);
+        }
+    }
+
+    fn discard_proposal(&mut self, hunk_index: usize, cx: &mut Context<Self>) {
+        self.proposals[hunk_index] = None;
+        cx.notify();
+    }
+
+    fn reset(&mut self, hunk_index: usize, cx: &mut Context<Self>) {
+        self.resolutions[hunk_index] = None;
+        cx.notify();
+    }
+
+    /// The plain text just before and after the n-th hunk.
+    fn context_around(&self, hunk_index: usize) -> (String, String) {
+        let mut seen = 0;
+        for (position, segment) in self.segments.iter().enumerate() {
+            if matches!(segment, Segment::Conflict(_)) {
+                if seen == hunk_index {
+                    let text_at = |position: Option<usize>| match position.and_then(|position| self.segments.get(position)) {
+                        Some(Segment::Text(text)) => text.clone(),
+                        _ => String::new(),
+                    };
+                    return (text_at(position.checked_sub(1)), text_at(Some(position + 1)));
+                }
+                seen += 1;
+            }
+        }
+        (String::new(), String::new())
+    }
+
+    fn ask_ai(&mut self, hunk_index: usize, window: &mut Window, cx: &mut Context<Self>) {
+        if self.asking.is_some() {
+            return;
+        }
+        let hunk = self.hunks()[hunk_index].clone();
+        let (before, after) = self.context_around(hunk_index);
+        let path = self.path.clone();
+        self.asking = Some(hunk_index);
+        cx.notify();
+        let task = cx.spawn_in(window, async move |this, cx| {
+            let reply = cx.background_executor().spawn(async move { git_ai::resolve_hunk(&path, &before, &hunk.ours, &hunk.theirs, &after) }).await;
+            let _ = this.update(cx, |this, cx| {
+                this.asking = None;
+                match reply {
+                    Ok(text) => this.proposals[hunk_index] = Some(text),
+                    Err(error) => this.tell(format!("AI resolve failed: {error}"), cx),
+                }
+                cx.notify();
+            });
+        });
+        self.tasks.push(task);
+    }
+
+    fn save(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.saving {
+            return;
+        }
+        self.saving = true;
+        cx.notify();
+        let text = conflicts::assemble(&self.segments, &self.resolutions);
+        let (top, path, left) = (self.top.clone(), self.path.clone(), self.unresolved_count());
+        let task = cx.spawn_in(window, async move |this, cx| {
+            let saved = cx.background_executor().spawn({
+                let (top, path) = (top.clone(), path.clone());
+                async move { conflicts::save_file(&top, &path, &text) }
+            })
+            .await;
+            let _ = this.update(cx, |this, cx| {
+                this.saving = false;
+                match saved {
+                    Ok(true) => {
+                        this.tell(format!("Resolved and staged {path}"), cx);
+                        this.panel.update(cx, |panel, cx| panel.refresh(cx));
+                        let _ = this.mirai.update(cx, |mirai, cx| mirai.close_drawer(cx));
+                    }
+                    Ok(false) => this.tell(format!("Saved {path}: {left} conflict(s) still open"), cx),
+                    Err(error) => this.tell(format!("Save failed: {error}"), cx),
+                }
+                cx.notify();
+            });
+        });
+        self.tasks.push(task);
+    }
+
+    fn render_context(&self, text: &str, id: usize, cx: &App) -> impl IntoElement + use<> {
+        let theme = cx.theme();
+        let lines: Vec<&str> = text.lines().collect();
+        let shown = if lines.len() > CONTEXT_SHOWN_LINES {
+            let half = CONTEXT_SHOWN_LINES / 2;
+            format!("{}\n\u{22EF}\n{}", lines[..half].join("\n"), lines[lines.len() - half..].join("\n"))
+        } else {
+            lines.join("\n")
+        };
+        div().id(("conflict-context", id)).px_3().py_1().text_xs().font_family(theme.mono_font_family.clone()).text_color(theme.muted_foreground).child(shown)
+    }
+
+    fn render_column(&self, id: (&'static str, usize), label: &'static str, text: String, accent: Hsla, cx: &App) -> impl IntoElement + use<> {
+        let theme = cx.theme();
+        let placeholder = text.is_empty();
+        v_flex()
+            .flex_1()
+            .min_w_0()
+            .gap_1()
+            .child(div().text_xs().font_weight(FontWeight::SEMIBOLD).text_color(accent).child(label))
+            .child(
+                div()
+                    .id(id)
+                    .max_h(COLUMN_MAX_HEIGHT)
+                    .overflow_y_scrollbar()
+                    .p_2()
+                    .rounded(theme.radius)
+                    .border_1()
+                    .border_color(theme.border)
+                    .bg(theme.secondary)
+                    .font_family(theme.mono_font_family.clone())
+                    .text_xs()
+                    .when(placeholder, |column| column.text_color(theme.muted_foreground))
+                    .child(if placeholder { "(empty)".to_string() } else { text }),
+            )
+    }
+
+    fn render_hunk(&self, hunk_index: usize, hunk: &Hunk, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let theme = cx.theme().clone();
+        let resolution = self.resolutions[hunk_index].clone();
+        let proposal = self.proposals[hunk_index].clone();
+        let asking = self.asking == Some(hunk_index);
+        let (status, status_color) = match (&resolution, &proposal) {
+            (_, Some(_)) => ("AI proposal", theme.primary),
+            (Some(_), None) => ("Resolved", theme.success),
+            (None, None) => ("Unresolved", theme.danger),
+        };
+        let (result_label, result_text) = match (&proposal, &resolution) {
+            (Some(text), _) => ("Result (AI proposal)", text.clone()),
+            (None, Some(text)) => ("Result", text.clone()),
+            (None, None) => ("Result", String::new()),
+        };
+        let header = h_flex()
+            .gap_2()
+            .items_center()
+            .child(div().flex_1().min_w_0().text_sm().font_weight(FontWeight::SEMIBOLD).child(format!("Conflict {} of {}", hunk_index + 1, self.resolutions.len())))
+            .child(div().text_xs().text_color(status_color).child(status));
+        let columns = h_flex()
+            .gap_2()
+            .items_start()
+            .child(self.render_column(("conflict-ours", hunk_index), "Ours", hunk.ours.clone(), theme.success, cx))
+            .child(self.render_column(("conflict-result", hunk_index), result_label, result_text, status_color, cx))
+            .child(self.render_column(("conflict-theirs", hunk_index), "Theirs", hunk.theirs.clone(), theme.warning, cx));
+        let ours = Button::new(("conflict-accept-ours", hunk_index)).outline().label("Accept ours").on_click(cx.listener(move |this, _, _, cx| this.accept_ours(hunk_index, cx)));
+        let theirs = Button::new(("conflict-accept-theirs", hunk_index)).outline().label("Accept theirs").on_click(cx.listener(move |this, _, _, cx| this.accept_theirs(hunk_index, cx)));
+        let both = Button::new(("conflict-accept-both", hunk_index)).outline().label("Accept both").on_click(cx.listener(move |this, _, _, cx| this.accept_both(hunk_index, cx)));
+        let ai = Button::new(("conflict-ai", hunk_index))
+            .ghost()
+            .icon(ui::mirai_icon("sparkle"))
+            .label(if asking { "Asking\u{2026}" } else { "Resolve with AI" })
+            .disabled(self.asking.is_some())
+            .on_click(cx.listener(move |this, _, window, cx| this.ask_ai(hunk_index, window, cx)));
+        let proposal_buttons = proposal.is_some().then(|| {
+            h_flex()
+                .gap_2()
+                .child(Button::new(("conflict-accept-ai", hunk_index)).primary().label("Accept AI result").on_click(cx.listener(move |this, _, _, cx| this.accept_proposal(hunk_index, cx))))
+                .child(Button::new(("conflict-discard-ai", hunk_index)).ghost().label("Discard").on_click(cx.listener(move |this, _, _, cx| this.discard_proposal(hunk_index, cx))))
+        });
+        let reset = resolution.is_some().then(|| Button::new(("conflict-reset", hunk_index)).ghost().label("Undo").on_click(cx.listener(move |this, _, _, cx| this.reset(hunk_index, cx))));
+        let buttons = h_flex().gap_2().flex_wrap().items_center().child(ours).child(theirs).child(both).child(ai).children(asking.then(|| ui::spinner(theme.primary))).children(reset).children(proposal_buttons);
+        v_flex().gap_2().p_3().mx_3().my_1().rounded(theme.radius).border_1().border_color(theme.border).child(header).child(columns).child(buttons)
+    }
+}
+
+impl Render for ConflictView {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = cx.theme().clone();
+        if let Some(error) = self.load_error.clone() {
+            return div().size_full().p_4().text_sm().text_color(theme.danger).child(error).into_any_element();
+        }
+        let hunks: Vec<Hunk> = self.hunks().into_iter().cloned().collect();
+        let mut rows: Vec<AnyElement> = Vec::new();
+        let mut hunk_index = 0;
+        for (position, segment) in self.segments.clone().iter().enumerate() {
+            match segment {
+                Segment::Text(text) => rows.push(self.render_context(text, position, cx).into_any_element()),
+                Segment::Conflict(_) => {
+                    rows.push(self.render_hunk(hunk_index, &hunks[hunk_index], cx).into_any_element());
+                    hunk_index += 1;
+                }
+            }
+        }
+        div()
+            .relative()
+            .size_full()
+            .child(v_flex().id("conflict-scroll").size_full().py_2().overflow_y_scroll().track_scroll(&self.scroll).children(rows))
+            .vertical_scrollbar(&self.scroll)
+            .into_any_element()
+    }
+}
+
+struct ConflictFooter {
+    view: Entity<ConflictView>,
+}
+
+impl Render for ConflictFooter {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = cx.theme().clone();
+        let (left, saving, empty) = {
+            let view = self.view.read(cx);
+            (view.unresolved_count(), view.saving, view.resolutions.is_empty())
+        };
+        let status = if left == 0 { "All conflicts resolved".to_string() } else { format!("{left} unresolved") };
+        let view = self.view.clone();
+        h_flex()
+            .size_full()
+            .px_4()
+            .gap_2()
+            .items_center()
+            .child(div().flex_1().min_w_0().truncate().text_sm().text_color(theme.muted_foreground).child(status))
+            .child(
+                Button::new("conflict-save")
+                    .primary()
+                    .label(if left == 0 { "Save and stage" } else { "Save" })
+                    .disabled(saving || empty)
+                    .on_click(move |_, window, cx| view.update(cx, |view, cx| view.save(window, cx))),
+            )
+    }
+}
+
+impl MiraiWindow {
+    pub(crate) fn open_conflict_drawer(&mut self, top: PathBuf, path: String, window: &mut Window, cx: &mut Context<Self>) {
+        let panel = self.git_panel.clone();
+        let mirai = cx.entity().downgrade();
+        let title_path = path.clone();
+        let view = cx.new(|_| ConflictView::new(top, path, panel, mirai));
+        let footer = cx.new(|cx| {
+            cx.observe(&view, |_, _, cx| cx.notify()).detach();
+            ConflictFooter { view: view.clone() }
+        });
+        let drawer = Drawer::new("Resolve conflicts".into(), title_path, view.into(), cx).footer(footer.into());
+        self.open_drawer(drawer, window, cx);
+    }
+}

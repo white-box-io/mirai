@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Downloads</title>
+<style>
+  :root { color-scheme: light dark; font-family: "Segoe UI", system-ui, sans-serif; }
+  body { margin: 0; padding: 24px 32px; }
+  h1 { font-size: 20px; margin: 0 0 16px; }
+  a.row { display: flex; gap: 12px; padding: 8px 4px; text-decoration: none; color: inherit; border-radius: 6px; }
+  a.row:hover { background: rgba(127, 127, 127, 0.15); }
+  .name { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: 0.6; font-size: 13px; }
+  .state { flex: none; font-size: 13px; opacity: 0.8; }
+  .empty { opacity: 0.6; }
+</style>
+</head>
+<body>
+<h1>Downloads</h1>
+<div id="list"></div>
+<script>
+  const DATA = {{DATA}};
+  const list = document.getElementById('list');
+
+  function makeRow(download) {
+    const row = document.createElement('a');
+    row.className = 'row';
+    row.href = download.finished === true ? download.file_url : '#';
+    const name = document.createElement('span');
+    name.className = 'name';
+    name.textContent = download.name;
+    const path = document.createElement('span');
+    path.className = 'path';
+    path.textContent = download.path || download.url;
+    const state = document.createElement('span');
+    state.className = 'state';
+    state.textContent = download.state;
+    row.append(name, path, state);
+    return row;
+  }
+
+  if (DATA.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'empty';
+    empty.textContent = 'No downloads in this session.';
+    list.append(empty);
+  }
+  for (const download of DATA) {
+    list.append(makeRow(download));
+  }
+</script>
+</body>
+</html>

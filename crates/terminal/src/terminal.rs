@@ -1,0 +1,341 @@
+//! A real terminal inside Mirai, the way Zed does it: alacritty_terminal keeps the screen grid and talks to
+//! the program through a ConPTY; this view draws the grid with GPUI, one shaped line per row in a fixed cell
+//! width, and turns keys into the bytes a terminal sends (keys.rs, from Zed).
+//! Copy: select with the mouse, Ctrl+C copies a selection (else it is the usual ^C). Paste: Ctrl+V or right click.
+
+#[cfg(windows)]
+mod bundled_conpty;
+mod colors;
+mod find;
+mod job;
+mod keys;
+mod links;
+mod lock_ext;
+mod mouse_report;
+mod paste_text;
+pub mod shells;
+#[cfg(all(test, windows))]
+mod live_check;
+
+#[cfg(windows)]
+pub use bundled_conpty::use_bundled_conpty;
+
+use std::borrow::Cow;
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+
+use alacritty_terminal::event::{Event as TermEvent, EventListener, Notify as _, OnResize as _, WindowSize};
+use alacritty_terminal::event_loop::{EventLoop, Msg, Notifier};
+use alacritty_terminal::grid::{Dimensions, Scroll};
+use alacritty_terminal::index::{Column, Line, Point as GridPoint, Side};
+use alacritty_terminal::selection::{Selection, SelectionType};
+use alacritty_terminal::sync::FairMutex;
+use alacritty_terminal::term::cell::Flags;
+use alacritty_terminal::term::{Config, Term, TermMode};
+use alacritty_terminal::tty;
+use futures::StreamExt as _;
+use futures::channel::mpsc::{UnboundedSender, unbounded};
+use gpui_kit::component::scroll::{ScrollableElement as _, ScrollbarHandle};
+use gpui_kit::*;
+
+use colors::Palette;
+use find::FindState;
+use lock_ext::LockExt;
+
+const FONT_SIZE: f32 = 14.;
+const LINE_HEIGHT_RATIO: f32 = 1.35;
+pub const DEFAULT_SCROLLBACK_LINES: usize = 10_000;
+static SCROLLBACK_LINES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(DEFAULT_SCROLLBACK_LINES);
+
+/// Applies to terminals created after this call.
+pub fn set_scrollback_lines(lines: usize) {
+    SCROLLBACK_LINES.store(lines.clamp(100, 1_000_000), std::sync::atomic::Ordering::Relaxed);
+}
+
+pub fn scrollback_lines() -> usize {
+    SCROLLBACK_LINES.load(std::sync::atomic::Ordering::Relaxed)
+}
+/// Mouse-report button codes for the wheel (xterm SGR mouse protocol).
+const WHEEL_UP: u8 = 64;
+const WHEEL_DOWN: u8 = 65;
+const LINES_PER_PAGE_KEY: i32 = 3;
+
+/// What to run in the terminal.
+#[derive(Clone)]
+pub struct TerminalCommand {
+    pub program: String,
+    pub args: Vec<String>,
+    pub cwd: PathBuf,
+    pub env: HashMap<String, String>,
+}
+
+/// Forwards alacritty's events (new output, title, exit, replies to queries) to the view.
+#[derive(Clone)]
+struct Listener(UnboundedSender<TermEvent>);
+
+impl EventListener for Listener {
+    fn send_event(&self, event: TermEvent) {
+        let _ = self.0.unbounded_send(event);
+    }
+}
+
+/// Screen size in cells, as alacritty wants it.
+#[derive(Clone, Copy, PartialEq)]
+struct GridSize {
+    columns: usize,
+    lines: usize,
+}
+
+impl Dimensions for GridSize {
+    fn total_lines(&self) -> usize {
+        self.lines
+    }
+    fn screen_lines(&self) -> usize {
+        self.lines
+    }
+    fn columns(&self) -> usize {
+        self.columns
+    }
+}
+
+/// Cell metrics and where the grid sits, measured each frame; mouse handlers read it.
+#[derive(Clone, Copy, Default)]
+struct Layout {
+    origin: Point<Pixels>,
+    cell_width: Pixels,
+    line_height: Pixels,
+    columns: usize,
+    lines: usize,
+    /// The part of the window the grid can show (debug dump).
+    visible: Bounds<Pixels>,
+    canvas: Bounds<Pixels>,
+}
+
+/// Lets the scrollbar read and move the terminal's scrollback. Offset 0 is the top of the history.
+#[derive(Clone)]
+struct ScrollbackHandle {
+    term: Arc<FairMutex<Term<Listener>>>,
+    layout: Arc<Mutex<Layout>>,
+}
+
+impl ScrollbackHandle {
+    fn line_height(&self) -> Pixels {
+        self.layout.lock_safe().line_height.max(px(1.))
+    }
+
+    fn lines_above_screen(&self) -> usize {
+        let term = self.term.lock();
+        term.grid().history_size().saturating_sub(term.grid().display_offset())
+    }
+}
+
+impl ScrollbarHandle for ScrollbackHandle {
+    fn viewport_bounds(&self) -> Bounds<Pixels> {
+        self.layout.lock_safe().canvas
+    }
+
+    fn offset(&self) -> Point<Pixels> {
+        point(px(0.), -(self.line_height() * self.lines_above_screen() as f32))
+    }
+
+    fn set_offset(&self, offset: Point<Pixels>) {
+        let mut term = self.term.lock();
+        let history = term.grid().history_size();
+        let lines_above = ((-f32::from(offset.y) / f32::from(self.line_height())).round().max(0.) as usize).min(history);
+        let wanted_display_offset = (history - lines_above) as i32;
+        let current_display_offset = term.grid().display_offset() as i32;
+        term.scroll_display(Scroll::Delta(wanted_display_offset - current_display_offset));
+    }
+
+    fn content_size(&self) -> Size<Pixels> {
+        let total_lines = {
+            let term = self.term.lock();
+            term.grid().history_size() + term.screen_lines()
+        };
+        size(self.viewport_bounds().size.width, self.line_height() * total_lines as f32)
+    }
+}
+
+pub enum TerminalEvent {
+    TitleChanged,
+    Exited,
+}
+
+impl EventEmitter<TerminalEvent> for TerminalView {}
+
+pub struct TerminalView {
+    term: Arc<FairMutex<Term<Listener>>>,
+    /// None until the program runs.
+    notifier: Arc<Mutex<Option<Notifier>>>,
+    layout: Arc<Mutex<Layout>>,
+    /// The program waits here until the first frame measured the real size: a TUI like Claude Code draws
+    /// its first screen at the size it starts with, and a later resize leaves that screen half redrawn.
+    pending: Option<(TerminalCommand, Listener)>,
+    error: Option<String>,
+    focus_handle: FocusHandle,
+    title: String,
+    exited: bool,
+    child_pid: Option<u32>,
+    selecting: bool,
+    /// A mouse press went to the program (mouse reporting), so the release must too.
+    reporting_mouse: bool,
+    find: Option<FindState>,
+    hover_link: Option<find::FindMatch>,
+    scroll_remainder: f32,
+    page_remainder: i32,
+    _events: Task<()>,
+}
+
+impl TerminalView {
+    pub fn new(command: TerminalCommand, cx: &mut Context<Self>) -> Self {
+        let (events, mut event_stream) = unbounded();
+        let listener = Listener(events);
+        let config = Config { scrolling_history: scrollback_lines(), ..Config::default() };
+        let term = Arc::new(FairMutex::new(Term::new(config, &GridSize { columns: 80, lines: 24 }, listener.clone())));
+        let notifier: Arc<Mutex<Option<Notifier>>> = Arc::new(Mutex::new(None));
+        let layout = Arc::new(Mutex::new(Layout::default()));
+
+        let events_task = cx.spawn({
+            let term = term.clone();
+            let notifier = notifier.clone();
+            let layout = layout.clone();
+            async move |this, cx| {
+                while let Some(event) = event_stream.next().await {
+                    let mut redraw = false;
+                    // Drain whatever else is queued so a burst of output costs one redraw.
+                    let mut batch = vec![event];
+                    while let Ok(more) = event_stream.try_recv() {
+                        batch.push(more);
+                    }
+                    for event in batch {
+                        match event {
+                            TermEvent::Wakeup => redraw = true,
+                            TermEvent::PtyWrite(text) => write_bytes(&notifier, text.into_bytes()),
+                            TermEvent::TextAreaSizeRequest(format) => {
+                                let layout = *layout.lock_safe();
+                                write_bytes(&notifier, format(window_size_of(&layout)).into_bytes());
+                            }
+                            TermEvent::ColorRequest(index, format) => {
+                                let palette = current_palette(cx);
+                                let overridden = term.lock().colors()[index];
+                                write_bytes(&notifier, format(overridden.unwrap_or_else(|| palette.rgb_of(index))).into_bytes());
+                            }
+                            TermEvent::Title(title) => {
+                                let _ = this.update(cx, |this, cx| {
+                                    this.title = title;
+                                    cx.emit(TerminalEvent::TitleChanged);
+                                });
+                            }
+                            TermEvent::ChildExit(_) | TermEvent::Exit => {
+                                let _ = this.update(cx, |this, cx| {
+                                    this.exited = true;
+                                    cx.emit(TerminalEvent::Exited);
+                                    cx.notify();
+                                });
+                            }
+                            _ => {}
+                        }
+                    }
+                    if redraw && this.update(cx, |_, cx| cx.notify()).is_err() {
+                        break;
+                    }
+                }
+            }
+        });
+
+        Self {
+            term,
+            notifier,
+            layout,
+            pending: Some((command, listener)),
+            error: None,
+            focus_handle: cx.focus_handle(),
+            title: String::new(),
+            exited: false,
+            child_pid: None,
+            selecting: false,
+            reporting_mouse: false,
+            find: None,
+            hover_link: None,
+            scroll_remainder: 0.,
+            page_remainder: 0,
+            _events: events_task,
+        }
+    }
+
+    /// Starts the program at the measured size, once.
+    fn start_when_measured(&mut self) {
+        let layout = *self.layout.lock_safe();
+        if layout.columns == 0 {
+            return;
+        }
+        let Some((command, listener)) = self.pending.take() else { return };
+        self.term.lock().resize(GridSize { columns: layout.columns, lines: layout.lines });
+        let program_name = command.program.clone();
+        let options = tty::Options {
+            shell: Some(tty::Shell::new(command.program, command.args)),
+            working_directory: Some(command.cwd),
+            drain_on_exit: true,
+            env: command.env,
+            #[cfg(windows)]
+            escape_args: true,
+        };
+        let started = tty::new(&options, window_size_of(&layout), 0).and_then(|pty| {
+            let child_pid = child_pid_of(&pty);
+            EventLoop::new(self.term.clone(), listener, pty, true, false).map(|event_loop| (event_loop, child_pid))
+        });
+        match started {
+            Ok((event_loop, child_pid)) => {
+                if let Some(pid) = child_pid {
+                    job::adopt(pid);
+                }
+                self.child_pid = child_pid;
+                *self.notifier.lock_safe() =Some(Notifier(event_loop.channel()));
+                let _io_thread = event_loop.spawn();
+            }
+            Err(error) => {
+                self.error = Some(start_error_message(&program_name, &error.to_string()));
+                self.exited = true;
+            }
+        }
+    }
+
+    pub fn error(&self) -> Option<&str> {
+        self.error.as_deref()
+    }
+
+    pub fn title(&self) -> &str {
+        &self.title
+    }
+
+    /// The screen and the last lines of scrollback as plain text, for spotting printed urls.
+    pub fn recent_text(&self) -> String {
+        const HISTORY_LINES: i32 = 150;
+        let term = self.term.lock();
+        let grid = term.grid();
+        let first_line = -(grid.history_size() as i32).min(HISTORY_LINES);
+        let mut text = String::new();
+        for line in first_line..grid.screen_lines() as i32 {
+            let row = &grid[Line(line)];
+            for column in 0..grid.columns() {
+                text.push(row[Column(column)].c);
+            }
+            text.push('\n');
+        }
+        text
+    }
+
+    pub fn has_exited(&self) -> bool {
+        self.exited
+    }
+
+    pub fn focus(&self, window: &mut Window, cx: &mut App) {
+        window.focus(&self.focus_handle, cx);
+    }
+
+}
+
+mod term_input;
+mod term_paint;
+use term_paint::*;

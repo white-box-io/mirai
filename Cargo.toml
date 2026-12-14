@@ -1,0 +1,73 @@
+[workspace]
+members = ["crates/*"]
+exclude = ["crates/mirai_pty"]
+default-members = ["crates/mirai"]
+resolver = "2"
+
+[workspace.package]
+edition = "2024"
+publish = false
+license = "GPL-3.0-or-later"
+
+[workspace.dependencies]
+agent = { path = "crates/agent" }
+browser_bridge = { path = "crates/browser_bridge" }
+chat_transcript = { path = "crates/chat_transcript" }
+claude_panel = { path = "crates/claude_panel" }
+composer_input = { path = "crates/composer_input" }
+compress = { path = "crates/compress" }
+context = { path = "crates/context" }
+anyhow = "1"
+editor_pane = { path = "crates/editor_pane" }
+extensions = { path = "crates/extensions" }
+live_edits = { path = "crates/live_edits" }
+icon_theme = { path = "crates/icon_theme" }
+git_panel = { path = "crates/git_panel" }
+mirai_dev_mcp = { path = "crates/mirai_dev_mcp" }
+mirai_mcp = { path = "crates/mirai_mcp" }
+hub = { path = "crates/hub" }
+mcp_http = { path = "crates/mcp_http" }
+ui_probe = { path = "crates/ui_probe" }
+lsp_client = { path = "crates/lsp_client" }
+office = { path = "crates/office" }
+paths = { path = "crates/paths" }
+suggest = { path = "crates/suggest" }
+qr_studio = { path = "crates/qr_studio" }
+project_panel = { path = "crates/project_panel" }
+search_panel = { path = "crates/search_panel" }
+terminal = { path = "crates/terminal" }
+theme = { path = "crates/theme" }
+ui = { path = "crates/ui" }
+usage = { path = "crates/usage" }
+video_dl = { path = "crates/video_dl" }
+voice = { path = "crates/voice" }
+workspace = { path = "crates/workspace" }
+zed_bridge = { path = "crates/zed_bridge" }
+gpui-kit = "=0.10.0"
+serde = { version = "1", features = ["derive", "rc"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+
+[patch.crates-io]
+# gpui-component 0.10.0 with Mirai changes (pointer cursor on buttons, text cursor in inputs). Search "Mirai patch".
+gpui-component = { path = "vendor/gpui-component" }
+gpui-base = { path = "vendor/gpui-base" }
+
+[profile.dev.package]
+gpui-pre = { opt-level = 3 }
+gpui-pre-platform = { opt-level = 3 }
+taffy = { opt-level = 3 }
+
+[profile.release]
+strip = "symbols"
+
+# Quick look at UI changes: dependencies fully optimised, Mirai's own crates light and incremental.
+# cargo build --profile preview  ->  target/preview/mirai.exe
+[profile.preview]
+inherits = "release"
+opt-level = 1
+incremental = true
+codegen-units = 256
+strip = "none"
+
+[profile.preview.package."*"]
+opt-level = 3

@@ -1,0 +1,16 @@
+[package]
+name = "ui"
+version = "0.1.0"
+description = "Mirai's shared pieces: chat messages, tool rows, plan, empty states. Built on gpui-kit and the theme."
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lib]
+path = "src/ui.rs"
+
+[dependencies]
+agent.workspace = true
+gpui-kit.workspace = true
+rust-embed = "8"
+theme.workspace = true

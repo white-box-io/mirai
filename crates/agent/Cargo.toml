@@ -1,0 +1,40 @@
+[package]
+name = "agent"
+version = "0.1.0"
+description = "Worker agents: ACP and Codex clients, the warm process pool, threads, projects and the MCP router."
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lib]
+path = "src/agent.rs"
+
+[dependencies]
+anyhow.workspace = true
+base64 = "0.22"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+futures = "0.3"
+live_edits.workspace = true
+office.workspace = true
+paths.workspace = true
+rusqlite = { version = "0.32", features = ["bundled"] }
+serde.workspace = true
+serde_json.workspace = true
+voice.workspace = true
+rodio = { version = "0.19", default-features = false, features = ["symphonia-mp3", "symphonia-wav"] }
+similar = "2"
+tokio = { version = "1", features = ["full"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Security_Authorization",
+    "Win32_Security_Cryptography",
+    "Win32_System_Pipes",
+    "Win32_System_Registry",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_JobObjects",
+    "Win32_System_ProcessStatus",
+    "Win32_System_Threading",
+] }
