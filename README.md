@@ -1,3 +1,5 @@
+<!-- Mirai README -->
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/logo/png/mirai-lockup-light.png">
