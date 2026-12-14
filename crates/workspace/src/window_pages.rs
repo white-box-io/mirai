@@ -6,7 +6,6 @@ pub(super) fn page_name(page: Page) -> &'static str {
         Page::Usage => "usage",
         Page::Database => "database",
         Page::Todo => "todo",
-        Page::QrStudio => "thread",
         Page::Thread | Page::Extensions | Page::Settings(_) => "thread",
     }
 }

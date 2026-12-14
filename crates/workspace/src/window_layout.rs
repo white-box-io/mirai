@@ -167,10 +167,6 @@ impl MiraiWindow {
             Page::Usage => self.render_usage_page(cx).into_any_element(),
             Page::Database => self.render_database_page(window, cx).into_any_element(),
             Page::Todo => self.todo.clone().into_any_element(),
-            Page::QrStudio => match &self.qr_studio {
-                Some(view) => view.clone().into_any_element(),
-                None => div().into_any_element(),
-            },
             Page::Extensions => self.extensions.clone().into_any_element(),
             Page::Settings(tab) => self.render_settings(tab, window, cx).into_any_element(),
         }

@@ -183,7 +183,6 @@ impl MiraiWindow {
             last_toast: None,
             notice_center: notifications::NoticeCenter::new(cx),
             todo,
-            qr_studio: None,
             extensions,
             seen_thread_states: Default::default(),
             page,

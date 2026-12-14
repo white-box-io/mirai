@@ -32,7 +32,6 @@ lsp_client = { path = "crates/lsp_client" }
 office = { path = "crates/office" }
 paths = { path = "crates/paths" }
 suggest = { path = "crates/suggest" }
-qr_studio = { path = "crates/qr_studio" }
 project_panel = { path = "crates/project_panel" }
 search_panel = { path = "crates/search_panel" }
 terminal = { path = "crates/terminal" }

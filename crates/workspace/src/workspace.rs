@@ -79,7 +79,6 @@ mod project_mcp_sheet;
 mod projects_view;
 mod extensions_view;
 mod notes_view;
-mod qr_page;
 mod todo_agent;
 mod todo_detail;
 mod todo_list;
@@ -192,7 +191,6 @@ pub enum Page {
     Usage,
     Database,
     Todo,
-    QrStudio,
     Extensions,
     Settings(SettingsTab),
 }
@@ -203,7 +201,6 @@ pub struct MiraiWindow {
     last_toast: Option<String>,
     notice_center: notifications::NoticeCenter,
     todo: Entity<todo_view::TodoView>,
-    qr_studio: Option<Entity<qr_page::QrStudioView>>,
     extensions: Entity<extensions_view::ExtensionsView>,
     seen_thread_states: std::collections::HashMap<String, (agent::thread::ThreadState, bool)>,
     /// The open thread; None = the empty "start a thread" page.

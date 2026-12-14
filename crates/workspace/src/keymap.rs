@@ -6,7 +6,7 @@ use crate::{MiraiWindow, Page, SettingsTab};
 
 actions!(
     mirai,
-    [NewThread, OpenSettings, OpenAccounts, OpenUsage, OpenDatabase, OpenTodo, OpenQrStudio, OpenExtensions, QueuePrompt, ImprovePrompt, OpenCommandPalette, ShowShortcuts, FocusSearch, FocusComposer, ToggleClaudePanel, ToggleTheme, ShowThread, ToggleProjectPanel, ToggleSidebar, SaveFile, CloseFile, ReopenClosedTab, OpenFileFinder, FocusProjectSearch, ProjectReplace, GoToSymbol, ToggleOutline, GoToLine, ToggleProblems, OpenRecentProjects, GoToDefinitionAtCursor, FindReferences, RenameSymbol, QuickFix, FormatDocument, CycleRecentFile, PreviousThreadTab, ToggleSplit, SplitDown, OpenServerTerminal, DeployChanges, RecordWindow, StopWindowRecording]
+    [NewThread, OpenSettings, OpenAccounts, OpenUsage, OpenDatabase, OpenTodo, OpenExtensions, QueuePrompt, ImprovePrompt, OpenCommandPalette, ShowShortcuts, FocusSearch, FocusComposer, ToggleClaudePanel, ToggleTheme, ShowThread, ToggleProjectPanel, ToggleSidebar, SaveFile, CloseFile, ReopenClosedTab, OpenFileFinder, FocusProjectSearch, ProjectReplace, GoToSymbol, ToggleOutline, GoToLine, ToggleProblems, OpenRecentProjects, GoToDefinitionAtCursor, FindReferences, RenameSymbol, QuickFix, FormatDocument, CycleRecentFile, PreviousThreadTab, ToggleSplit, SplitDown, OpenServerTerminal, DeployChanges, RecordWindow, StopWindowRecording]
 );
 
 pub const KEY_CONTEXT: &str = "Mirai";
@@ -67,7 +67,6 @@ commands!(
     ("Database: query, compare, pull, activity", Some("ctrl-shift-d"), KEY_CONTEXT, OpenDatabase),
     ("Todo and notes", Some("ctrl-alt-t"), KEY_CONTEXT, OpenTodo),
     ("Extensions", Some("ctrl-shift-x"), KEY_CONTEXT, OpenExtensions),
-    ("QR Studio: QR codes to print-ready PDF", None, KEY_CONTEXT, OpenQrStudio),
     ("Add message to queue", Some("alt-enter"), KEY_CONTEXT, QueuePrompt),
     ("Improve prompt", Some("ctrl-shift-i"), KEY_CONTEXT, ImprovePrompt),
     ("Open server terminal", None, KEY_CONTEXT, OpenServerTerminal),
@@ -108,10 +107,6 @@ impl MiraiWindow {
 
     pub(crate) fn on_open_database(&mut self, _: &OpenDatabase, _: &mut Window, cx: &mut Context<Self>) {
         self.open_database(cx);
-    }
-
-    pub(crate) fn on_open_qr_studio(&mut self, _: &OpenQrStudio, window: &mut Window, cx: &mut Context<Self>) {
-        self.open_qr_studio(window, cx);
     }
 
     pub(crate) fn on_open_todo(&mut self, _: &OpenTodo, _: &mut Window, cx: &mut Context<Self>) {

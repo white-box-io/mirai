@@ -425,7 +425,6 @@ pub(crate) fn page_label(page: Page) -> &'static str {
         Page::Usage => "Usage",
         Page::Database => "Database",
         Page::Todo => "Todo",
-        Page::QrStudio => "QR Studio",
         Page::Extensions => "Extensions",
         Page::Settings(_) => "Settings",
     }

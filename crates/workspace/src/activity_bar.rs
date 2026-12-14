@@ -10,7 +10,7 @@ use hub::HubCall;
 use ui_probe::ProbeExt as _;
 
 use crate::dock_tabs::DockPane;
-use crate::keymap::{KEY_CONTEXT, NewThread, OpenAccounts, OpenDatabase, OpenExtensions, OpenQrStudio, OpenSettings, OpenTodo, OpenUsage, ToggleClaudePanel, ToggleProjectPanel, ToggleSidebar};
+use crate::keymap::{KEY_CONTEXT, NewThread, OpenAccounts, OpenDatabase, OpenExtensions, OpenSettings, OpenTodo, OpenUsage, ToggleClaudePanel, ToggleProjectPanel, ToggleSidebar};
 use crate::{MiraiWindow, Page, SettingsTab};
 
 pub(crate) use ui::kit::shell::activity_bar::strip_button;
@@ -42,7 +42,6 @@ impl MiraiWindow {
             .child(self.page_button("usage-page", ui::mirai_icon("usage"), "Usage: tokens and cost", &OpenUsage, Page::Usage, cx))
             .child(self.page_button("todo-page", ui::mirai_icon("checklist"), "Todo and notes", &OpenTodo, Page::Todo, cx))
             .child(self.page_button("database-page", ui::mirai_icon("database"), "Database: query, compare, pull, activity", &OpenDatabase, Page::Database, cx))
-            .child(self.page_button("qr-studio-page", ui::mirai_icon("qr-studio"), "QR Studio: QR codes to print-ready PDF", &OpenQrStudio, Page::QrStudio, cx))
             .child(self.page_button("extensions-page", ui::mirai_icon("extensions"), "Extensions: themes, icons, languages", &OpenExtensions, Page::Extensions, cx));
         let bottom = strip_group()
             .child(self.render_notification_bell(cx))
@@ -75,7 +74,6 @@ impl MiraiWindow {
                     Page::Todo => this.open_todo(cx),
                     Page::Settings(SettingsTab::Accounts) => this.open_accounts(cx),
                     Page::Database => this.open_database(cx),
-                    Page::QrStudio => this.open_qr_studio(window, cx),
                     _ => this.show_page(target, cx),
                 }
             }

@@ -61,7 +61,6 @@ impl Render for MiraiWindow {
             .on_action(cx.listener(Self::on_open_accounts))
             .on_action(cx.listener(Self::on_open_usage))
             .on_action(cx.listener(Self::on_open_database))
-            .on_action(cx.listener(Self::on_open_qr_studio))
             .on_action(cx.listener(Self::on_record_window))
             .on_action(cx.listener(Self::on_stop_window_recording))
             .on_action(cx.listener(Self::on_open_todo))
