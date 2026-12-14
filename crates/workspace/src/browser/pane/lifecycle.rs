@@ -167,6 +167,7 @@ impl MiraiWindow {
             Some("picked") => self.on_element_picked(id, message),
             Some("translate-texts") => self.on_translate_texts(id, &message, cx),
             Some("tool-copy") => self.on_tool_message(&message, cx),
+            Some("tool-colour-capture") => self.on_colour_capture(id),
             _ => {}
         }
     }

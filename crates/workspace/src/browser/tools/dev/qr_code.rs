@@ -1,16 +1,58 @@
-//! QR code for this page: scan it with a phone to open the same address.
+//! QR code for this page: scan it with a phone to open the same address, copy the address, or download
+//! the code as a PNG (saved in Downloads/Mirai, like full-page screenshots).
 
-use gpui_kit::component::button::Button;
-use gpui_kit::component::{ActiveTheme as _, WindowExt as _, v_flex};
+use std::path::PathBuf;
+use std::rc::Rc;
+
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::{ActiveTheme as _, Disableable as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::*;
 
 use super::close_footer;
 use super::qr_matrix::{QrRows, qr_rows};
 use crate::MiraiWindow;
+use crate::browser::tools::everyday::screenshot::saved_dialog;
+use crate::browser::tools::everyday::screenshot_files::{screenshot_folder, site_name};
 use crate::window_notices::NoticeExt as _;
 
 const PICTURE_SIZE: f32 = 320.;
 const QUIET_ZONE: usize = 2;
+/// The downloaded PNG: 12 px per module and the standard 4-module white border, so phones read it from print too.
+const PNG_MODULE: u32 = 12;
+const PNG_QUIET_ZONE: usize = 4;
+
+/// The code as a black-on-white PNG.
+pub(super) fn qr_png(code: &QrRows) -> Result<Vec<u8>, String> {
+    let side = (code.width + PNG_QUIET_ZONE * 2) as u32 * PNG_MODULE;
+    let mut picture = image::GrayImage::from_pixel(side, side, image::Luma([255]));
+    for (row_index, runs) in code.rows.iter().enumerate() {
+        let top = (row_index + PNG_QUIET_ZONE) as u32 * PNG_MODULE;
+        for (start, length) in runs {
+            let left = (start + PNG_QUIET_ZONE) as u32 * PNG_MODULE;
+            for y in top..top + PNG_MODULE {
+                for x in left..left + *length as u32 * PNG_MODULE {
+                    picture.put_pixel(x, y, image::Luma([0]));
+                }
+            }
+        }
+    }
+    let mut bytes = std::io::Cursor::new(Vec::new());
+    picture.write_to(&mut bytes, image::ImageFormat::Png).map_err(|error| error.to_string())?;
+    Ok(bytes.into_inner())
+}
+
+fn qr_file_name(url: &str, now: chrono::NaiveDateTime) -> String {
+    format!("qr-{}-{}.png", site_name(url), now.format("%Y%m%d-%H%M%S"))
+}
+
+fn save_qr_png(code: &QrRows, url: &str) -> Result<PathBuf, String> {
+    let bytes = qr_png(code)?;
+    let folder = screenshot_folder().ok_or("no Downloads folder found")?;
+    std::fs::create_dir_all(&folder).map_err(|error| error.to_string())?;
+    let path = folder.join(qr_file_name(url, chrono::Local::now().naive_local()));
+    std::fs::write(&path, bytes).map_err(|error| error.to_string())?;
+    Ok(path)
+}
 
 fn qr_picture(code: &QrRows) -> Div {
     let modules = code.width + QUIET_ZONE * 2;
@@ -33,20 +75,54 @@ impl MiraiWindow {
             self.hub.read_notice("Open a web page first".to_string());
             return;
         };
-        let code = qr_rows(&url);
+        let code = Rc::new(qr_rows(&url));
+        let view = cx.entity();
         window.open_dialog(cx, move |dialog, _, cx| {
             let muted = cx.theme().muted_foreground;
-            let body = match &code {
+            let body = match code.as_ref() {
                 Ok(code) => v_flex().gap_3().items_center().child(qr_picture(code)).into_any_element(),
                 Err(message) => div().text_sm().text_color(muted).child(message.clone()).into_any_element(),
             };
             let copied_url = url.clone();
             let copy = Button::new("qr-copy-url").label("Copy URL").outline().on_click(move |_, _, cx| cx.write_to_clipboard(ClipboardItem::new_string(copied_url.clone())));
+            let (saved_code, saved_url, notice_view) = (code.clone(), url.clone(), view.clone());
+            let download = Button::new("qr-download").label("Download PNG").icon(ui::mirai_icon("download")).primary().disabled(code.is_err()).on_click(move |_, window, cx| {
+                let Ok(code) = saved_code.as_ref() else { return };
+                match save_qr_png(code, &saved_url) {
+                    Ok(path) => {
+                        window.close_dialog(cx);
+                        saved_dialog("QR code saved", path, window, cx);
+                    }
+                    Err(error) => notice_view.update(cx, |this, _| this.hub.read_notice(format!("Could not save the QR code: {error}"))),
+                }
+            });
             dialog
                 .title("QR code for this page")
                 .w(px(440.))
-                .child(v_flex().gap_3().items_center().child(body).child(div().w_full().text_xs().text_color(muted).child(url.clone())).child(copy))
+                .child(v_flex().gap_3().items_center().child(body).child(div().w_full().text_xs().text_color(muted).child(url.clone())).child(h_flex().gap_2().child(download).child(copy)))
                 .footer(close_footer())
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[::core::prelude::v1::test]
+    fn the_png_is_a_square_code_with_a_white_border() {
+        let code = qr_rows("https://example.com/").expect("qr");
+        let picture = image::load_from_memory(&qr_png(&code).expect("png")).expect("decodes").to_luma8();
+        let side = (code.width + PNG_QUIET_ZONE * 2) as u32 * PNG_MODULE;
+        assert_eq!(picture.dimensions(), (side, side));
+        assert_eq!(picture.get_pixel(0, 0).0, [255], "the border is white");
+        let corner = PNG_QUIET_ZONE as u32 * PNG_MODULE;
+        assert_eq!(picture.get_pixel(corner, corner).0, [0], "a finder pattern starts the code");
+    }
+
+    #[::core::prelude::v1::test]
+    fn the_file_name_has_site_and_time() {
+        let now = chrono::NaiveDate::from_ymd_opt(2026, 12, 14).unwrap().and_hms_opt(20, 1, 2).unwrap();
+        assert_eq!(qr_file_name("https://example.com/a", now), "qr-example.com-20261214-200102.png");
     }
 }
