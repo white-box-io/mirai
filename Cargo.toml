@@ -50,6 +50,8 @@ serde_json = { version = "1", features = ["preserve_order"] }
 # gpui-component 0.10.0 with Mirai changes (pointer cursor on buttons, text cursor in inputs). Search "Mirai patch".
 gpui-component = { path = "vendor/gpui-component" }
 gpui-base = { path = "vendor/gpui-base" }
+# onig 6.5.3 from rscode: a search error (Oniguruma retry limit) reads as no match instead of panicking. See vendor/onig/MIRAI.md.
+onig = { path = "vendor/onig" }
 
 [profile.dev.package]
 gpui-pre = { opt-level = 3 }

@@ -17,6 +17,17 @@ Vendored source code
   Apache License 2.0: vendor/gpui-component/LICENSE-APACHE
   Modified by Mirai; changes are marked "Mirai patch".
 
+- vendor/onig
+  The onig crate 6.5.3 (Rust bindings to Oniguruma). Copyright the rust-onig authors.
+  MIT License: vendor/onig/LICENSE.md
+  As patched in rscode so a regex search error reads as no match; see vendor/onig/MIRAI.md.
+
+- crates/textmate, and crates/vscode_ext/src/vsix.rs
+  From rscode (https://github.com/rokartur/rscode), a port of Microsoft's vscode-textmate.
+  Copyright the rscode authors.
+  Apache License 2.0: crates/textmate/LICENSE-APACHE and crates/vscode_ext/LICENSE-APACHE
+  Changes are marked "Mirai change".
+
 Assets
 ------
 - assets/codicons

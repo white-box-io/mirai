@@ -1,0 +1,15 @@
+[package]
+name = "textmate"
+version = "0.1.0"
+description = "TextMate grammar tokenizer for VS Code extension grammars, ported from vscode-textmate. Copied from rscode (Apache-2.0)."
+edition.workspace = true
+publish.workspace = true
+license = "Apache-2.0"
+
+[lib]
+path = "src/textmate.rs"
+
+[dependencies]
+# Oniguruma 6.9, the engine vscode-oniguruma compiles to WASM; built from the bundled C sources, no bindgen.
+onig = { version = "6.5", default-features = false }
+serde_json.workspace = true
