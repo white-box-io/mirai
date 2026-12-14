@@ -8769,6 +8769,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "vscode_ext"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "flate2",
+ "serde_json",
+]
+
+[[package]]
 name = "vswhom"
 version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

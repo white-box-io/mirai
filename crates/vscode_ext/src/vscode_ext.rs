@@ -1,0 +1,33 @@
+//! VS Code extensions in Mirai, without running any JavaScript: install from Open VSX, then use what
+//! the extension declares — colour themes, snippets, language settings and TextMate grammars.
+//!
+//! This crate stands on its own and does not touch the Zed extension crates, so those can be retired later.
+
+mod http;
+mod install;
+pub mod jsonc;
+mod language_config;
+mod language_ids;
+mod manifest;
+mod openvsx;
+mod theme_convert;
+mod vsix;
+
+pub use install::{install, install_vsix, installed, installed_in, uninstall, vscode_extensions_root};
+pub use language_config::{AutoClosePair, LanguageSettings, parse_language_settings};
+pub use language_ids::{mirai_language_name, vscode_ids_for};
+pub use manifest::{Contributions, GrammarContribution, InstalledExtension, LanguageContribution, SnippetContribution, ThemeContribution, read_extension};
+pub use openvsx::{Listing, latest, search, split_id};
+pub use theme_convert::convert_theme;
+
+/// A fresh, empty folder for one test.
+#[cfg(test)]
+pub(crate) fn test_folder(name: &str) -> std::path::PathBuf {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    static COUNTER: AtomicUsize = AtomicUsize::new(0);
+    let unique = COUNTER.fetch_add(1, Ordering::Relaxed);
+    let folder = std::env::temp_dir().join(format!("mirai-vscode-ext-{name}-{}-{unique}", std::process::id()));
+    std::fs::remove_dir_all(&folder).ok();
+    std::fs::create_dir_all(&folder).expect("create test folder");
+    folder
+}

@@ -1,0 +1,15 @@
+[package]
+name = "vscode_ext"
+version = "0.1.0"
+description = "VS Code extensions from Open VSX: install, read their manifests, convert their themes and language settings. No JavaScript runs."
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lib]
+path = "src/vscode_ext.rs"
+
+[dependencies]
+anyhow.workspace = true
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+serde_json.workspace = true
