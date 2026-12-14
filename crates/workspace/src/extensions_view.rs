@@ -1,8 +1,10 @@
-//! The Extensions page: search Zed's registry, install and uninstall extensions.
+//! The Extensions page: search Zed's registry or Open VSX (VS Code extensions), install and uninstall.
+//! The VS Code side lives in `extensions_view/vscode.rs`.
 //! State and actions live here; `extensions_view/render.rs` draws the page.
 
 mod reload;
 mod render;
+mod vscode;
 
 use anyhow::Result;
 use extensions::{Manifest, RegistryEntry, extensions_root, install_extension, installed_manifests, search_registry, uninstall_extension};
@@ -21,6 +23,13 @@ const PAGE_SIZE: usize = 40;
 pub(crate) struct CloseExtensions;
 
 impl EventEmitter<CloseExtensions> for ExtensionsView {}
+
+/// Which registry the page shows.
+#[derive(Clone, Copy, PartialEq)]
+enum Source {
+    Zed,
+    VsCode,
+}
 
 #[derive(Clone, Copy, PartialEq)]
 enum Tab {
@@ -42,6 +51,8 @@ enum Change {
 
 pub(crate) struct ExtensionsView {
     search: Entity<InputState>,
+    source: Source,
+    vscode: vscode::VsCodeState,
     tab: Tab,
     results: Results,
     installed: Vec<Manifest>,
@@ -71,13 +82,17 @@ impl ExtensionsView {
                 this.start_search(SEARCH_DELAY, cx);
             }
         });
-        Self { search, tab: Tab::All, results: Results::Loading, installed: Vec::new(), busy: HashSet::new(), notice: None, request: 0, started: false, page: 0, _subscriptions: vec![subscription] }
+        Self { search, source: Source::Zed, vscode: vscode::VsCodeState::default(), tab: Tab::All, results: Results::Loading, installed: Vec::new(), busy: HashSet::new(), notice: None, request: 0, started: false, page: 0, _subscriptions: vec![subscription] }
     }
 
     pub(crate) fn shown(&mut self, cx: &mut Context<Self>) {
         self.reload_installed(cx);
-        if !self.started {
-            self.started = true;
+        self.reload_vscode_installed(cx);
+        let started = match self.source {
+            Source::Zed => std::mem::replace(&mut self.started, true),
+            Source::VsCode => self.vscode.started,
+        };
+        if !started {
             self.start_search(Duration::ZERO, cx);
         }
     }
@@ -87,6 +102,9 @@ impl ExtensionsView {
     }
 
     fn start_search(&mut self, delay: Duration, cx: &mut Context<Self>) {
+        if self.source == Source::VsCode {
+            return self.start_vscode_search(delay, cx);
+        }
         self.request += 1;
         self.page = 0;
         self.results = Results::Loading;

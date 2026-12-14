@@ -7,7 +7,7 @@ use gpui_kit::component::{ActiveTheme as _, TitleBar, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-const PAGE_FILES: [&str; 16] = [
+const PAGE_FILES: [&str; 17] = [
     include_str!("../../../docs/01-welcome.md"),
     include_str!("../../../docs/16-how-to.md"),
     include_str!("../../../docs/02-workspaces-projects.md"),
@@ -16,6 +16,7 @@ const PAGE_FILES: [&str; 16] = [
     include_str!("../../../docs/05-mirai-mcp.md"),
     include_str!("../../../docs/06-board-review.md"),
     include_str!("../../../docs/07-editor-file-tree.md"),
+    include_str!("../../../docs/17-vscode-extensions.md"),
     include_str!("../../../docs/08-servers-office-tools.md"),
     include_str!("../../../docs/09-database.md"),
     include_str!("../../../docs/10-agents-accounts.md"),
