@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/logo/png/mirai-lockup.png">
-    <source media="(prefers-color-scheme: light)" srcset="assets/logo/png/mirai-lockup-light.png">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo/png/mirai-lockup-light.png">
+    <source media="(prefers-color-scheme: light)" srcset="assets/logo/png/mirai-lockup.png">
     <img src="assets/logo/png/mirai-lockup.png" alt="Mirai" width="260">
   </picture>
 </p>
@@ -15,7 +15,7 @@
   <a href="LICENSE">License</a>
 </p>
 
-Mirai is a fast, native desktop app (Rust + GPUI, the engine behind Zed) for running many AI coding agents
+Mirai is a fast, native desktop app (Rust + GPUI) for running many AI coding agents
 side by side. One leader — Claude Code or any CLI — plans the work; free workers write it; every change waits
 for your review. Office servers, databases and MCP tools live in the same window.
 
@@ -28,7 +28,6 @@ for your review. Office servers, databases and MCP tools live in the same window
 - **mirai-mcp.** ~40 tools over `http://127.0.0.1:10130/mcp` for agents, threads, projects and more.
 - **Office tools.** Server backup, diff and upload over SSH/SFTP/FTP, plus read-only MySQL — uploads only by
   your click.
-- **Zed bridge.** One button adds mirai-mcp to Zed; "Open in Zed" everywhere.
 - **Native and light.** Opens in about a second; idle agents freeze and trim.
 
 ## Build
