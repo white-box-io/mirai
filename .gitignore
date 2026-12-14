@@ -19,6 +19,7 @@
 /.freebuff
 /.qoder
 /workspace/profiles.json
+/crates/workspace/profiles.json
 
 # Local machine config, holds a Figma token
 /.mcp.json
