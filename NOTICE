@@ -17,6 +17,16 @@ Vendored source code
   Apache License 2.0: vendor/gpui-component/LICENSE-APACHE
   Modified by Mirai; changes are marked "Mirai patch".
 
+- Code ported from rscode (https://github.com/rokartur/rscode, commit f8fa477fa15)
+  RSCode, a Rust port of Visual Studio Code. Copyright (c) 2026 Artur Rok.
+  Apache License 2.0: third_party/rscode/LICENSE-APACHE (also copied into each
+  crate that holds the code). rscode's own NOTICE, with the Visual Studio Code
+  MIT notice (Copyright Microsoft Corporation): third_party/rscode/NOTICE
+  Used in crates/vscode_diff, crates/keymap_core, crates/vscode_tasks,
+  crates/vscode_merge, crates/workspace (fuzzy scorer, settings import) and
+  crates/editor_pane (text encodings).
+  Modified by Mirai; each ported file starts with a "Ported from rscode" line.
+
 Assets
 ------
 - assets/codicons
