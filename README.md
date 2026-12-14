@@ -1,22 +1,12 @@
-<!-- Mirai README -->
+<div align="center">
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/logo/png/mirai-lockup-light.png">
-    <source media="(prefers-color-scheme: light)" srcset="assets/logo/png/mirai-lockup.png">
-    <img src="assets/logo/png/mirai-lockup.png" alt="Mirai" width="260">
-  </picture>
-</p>
+![Mirai](assets/logo/png/mirai-lockup.png)
 
-<h3 align="center">A native IDE for running AI coding agents side by side.</h3>
+### A native IDE for running AI coding agents side by side.
 
-<p align="center">
-  <a href="#highlights">Highlights</a> ·
-  <a href="#build">Build</a> ·
-  <a href="#agents-and-accounts">Agents</a> ·
-  <a href="docs/">Docs</a> ·
-  <a href="LICENSE">License</a>
-</p>
+[Highlights](#highlights) · [Build](#build) · [Agents](#agents-and-accounts) · [Docs](docs/) · [License](LICENSE)
+
+</div>
 
 Mirai is a fast native desktop IDE built with Rust and GPUI, with AI agent orchestration built in. Open a project, write code, and run Codex, Claude, OpenCode, Kiro, Qoder, Antigravity, Cline and Mirai's own agent in parallel threads, on as many accounts as you have.
 
