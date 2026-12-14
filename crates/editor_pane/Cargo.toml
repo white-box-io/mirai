@@ -26,6 +26,8 @@ suggest.workspace = true
 theme.workspace = true
 tree-sitter = "0.26.13"
 ui.workspace = true
+regex = "1"
+vscode_ext = { path = "../vscode_ext" }
 
 # Note: Audio and PDF files open in Windows default viewer
 # Built-in playback would need rodio (audio) + pdfium/pdf.js (PDF) = heavy deps

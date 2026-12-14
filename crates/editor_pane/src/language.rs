@@ -39,8 +39,18 @@ pub fn name_for(path: &Path) -> &'static str {
         "svelte" => "svelte",
         "xml" | "svg" => "html", // Use HTML highlighting for XML/SVG (similar structure)
         "dockerfile" => "bash",
-        _ => extension_language(path).unwrap_or("text"),
+        _ => extension_language(path).or_else(|| crate::vscode_languages::language_for_path(path)).unwrap_or("text"),
     }
+}
+
+/// Languages that Mirai highlights and configures itself; VS Code extensions don't override them.
+const BUILT_IN: &[&str] = &[
+    "rust", "javascript", "typescript", "tsx", "json", "markdown", "python", "php", "html", "css", "toml", "yaml", "bash",
+    "c", "cpp", "java", "go", "ruby", "sql", "lua", "kotlin", "swift", "csharp", "svelte",
+];
+
+pub(crate) fn is_built_in(language: &str) -> bool {
+    BUILT_IN.contains(&language)
 }
 
 /// A language from an installed Zed extension. Names are interned once, so they live as long as the app.

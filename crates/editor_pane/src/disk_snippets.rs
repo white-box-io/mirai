@@ -44,7 +44,25 @@ fn load_all_files(language: &str) -> Vec<Snippet> {
     let Some(mirai_dir) = mirai_dir() else { return Vec::new() };
     let mut files = language_and_shared_files(&mirai_dir.join("snippets"), language);
     files.extend(extension_snippet_files(&mirai_dir.join("extensions"), language));
-    files.iter().flat_map(|file| read_snippet_file(file)).collect()
+    let mut snippets: Vec<Snippet> = files.iter().flat_map(|file| read_snippet_file(file)).collect();
+    snippets.extend(vscode_extension_snippets(language));
+    snippets
+}
+
+/// Snippets that installed VS Code extensions declare for this language. Their files may use
+/// block comments and trailing commas, so they are cleaned up before parsing.
+fn vscode_extension_snippets(language: &str) -> Vec<Snippet> {
+    let files = vscode_ext::installed_languages().snippet_files(language);
+    files
+        .into_iter()
+        .flat_map(|file| {
+            let Ok(text) = fs::read_to_string(file) else { return Vec::new() };
+            parse_snippet_file(&vscode_ext::jsonc::strip_jsonc(&text)).unwrap_or_else(|error| {
+                eprintln!("Skipped VS Code snippets file {}: {error}", file.display());
+                Vec::new()
+            })
+        })
+        .collect()
 }
 
 fn mirai_dir() -> Option<PathBuf> {

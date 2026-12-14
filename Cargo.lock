@@ -1854,6 +1854,7 @@ dependencies = [
  "lsp-types",
  "lsp_client",
  "paths",
+ "regex",
  "ropey",
  "serde_json",
  "similar",
@@ -1861,6 +1862,7 @@ dependencies = [
  "theme",
  "tree-sitter",
  "ui",
+ "vscode_ext",
 ]
 
 [[package]]
@@ -4668,6 +4670,7 @@ version = "1.22.0"
 dependencies = [
  "agent",
  "anyhow",
+ "editor_pane",
  "extension_languages",
  "gpui-kit",
  "hub",

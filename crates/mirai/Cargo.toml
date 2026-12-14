@@ -20,6 +20,7 @@ path = "src/bin/mirai-cli.rs"
 [dependencies]
 agent.workspace = true
 anyhow.workspace = true
+editor_pane.workspace = true
 gpui-kit.workspace = true
 mirai_agent = { path = "../mirai_agent" }
 mirai_mcp.workspace = true

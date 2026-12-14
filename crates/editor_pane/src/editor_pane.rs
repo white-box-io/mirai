@@ -42,6 +42,7 @@ mod side_preview;
 mod signature_help;
 mod split_sync;
 mod split_view;
+mod vscode_languages;
 mod status;
 mod suggestions;
 mod tab_state;
@@ -52,6 +53,7 @@ mod text_edits;
 pub use ai_actions::{FORMAT_GROUPS, format_group};
 pub use inline_ai::AiEditRequest;
 pub use split_view::SplitDirection;
+pub use vscode_languages::register_language_settings as register_vscode_language_settings;
 pub use status::{EditorStatus, FileProblems, Problem, ProblemSeverity, language_label};
 
 use gpui_component::input::{Copy, Cut, Editor, EditorState, GoToDefinition, IndentInline, InputEvent, Paste, SelectAll, ShowCompletions, TabSize, ToggleCodeActions};
