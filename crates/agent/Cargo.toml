@@ -22,7 +22,7 @@ serde.workspace = true
 serde_json.workspace = true
 voice.workspace = true
 rodio = { version = "0.19", default-features = false, features = ["symphonia-mp3", "symphonia-wav"] }
-similar = "2"
+vscode_diff.workspace = true
 tokio = { version = "1", features = ["full"] }
 
 [target.'cfg(windows)'.dependencies]

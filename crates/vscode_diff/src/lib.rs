@@ -9,6 +9,7 @@ mod computer;
 mod heuristics;
 pub mod lcs_diff;
 mod moved_lines;
+mod ops;
 mod sequences;
 mod string_diff;
 #[cfg(test)]
@@ -16,6 +17,7 @@ mod tests;
 
 pub use algorithms::Timeout;
 pub use computer::{compute_diff, verify_lines_diff, DiffOptions, LinesDiff, MovedText, Validity};
+pub use ops::{line_changes, LineChange};
 pub use string_diff::string_diff;
 
 use std::fmt;

@@ -133,9 +133,9 @@ dependencies = [
  "rusqlite",
  "serde",
  "serde_json",
- "similar",
  "tokio",
  "voice",
+ "vscode_diff",
  "windows-sys 0.59.0",
 ]
 
@@ -5526,6 +5526,7 @@ dependencies = [
  "similar",
  "ssh2",
  "suppaftp",
+ "vscode_diff",
  "windows-sys 0.59.0",
  "zip",
 ]
