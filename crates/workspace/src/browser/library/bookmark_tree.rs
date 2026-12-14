@@ -68,6 +68,48 @@ fn take_entry(entries: &mut Vec<Bookmark>, path: EntryPath) -> Option<Bookmark> 
     }
 }
 
+/// Where the bookmark of `url` is: on the bar or inside a folder.
+fn find_page(entries: &[Bookmark], url: &str) -> Option<EntryPath> {
+    for (top, entry) in entries.iter().enumerate() {
+        if !entry.folder && entry.url == url {
+            return Some(EntryPath::on_bar(top));
+        }
+        if let Some(child) = entry.children.iter().position(|child| child.url == url) {
+            return Some(EntryPath { top, child: Some(child) });
+        }
+    }
+    None
+}
+
+/// Moves a bookmark into the folder at `to_folder`, or onto the bar when it is None. Folders stay on the
+/// bar (folders hold bookmarks only). Returns false when nothing moved.
+fn move_entry(entries: &mut Vec<Bookmark>, from: EntryPath, to_folder: Option<usize>) -> bool {
+    let Some(moving) = entries.get(from.top).and_then(|top| match from.child {
+        Some(child) => top.children.get(child),
+        None => Some(top),
+    }) else {
+        return false;
+    };
+    if moving.folder || (from.child.is_none() && to_folder.is_none()) || (from.child.is_some() && to_folder == Some(from.top)) {
+        return false;
+    }
+    if let Some(target) = to_folder
+        && !entries.get(target).is_some_and(|entry| entry.folder)
+    {
+        return false;
+    }
+    let Some(entry) = take_entry(entries, from) else { return false };
+    match to_folder {
+        // Taking a bar entry from before the folder moves the folder one place left.
+        Some(target) => {
+            let target = if from.child.is_none() && from.top < target { target - 1 } else { target };
+            entries[target].children.push(entry);
+        }
+        None => entries.push(entry),
+    }
+    true
+}
+
 fn remove_page(entries: &mut Vec<Bookmark>, url: &str) {
     entries.retain(|entry| entry.folder || entry.url != url);
     for folder in entries.iter_mut().filter(|entry| entry.folder) {
@@ -111,11 +153,47 @@ impl Library {
     }
 
     pub(crate) fn add_folder(&mut self, name: &str) {
-        let name = name.trim();
-        if !name.is_empty() {
-            self.entries.push(Bookmark::new_folder(name));
+        if self.folder_named(name).is_some() {
             self.save_bookmarks();
         }
+    }
+
+    /// The bar place of the folder called `name` (any case), made when there is none. None for a blank name.
+    fn folder_named(&mut self, name: &str) -> Option<usize> {
+        let name = name.trim();
+        if name.is_empty() {
+            return None;
+        }
+        if let Some(top) = self.entries.iter().position(|entry| entry.folder && entry.title.eq_ignore_ascii_case(name)) {
+            return Some(top);
+        }
+        self.entries.push(Bookmark::new_folder(name));
+        Some(self.entries.len() - 1)
+    }
+
+    /// Where the bookmark of `url` is, when the page is bookmarked.
+    pub(crate) fn page_path(&self, url: &str) -> Option<EntryPath> {
+        find_page(&self.entries, url)
+    }
+
+    /// Moves a bookmark into a folder (`Some(bar place)`) or out onto the bar (`None`).
+    pub(crate) fn move_entry(&mut self, from: EntryPath, to_folder: Option<usize>) {
+        if move_entry(&mut self.entries, from, to_folder) {
+            self.save_bookmarks();
+        }
+    }
+
+    /// Makes a folder called `name` (or finds the one already there) and moves the bookmark into it.
+    pub(crate) fn move_entry_to_new_folder(&mut self, from: EntryPath, name: &str) {
+        let url = match self.entry(from) {
+            Some(entry) if !entry.folder => entry.url.clone(),
+            _ => return,
+        };
+        let Some(target) = self.folder_named(name) else { return };
+        // The new folder went on the end of the bar, so `from` still points at the same bookmark.
+        let from = find_page(&self.entries, &url).unwrap_or(from);
+        move_entry(&mut self.entries, from, Some(target));
+        self.save_bookmarks();
     }
 
     pub(crate) fn entry(&self, path: EntryPath) -> Option<&Bookmark> {
@@ -159,6 +237,69 @@ mod tests {
         entries[1].children.push(Bookmark::page("https://c.com", "c"));
         remove_page(&mut entries, "https://c.com");
         assert!(entries[1].children.is_empty());
+    }
+
+    #[::core::prelude::v1::test]
+    fn a_bar_bookmark_moves_into_a_folder_after_it() {
+        let mut entries = sample();
+        assert!(move_entry(&mut entries, EntryPath::on_bar(0), Some(1)));
+        assert_eq!(titles(&entries), vec!["work", "b"]);
+        assert_eq!(titles(&entries[0].children), vec!["a"]);
+    }
+
+    #[::core::prelude::v1::test]
+    fn a_bar_bookmark_moves_into_a_folder_before_it() {
+        let mut entries = sample();
+        assert!(move_entry(&mut entries, EntryPath::on_bar(2), Some(1)));
+        assert_eq!(titles(&entries), vec!["a", "work"]);
+        assert_eq!(titles(&entries[1].children), vec!["b"]);
+    }
+
+    #[::core::prelude::v1::test]
+    fn a_folder_bookmark_moves_back_to_the_bar_and_between_folders() {
+        let mut entries = sample();
+        entries.push(Bookmark::new_folder("home"));
+        entries[1].children.push(Bookmark::page("https://c.com", "c"));
+        assert!(move_entry(&mut entries, EntryPath { top: 1, child: Some(0) }, Some(3)));
+        assert!(entries[1].children.is_empty());
+        assert_eq!(titles(&entries[3].children), vec!["c"]);
+        assert!(move_entry(&mut entries, EntryPath { top: 3, child: Some(0) }, None));
+        assert_eq!(titles(&entries), vec!["a", "work", "b", "home", "c"]);
+    }
+
+    #[::core::prelude::v1::test]
+    fn moves_that_change_nothing_are_refused() {
+        let mut entries = sample();
+        entries[1].children.push(Bookmark::page("https://c.com", "c"));
+        let before = entries.clone();
+        assert!(!move_entry(&mut entries, EntryPath::on_bar(1), None), "a folder stays on the bar");
+        assert!(!move_entry(&mut entries, EntryPath::on_bar(0), None), "already on the bar");
+        assert!(!move_entry(&mut entries, EntryPath { top: 1, child: Some(0) }, Some(1)), "already in that folder");
+        assert!(!move_entry(&mut entries, EntryPath::on_bar(0), Some(2)), "the target is not a folder");
+        assert!(!move_entry(&mut entries, EntryPath::on_bar(9), Some(1)), "no such bookmark");
+        assert_eq!(entries, before);
+    }
+
+    #[::core::prelude::v1::test]
+    fn pages_are_found_on_the_bar_and_in_folders() {
+        let mut entries = sample();
+        entries[1].children.push(Bookmark::page("https://c.com", "c"));
+        assert_eq!(find_page(&entries, "https://b.com"), Some(EntryPath::on_bar(2)));
+        assert_eq!(find_page(&entries, "https://c.com"), Some(EntryPath { top: 1, child: Some(0) }));
+        assert_eq!(find_page(&entries, "https://x.com"), None);
+    }
+
+    #[::core::prelude::v1::test]
+    fn moving_into_a_new_folder_reuses_one_with_the_same_name() {
+        let mut library = Library { entries: sample(), ..Library::default() };
+        let from = EntryPath::on_bar(0);
+        let url = library.entry(from).unwrap().url.clone();
+        let target = library.folder_named("WORK").unwrap();
+        let found = find_page(&library.entries, &url).unwrap();
+        assert!(move_entry(&mut library.entries, found, Some(target)));
+        assert_eq!(titles(&library.entries), vec!["work", "b"]);
+        assert_eq!(library.folder_named("  "), None);
+        assert_eq!(library.folder_named("reading"), Some(2));
     }
 
     #[::core::prelude::v1::test]

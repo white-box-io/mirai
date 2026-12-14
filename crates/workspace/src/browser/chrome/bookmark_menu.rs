@@ -1,4 +1,4 @@
-//! The small name dialog behind "New folder…" and folder Rename, and the bookmark changes they make.
+//! The small name dialog behind "New folder…", folder Rename and "Move to new folder", and the bookmark changes they make.
 
 use std::rc::Rc;
 
@@ -56,6 +56,12 @@ impl MiraiWindow {
         let Some(current) = self.browser_shared.library.entry(path).map(|entry| entry.title.clone()) else { return };
         let on_accept: NameAccepted = Rc::new(move |this, name, cx| this.change_bookmarks(cx, |library| library.rename_entry(path, &name)));
         self.ask_bookmark_name(("Rename folder", "Rename"), current, on_accept, window, cx);
+    }
+
+    /// Asks for a folder name, then moves the bookmark there (a folder with that name is reused).
+    pub(super) fn move_bookmark_to_new_folder(&mut self, path: EntryPath, window: &mut Window, cx: &mut Context<Self>) {
+        let on_accept: NameAccepted = Rc::new(move |this, name, cx| this.change_bookmarks(cx, |library| library.move_entry_to_new_folder(path, &name)));
+        self.ask_bookmark_name(("Move to new folder", "Move"), String::new(), on_accept, window, cx);
     }
 
     pub(super) fn new_bookmark_folder(&mut self, window: &mut Window, cx: &mut Context<Self>) {

@@ -1,4 +1,4 @@
-//! Where full-page screenshots go and what they are called.
+//! Where full-page screenshots (and saved QR codes) go and what they are called.
 
 use std::path::PathBuf;
 
@@ -7,7 +7,7 @@ use chrono::NaiveDateTime;
 const LARGEST_SIDE: u32 = 16000;
 
 /// Downloads/Mirai in the user's profile.
-pub(super) fn screenshot_folder() -> Option<PathBuf> {
+pub(in crate::browser::tools) fn screenshot_folder() -> Option<PathBuf> {
     let profile = std::env::var_os("USERPROFILE")?;
     Some(PathBuf::from(profile).join("Downloads").join("Mirai"))
 }
@@ -17,7 +17,7 @@ pub(super) fn capped_size(width: u32, height: u32) -> (u32, u32) {
     (width.clamp(1, LARGEST_SIDE), height.clamp(1, LARGEST_SIDE))
 }
 
-fn site_name(url: &str) -> String {
+pub(in crate::browser::tools) fn site_name(url: &str) -> String {
     let host = url.split("//").nth(1).unwrap_or(url).split(['/', '?', '#']).next().unwrap_or("page");
     let cleaned: String = host.chars().map(|character| if character.is_ascii_alphanumeric() || character == '.' || character == '-' { character } else { '-' }).collect();
     if cleaned.is_empty() { "page".to_string() } else { cleaned }

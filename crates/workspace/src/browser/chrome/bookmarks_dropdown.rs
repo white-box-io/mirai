@@ -1,4 +1,5 @@
-//! The toolbar's Bookmarks button: bookmark this page, search, folders with their links, import and export.
+//! The toolbar's Bookmarks button: bookmark this page and move it to a folder, search, organise, folders
+//! with their links, import and export.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
@@ -6,12 +7,13 @@ use gpui_kit::component::{ActiveTheme as _, Placement, Sizable as _};
 use gpui_kit::*;
 use ui::kit::tokens;
 
+use super::bookmark_organiser::{bookmark_folders, bookmark_move_items};
 use crate::MiraiWindow;
 use crate::browser::library::{Bookmark, EntryPath};
 
 const BOOKMARKS_ICON: Pixels = px(18.);
 
-fn link_label(bookmark: &Bookmark) -> String {
+pub(super) fn link_label(bookmark: &Bookmark) -> String {
     let text = if bookmark.title.trim().is_empty() { &bookmark.url } else { &bookmark.title };
     text.trim().to_string()
 }
@@ -43,16 +45,30 @@ fn folder_submenu(menu: PopupMenu, view: &Entity<MiraiWindow>, top: usize, folde
     })
 }
 
-fn build_bookmarks_menu(menu: PopupMenu, view: &Entity<MiraiWindow>, (id, bookmarked): (u32, bool), window: &mut Window, cx: &mut Context<PopupMenu>) -> PopupMenu {
+/// Where this tab's page is bookmarked, read when the menu opens so it is never out of date.
+fn current_page_path(view: &Entity<MiraiWindow>, id: u32, cx: &App) -> Option<EntryPath> {
+    let window = view.read(cx);
+    let url = window.browsers.get(&id)?.saved_url();
+    window.browser_shared.library.page_path(&url)
+}
+
+fn build_bookmarks_menu(menu: PopupMenu, view: &Entity<MiraiWindow>, id: u32, window: &mut Window, cx: &mut Context<PopupMenu>) -> PopupMenu {
     let entries = view.read(cx).browser_shared.library.entries.clone();
-    let (toggle_view, search_view, folder_view, import_view, export_view) = (view.clone(), view.clone(), view.clone(), view.clone(), view.clone());
-    let toggle_label = if bookmarked { "Remove bookmark  Ctrl+D" } else { "Bookmark this page  Ctrl+D" };
+    let page = current_page_path(view, id, cx);
+    let (toggle_view, search_view, organise_view, folder_view, import_view, export_view) = (view.clone(), view.clone(), view.clone(), view.clone(), view.clone(), view.clone());
+    let toggle_label = if page.is_some() { "Remove bookmark  Ctrl+D" } else { "Bookmark this page  Ctrl+D" };
     let mut menu = menu
         .min_w(px(260.))
         .max_h(px(520.))
         .scrollable(true)
-        .item(PopupMenuItem::new(toggle_label).on_click(move |_, _, cx| toggle_view.update(cx, |this, cx| this.browser_toggle_bookmark(id, cx))))
+        .item(PopupMenuItem::new(toggle_label).on_click(move |_, _, cx| toggle_view.update(cx, |this, cx| this.browser_toggle_bookmark(id, cx))));
+    if let Some(path) = page {
+        let (move_view, folders) = (view.clone(), bookmark_folders(&entries));
+        menu = menu.submenu_with_icon(Some(ui::mirai_icon("folder")), "Move this page to…", window, cx, move |submenu, _, _| bookmark_move_items(submenu, &move_view, path, &folders));
+    }
+    let mut menu = menu
         .item(PopupMenuItem::new("Search bookmarks…").on_click(move |_, window, cx| search_view.update(cx, |this, cx| this.open_bookmark_search(window, cx))))
+        .item(PopupMenuItem::new("Organise bookmarks…").on_click(move |_, window, cx| organise_view.update(cx, |this, cx| this.open_bookmark_organiser(window, cx))))
         .separator()
         .label("FOLDERS")
         .item(PopupMenuItem::new("New folder…").icon(ui::mirai_icon("folder-plus")).on_click(move |_, window, cx| folder_view.update(cx, |this, cx| this.new_bookmark_folder(window, cx))));
@@ -70,7 +86,6 @@ fn build_bookmarks_menu(menu: PopupMenu, view: &Entity<MiraiWindow>, (id, bookma
 impl MiraiWindow {
     pub(super) fn render_bookmarks_button(&mut self, id: u32, cx: &mut Context<Self>) -> AnyElement {
         let view = cx.entity();
-        let bookmarked = self.browsers.get(&id).is_some_and(|browser| self.browser_shared.library.is_bookmarked(&browser.saved_url()));
         Button::new("browser-bookmarks")
             .ghost()
             .with_size(ui::ICON_BUTTON)
@@ -78,7 +93,7 @@ impl MiraiWindow {
             .icon(ui::mirai_icon("browser-bookmarks").size(BOOKMARKS_ICON).text_color(cx.theme().muted_foreground))
             .tooltip("Bookmarks")
             .tooltip_placement(Placement::Bottom)
-            .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, window, cx| build_bookmarks_menu(menu, &view, (id, bookmarked), window, cx))
+            .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, window, cx| build_bookmarks_menu(menu, &view, id, window, cx))
             .into_any_element()
     }
 }
