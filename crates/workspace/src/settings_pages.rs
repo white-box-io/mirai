@@ -324,10 +324,25 @@ impl MiraiWindow {
             buttons,
             cx,
         )];
+        let editors = agent::vscode_import::sources();
+        let editor_buttons = h_flex().gap_2().flex_wrap().children(editors.iter().enumerate().map(|(index, source)| {
+            Button::new(("import-editor", index))
+                .outline()
+                .label(format!("From {}", source.name))
+                .icon(ui::mirai_icon("arrow-down"))
+                .on_click(cx.listener(move |this, _, window, cx| this.import_from_editor(index, window, cx)))
+        }));
+        let editor_description = if editors.is_empty() {
+            "No VS Code, Cursor, VSCodium or Windsurf settings found on this computer."
+        } else {
+            "Editor settings Mirai has (tab size, wrap, minimap, format and auto save) and your snippets. Extensions, theme and keybindings are listed, not imported yet."
+        };
+        let editor_rows = vec![setting_row("Import from another editor", editor_description, editor_buttons, cx)];
         v_flex()
             .gap_4()
             .child(settings_page_header("Import and export", "Move your setup to another computer.", div(), cx))
             .child(settings_section("Settings file", "Export writes a file; import merges one in.", settings_card(rows, cx), cx))
+            .child(settings_section("VS Code and others", "Only settings the other editor sets are taken; snippets with a name Mirai has are kept.", settings_card(editor_rows, cx), cx))
     }
 
     /// The Kaggle fallback model as a card inside Accounts: status with a test, and the session paste.

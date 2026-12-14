@@ -23,7 +23,8 @@ Vendored source code
   crate that holds the code). rscode's own NOTICE, with the Visual Studio Code
   MIT notice (Copyright Microsoft Corporation): third_party/rscode/NOTICE
   Used in crates/vscode_diff, crates/keymap_core, crates/vscode_tasks,
-  crates/vscode_merge, crates/workspace (fuzzy scorer, settings import) and
+  crates/vscode_merge, crates/workspace (fuzzy scorer), crates/agent (VS Code
+  settings import) and
   crates/editor_pane (text encodings).
   Modified by Mirai; each ported file starts with a "Ported from rscode" line.
 

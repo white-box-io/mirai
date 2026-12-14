@@ -335,7 +335,7 @@ pub fn working_animation() -> WorkingAnimation {
 /// the file is parsed again only when its time changes (another process or a hand edit).
 static PREFERENCES_CACHE: std::sync::Mutex<Option<(PathBuf, Option<std::time::SystemTime>, Preferences)>> = std::sync::Mutex::new(None);
 
-fn preferences_path() -> PathBuf {
+pub(crate) fn preferences_path() -> PathBuf {
     home_folder().join("preferences.json")
 }
 
