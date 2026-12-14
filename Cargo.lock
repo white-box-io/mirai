@@ -2568,6 +2568,7 @@ dependencies = [
  "office",
  "theme",
  "ui",
+ "vscode_merge",
 ]
 
 [[package]]
@@ -8766,6 +8767,20 @@ dependencies = [
  "rodio",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "vscode_diff"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
+name = "vscode_merge"
+version = "0.1.0"
+dependencies = [
+ "vscode_diff",
 ]
 
 [[package]]

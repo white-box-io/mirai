@@ -1,0 +1,10 @@
+[package]
+name = "vscode_merge"
+version = "0.1.0"
+description = "VS Code's three-way merge model (ported from rscode): base ranges both sides change, accepted states, smart combine."
+edition.workspace = true
+publish.workspace = true
+license = "Apache-2.0"
+
+[dependencies]
+vscode_diff.workspace = true

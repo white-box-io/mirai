@@ -42,6 +42,8 @@ video_dl = { path = "crates/video_dl" }
 voice = { path = "crates/voice" }
 workspace = { path = "crates/workspace" }
 zed_bridge = { path = "crates/zed_bridge" }
+vscode_diff = { path = "crates/vscode_diff" }
+vscode_merge = { path = "crates/vscode_merge" }
 gpui-kit = "=0.10.0"
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = { version = "1", features = ["preserve_order"] }

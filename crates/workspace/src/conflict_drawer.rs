@@ -1,8 +1,9 @@
-//! Merge conflict helper: one conflicted file in a drawer, each hunk as Ours / Result / Theirs.
+//! Merge conflict helper: one conflicted file in a drawer, each hunk as Ours / Base / Result / Theirs. When a hunk's
+//! base text is known, the merge model (ported from VS Code through rscode) offers to combine both sides' changes.
 
 use std::path::PathBuf;
 
-use git_panel::conflicts::{self, Hunk, Segment};
+use git_panel::conflicts::{self, Hunk, HunkMerge, Segment};
 use git_panel::{GitPanel, GitPanelEvent};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::scroll::ScrollableElement as _;
@@ -21,6 +22,8 @@ struct ConflictView {
     top: PathBuf,
     path: String,
     segments: Vec<Segment>,
+    /// The merge model's reading of each hunk; None where the base text is unknown.
+    merges: Vec<Option<HunkMerge>>,
     resolutions: Vec<Option<String>>,
     proposals: Vec<Option<String>>,
     asking: Option<usize>,
@@ -34,15 +37,24 @@ struct ConflictView {
 
 impl ConflictView {
     fn new(top: PathBuf, path: String, panel: Entity<GitPanel>, mirai: WeakEntity<MiraiWindow>) -> Self {
-        let (segments, load_error) = match conflicts::read_file(&top, &path) {
+        let (mut segments, load_error) = match conflicts::read_file(&top, &path) {
             Ok(text) => (conflicts::parse(&text), None),
             Err(error) => (Vec::new(), Some(error)),
         };
+        conflicts::fill_bases(&top, &path, &mut segments);
+        let merges = segments
+            .iter()
+            .filter_map(|segment| match segment {
+                Segment::Conflict(hunk) => Some(conflicts::merge(hunk)),
+                Segment::Text(_) => None,
+            })
+            .collect();
         let hunk_total = conflicts::hunk_count(&segments);
         Self {
             top,
             path,
             segments,
+            merges,
             resolutions: vec![None; hunk_total],
             proposals: vec![None; hunk_total],
             asking: None,
@@ -93,6 +105,34 @@ impl ConflictView {
         let hunk = self.hunks()[hunk_index];
         let text = conflicts::both_sides(&hunk.ours, &hunk.theirs);
         self.resolve(hunk_index, text, cx);
+    }
+
+    /// Both sides' changes applied to the base; `theirs_first` picks the order where they start at the same place.
+    fn accept_combined(&mut self, hunk_index: usize, theirs_first: bool, cx: &mut Context<Self>) {
+        let text = self.merges[hunk_index].as_ref().and_then(|merge| {
+            let combined = if theirs_first { merge.combined_theirs_first.clone() } else { merge.combined.clone() };
+            merge.auto.clone().filter(|_| !theirs_first).or(combined)
+        });
+        if let Some(text) = text {
+            self.resolve(hunk_index, text, cx);
+        }
+    }
+
+    /// Resolves every open hunk that has no real conflict (one side changed it, or both made the same change).
+    fn accept_all_simple(&mut self, cx: &mut Context<Self>) {
+        for hunk_index in 0..self.resolutions.len() {
+            if self.resolutions[hunk_index].is_none()
+                && let Some(text) = self.merges[hunk_index].as_ref().and_then(|merge| merge.auto.clone())
+            {
+                self.resolutions[hunk_index] = Some(text);
+                self.proposals[hunk_index] = None;
+            }
+        }
+        cx.notify();
+    }
+
+    fn simple_open_count(&self) -> usize {
+        self.resolutions.iter().zip(&self.merges).filter(|(resolution, merge)| resolution.is_none() && merge.as_ref().is_some_and(|merge| merge.auto.is_some())).count()
     }
 
     fn accept_proposal(&mut self, hunk_index: usize, cx: &mut Context<Self>) {
@@ -240,15 +280,34 @@ impl ConflictView {
             .items_center()
             .child(div().flex_1().min_w_0().text_sm().font_weight(FontWeight::SEMIBOLD).child(format!("Conflict {} of {}", hunk_index + 1, self.resolutions.len())))
             .child(div().text_xs().text_color(status_color).child(status));
+        let base_column = hunk.base.clone().map(|base| self.render_column(("conflict-base", hunk_index), "Base", base, theme.muted_foreground, cx));
         let columns = h_flex()
             .gap_2()
             .items_start()
             .child(self.render_column(("conflict-ours", hunk_index), "Ours", hunk.ours.clone(), theme.success, cx))
+            .children(base_column)
             .child(self.render_column(("conflict-result", hunk_index), result_label, result_text, status_color, cx))
             .child(self.render_column(("conflict-theirs", hunk_index), "Theirs", hunk.theirs.clone(), theme.warning, cx));
         let ours = Button::new(("conflict-accept-ours", hunk_index)).outline().label("Accept ours").on_click(cx.listener(move |this, _, _, cx| this.accept_ours(hunk_index, cx)));
         let theirs = Button::new(("conflict-accept-theirs", hunk_index)).outline().label("Accept theirs").on_click(cx.listener(move |this, _, _, cx| this.accept_theirs(hunk_index, cx)));
         let both = Button::new(("conflict-accept-both", hunk_index)).outline().label("Accept both").on_click(cx.listener(move |this, _, _, cx| this.accept_both(hunk_index, cx)));
+        let merge = self.merges[hunk_index].clone();
+        let simple = merge.as_ref().is_some_and(|merge| merge.auto.is_some());
+        let can_combine = merge.as_ref().is_some_and(|merge| merge.auto.is_some() || merge.combined.is_some());
+        let can_combine_theirs_first = merge.as_ref().is_some_and(|merge| merge.auto.is_none() && merge.combined_theirs_first.is_some());
+        let combine = can_combine.then(|| {
+            Button::new(("conflict-combine", hunk_index))
+                .outline()
+                .label(if simple { "Merge automatically" } else { "Combine" })
+                .tooltip(if simple { "Only one side changed these lines, or both made the same change" } else { "Apply both sides' changes to the base text" })
+                .on_click(cx.listener(move |this, _, _, cx| this.accept_combined(hunk_index, false, cx)))
+        });
+        let combine_theirs_first = can_combine_theirs_first.then(|| {
+            Button::new(("conflict-combine-theirs-first", hunk_index))
+                .ghost()
+                .label("Combine, theirs first")
+                .on_click(cx.listener(move |this, _, _, cx| this.accept_combined(hunk_index, true, cx)))
+        });
         let ai = Button::new(("conflict-ai", hunk_index))
             .ghost()
             .icon(ui::mirai_icon("sparkle"))
@@ -262,7 +321,7 @@ impl ConflictView {
                 .child(Button::new(("conflict-discard-ai", hunk_index)).ghost().label("Discard").on_click(cx.listener(move |this, _, _, cx| this.discard_proposal(hunk_index, cx))))
         });
         let reset = resolution.is_some().then(|| Button::new(("conflict-reset", hunk_index)).ghost().label("Undo").on_click(cx.listener(move |this, _, _, cx| this.reset(hunk_index, cx))));
-        let buttons = h_flex().gap_2().flex_wrap().items_center().child(ours).child(theirs).child(both).child(ai).children(asking.then(|| ui::spinner(theme.primary))).children(reset).children(proposal_buttons);
+        let buttons = h_flex().gap_2().flex_wrap().items_center().child(ours).child(theirs).child(both).children(combine).children(combine_theirs_first).child(ai).children(asking.then(|| ui::spinner(theme.primary))).children(reset).children(proposal_buttons);
         v_flex().gap_2().p_3().mx_3().my_1().rounded(theme.radius).border_1().border_color(theme.border).child(header).child(columns).child(buttons)
     }
 }
@@ -301,18 +360,27 @@ struct ConflictFooter {
 impl Render for ConflictFooter {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme().clone();
-        let (left, saving, empty) = {
+        let (left, saving, empty, simple) = {
             let view = self.view.read(cx);
-            (view.unresolved_count(), view.saving, view.resolutions.is_empty())
+            (view.unresolved_count(), view.saving, view.resolutions.is_empty(), view.simple_open_count())
         };
         let status = if left == 0 { "All conflicts resolved".to_string() } else { format!("{left} unresolved") };
         let view = self.view.clone();
+        let simple_button = (simple > 0).then(|| {
+            let view = view.clone();
+            Button::new("conflict-merge-simple")
+                .outline()
+                .label(format!("Merge {simple} simple"))
+                .tooltip("Resolve the conflicts where only one side changed the lines, or both made the same change")
+                .on_click(move |_, _, cx| view.update(cx, |view, cx| view.accept_all_simple(cx)))
+        });
         h_flex()
             .size_full()
             .px_4()
             .gap_2()
             .items_center()
             .child(div().flex_1().min_w_0().truncate().text_sm().text_color(theme.muted_foreground).child(status))
+            .children(simple_button)
             .child(
                 Button::new("conflict-save")
                     .primary()
