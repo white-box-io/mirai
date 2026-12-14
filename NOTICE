@@ -32,6 +32,10 @@ Assets
   JetBrains Mono: Copyright 2020 The JetBrains Mono Project Authors.
   SIL Open Font License 1.1: assets/fonts/LICENSE.txt
 
+- assets/logo (Mirai wordmark, letter outlines only)
+  Set in Poppins: Copyright 2014 The Poppins Project Authors.
+  SIL Open Font License 1.1: https://scripts.sil.org/OFL
+
 - assets/sounds/ui/material
   Material Design sound resources. Copyright Google LLC.
   Creative Commons Attribution 4.0: assets/sounds/ui/material/LICENSE.txt
