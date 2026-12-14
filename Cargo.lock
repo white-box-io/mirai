@@ -1859,6 +1859,7 @@ dependencies = [
  "serde_json",
  "similar",
  "suggest",
+ "textmate",
  "theme",
  "tree-sitter",
  "ui",

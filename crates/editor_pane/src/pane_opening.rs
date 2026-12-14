@@ -187,7 +187,7 @@ impl EditorPane {
         let (editor_text, saved_text) = if very_large { (text, String::new()) } else { (text.clone(), text) };
         let soft_wrap = soft_wrap && !heavy;
         let editor = cx.new(|cx| {
-            EditorState::new(window, cx)
+            crate::textmate_highlighter::new_editor_state(window, cx)
                 .language(language)
                 .line_number(true)
                 .indent_guides(true)

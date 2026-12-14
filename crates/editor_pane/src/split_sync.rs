@@ -52,7 +52,7 @@ impl EditorPane {
         let soft_wrap = self.soft_wrap && !file.heavy;
         let (tab_size, show_whitespace) = (self.tab_size, self.show_whitespace);
         let mirror = cx.new(|cx| {
-            EditorState::new(window, cx)
+            crate::textmate_highlighter::new_editor_state(window, cx)
                 .language(language)
                 .line_number(true)
                 .indent_guides(true)

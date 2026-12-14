@@ -42,6 +42,7 @@ mod side_preview;
 mod signature_help;
 mod split_sync;
 mod split_view;
+mod textmate_highlighter;
 mod vscode_languages;
 mod status;
 mod suggestions;

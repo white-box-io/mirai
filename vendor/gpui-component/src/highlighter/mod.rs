@@ -12,6 +12,12 @@ pub(crate) use diagnostic_styles::*;
 mod input_adapter;
 #[cfg(feature = "tree-sitter")]
 pub(crate) use input_adapter::input_highlighter_factory;
+/// Mirai patch: the tree-sitter highlighter factory, public so the app can install a factory
+/// that tries tree-sitter first and falls back to its own highlighter (TextMate grammars).
+#[cfg(feature = "tree-sitter")]
+pub fn tree_sitter_highlighter_factory() -> gpui_base::input::InputHighlighterFactory {
+    input_highlighter_factory()
+}
 
 // The lighter highlighter, used when tree-sitter is not enabled.
 #[cfg(all(feature = "syntect", not(feature = "tree-sitter")))]
