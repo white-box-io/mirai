@@ -46,6 +46,7 @@ vscode_diff = { path = "crates/vscode_diff" }
 vscode_merge = { path = "crates/vscode_merge" }
 keymap_core = { path = "crates/keymap_core" }
 vscode_fuzzy = { path = "crates/vscode_fuzzy" }
+vscode_tasks = { path = "crates/vscode_tasks" }
 gpui-kit = "=0.10.0"
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = { version = "1", features = ["preserve_order"] }
