@@ -1,6 +1,5 @@
 //! Hunks between a file's text before a turn and now, and reverting single hunks. Pure text, no disk, no server.
 
-use similar::{DiffOp, TextDiff};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Hunk {
@@ -36,23 +35,11 @@ struct Group {
     new_end: usize,
 }
 
-fn groups_between(diff: &TextDiff<'_, '_, '_, str>) -> Vec<Group> {
-    let mut groups: Vec<Group> = Vec::new();
-    for operation in diff.ops() {
-        if matches!(operation, DiffOp::Equal { .. }) {
-            continue;
-        }
-        let (old_start, old_end) = (operation.old_range().start, operation.old_range().end);
-        let (new_start, new_end) = (operation.new_range().start, operation.new_range().end);
-        match groups.last_mut() {
-            Some(last) if last.old_end == old_start && last.new_end == new_start => {
-                last.old_end = old_end;
-                last.new_end = new_end;
-            }
-            _ => groups.push(Group { old_start, old_end, new_start, new_end }),
-        }
-    }
-    groups
+fn groups_between(before: &str, now: &str) -> Vec<Group> {
+    vscode_diff::line_changes(before, now)
+        .into_iter()
+        .map(|change| Group { old_start: change.old.start, old_end: change.old.end, new_start: change.new.start, new_end: change.new.end })
+        .collect()
 }
 
 fn lines_of(text: &str) -> Vec<&str> {
@@ -65,9 +52,8 @@ fn owned(lines: &[&str]) -> Vec<String> {
 
 /// Every changed block between `before` and `now`, top to bottom.
 pub fn hunks_between(before: &str, now: &str) -> Vec<Hunk> {
-    let diff = TextDiff::from_lines(before, now);
     let (old_lines, new_lines) = (lines_of(before), lines_of(now));
-    groups_between(&diff)
+    groups_between(before, now)
         .iter()
         .map(|group| Hunk { old_lines: owned(&old_lines[group.old_start..group.old_end]), new_lines: owned(&new_lines[group.new_start..group.new_end]), new_start: group.new_start + 1 })
         .collect()
@@ -75,11 +61,10 @@ pub fn hunks_between(before: &str, now: &str) -> Vec<Hunk> {
 
 /// `now` with the hunks at `rejected` (indexes into `hunks_between(before, now)`) put back to how `before` had them.
 pub fn revert_hunks(before: &str, now: &str, rejected: &[usize]) -> String {
-    let diff = TextDiff::from_lines(before, now);
     let (old_lines, new_lines) = (lines_of(before), lines_of(now));
     let mut result = String::new();
     let mut position = 0;
-    for (index, group) in groups_between(&diff).iter().enumerate() {
+    for (index, group) in groups_between(before, now).iter().enumerate() {
         new_lines[position..group.new_start].iter().for_each(|line| result.push_str(line));
         let kept = if rejected.contains(&index) { &old_lines[group.old_start..group.old_end] } else { &new_lines[group.new_start..group.new_end] };
         kept.iter().for_each(|line| result.push_str(line));

@@ -55,26 +55,40 @@ pub fn changes_in_tool_content(content: &Value) -> Vec<FileChange> {
 }
 
 fn from_texts(path: String, old_text: &str, new_text: &str) -> FileChange {
-    let diff = similar::TextDiff::from_lines(old_text, new_text);
+    let old_lines: Vec<&str> = old_text.split_inclusive('\n').collect();
+    let new_lines: Vec<&str> = new_text.split_inclusive('\n').collect();
     let mut change = FileChange { path, added: 0, removed: 0, lines: Vec::new(), from_disk: false };
-    for group in diff.grouped_ops(CONTEXT_LINES) {
-        change.lines.push((DiffLineKind::Hunk, "···".into()));
-        for operation in group {
-            for line in diff.iter_changes(&operation) {
-                let kind = match line.tag() {
-                    similar::ChangeTag::Insert => {
-                        change.added += 1;
-                        DiffLineKind::Added
-                    }
-                    similar::ChangeTag::Delete => {
-                        change.removed += 1;
-                        DiffLineKind::Removed
-                    }
-                    similar::ChangeTag::Equal => DiffLineKind::Context,
-                };
-                push_capped(&mut change.lines, kind, line.value().trim_end_matches(['\n', '\r']));
-            }
+    let mut groups: Vec<Vec<vscode_diff::LineChange>> = Vec::new();
+    for block in vscode_diff::line_changes(old_text, new_text) {
+        match groups.last_mut().and_then(|group| group.last().map(|last| last.old.end).map(|end| (group, end))) {
+            Some((group, end)) if block.old.start - end <= 2 * CONTEXT_LINES => group.push(block),
+            _ => groups.push(vec![block]),
         }
+    }
+    let push_lines = |change: &mut FileChange, kind: DiffLineKind, lines: &[&str]| {
+        for line in lines {
+            match kind {
+                DiffLineKind::Added => change.added += 1,
+                DiffLineKind::Removed => change.removed += 1,
+                _ => {}
+            }
+            push_capped(&mut change.lines, kind, line.trim_end_matches(['\n', '\r']));
+        }
+    };
+    for group in &groups {
+        let (Some(first), Some(last)) = (group.first(), group.last()) else { continue };
+        change.lines.push((DiffLineKind::Hunk, "···".into()));
+        push_lines(&mut change, DiffLineKind::Context, &old_lines[first.old.start.saturating_sub(CONTEXT_LINES)..first.old.start]);
+        let mut equal_from: Option<usize> = None;
+        for block in group {
+            if let Some(from) = equal_from {
+                push_lines(&mut change, DiffLineKind::Context, &old_lines[from..block.old.start]);
+            }
+            push_lines(&mut change, DiffLineKind::Removed, &old_lines[block.old.clone()]);
+            push_lines(&mut change, DiffLineKind::Added, &new_lines[block.new.clone()]);
+            equal_from = Some(block.old.end);
+        }
+        push_lines(&mut change, DiffLineKind::Context, &old_lines[last.old.end..(last.old.end + CONTEXT_LINES).min(old_lines.len())]);
     }
     change
 }
@@ -139,5 +153,38 @@ pub fn record(changes: &mut Vec<FileChange>, change: FileChange) {
             existing.lines.truncate(MAX_LINES_PER_FILE * 2);
         }
         None => changes.push(change),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn kinds(change: &FileChange) -> Vec<(DiffLineKind, &str)> {
+        change.lines.iter().map(|(kind, text)| (*kind, text.as_str())).collect()
+    }
+
+    #[test]
+    fn texts_become_hunks_with_two_lines_of_context() {
+        let change = from_texts("a.txt".into(), "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n", "1\n2\n3\n4\nFIVE\n6\n7\n8\n9\n10\n");
+        assert_eq!((change.added, change.removed), (1, 1));
+        use DiffLineKind::*;
+        assert_eq!(kinds(&change), vec![(Hunk, "···"), (Context, "3"), (Context, "4"), (Removed, "5"), (Added, "FIVE"), (Context, "6"), (Context, "7")]);
+    }
+
+    #[test]
+    fn nearby_changes_share_a_hunk_and_far_ones_do_not() {
+        let old = "a\nb\nc\nd\ne\nf\ng\nh\ni\nj\nk\nl\n";
+        let near = from_texts("x".into(), old, "A\nb\nc\nd\nE\nf\ng\nh\ni\nj\nk\nl\n");
+        assert_eq!(near.lines.iter().filter(|(kind, _)| *kind == DiffLineKind::Hunk).count(), 1);
+        let far = from_texts("x".into(), old, "A\nb\nc\nd\ne\nf\ng\nh\ni\nj\nk\nL\n");
+        assert_eq!(far.lines.iter().filter(|(kind, _)| *kind == DiffLineKind::Hunk).count(), 2);
+    }
+
+    #[test]
+    fn a_new_file_is_all_added() {
+        let change = from_texts("n".into(), "", "x\ny\n");
+        assert_eq!((change.added, change.removed), (2, 0));
+        assert_eq!(change.lines.len(), 3);
     }
 }

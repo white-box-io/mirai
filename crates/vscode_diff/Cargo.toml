@@ -1,0 +1,10 @@
+[package]
+name = "vscode_diff"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+license = "Apache-2.0"
+description = "VS Code's line diff (DefaultLinesDiffComputer), ported from rscode."
+
+[dev-dependencies]
+serde_json.workspace = true

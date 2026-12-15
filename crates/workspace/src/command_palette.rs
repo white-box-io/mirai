@@ -64,9 +64,9 @@ mod tests {
 
     fn sample() -> Vec<Command> {
         vec![
-            Command { label: "Toggle sidebar", key: None, editor_only: false, action: || Box::new(First) },
-            Command { label: "Toggle theme", key: None, editor_only: false, action: || Box::new(Second) },
-            Command { label: "Save file", key: Some("ctrl-s"), editor_only: false, action: || Box::new(Third) },
+            Command { label: "Toggle sidebar", id: String::new(), key: None, from_user: false, editor_only: false, action: || Box::new(First) },
+            Command { label: "Toggle theme", id: String::new(), key: None, from_user: false, editor_only: false, action: || Box::new(Second) },
+            Command { label: "Save file", id: String::new(), key: Some("ctrl-s".into()), from_user: false, editor_only: false, action: || Box::new(Third) },
         ]
     }
 

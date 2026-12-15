@@ -355,7 +355,7 @@ impl DiffView {
             elements.push(match item {
                 DiffItem::Header { text, hunk_index } => self.render_hunk_header(text, *hunk_index, cx).into_any_element(),
                 DiffItem::Row(row) => render_row(row, cx).into_any_element(),
-                DiffItem::Unified { kind, old_number, new_number, text } => render_unified_line(*kind, *old_number, *new_number, text, cx).into_any_element(),
+                DiffItem::Unified { kind, old_number, new_number, text, parts } => render_unified_line(*kind, *old_number, *new_number, text, parts, cx).into_any_element(),
             });
         }
         elements

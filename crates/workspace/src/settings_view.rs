@@ -160,7 +160,7 @@ fn tab_keywords(tab: SettingsTab) -> &'static str {
         SettingsTab::Databases => "database mysql connection",
         SettingsTab::McpServers => "mcp server tools",
         SettingsTab::LanguageServers => "language server lsp rust typescript python code help",
-        SettingsTab::ImportExport => "export import share settings backup",
+        SettingsTab::ImportExport => "export import share settings backup vs code vscode cursor vscodium windsurf snippets",
         SettingsTab::Advanced => "port mysql.exe developer dev mcp mirai-mcp data folder",
         SettingsTab::Logs => "log logs crash error debug mirai.log crash.log",
     }

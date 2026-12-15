@@ -80,17 +80,6 @@ fn is_subsequence(lowered: &[char], wanted: &[char]) -> bool {
     remaining.peek().is_none()
 }
 
-/// The same test as `is_subsequence` without allocating, so most paths drop out before the scoring tables.
-fn has_letters_in_order(path: &str, wanted: &[char]) -> bool {
-    let mut remaining = wanted.iter().peekable();
-    for character in path.chars().map(lowercase) {
-        if remaining.peek().is_some_and(|next| **next == character) {
-            remaining.next();
-        }
-    }
-    remaining.peek().is_none()
-}
-
 /// `scores[row * width + column]`: best score with query letter `row` placed at path letter `column`.
 fn fill_tables(characters: &[char], lowered: &[char], wanted: &[char], typed: &[char], name_start: usize) -> (Vec<i32>, Vec<usize>) {
     let width = characters.len();
@@ -168,18 +157,10 @@ fn name_bonus(name: &[char], wanted: &[char]) -> i32 {
     }
 }
 
-/// The best `limit` paths for `query`, best first. Returns indexes into `paths`.
+/// The best `limit` paths for `query`, best first, ranked by VS Code's Quick Open scorer (file name first, words
+/// in any order, quotes for letters together). Returns indexes into `paths`.
 pub fn top_matches(paths: &[String], query: &str, limit: usize) -> Vec<(usize, FuzzyMatch)> {
-    let wanted: Vec<char> = query.chars().filter(|character| !character.is_whitespace()).map(lowercase).collect();
-    let mut found: Vec<(usize, FuzzyMatch)> = paths
-        .iter()
-        .enumerate()
-        .filter(|(_, path)| has_letters_in_order(path, &wanted))
-        .filter_map(|(index, path)| fuzzy_match(path, query).map(|found| (index, found)))
-        .collect();
-    found.sort_by(|first, second| second.1.score.cmp(&first.1.score).then(paths[first.0].len().cmp(&paths[second.0].len())).then(first.0.cmp(&second.0)));
-    found.truncate(limit);
-    found
+    vscode_fuzzy::rank_paths(paths, query, limit).into_iter().map(|found| (found.index, FuzzyMatch { score: found.score, positions: found.positions })).collect()
 }
 
 #[cfg(test)]
@@ -188,13 +169,6 @@ mod tests {
 
     fn score(path: &str, query: &str) -> i32 {
         fuzzy_match(path, query).unwrap().score
-    }
-
-    #[::core::prelude::v1::test]
-    fn the_cheap_prefilter_agrees_with_the_full_match() {
-        let wanted: Vec<char> = "mn".chars().collect();
-        assert!(has_letters_in_order("src/Main.rs", &wanted));
-        assert!(!has_letters_in_order("src/nm.rs", &wanted));
     }
 
     #[::core::prelude::v1::test]

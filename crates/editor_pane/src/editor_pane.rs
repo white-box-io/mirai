@@ -52,6 +52,7 @@ mod text_edits;
 pub use ai_actions::{FORMAT_GROUPS, format_group};
 pub use inline_ai::AiEditRequest;
 pub use split_view::SplitDirection;
+pub use pane_encoding::{EncodingChoice, encoding_choices};
 pub use status::{EditorStatus, FileProblems, Problem, ProblemSeverity, language_label};
 
 use gpui_component::input::{Copy, Cut, Editor, EditorState, GoToDefinition, IndentInline, InputEvent, Paste, SelectAll, ShowCompletions, TabSize, ToggleCodeActions};
@@ -452,6 +453,7 @@ impl EditorPane {
     }
 }
 
+mod pane_encoding;
 mod pane_opening;
 mod pane_watchers;
 mod pane_saving;

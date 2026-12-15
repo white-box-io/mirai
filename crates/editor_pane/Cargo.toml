@@ -13,6 +13,8 @@ path = "src/editor_pane.rs"
 extension_host = { path = "../extension_host" }
 extension_languages = { path = "../extension_languages" }
 anyhow.workspace = true
+chardetng = "0.1"
+encoding_rs = "0.8"
 gpui-component = { version = "=0.10.0", features = ["tree-sitter-languages"] }
 gpui-kit.workspace = true
 ropey = { version = "=2.0.0-beta.1", features = ["metric_lines_lf"] }

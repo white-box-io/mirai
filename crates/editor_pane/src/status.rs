@@ -15,6 +15,8 @@ pub struct EditorStatus {
     pub tab_size: usize,
     pub line_ending: &'static str,
     pub language: &'static str,
+    /// The file's encoding as VS Code names it ("UTF-8", "Japanese (Shift JIS)").
+    pub encoding: &'static str,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -121,6 +123,7 @@ impl EditorPane {
             tab_size: self.tab_size,
             line_ending: line_ending_of(&file.saved_text),
             language: crate::language::name_for(&file.path),
+            encoding: file.encoding.label(),
         })
     }
 
