@@ -347,11 +347,20 @@ mod tests {
     #[::core::prelude::v1::test]
     fn shift_jis_round_trips() {
         let shift_jis = TextEncoding { id: "shiftjis", bom: false };
-        let bytes = encode("日本語", shift_jis);
+        // Detection needs a sentence or so; a single word is too short to tell Shift JIS from a Windows code page.
+        let sample = "日本語のテキストファイルです。これは文字コードを判定するためのテストです。";
+        let bytes = encode(sample, shift_jis);
         let (text, found) = decode(bytes.clone()).unwrap();
-        assert_eq!(text, "日本語");
+        assert_eq!(text, sample);
         assert_eq!(found, shift_jis);
         assert_eq!(encode(&text, found), bytes);
+    }
+
+    #[::core::prelude::v1::test]
+    fn reopen_with_an_encoding_decodes_as_asked() {
+        let bytes = encode("日本語", TextEncoding { id: "shiftjis", bom: false });
+        assert_eq!(decode_as(&bytes, "shiftjis"), "日本語");
+        assert_eq!(decode_as(&[0x80], "cp437"), "Ç");
     }
 
     #[::core::prelude::v1::test]
