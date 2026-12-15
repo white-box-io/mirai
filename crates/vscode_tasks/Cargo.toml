@@ -1,0 +1,12 @@
+[package]
+name = "vscode_tasks"
+version = "0.1.0"
+description = "VS Code's tasks.json model and problem matchers (ported from rscode): tasks, built-in matchers and the collector that turns task output into problems."
+edition.workspace = true
+publish.workspace = true
+license = "Apache-2.0"
+
+[dependencies]
+fancy-regex = "0.14"
+serde.workspace = true
+serde_json.workspace = true

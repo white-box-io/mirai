@@ -54,6 +54,7 @@ mod text_edits;
 pub use ai_actions::{FORMAT_GROUPS, format_group};
 pub use inline_ai::AiEditRequest;
 pub use split_view::SplitDirection;
+pub use pane_encoding::{EncodingChoice, encoding_choices};
 pub use vscode_languages::register_language_settings as register_vscode_language_settings;
 pub use status::{EditorStatus, FileProblems, Problem, ProblemSeverity, language_label};
 
@@ -455,6 +456,7 @@ impl EditorPane {
     }
 }
 
+mod pane_encoding;
 mod pane_opening;
 mod pane_watchers;
 mod pane_saving;

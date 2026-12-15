@@ -206,6 +206,7 @@ impl MiraiWindow {
             sidebar_search_open: false,
             problems_scroll: ScrollHandle::new(),
             collapsed_problem_files: Default::default(),
+            task_runs: Default::default(),
             git_branch: editor_status::read_git_branch(std::path::Path::new(&project_root)),
             project_root,
             sidebar_width: preferences.sidebar_width,

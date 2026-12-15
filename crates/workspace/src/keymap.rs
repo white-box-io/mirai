@@ -1,12 +1,20 @@
-//! Keyboard shortcuts and the list of commands the command palette shows.
+//! Keyboard shortcuts and the list of commands the command palette shows. The defaults live in the table below;
+//! `~/.mirai/keybindings.json` (VS Code's format) can add keys, and "-command" entries take defaults away.
 
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use gpui_kit::component::WindowExt as _;
 use gpui_kit::*;
+use keymap_core::{DefaultBinding, Source};
 
 use crate::{MiraiWindow, Page, SettingsTab};
 
 actions!(
     mirai,
-    [NewThread, OpenSettings, OpenAccounts, OpenUsage, OpenDatabase, OpenTodo, OpenExtensions, QueuePrompt, ImprovePrompt, OpenCommandPalette, ShowShortcuts, FocusSearch, FocusComposer, ToggleClaudePanel, ToggleTheme, ShowThread, ToggleProjectPanel, ToggleSidebar, SaveFile, CloseFile, ReopenClosedTab, OpenFileFinder, FocusProjectSearch, ProjectReplace, GoToSymbol, ToggleOutline, GoToLine, ToggleProblems, OpenRecentProjects, GoToDefinitionAtCursor, FindReferences, RenameSymbol, QuickFix, FormatDocument, CycleRecentFile, PreviousThreadTab, ToggleSplit, SplitDown, OpenServerTerminal, DeployChanges, RecordWindow, StopWindowRecording]
+    [NewThread, OpenSettings, OpenAccounts, OpenUsage, OpenDatabase, OpenTodo, OpenExtensions, QueuePrompt, ImprovePrompt, OpenCommandPalette, ShowShortcuts, FocusSearch, FocusComposer, ToggleClaudePanel, ToggleTheme, ShowThread, ToggleProjectPanel, ToggleSidebar, SaveFile, CloseFile, ReopenClosedTab, OpenFileFinder, FocusProjectSearch, ProjectReplace, GoToSymbol, ToggleOutline, GoToLine, ToggleProblems, OpenRecentProjects, GoToDefinitionAtCursor, FindReferences, RenameSymbol, QuickFix, FormatDocument, CycleRecentFile, PreviousThreadTab, ToggleSplit, SplitDown, OpenServerTerminal, DeployChanges, RecordWindow, StopWindowRecording, ReloadKeybindings, OpenKeybindingsFile, RunTask, RunBuildTask, StopTask]
 );
 
 pub const KEY_CONTEXT: &str = "Mirai";
@@ -14,28 +22,36 @@ pub const KEY_CONTEXT: &str = "Mirai";
 /// Keys a terminal program also uses (Ctrl+G, F2, F12) only work while an editor has focus.
 const EDITOR_CONTEXT: &str = "Input && mode == editor";
 
+/// The `when` a default binding in the editor context counts as, so "-command" entries with a `when` can match it.
+const EDITOR_WHEN: &str = "editorTextFocus";
+
 /// One palette row: its label, its shortcut (gpui key text) and how to make its action.
 pub(crate) struct Command {
     pub label: &'static str,
-    pub key: Option<&'static str>,
+    /// The id keybindings.json uses, like "mirai.saveFile".
+    pub id: String,
+    /// The key in force: the user's last key from keybindings.json, else the first default left.
+    pub key: Option<SharedString>,
+    /// True when `key` comes from keybindings.json.
+    pub from_user: bool,
     /// Works only in an open file; the palette hides it when none is shown.
     pub editor_only: bool,
     pub action: fn() -> Box<dyn Action>,
 }
 
+/// One row of the default table.
+struct Row {
+    label: &'static str,
+    key: Option<&'static str>,
+    context: &'static str,
+    action: fn() -> Box<dyn Action>,
+}
+
 /// One list feeds both the palette and the key bindings, so the shortcut a row shows is the one that works.
 macro_rules! commands {
     ($(($label:expr, $key:expr, $context:expr, $action:expr)),* $(,)?) => {
-        pub(crate) fn commands() -> Vec<Command> {
-            vec![$(Command { label: $label, key: $key, editor_only: $context == EDITOR_CONTEXT, action: || Box::new($action) }),*]
-        }
-
-        fn key_bindings() -> Vec<KeyBinding> {
-            let mut bindings = Vec::new();
-            $(if let Some(key) = $key {
-                bindings.push(KeyBinding::new(key, $action, Some($context)));
-            })*
-            bindings
+        fn rows() -> Vec<Row> {
+            vec![$(Row { label: $label, key: $key, context: $context, action: || Box::new($action) }),*]
         }
     };
 }
@@ -84,7 +100,146 @@ commands!(
     ("Open settings", Some("ctrl-,"), KEY_CONTEXT, OpenSettings),
     ("Command palette", Some("ctrl-shift-p"), KEY_CONTEXT, OpenCommandPalette),
     ("Keyboard shortcuts", None, KEY_CONTEXT, ShowShortcuts),
+    ("Open keyboard shortcuts file (keybindings.json)", None, KEY_CONTEXT, OpenKeybindingsFile),
+    ("Reload keyboard shortcuts", None, KEY_CONTEXT, ReloadKeybindings),
+    ("Run task…", None, KEY_CONTEXT, RunTask),
+    ("Run build task", Some("ctrl-shift-b"), KEY_CONTEXT, RunBuildTask),
+    ("Stop running task", None, KEY_CONTEXT, StopTask),
 );
+
+/// What the last load of keybindings.json gave: the keys in force for each command id, and what could not be used.
+#[derive(Default)]
+struct Loaded {
+    /// Command id to (key, from the user's file), in binding order.
+    keys: HashMap<String, Vec<(String, bool)>>,
+    problems: Vec<String>,
+}
+
+static LOADED: Mutex<Option<Loaded>> = Mutex::new(None);
+
+/// Where Mirai's own bindings sit in GPUI's keymap, so a reload swaps only them: `[START, START + COUNT)`.
+static MIRAI_START: AtomicUsize = AtomicUsize::new(0);
+static MIRAI_COUNT: AtomicUsize = AtomicUsize::new(0);
+
+/// "mirai::SaveFile" and "editor_pane::InlineAiEdit" become "mirai.saveFile" and "mirai.inlineAiEdit".
+fn command_id(action: &dyn Action) -> String {
+    let name = action.name();
+    let short = name.rsplit("::").next().unwrap_or(name);
+    let mut letters = short.chars();
+    match letters.next() {
+        Some(first) => format!("mirai.{}{}", first.to_lowercase(), letters.as_str()),
+        None => format!("mirai.{short}"),
+    }
+}
+
+/// The keystrokes of a key text, one per chord ("ctrl-k ctrl-s" gives two), for showing it.
+pub(crate) fn keystrokes_of(key: &str) -> Vec<Keystroke> {
+    let os = if cfg!(target_os = "macos") {
+        OperatingSystem::Mac
+    } else if cfg!(target_os = "windows") {
+        OperatingSystem::Windows
+    } else {
+        OperatingSystem::Linux
+    };
+    key.split_whitespace().filter_map(|part| Keystroke::parse_with_os(part, os).ok()).collect()
+}
+
+pub(crate) fn keybindings_path() -> PathBuf {
+    paths::mirai_dir().join("keybindings.json")
+}
+
+pub(crate) fn commands() -> Vec<Command> {
+    let loaded = LOADED.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    rows()
+        .into_iter()
+        .map(|row| {
+            let id = command_id(&*(row.action)());
+            let (key, from_user) = match &*loaded {
+                Some(loaded) => {
+                    let keys = loaded.keys.get(&id).map(Vec::as_slice).unwrap_or_default();
+                    match keys.iter().rev().find(|(_, user)| *user).or_else(|| keys.first()) {
+                        Some((key, user)) => (Some(SharedString::from(key.clone())), *user),
+                        None => (None, false),
+                    }
+                }
+                None => (row.key.map(SharedString::new_static), false),
+            };
+            Command { label: row.label, id, key, from_user, editor_only: row.context == EDITOR_CONTEXT, action: row.action }
+        })
+        .collect()
+}
+
+/// Lines about keybindings.json entries the last load could not use.
+pub(crate) fn keybinding_problems() -> Vec<String> {
+    LOADED.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).as_ref().map(|loaded| loaded.problems.clone()).unwrap_or_default()
+}
+
+/// The GPUI context for a user binding's `when`: editor focus maps to the editor context, no `when` keeps the
+/// command's own context, and anything else is not understood yet.
+fn context_for_when(when: Option<&str>, own: &'static str, problems: &mut Vec<String>) -> &'static str {
+    let Some(when) = when.map(str::trim).filter(|when| !when.is_empty()) else { return own };
+    let editor_terms = ["editorTextFocus", "editorFocus", "textInputFocus"];
+    if when.split("&&").all(|term| editor_terms.contains(&term.trim())) {
+        return EDITOR_CONTEXT;
+    }
+    problems.push(format!("\"{when}\": this when clause is not supported yet, so the key works wherever the command does"));
+    own
+}
+
+fn mirai_bindings(cx: &App) -> (Vec<KeyBinding>, Loaded) {
+    let rows = rows();
+    let ids: Vec<String> = rows.iter().map(|row| command_id(&*(row.action)())).collect();
+    let defaults: Vec<DefaultBinding> = rows
+        .iter()
+        .zip(&ids)
+        .map(|(row, id)| DefaultBinding { command: id.clone(), key: row.key.map(str::to_string), when: (row.context == EDITOR_CONTEXT).then(|| EDITOR_WHEN.to_string()) })
+        .collect();
+    let mut problems = Vec::new();
+    let path = keybindings_path();
+    let user = match std::fs::read_to_string(&path) {
+        Ok(text) => {
+            let (user, file_problems) = keymap_core::read_user_file(&text);
+            problems.extend(file_problems);
+            user
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+        Err(error) => {
+            problems.push(format!("Couldn't read {}: {error}", path.display()));
+            Vec::new()
+        }
+    };
+    let resolved = keymap_core::resolve(&defaults, &user);
+    problems.extend(resolved.problems);
+    let mut bindings = Vec::new();
+    let mut keys: HashMap<String, Vec<(String, bool)>> = HashMap::new();
+    for binding in resolved.bindings {
+        let Some(index) = ids.iter().position(|id| *id == binding.command) else {
+            problems.push(format!("{}: Mirai has no command with this id", binding.command));
+            continue;
+        };
+        let row = &rows[index];
+        let user = binding.source == Source::User;
+        let context = if user { context_for_when(binding.when_text.as_deref(), row.context, &mut problems) } else { row.context };
+        if user && binding.args.is_some() {
+            problems.push(format!("{}: Mirai commands take no args yet, so they are left out", binding.command));
+        }
+        let predicate = match KeyBindingContextPredicate::parse(context) {
+            Ok(predicate) => Some(std::rc::Rc::new(predicate)),
+            Err(error) => {
+                problems.push(format!("{}: {error}", binding.command));
+                continue;
+            }
+        };
+        match KeyBinding::load(&binding.key, (row.action)(), predicate, false, None, cx) {
+            Ok(key_binding) => {
+                bindings.push(key_binding);
+                keys.entry(binding.command.clone()).or_default().push((binding.key.clone(), user));
+            }
+            Err(error) => problems.push(format!("\"{}\" for {}: {error}", binding.key, binding.command)),
+        }
+    }
+    (bindings, Loaded { keys, problems })
+}
 
 pub fn bind_keys(cx: &mut App) {
     project_panel::bind_keys(cx);
@@ -93,7 +248,31 @@ pub fn bind_keys(cx: &mut App) {
     crate::diff_view::bind_keys(cx);
     crate::drawer::bind_keys(cx);
     crate::database::bind_keys(cx);
-    cx.bind_keys(key_bindings());
+    let (bindings, loaded) = mirai_bindings(cx);
+    MIRAI_START.store(cx.key_bindings().borrow().bindings().len(), Ordering::SeqCst);
+    MIRAI_COUNT.store(bindings.len(), Ordering::SeqCst);
+    cx.bind_keys(bindings);
+    *LOADED.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(loaded);
+}
+
+/// Reads keybindings.json again and swaps Mirai's own bindings for the new ones, leaving every other binding as it
+/// was. Returns the problems, if any.
+pub(crate) fn reload_keys(cx: &mut App) -> Vec<String> {
+    let (bindings, loaded) = mirai_bindings(cx);
+    let problems = loaded.problems.clone();
+    let keymap = cx.key_bindings();
+    let all: Vec<KeyBinding> = keymap.borrow().bindings().cloned().collect();
+    let start = MIRAI_START.load(Ordering::SeqCst).min(all.len());
+    let end = (start + MIRAI_COUNT.load(Ordering::SeqCst)).min(all.len());
+    MIRAI_COUNT.store(bindings.len(), Ordering::SeqCst);
+    let mut next = Vec::with_capacity(all.len() - (end - start) + bindings.len());
+    next.extend(all[..start].iter().cloned());
+    next.extend(bindings);
+    next.extend(all[end..].iter().cloned());
+    cx.clear_key_bindings();
+    cx.bind_keys(next);
+    *LOADED.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(loaded);
+    problems
 }
 
 impl MiraiWindow {
@@ -190,5 +369,60 @@ impl MiraiWindow {
         let dark = !self.hub.read().dark_theme;
         self.hub.send(hub::HubCall::SetTheme { dark });
         theme::set_dark(dark, cx);
+    }
+
+    pub(crate) fn on_reload_keybindings(&mut self, _: &ReloadKeybindings, window: &mut Window, cx: &mut Context<Self>) {
+        let problems = reload_keys(cx);
+        let message = match problems.len() {
+            0 => "Keyboard shortcuts reloaded".to_string(),
+            1 => format!("Keyboard shortcuts reloaded. One entry was skipped: {}", problems[0]),
+            count => format!("Keyboard shortcuts reloaded. {count} entries were skipped; see Settings, Keyboard shortcuts"),
+        };
+        window.push_notification(message, cx);
+        cx.notify();
+    }
+
+    pub(crate) fn on_open_keybindings_file(&mut self, _: &OpenKeybindingsFile, window: &mut Window, cx: &mut Context<Self>) {
+        let path = keybindings_path();
+        if !path.exists() {
+            if let Some(folder) = path.parent() {
+                let _ = std::fs::create_dir_all(folder);
+            }
+            let starter = "// Mirai keyboard shortcuts, in VS Code's keybindings.json format.\n// Run \"Reload keyboard shortcuts\" after saving. Put \"-\" before a command to remove its default key.\n// Example: { \"key\": \"ctrl+shift+k\", \"command\": \"mirai.toggleProblems\" }\n[\n]\n";
+            if let Err(error) = std::fs::write(&path, starter) {
+                window.push_notification(format!("Couldn't create {}: {error}", path.display()), cx);
+                return;
+            }
+        }
+        self.open_file(path, window, cx);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[::core::prelude::v1::test]
+    fn ids_follow_the_action_names() {
+        assert_eq!(command_id(&SaveFile), "mirai.saveFile");
+        assert_eq!(command_id(&editor_pane::InlineAiEdit), "mirai.inlineAiEdit");
+    }
+
+    #[::core::prelude::v1::test]
+    fn every_vscode_alias_names_a_mirai_command() {
+        let ids: Vec<String> = rows().iter().map(|row| command_id(&*(row.action)())).collect();
+        for (vscode, mirai) in keymap_core::aliases::all() {
+            assert!(ids.iter().any(|id| id == mirai), "{vscode} maps to {mirai}, which no row has");
+        }
+    }
+
+    #[::core::prelude::v1::test]
+    fn editor_when_maps_to_the_editor_context() {
+        let mut problems = Vec::new();
+        assert_eq!(context_for_when(Some("editorTextFocus && textInputFocus"), KEY_CONTEXT, &mut problems), EDITOR_CONTEXT);
+        assert_eq!(context_for_when(None, EDITOR_CONTEXT, &mut problems), EDITOR_CONTEXT);
+        assert!(problems.is_empty());
+        assert_eq!(context_for_when(Some("resourceExtname == .rs"), KEY_CONTEXT, &mut problems), KEY_CONTEXT);
+        assert_eq!(problems.len(), 1);
     }
 }

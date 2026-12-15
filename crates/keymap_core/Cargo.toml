@@ -1,0 +1,11 @@
+[package]
+name = "keymap_core"
+version = "0.1.0"
+description = "VS Code style keybindings for Mirai: `when` clauses (ported from rscode), key text, keybindings.json and the default/user resolver."
+edition.workspace = true
+publish.workspace = true
+license = "Apache-2.0"
+
+[dependencies]
+fancy-regex = "0.14"
+serde_json.workspace = true

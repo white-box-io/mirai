@@ -7,6 +7,7 @@ use gpui_kit::component::kbd::Kbd;
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::switch::Switch;
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use hub::HubCall;
 use serde_json::Value;
@@ -36,6 +37,10 @@ fn key_group(label: &str, editor_only: bool) -> &'static str {
 
 /// "ctrl-shift-p" becomes "Ctrl+Shift+P".
 fn key_text(binding: &str) -> String {
+    binding.split_whitespace().map(chord_text).collect::<Vec<_>>().join(" ")
+}
+
+fn chord_text(binding: &str) -> String {
     binding
         .split('-')
         .map(|part| {
@@ -177,22 +182,41 @@ impl MiraiWindow {
     pub(crate) fn render_keyboard_page(&mut self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let query = self.settings_inputs.keyboard_search.read(cx).value().trim().to_lowercase();
         let commands = crate::keymap::commands();
+        let problems = crate::keymap::keybinding_problems();
+        let file_buttons = h_flex()
+            .gap_2()
+            .child(Button::new("open-keybindings-file").outline().label("Edit keybindings.json").on_click(cx.listener(|this, _, window, cx| this.on_open_keybindings_file(&crate::keymap::OpenKeybindingsFile, window, cx))))
+            .child(Button::new("reload-keybindings").outline().label("Reload").on_click(cx.listener(|this, _, window, cx| this.on_reload_keybindings(&crate::keymap::ReloadKeybindings, window, cx))));
         let mut page = v_flex()
             .gap_4()
-            .child(settings_page_header("Keyboard shortcuts", "Every command and the key that runs it.", div(), cx))
+            .child(settings_page_header("Keyboard shortcuts", "Every command and the key that runs it. Change keys in keybindings.json, in VS Code's format.", file_buttons, cx))
             .child(div().w(px(260.)).max_w_full().child(Input::new(&self.settings_inputs.keyboard_search).cleanable(true).prefix(ui::mirai_icon("search").small().text_color(cx.theme().muted_foreground))));
+        if !problems.is_empty() {
+            let rows: Vec<AnyElement> = problems.iter().map(|problem| setting_row(problem, "", div(), cx)).collect();
+            page = page.child(settings_section("Entries Mirai skipped", "Fix these in keybindings.json, then press Reload.", settings_card(rows, cx), cx));
+        }
         let mut shown_any = false;
         for group in KEY_GROUPS {
             let rows: Vec<AnyElement> = commands
                 .iter()
                 .filter(|command| key_group(command.label, command.editor_only) == group)
-                .filter(|command| query.is_empty() || command.label.to_lowercase().contains(&query) || command.key.is_some_and(|key| key_text(key).to_lowercase().contains(&query)))
+                .filter(|command| {
+                    query.is_empty()
+                        || command.label.to_lowercase().contains(&query)
+                        || command.id.to_lowercase().contains(&query)
+                        || command.key.as_ref().is_some_and(|key| key_text(key).to_lowercase().contains(&query))
+                })
                 .map(|command| {
-                    let control = match command.key {
-                        Some(key) => Keystroke::parse(key).map_or_else(|_| div().into_any_element(), |keystroke| Kbd::new(keystroke).into_any_element()),
+                    let control = match &command.key {
+                        Some(key) => h_flex()
+                            .gap_1()
+                            .items_center()
+                            .when(command.from_user, |row| row.child(div().text_size(text_ui_sm(cx)).text_color(cx.theme().muted_foreground).child("Yours")))
+                            .children(crate::keymap::keystrokes_of(key).into_iter().map(Kbd::new))
+                            .into_any_element(),
                         None => div().text_size(text_ui_sm(cx)).text_color(cx.theme().muted_foreground).child("Not bound").into_any_element(),
                     };
-                    setting_row(command.label, "", control, cx)
+                    setting_row(command.label, &command.id, control, cx)
                 })
                 .collect();
             if rows.is_empty() {
@@ -324,10 +348,25 @@ impl MiraiWindow {
             buttons,
             cx,
         )];
+        let editors = agent::vscode_import::sources();
+        let editor_buttons = h_flex().gap_2().flex_wrap().children(editors.iter().enumerate().map(|(index, source)| {
+            Button::new(("import-editor", index))
+                .outline()
+                .label(format!("From {}", source.name))
+                .icon(ui::mirai_icon("arrow-down"))
+                .on_click(cx.listener(move |this, _, window, cx| this.import_from_editor(index, window, cx)))
+        }));
+        let editor_description = if editors.is_empty() {
+            "No VS Code, Cursor, VSCodium or Windsurf settings found on this computer."
+        } else {
+            "Editor settings Mirai has (tab size, wrap, minimap, format and auto save) and your snippets. Extensions, theme and keybindings are listed, not imported yet."
+        };
+        let editor_rows = vec![setting_row("Import from another editor", editor_description, editor_buttons, cx)];
         v_flex()
             .gap_4()
             .child(settings_page_header("Import and export", "Move your setup to another computer.", div(), cx))
             .child(settings_section("Settings file", "Export writes a file; import merges one in.", settings_card(rows, cx), cx))
+            .child(settings_section("VS Code and others", "Only settings the other editor sets are taken; snippets with a name Mirai has are kept.", settings_card(editor_rows, cx), cx))
     }
 
     /// The Kaggle fallback model as a card inside Accounts: status with a test, and the session paste.

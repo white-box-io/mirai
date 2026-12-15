@@ -63,4 +63,25 @@ impl MiraiWindow {
         })
         .detach();
     }
+
+    /// Imports from the editor at `index` of `agent::vscode_import::sources()`.
+    pub(crate) fn import_from_editor(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(source) = agent::vscode_import::sources().into_iter().nth(index) else { return };
+        let hub = self.hub.clone();
+        cx.spawn_in(window, async move |this, cx| {
+            let result = cx.background_executor().spawn(async move { agent::vscode_import::import(&source) }).await;
+            let notice = match result {
+                Ok(report) if report.settings.is_empty() && report.snippets.added == 0 => report.summary(),
+                Ok(report) => format!("{}. Restart Mirai so open files use them.", report.summary()),
+                Err(error) => format!("import failed: {error:#}"),
+            };
+            hub.read().notice.replace(notice);
+            let _ = this.update_in(cx, |this, _, cx| {
+                let preferences = agent::store::load_preferences();
+                this.editor_pane.update(cx, |pane, _| pane.set_format_languages(preferences.format_on_save_languages.clone()));
+                cx.notify();
+            });
+        })
+        .detach();
+    }
 }

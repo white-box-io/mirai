@@ -6,6 +6,7 @@ use gpui_kit::component::resizable::{ResizableState, resizable_panel, v_resizabl
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, h_flex, v_flex};
 use gpui_kit::*;
+use gpui_kit::prelude::FluentBuilder as _;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
@@ -73,13 +74,64 @@ impl MiraiWindow {
             .into_any_element()
     }
 
+    /// The language servers' problems and the last tasks' problems together, with (errors, warnings).
+    pub(crate) fn all_problems(&self, cx: &App) -> (Vec<FileProblems>, usize, usize) {
+        let files = crate::task_runs::merged_problems(self.editor_pane.read(cx).problems(), self.task_runs.file_problems());
+        let count = |severity: ProblemSeverity| files.iter().flat_map(|file| &file.problems).filter(|problem| problem.severity == severity).count();
+        let (errors, warnings) = (count(ProblemSeverity::Error), count(ProblemSeverity::Warning));
+        (files, errors, warnings)
+    }
+
+    fn render_task_output(&self, cx: &mut Context<Self>) -> AnyElement {
+        let theme = cx.theme().clone();
+        let lines = self.task_runs.log_lines();
+        if lines.is_empty() {
+            return ui::muted_row("The task has no output yet", cx).into_any_element();
+        }
+        v_flex()
+            .w_full()
+            .px_3()
+            .py_1()
+            .font_family(theme.mono_font_family.clone())
+            .text_xs()
+            .children(lines.into_iter().map(|line| div().min_h(px(16.)).whitespace_nowrap().child(line)))
+            .into_any_element()
+    }
+
+    fn render_task_controls(&self, cx: &mut Context<Self>) -> AnyElement {
+        let theme = cx.theme().clone();
+        let Some(state) = self.task_runs.state.clone() else { return div().into_any_element() };
+        let color = match &state {
+            crate::task_runs::RunState::Finished { code: Some(0), .. } => theme.muted_foreground,
+            crate::task_runs::RunState::Running(_) | crate::task_runs::RunState::Stopped(_) => theme.muted_foreground,
+            _ => theme.danger,
+        };
+        let showing_output = self.task_runs.show_output;
+        h_flex()
+            .gap_1()
+            .items_center()
+            .child(div().min_w_0().truncate().text_color(color).child(state.text()))
+            .child(
+                Button::new("task-output-toggle")
+                    .ghost()
+                    .small()
+                    .label(if showing_output { "Show problems" } else { "Show output" })
+                    .on_click(cx.listener(|this, _, _, cx| this.toggle_task_output(cx))),
+            )
+            .when(state.is_running(), |row| {
+                row.child(Button::new("task-stop").ghost().small().label("Stop").on_click(cx.listener(|this, _, _, cx| this.stop_task(cx))))
+            })
+            .into_any_element()
+    }
+
     fn render_problems_panel(&mut self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let theme = cx.theme().clone();
-        let (errors, warnings) = self.editor_pane.read(cx).problem_counts();
-        let files = self.editor_pane.read(cx).problems();
+        let (files, errors, warnings) = self.all_problems(cx);
         let all_items: usize = files.iter().map(|file| file.problems.len()).sum();
         let notes = all_items.saturating_sub(errors + warnings);
-        let body = if files.is_empty() {
+        let body = if self.task_runs.show_output && self.task_runs.log.is_some() {
+            self.render_task_output(cx)
+        } else if files.is_empty() {
             ui::muted_row("No problems in the open files", cx).into_any_element()
         } else {
             let rows: Vec<AnyElement> = files.iter().enumerate().map(|(index, file)| self.render_file_problems(index, file, cx).into_any_element()).collect();
@@ -103,6 +155,7 @@ impl MiraiWindow {
                     .child(div().font_weight(FontWeight::MEDIUM).child("Problems"))
                     .child(div().text_color(theme.muted_foreground).child(summary(errors, warnings, notes)))
                     .child(div().flex_1())
+                    .child(self.render_task_controls(cx))
                     .child(
                         Button::new("problems-close")
                             .ghost()

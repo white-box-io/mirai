@@ -23,4 +23,17 @@ fn first_character_picks_the_mode() {
     assert_eq!(mode_of("main"), Mode::Files("main"));
     assert_eq!(mode_of(">save"), Mode::Commands("save"));
     assert_eq!(mode_of(":42"), Mode::Line("42"));
+    assert_eq!(mode_of("task build"), Mode::Tasks("build"));
+    assert_eq!(mode_of("tasks.rs"), Mode::Files("tasks.rs"));
+}
+
+#[::core::prelude::v1::test]
+fn tasks_rank_by_label_and_the_default_build_leads() {
+    let row = |label: &str, default_build: bool| TaskRow { label: label.to_string(), detail: String::new(), default_build };
+    let tasks = vec![row("test", false), row("watch", false), row("build", true)];
+    let order: Vec<usize> = rank_tasks(&tasks, "").into_iter().map(|(index, _)| index).collect();
+    assert_eq!(order, [2, 0, 1]);
+    let found = rank_tasks(&tasks, "wat");
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0], (1, vec![0, 1, 2]));
 }

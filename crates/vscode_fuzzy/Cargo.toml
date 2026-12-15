@@ -1,0 +1,9 @@
+[package]
+name = "vscode_fuzzy"
+description = "VS Code's Quick Open fuzzy scorer for labels, descriptions and file paths, without GPUI."
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+license = "Apache-2.0"
+
+[dependencies]
