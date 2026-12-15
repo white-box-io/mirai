@@ -47,7 +47,10 @@ impl MiraiWindow {
 
     pub(crate) fn render_problem_counts(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let theme = cx.theme().clone();
-        let (errors, warnings) = self.editor_pane.read(cx).problem_counts();
+        let (editor_errors, editor_warnings) = self.editor_pane.read(cx).problem_counts();
+        // A task's problems count too (a file both report may count twice here; the panel shows them once).
+        let (task_errors, task_warnings) = self.task_runs.problems.counts();
+        let (errors, warnings) = (editor_errors + task_errors, editor_warnings + task_warnings);
         status_item("status-problems", cx)
             .child(ui::mirai_icon("x-circle").small().text_color(if errors > 0 { theme.danger } else { theme.muted_foreground }))
             .child(errors.to_string())

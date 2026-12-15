@@ -472,10 +472,9 @@ pub enum RunEvent {
     OutputClosed,
 }
 
-/// A started task process.
+/// A started task process; its output comes on the receiver `start` gives with it.
 pub struct RunningTask {
     child: Child,
-    pub events: Receiver<RunEvent>,
 }
 
 fn command_of(spec: &CommandSpec) -> Command {
@@ -503,7 +502,7 @@ fn command_of(spec: &CommandSpec) -> Command {
 }
 
 impl RunningTask {
-    pub fn start(spec: &CommandSpec) -> std::io::Result<RunningTask> {
+    pub fn start(spec: &CommandSpec) -> std::io::Result<(RunningTask, Receiver<RunEvent>)> {
         let mut child = command_of(spec).spawn()?;
         let (sender, events) = channel();
         let readers: Vec<Box<dyn Read + Send>> = [child.stdout.take().map(|out| Box::new(out) as Box<dyn Read + Send>), child.stderr.take().map(|err| Box::new(err) as Box<dyn Read + Send>)].into_iter().flatten().collect();
@@ -527,7 +526,7 @@ impl RunningTask {
             }
             let _ = sender.send(RunEvent::OutputClosed);
         });
-        Ok(RunningTask { child, events })
+        Ok((RunningTask { child }, events))
     }
 
     /// The exit code once the process has ended, without waiting.
@@ -538,6 +537,11 @@ impl RunningTask {
     /// Waits for the process to end and gives its exit code.
     pub fn wait(&mut self) -> Option<i32> {
         self.child.wait().ok().and_then(|status| status.code())
+    }
+
+    /// The process id.
+    pub fn id(&self) -> u32 {
+        self.child.id()
     }
 
     /// Stops the process (and on Windows the commands it started).

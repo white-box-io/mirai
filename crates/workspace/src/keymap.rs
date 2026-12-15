@@ -14,7 +14,7 @@ use crate::{MiraiWindow, Page, SettingsTab};
 
 actions!(
     mirai,
-    [NewThread, OpenSettings, OpenAccounts, OpenUsage, OpenDatabase, OpenTodo, OpenExtensions, QueuePrompt, ImprovePrompt, OpenCommandPalette, ShowShortcuts, FocusSearch, FocusComposer, ToggleClaudePanel, ToggleTheme, ShowThread, ToggleProjectPanel, ToggleSidebar, SaveFile, CloseFile, ReopenClosedTab, OpenFileFinder, FocusProjectSearch, ProjectReplace, GoToSymbol, ToggleOutline, GoToLine, ToggleProblems, OpenRecentProjects, GoToDefinitionAtCursor, FindReferences, RenameSymbol, QuickFix, FormatDocument, CycleRecentFile, PreviousThreadTab, ToggleSplit, SplitDown, OpenServerTerminal, DeployChanges, RecordWindow, StopWindowRecording, ReloadKeybindings, OpenKeybindingsFile]
+    [NewThread, OpenSettings, OpenAccounts, OpenUsage, OpenDatabase, OpenTodo, OpenExtensions, QueuePrompt, ImprovePrompt, OpenCommandPalette, ShowShortcuts, FocusSearch, FocusComposer, ToggleClaudePanel, ToggleTheme, ShowThread, ToggleProjectPanel, ToggleSidebar, SaveFile, CloseFile, ReopenClosedTab, OpenFileFinder, FocusProjectSearch, ProjectReplace, GoToSymbol, ToggleOutline, GoToLine, ToggleProblems, OpenRecentProjects, GoToDefinitionAtCursor, FindReferences, RenameSymbol, QuickFix, FormatDocument, CycleRecentFile, PreviousThreadTab, ToggleSplit, SplitDown, OpenServerTerminal, DeployChanges, RecordWindow, StopWindowRecording, ReloadKeybindings, OpenKeybindingsFile, RunTask, RunBuildTask, StopTask]
 );
 
 pub const KEY_CONTEXT: &str = "Mirai";
@@ -102,6 +102,9 @@ commands!(
     ("Keyboard shortcuts", None, KEY_CONTEXT, ShowShortcuts),
     ("Open keyboard shortcuts file (keybindings.json)", None, KEY_CONTEXT, OpenKeybindingsFile),
     ("Reload keyboard shortcuts", None, KEY_CONTEXT, ReloadKeybindings),
+    ("Run task…", None, KEY_CONTEXT, RunTask),
+    ("Run build task", Some("ctrl-shift-b"), KEY_CONTEXT, RunBuildTask),
+    ("Stop running task", None, KEY_CONTEXT, StopTask),
 );
 
 /// What the last load of keybindings.json gave: the keys in force for each command id, and what could not be used.

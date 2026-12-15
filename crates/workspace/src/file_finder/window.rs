@@ -21,6 +21,11 @@ impl MiraiWindow {
         self.open_quick_open(":", window, cx);
     }
 
+    /// "Run task…": the quick open box over the project's tasks.json tasks.
+    pub(crate) fn open_task_picker(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_quick_open(TASK_PREFIX, window, cx);
+    }
+
     fn open_quick_open(&mut self, prefix: &'static str, window: &mut Window, cx: &mut Context<Self>) {
         let root = self.project_panel.read(cx).root().map(Path::to_path_buf);
         let editor_name = self.showing_file(cx).then(|| self.editor_pane.read(cx).active_file_path().and_then(|path| path.file_name()).map(|name| name.to_string_lossy().into_owned())).flatten();
@@ -33,8 +38,14 @@ impl MiraiWindow {
                     let _ = mirai.update(cx, |this, cx| this.open_found_file(path, window, cx));
                 }
             }),
-            go_to_line: Rc::new(move |line, column, window, cx| {
-                let _ = mirai.update(cx, |this, cx| this.editor_pane.update(cx, |pane, cx| pane.go_to_line(line, column, window, cx)));
+            go_to_line: Rc::new({
+                let mirai = mirai.clone();
+                move |line, column, window, cx| {
+                    let _ = mirai.update(cx, |this, cx| this.editor_pane.update(cx, |pane, cx| pane.go_to_line(line, column, window, cx)));
+                }
+            }),
+            run_task: Rc::new(move |label, window, cx| {
+                let _ = mirai.update(cx, |this, cx| this.run_task_labelled(&label, window, cx));
             }),
         };
         let finder = cx.new(|cx| FileFinder::new(root, editor_name, symbol_job, prefix, callbacks, window, cx));

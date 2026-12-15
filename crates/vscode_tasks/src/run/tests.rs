@@ -182,9 +182,9 @@ fn the_log_keeps_the_last_lines_without_colours() {
 #[test]
 fn a_command_runs_and_its_output_comes_back() {
     let spec = CommandSpec { program: "sh".into(), args: vec!["-c".into(), "echo out; echo err 1>&2; exit 3".into()], cwd: std::env::temp_dir(), env: Vec::new(), display: String::new() };
-    let mut running = RunningTask::start(&spec).unwrap();
+    let (mut running, events) = RunningTask::start(&spec).unwrap();
     let mut output = String::new();
-    for event in running.events.iter() {
+    for event in events.iter() {
         match event {
             RunEvent::Output(text) => output.push_str(&text),
             RunEvent::OutputClosed => break,

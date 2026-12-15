@@ -30,6 +30,7 @@ mod dialogs;
 mod editor_status;
 mod layout_state;
 mod problems_panel;
+mod task_runs;
 mod recent_projects;
 mod docs_window;
 mod change_map;
@@ -251,6 +252,8 @@ pub struct MiraiWindow {
     pub(crate) sidebar_search_open: bool,
     problems_scroll: ScrollHandle,
     pub(crate) collapsed_problem_files: std::collections::HashSet<std::path::PathBuf>,
+    /// tasks.json runs: their output and the problems they found.
+    pub(crate) task_runs: task_runs::TaskRuns,
     /// Branch (or short hash) of the project's git HEAD; None outside a git folder.
     git_branch: Option<String>,
     /// Folder the project panel shows now.

@@ -28,6 +28,7 @@ git_panel.workspace = true
 gpui-kit.workspace = true
 keymap_core.workspace = true
 vscode_fuzzy.workspace = true
+vscode_tasks.workspace = true
 mirai_dev_mcp.workspace = true
 mirai_mcp.workspace = true
 hub.workspace = true

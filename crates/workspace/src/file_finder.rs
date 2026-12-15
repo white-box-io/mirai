@@ -1,5 +1,6 @@
 //! Ctrl+P quick open: "Go to file" over the project's files (gitignore respected), fuzzy matched.
-//! A leading ">" switches the same box to commands (Ctrl+Shift+P), a leading ":" to go to line (Ctrl+G).
+//! A leading ">" switches the same box to commands (Ctrl+Shift+P), a leading ":" to go to line (Ctrl+G), and
+//! "task " to the project's tasks.json tasks (Run task…).
 
 use gpui_kit::component::command::{Command, CommandItem, CommandState};
 use gpui_kit::component::kbd::Kbd;
@@ -26,11 +27,16 @@ static FILE_LISTS: LazyLock<Mutex<HashMap<PathBuf, Arc<Vec<String>>>>> = LazyLoc
 
 type OpenFile = Rc<dyn Fn(PathBuf, &mut Window, &mut App)>;
 type GoToLineAt = Rc<dyn Fn(u32, u32, &mut Window, &mut App)>;
+type RunTaskNamed = Rc<dyn Fn(String, &mut Window, &mut App)>;
+
+/// The text that switches the box to tasks, as in VS Code.
+pub(crate) const TASK_PREFIX: &str = "task ";
 
 #[derive(Clone)]
 struct Callbacks {
     open_file: OpenFile,
     go_to_line: GoToLineAt,
+    run_task: RunTaskNamed,
 }
 
 pub(crate) fn remember_recent(path: &Path) {
@@ -148,6 +154,18 @@ fn symbol_row(symbol: &Symbol, positions: &[usize], cx: &App) -> impl IntoElemen
         .child(div().flex_none().text_xs().text_color(theme.muted_foreground).child(format!("{}", symbol.line)))
 }
 
+fn task_row(task: &TaskRow, positions: &[usize], cx: &App) -> impl IntoElement + use<> {
+    let theme = cx.theme();
+    h_flex()
+        .flex_1()
+        .min_w_0()
+        .gap_2()
+        .items_center()
+        .child(bold_matches(&task.label, positions))
+        .child(div().flex_1().min_w_0().truncate().text_xs().text_color(theme.muted_foreground).child(task.detail.clone()))
+        .when(task.default_build, |row| row.child(div().flex_none().text_xs().text_color(theme.muted_foreground).child("default build")))
+}
+
 fn text_row(text: String) -> impl IntoElement + use<> {
     div().flex_1().min_w_0().truncate().child(text)
 }
@@ -162,9 +180,14 @@ enum Mode<'a> {
     Shortcuts(&'a str),
     /// Symbols of the shown file (after "@").
     Symbols(&'a str),
+    /// The project's tasks (after "task ").
+    Tasks(&'a str),
 }
 
 fn mode_of(query: &str) -> Mode<'_> {
+    if let Some(rest) = query.strip_prefix(TASK_PREFIX) {
+        return Mode::Tasks(rest);
+    }
     if let Some(rest) = query.strip_prefix('@') {
         return Mode::Symbols(rest);
     }
@@ -185,7 +208,37 @@ enum Row {
     Command { index: usize, positions: Vec<usize> },
     Line { line: u32, column: u32 },
     Symbol { index: usize, positions: Vec<usize> },
+    Task { index: usize, positions: Vec<usize> },
     Message(String),
+}
+
+/// A tasks.json task as the picker lists it.
+#[derive(Clone, Debug)]
+struct TaskRow {
+    label: String,
+    detail: String,
+    default_build: bool,
+}
+
+/// The tasks matching the query, best first; with no query the default build task leads, the rest in file order.
+fn rank_tasks(tasks: &[TaskRow], query: &str) -> Vec<(usize, Vec<usize>)> {
+    let query = query.trim();
+    if query.is_empty() {
+        let mut all: Vec<(usize, Vec<usize>)> = (0..tasks.len()).map(|index| (index, Vec::new())).collect();
+        all.sort_by_key(|(index, _)| !tasks[*index].default_build);
+        return all;
+    }
+    let lower = query.to_lowercase();
+    let mut found: Vec<(i32, usize, Vec<usize>)> = tasks
+        .iter()
+        .enumerate()
+        .filter_map(|(index, task)| {
+            let (score, positions) = vscode_fuzzy::scorer::score_fuzzy(&task.label, query, &lower, true);
+            (score > 0).then_some((score, index, positions))
+        })
+        .collect();
+    found.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
+    found.into_iter().map(|(_, index, positions)| (index, positions)).collect()
 }
 
 /// What Enter does on a row.
@@ -193,6 +246,7 @@ enum Target {
     File(PathBuf),
     Command { label: &'static str, action: fn() -> Box<dyn Action> },
     Line { line: u32, column: u32 },
+    Task(String),
     Nothing,
 }
 
@@ -208,6 +262,9 @@ pub struct FileFinder {
     rows: Vec<Row>,
     callbacks: Callbacks,
     symbols: Vec<Symbol>,
+    /// The project's tasks, read when the box first shows tasks.
+    tasks: Option<Vec<TaskRow>>,
+    task_problem: Option<String>,
     symbols_loading: bool,
     symbol_job: Option<SymbolJob>,
     _symbol_task: Option<Task<()>>,
@@ -246,6 +303,8 @@ impl FileFinder {
             rows: Vec::new(),
             callbacks,
             symbols: Vec::new(),
+            tasks: None,
+            task_problem: None,
             symbols_loading: false,
             symbol_job,
             _symbol_task: None,
@@ -253,6 +312,7 @@ impl FileFinder {
             _walk: walk,
         };
         finder.start_symbols_if_wanted(cx);
+        finder.load_tasks_if_wanted();
         finder.refresh_rows();
         finder
     }
@@ -327,6 +387,7 @@ impl FileFinder {
     fn set_query(&mut self, query: &str, cx: &mut Context<Self>) {
         self.query = query.to_string();
         self.start_symbols_if_wanted(cx);
+        self.load_tasks_if_wanted();
         self.refresh_rows();
         cx.notify();
     }
@@ -339,6 +400,7 @@ impl FileFinder {
             Mode::Shortcuts(text) => self.command_rows(text, true),
             Mode::Line(text) => self.line_rows(text),
             Mode::Symbols(text) => self.symbol_rows(text),
+            Mode::Tasks(text) => self.task_rows(text),
         };
     }
 
@@ -377,6 +439,33 @@ impl FileFinder {
             .collect()
     }
 
+    fn load_tasks_if_wanted(&mut self) {
+        if self.tasks.is_some() || !matches!(mode_of(&self.query), Mode::Tasks(_)) {
+            return;
+        }
+        let Some(root) = &self.root else {
+            self.tasks = Some(Vec::new());
+            return;
+        };
+        let (tasks, problems) = vscode_tasks::run::load_tasks(root);
+        self.task_problem = problems.into_iter().next();
+        let rows = vscode_tasks::run::picker_rows(&tasks).into_iter().map(|(label, detail, default_build)| TaskRow { label, detail, default_build }).collect();
+        self.tasks = Some(rows);
+    }
+
+    fn task_rows(&self, query: &str) -> Vec<Row> {
+        let tasks = self.tasks.as_deref().unwrap_or_default();
+        if tasks.is_empty() {
+            let message = match (&self.root, &self.task_problem) {
+                (None, _) => "Open a project folder first".to_string(),
+                (_, Some(problem)) => problem.clone(),
+                _ => "No tasks yet. Add them in .vscode/tasks.json, as in VS Code".to_string(),
+            };
+            return vec![Row::Message(message)];
+        }
+        rank_tasks(tasks, query).into_iter().map(|(index, positions)| Row::Task { index, positions }).collect()
+    }
+
     fn line_rows(&self, query: &str) -> Vec<Row> {
         let Some(name) = &self.editor_name else { return vec![Row::Message("Open a file to go to a line".to_string())] };
         match parse_line_target(query) {
@@ -398,6 +487,7 @@ impl FileFinder {
             }
             Some(Row::Line { line, column }) => Target::Line { line: *line, column: *column },
             Some(Row::Symbol { index, .. }) => Target::Line { line: self.symbols[*index].line, column: 1 },
+            Some(Row::Task { index, .. }) => self.tasks.as_ref().and_then(|tasks| tasks.get(*index)).map_or(Target::Nothing, |task| Target::Task(task.label.clone())),
             Some(Row::Message(_)) | None => Target::Nothing,
         }
     }
@@ -409,6 +499,7 @@ impl FileFinder {
             Mode::Shortcuts(_) => "Keyboard shortcuts…",
             Mode::Line(_) => "Type a line number…",
             Mode::Symbols(_) => "Go to symbol in file…",
+            Mode::Tasks(_) => "Select the task to run…",
         }
     }
 
@@ -417,6 +508,7 @@ impl FileFinder {
             Mode::Commands(_) | Mode::Shortcuts(_) => "No matching command",
             Mode::Symbols(_) if self.symbols_loading => "Reading symbols…",
             Mode::Symbols(_) => "No symbols found",
+            Mode::Tasks(_) => "No matching task",
             Mode::Files(_) if self.root.is_none() => "Open a project folder first",
             Mode::Files(_) if self.loading => "Indexing files…",
             _ => "No matching files",
@@ -442,6 +534,13 @@ impl FileFinder {
                 Row::Symbol { index, positions } => {
                     let (symbol, positions) = (self.symbols[*index].clone(), positions.clone());
                     CommandItem::new().child(move |_, cx| symbol_row(&symbol, &positions, cx))
+                }
+                Row::Task { index, positions } => {
+                    let (task, positions) = (self.tasks.as_ref().map(|tasks| tasks[*index].clone()), positions.clone());
+                    CommandItem::new().child(move |_, cx| match &task {
+                        Some(task) => task_row(task, &positions, cx).into_any_element(),
+                        None => div().into_any_element(),
+                    })
                 }
                 Row::Message(message) => {
                     let message = message.clone();
@@ -499,6 +598,7 @@ fn run_target(target: Target, callbacks: &Callbacks, window: &mut Window, cx: &m
     match target {
         Target::File(path) => (callbacks.open_file)(path, window, cx),
         Target::Line { line, column } => (callbacks.go_to_line)(line, column, window, cx),
+        Target::Task(label) => (callbacks.run_task)(label, window, cx),
         Target::Command { label, action } => {
             command_palette::remember_command(label);
             window.dispatch_action(action(), cx);
