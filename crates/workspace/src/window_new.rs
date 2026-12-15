@@ -157,7 +157,9 @@ impl MiraiWindow {
         let extensions = cx.new(|cx| extensions_view::ExtensionsView::new(window, cx));
         subscriptions.push(cx.subscribe(&extensions, |this: &mut Self, _, _: &extensions_view::CloseExtensions, cx| this.show_page(Page::Thread, cx)));
         let mut dock = right_dock::RightDock::from_preferences(&preferences);
-        dock.maximized = dock.open && saved_layout.as_ref().is_some_and(|layout| layout.dock_maximized);
+        // The dock's tabs now fill the middle (editor and browser) and the bottom panel (terminals); the middle never closes.
+        dock.open = true;
+        dock.maximized = saved_layout.as_ref().is_some_and(|layout| layout.dock_maximized);
         let mut this = Self {
             browsers: Default::default(),
             browser_shared: browser_pane::BrowserShared::new(),
@@ -197,7 +199,13 @@ impl MiraiWindow {
             search_panel,
             editor_pane,
             git_diffs: Default::default(),
-            show_problems: saved_layout.as_ref().is_some_and(|layout| layout.problems_open),
+            side_view: saved_layout.as_ref().map(|layout| layout_regions::SideView::from_key(&layout.side_view)).unwrap_or_default(),
+            bottom_open: saved_layout.as_ref().is_some_and(|layout| layout.bottom_open || layout.problems_open),
+            bottom_tab: saved_layout.as_ref().map_or(Default::default(), |layout| if layout.problems_open { layout_regions::BottomTab::Problems } else { layout_regions::BottomTab::from_key(&layout.bottom_tab) }),
+            bottom_terminal: saved_layout.as_ref().map_or(right_dock::MAIN_TERMINAL_ID, |layout| layout.bottom_terminal),
+            project_focus: Default::default(),
+            open_pages: Vec::new(),
+            chat_open: !saved_layout.as_ref().is_some_and(|layout| layout.chat_hidden),
             problems_height: preferences.problems_panel_height,
             layout_unsaved: false,
             layout_save_task: None,

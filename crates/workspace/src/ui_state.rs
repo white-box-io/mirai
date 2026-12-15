@@ -33,8 +33,10 @@ impl MiraiWindow {
             "git_branch": self.git_branch,
             "panels": {
                 "sidebar": self.show_sidebar,
-                "dock": self.dock.open,
-                "problems": self.show_problems,
+                "side_view": self.side_view.key(),
+                "chat": self.chat_open,
+                "bottom": self.bottom_open,
+                "bottom_tab": self.bottom_tab.key(),
                 "thread_info": self.show_thread_info,
             },
             "dock_tabs": self.dock.tabs.iter().map(|tab| tab.pane.label()).collect::<Vec<_>>(),

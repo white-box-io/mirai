@@ -1,4 +1,4 @@
-//! The right dock's pane kinds and its tab strip (tabs, "+" menu, maximize), like Synara's RightDock.
+//! The work area's pane kinds and the editor area's strip: Editor | Browser | open pages ("+" menu, maximize).
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
@@ -25,7 +25,7 @@ impl DockPane {
 
     pub(crate) fn label(self) -> &'static str {
         match self {
-            DockPane::Explorer => "Explorer",
+            DockPane::Explorer => "Editor",
             DockPane::Terminal => "Terminal",
             DockPane::Git => "Git",
             DockPane::Search => "Search",
@@ -75,34 +75,48 @@ pub(crate) struct DockTab {
 }
 
 impl MiraiWindow {
-    /// "Browser 2", or the page title (host while untitled) for a browser that has a page.
-    fn dock_tab_label(&self, tab: &DockTab) -> String {
-        if tab.pane == DockPane::Browser {
-            if let Some(page_label) = self.browsers.get(&tab.id).and_then(|browser| browser.page_label()) {
-                return page_label;
-            }
-        }
-        if tab.pane.allows_many() && tab.number > 1 { format!("{} {}", tab.pane.label(), tab.number) } else { tab.pane.label().to_string() }
-    }
-
     pub(crate) fn render_dock_strip(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let theme = cx.theme().clone();
         let selected_fill = ui::kit::tokens::sidebar_selected(cx);
         // All browser tabs show as one "Browser" dock tab; the pane has its own tab strip.
         let browser_count = self.dock.tabs.iter().filter(|tab| tab.pane == DockPane::Browser).count();
         let first_browser = self.dock.tabs.iter().position(|tab| tab.pane == DockPane::Browser);
-        let browser_in_front = self.dock.active_pane() == Some(DockPane::Browser);
-        let tabs: Vec<AnyElement> = self
+        let on_work_area = self.page == crate::Page::Thread;
+        let browser_in_front = on_work_area && self.dock.active_pane() == Some(DockPane::Browser);
+        // The editor first, then all browser tabs as one "Browser" tab (the browser pane has its own tab strip),
+        // then the open pages.
+        let editor_in_front = on_work_area && !browser_in_front;
+        let editor_color = if editor_in_front { ui::kit::tokens::foreground(cx) } else { theme.muted_foreground };
+        let editor_tab = h_flex()
+            .id("dock-tab-editor")
+            .h(px(26.))
+            .flex_none()
+            .px_2()
+            .gap_1p5()
+            .items_center()
+            .cursor_pointer()
+            .text_size(ui::synara::ui_size(cx))
+            .text_color(editor_color)
+            .when(editor_in_front, |tab| tab.bg(selected_fill))
+            .child(DockPane::Explorer.icon().text_color(editor_color))
+            .child("Editor")
+            .on_click(cx.listener(|this, _, _, cx| {
+                agent::sounds::play(agent::sounds::Sound::TabSwitch);
+                this.show_page(crate::Page::Thread, cx);
+                this.open_dock_pane(DockPane::Explorer, cx);
+            }))
+            .into_any_element();
+        let mut tabs: Vec<AnyElement> = vec![editor_tab];
+        tabs.extend(self
             .dock
             .tabs
             .iter()
             .enumerate()
-            .filter(|(index, tab)| tab.pane != DockPane::Browser || Some(*index) == first_browser)
+            .filter(|(index, tab)| tab.pane == DockPane::Browser && Some(*index) == first_browser)
             .map(|(index, tab)| {
                 let pane = tab.pane;
-                let is_browser = pane == DockPane::Browser;
-                let label = if is_browser { if browser_count > 1 { format!("Browser · {browser_count}") } else { "Browser".to_string() } } else { self.dock_tab_label(tab) };
-                let active = if is_browser { browser_in_front } else { index == self.dock.active };
+                let label = if browser_count > 1 { format!("Browser · {browser_count}") } else { "Browser".to_string() };
+                let active = browser_in_front;
                 let color = if active { ui::kit::tokens::foreground(cx) } else { theme.muted_foreground };
                 h_flex()
                     .id(("dock-tab", index))
@@ -125,38 +139,31 @@ impl MiraiWindow {
                             .with_size(px(24.))
                             .rounded(ui::kit::tokens::BUTTON_RADIUS)
                             .icon(ui::mirai_icon("close").text_color(theme.muted_foreground))
-                            .tooltip(if is_browser { "Close all browser tabs" } else { "Close" })
+                            .tooltip("Close all browser tabs")
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 cx.stop_propagation();
-                                if is_browser {
-                                    this.close_all_browser_tabs(cx);
-                                } else {
-                                    this.close_dock_tab(index, cx);
-                                }
+                                this.close_all_browser_tabs(cx);
                             })),
                     )
                     .on_click(cx.listener(move |this, _, _, cx| {
-                        if is_browser {
-                            this.show_last_browser_tab(cx);
-                        } else {
-                            this.select_dock_tab(index, cx);
-                        }
+                        this.show_page(crate::Page::Thread, cx);
+                        this.show_last_browser_tab(cx);
                     }))
                     .into_any_element()
-            })
-            .collect();
+            }));
+        tabs.extend(self.render_page_tabs(cx));
         let view = cx.entity();
         let add_menu = Button::new("dock-add")
             .ghost()
             .with_size(px(32.))
             .rounded(ui::kit::tokens::BUTTON_RADIUS)
             .icon(ui::mirai_icon("new-thread").text_color(cx.theme().muted_foreground))
-            .tooltip("Add a pane")
+            .tooltip("New browser tab or terminal")
             .dropdown_menu(move |menu, _, _| {
                 let mut menu = menu;
-                for pane in DockPane::ALL {
+                for (pane, label) in [(DockPane::Browser, "New browser tab"), (DockPane::Terminal, "New terminal")] {
                     let view = view.clone();
-                    menu = menu.item(PopupMenuItem::new(pane.label()).on_click(move |_, _, cx| view.update(cx, |this, cx| this.add_dock_pane(pane, cx))));
+                    menu = menu.item(PopupMenuItem::new(label).on_click(move |_, _, cx| view.update(cx, |this, cx| this.add_dock_pane(pane, cx))));
                 }
                 ui::picker_menu(menu)
             });
@@ -178,7 +185,7 @@ impl MiraiWindow {
                     .with_size(px(32.))
                     .rounded(ui::kit::tokens::BUTTON_RADIUS)
                     .icon(if maximized { ui::mirai_icon("minimize").size(ui::kit::tokens::ICON) } else { ui::mirai_icon("expand") }.text_color(cx.theme().muted_foreground))
-                    .tooltip(if maximized { "Restore" } else { "Maximize" })
+                    .tooltip(if maximized { "Show side bar and chat" } else { "Maximize the editor area" })
                     .on_click(cx.listener(|this, _, _, cx| this.toggle_dock_maximized(cx))),
             )
     }

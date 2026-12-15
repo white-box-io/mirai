@@ -27,7 +27,7 @@ impl MiraiWindow {
     pub(crate) fn put_in_composer(&mut self, text: String, window: &mut Window, cx: &mut Context<Self>) {
         let current = self.composer.read(cx).value().to_string();
         let combined = if current.trim().is_empty() { text } else { format!("{current}\n\n{text}") };
-        self.page = crate::Page::Thread;
+        self.chat_open = true;
         self.set_composer_text(combined, window, cx);
         cx.notify();
     }

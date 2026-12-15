@@ -53,6 +53,9 @@ mod browser;
 use browser::{engine as browser_engine, overlay as browser_overlay, pane as browser_pane, urls as browser_urls};
 mod dock_tabs;
 mod right_dock;
+mod layout_regions;
+mod project_focus;
+mod page_tabs;
 mod editor_header;
 mod explorer_resize;
 mod git_view;
@@ -243,7 +246,20 @@ pub struct MiraiWindow {
     search_panel: Entity<SearchPanel>,
     editor_pane: Entity<EditorPane>,
     git_diffs: git_diff_tab::GitDiffTabs,
-    show_problems: bool,
+    /// The left side bar's view (threads, files, search or source control); `show_sidebar` hides it.
+    side_view: layout_regions::SideView,
+    /// The bottom panel under the editor: terminals and Problems as tabs.
+    bottom_open: bool,
+    bottom_tab: layout_regions::BottomTab,
+    /// The terminal tab the bottom panel shows.
+    bottom_terminal: u32,
+    /// The chat panel on the right (thread tabs: chats and terminal threads).
+    chat_open: bool,
+    /// One project at a time: what each project had open, and the known project folders.
+    project_focus: project_focus::ProjectFocus,
+    /// Pages open as tabs in the editor area's strip (Settings, Usage, Todo, Database, Extensions).
+    open_pages: Vec<Page>,
+    /// The bottom panel's height (named after the Problems panel it replaced, as it is saved).
     problems_height: f32,
     /// A panel edge moved and the sizes are not saved yet; they are saved when the mouse button goes up.
     layout_unsaved: bool,
