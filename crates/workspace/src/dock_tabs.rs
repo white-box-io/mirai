@@ -1,4 +1,4 @@
-//! The work area's pane kinds and the editor area's Editor | Browser strip ("+" menu, maximize).
+//! The work area's pane kinds and the editor area's strip: Editor | Browser | open pages ("+" menu, maximize).
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
@@ -81,9 +81,11 @@ impl MiraiWindow {
         // All browser tabs show as one "Browser" dock tab; the pane has its own tab strip.
         let browser_count = self.dock.tabs.iter().filter(|tab| tab.pane == DockPane::Browser).count();
         let first_browser = self.dock.tabs.iter().position(|tab| tab.pane == DockPane::Browser);
-        let browser_in_front = self.dock.active_pane() == Some(DockPane::Browser);
-        // The editor first, then all browser tabs as one "Browser" tab; the browser pane has its own tab strip.
-        let editor_in_front = !browser_in_front;
+        let on_work_area = self.page == crate::Page::Thread;
+        let browser_in_front = on_work_area && self.dock.active_pane() == Some(DockPane::Browser);
+        // The editor first, then all browser tabs as one "Browser" tab (the browser pane has its own tab strip),
+        // then the open pages.
+        let editor_in_front = on_work_area && !browser_in_front;
         let editor_color = if editor_in_front { ui::kit::tokens::foreground(cx) } else { theme.muted_foreground };
         let editor_tab = h_flex()
             .id("dock-tab-editor")
@@ -100,6 +102,7 @@ impl MiraiWindow {
             .child("Editor")
             .on_click(cx.listener(|this, _, _, cx| {
                 agent::sounds::play(agent::sounds::Sound::TabSwitch);
+                this.show_page(crate::Page::Thread, cx);
                 this.open_dock_pane(DockPane::Explorer, cx);
             }))
             .into_any_element();
@@ -142,9 +145,13 @@ impl MiraiWindow {
                                 this.close_all_browser_tabs(cx);
                             })),
                     )
-                    .on_click(cx.listener(move |this, _, _, cx| this.show_last_browser_tab(cx)))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.show_page(crate::Page::Thread, cx);
+                        this.show_last_browser_tab(cx);
+                    }))
                     .into_any_element()
             }));
+        tabs.extend(self.render_page_tabs(cx));
         let view = cx.entity();
         let add_menu = Button::new("dock-add")
             .ghost()

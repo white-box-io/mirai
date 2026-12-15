@@ -167,14 +167,26 @@ impl MiraiWindow {
         self.remembered_view = view;
     }
 
+    /// The editor area: the editor, a browser or a page, under one strip of tabs (shown once there is more
+    /// than the editor to switch to).
     pub(super) fn middle(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        match self.page {
+        self.note_open_page();
+        let body = match self.page {
             Page::Thread => self.render_right_dock(window, cx),
             Page::Usage => self.render_usage_page(cx).into_any_element(),
             Page::Database => self.render_database_page(window, cx).into_any_element(),
             Page::Todo => self.todo.clone().into_any_element(),
             Page::Extensions => self.extensions.clone().into_any_element(),
             Page::Settings(tab) => self.render_settings(tab, window, cx).into_any_element(),
-        }
+        };
+        let has_browser = self.dock.tabs.iter().any(|tab| tab.pane == crate::dock_tabs::DockPane::Browser);
+        let show_strip = has_browser || self.has_page_tabs();
+        gpui_kit::component::v_flex()
+            .size_full()
+            .min_w_0()
+            .overflow_hidden()
+            .when(show_strip, |area| area.child(self.render_dock_strip(cx)))
+            .child(div().flex_1().min_h_0().w_full().overflow_hidden().child(body))
+            .into_any_element()
     }
 }

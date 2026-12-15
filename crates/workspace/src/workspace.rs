@@ -53,6 +53,7 @@ mod dock_tabs;
 mod right_dock;
 mod layout_regions;
 mod project_focus;
+mod page_tabs;
 mod editor_header;
 mod explorer_resize;
 mod git_view;
@@ -254,6 +255,8 @@ pub struct MiraiWindow {
     chat_open: bool,
     /// One project at a time: what each project had open, and the known project folders.
     project_focus: project_focus::ProjectFocus,
+    /// Pages open as tabs in the editor area's strip (Settings, Usage, Todo, Database, Extensions).
+    open_pages: Vec<Page>,
     /// The bottom panel's height (named after the Problems panel it replaced, as it is saved).
     problems_height: f32,
     /// A panel edge moved and the sizes are not saved yet; they are saved when the mouse button goes up.

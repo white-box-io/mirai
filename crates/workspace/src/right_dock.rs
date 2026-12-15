@@ -4,7 +4,6 @@
 
 use claude_panel::{ClaudePanel, LeaderTab};
 use gpui_kit::component::{h_flex, v_flex};
-use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::MiraiWindow;
@@ -305,14 +304,7 @@ impl MiraiWindow {
             Some(DockTab { pane: DockPane::Browser, id, .. }) => self.render_browser_pane(id, window, cx),
             _ => self.render_editor_column(cx),
         };
-        let has_browser = self.dock.tabs.iter().any(|tab| tab.pane == DockPane::Browser);
-        v_flex()
-            .size_full()
-            .min_w_0()
-            .overflow_hidden()
-            .when(has_browser, |area| area.child(self.render_dock_strip(cx)))
-            .child(div().flex_1().min_h_0().w_full().overflow_hidden().child(body))
-            .into_any_element()
+        body
     }
 
     fn render_editor_column(&mut self, cx: &mut Context<Self>) -> AnyElement {
