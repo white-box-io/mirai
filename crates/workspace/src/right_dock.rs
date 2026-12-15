@@ -1,8 +1,9 @@
-//! The right dock: Explorer (file tree + editor), Terminal, Git, Side chats and Search as tabs, like Synara's
-//! RightDock. With no tabs it shows the launcher. State is saved in preferences.
+//! The work area's tabs. Editor (open files and diffs) and Browser tabs fill the middle of the window;
+//! Terminal tabs show in the bottom panel (see `layout_regions`). Search and Git are side bar views now, so
+//! opening one shows it there. State is saved in the layout file.
 
 use claude_panel::{ClaudePanel, LeaderTab};
-use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
+use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::*;
 
 use crate::MiraiWindow;
@@ -10,7 +11,6 @@ use crate::browser_pane::BrowserState;
 use crate::dock_tabs::{DockPane, DockTab};
 use crate::keymap::FocusProjectSearch;
 
-const LAUNCHER_WIDTH: Pixels = px(280.);
 /// The first Terminal tab shows the main terminal panel (the one that restores its sessions).
 pub(crate) const MAIN_TERMINAL_ID: u32 = 0;
 const URL_SEPARATOR: char = '|';
@@ -73,6 +73,9 @@ impl RightDock {
         for saved in &preferences.dock_tabs {
             let (key, pinned, url) = parse_saved_tab(saved);
             let Some(pane) = DockPane::from_key(key) else { continue };
+            if matches!(pane, DockPane::Search | DockPane::Git) {
+                continue;
+            }
             if !pane.allows_many() && dock.tabs.iter().any(|tab| tab.pane == pane) {
                 continue;
             }
@@ -108,9 +111,15 @@ impl RightDock {
         self.active_tab().map(|tab| tab.pane)
     }
 
-    /// True while `pane` is what the open dock shows.
+    /// True while `pane` is what the editor area shows: a browser tab in front, else the editor.
+    /// Terminals show in the bottom panel and Search and Git in the side bar, so never here.
     pub(crate) fn shows(&self, pane: DockPane) -> bool {
-        self.open && self.active_pane() == Some(pane)
+        let browser_in_front = self.active_pane() == Some(DockPane::Browser);
+        match pane {
+            DockPane::Explorer => self.open && !browser_in_front,
+            DockPane::Browser => self.open && browser_in_front,
+            _ => false,
+        }
     }
 
     /// The id of the browser the open dock shows.
@@ -174,10 +183,10 @@ impl MiraiWindow {
 
     /// Tells the shared views which pane is in front, so hidden ones stop working.
     pub(crate) fn sync_dock(&mut self, cx: &mut Context<Self>) {
-        let git_shown = self.dock.shows(DockPane::Git);
+        let git_shown = self.side_view_shown(crate::layout_regions::SideView::Git);
         self.git_panel.update(cx, |panel, cx| panel.set_visible(git_shown, cx));
-        if let Some(tab) = self.dock.active_tab().filter(|tab| tab.pane == DockPane::Terminal) {
-            self.terminal_panel(tab.id).update(cx, |panel, cx| panel.show_tab(LeaderTab::Terminal, cx));
+        if let Some(id) = self.bottom_terminal_id().filter(|_| self.terminal_in_front()) {
+            self.terminal_panel(id).update(cx, |panel, cx| panel.show_tab(LeaderTab::Terminal, cx));
         }
         if let Some(tab) = self.dock.active_tab().filter(|tab| tab.pane == DockPane::Browser) {
             self.browser_shared.last_active = Some(tab.id);
@@ -186,8 +195,19 @@ impl MiraiWindow {
         cx.notify();
     }
 
-    /// Opens `pane`: the open tab of its kind, or a new one.
+    /// Opens `pane`: the open tab of its kind, or a new one. Search and Git open their side bar view.
     pub(crate) fn open_dock_pane(&mut self, pane: DockPane, cx: &mut Context<Self>) {
+        match pane {
+            DockPane::Search => return self.show_side_view(crate::layout_regions::SideView::Search, cx),
+            DockPane::Git => return self.show_side_view(crate::layout_regions::SideView::Git, cx),
+            DockPane::Terminal => {
+                if let Some(id) = self.bottom_terminal_id() {
+                    self.show_bottom_terminal(id, cx);
+                    return self.sync_dock(cx);
+                }
+            }
+            _ => {}
+        }
         match self.dock.tabs.iter().position(|tab| tab.pane == pane) {
             Some(index) => self.select_dock_index(index, cx),
             None => self.add_dock_pane(pane, cx),
@@ -196,6 +216,9 @@ impl MiraiWindow {
 
     /// The "+" menu: Terminal and Browser always get a new tab; the others switch to their open tab.
     pub(crate) fn add_dock_pane(&mut self, pane: DockPane, cx: &mut Context<Self>) {
+        if matches!(pane, DockPane::Search | DockPane::Git) {
+            return self.open_dock_pane(pane, cx);
+        }
         if pane == DockPane::Browser && self.restore_browser_session(cx) {
             return;
         }
@@ -209,46 +232,29 @@ impl MiraiWindow {
         self.select_dock_index(self.dock.tabs.len() - 1, cx);
     }
 
+    /// A terminal tab goes to the bottom panel; an editor or browser tab comes to the front of the middle.
     pub(crate) fn select_dock_index(&mut self, index: usize, cx: &mut Context<Self>) {
         self.dock.open = true;
+        if let Some(tab) = self.dock.tabs.get(index).copied().filter(|tab| tab.pane == DockPane::Terminal) {
+            self.show_bottom_terminal(tab.id, cx);
+            self.sync_dock(cx);
+            return;
+        }
+        self.page = crate::Page::Thread;
         self.dock.active = index;
         self.save_dock();
         self.sync_dock(cx);
     }
 
-    /// A shortcut or rail button: open the pane, or close the dock when that pane is already in front.
-    pub(crate) fn toggle_dock_pane(&mut self, pane: DockPane, cx: &mut Context<Self>) {
-        if self.dock.shows(pane) {
-            self.toggle_dock(cx);
-        } else {
-            if !self.dock.open {
-                agent::sounds::play(agent::sounds::Sound::PanelOpen);
-            }
-            self.open_dock_pane(pane, cx);
-        }
-    }
-
+    /// The title bar's panel button: shows or hides the chat panel.
     pub(crate) fn toggle_dock(&mut self, cx: &mut Context<Self>) {
-        self.dock.open = !self.dock.open;
-        agent::sounds::play(if self.dock.open { agent::sounds::Sound::PanelOpen } else { agent::sounds::Sound::PanelClose });
-        if !self.dock.open {
-            self.dock.maximized = false;
-        }
-        self.save_dock();
-        self.sync_dock(cx);
+        self.toggle_chat(cx);
     }
 
     pub(crate) fn toggle_dock_maximized(&mut self, cx: &mut Context<Self>) {
         self.dock.maximized = !self.dock.maximized;
         self.save_dock();
         cx.notify();
-    }
-
-    pub(crate) fn select_dock_tab(&mut self, index: usize, cx: &mut Context<Self>) {
-        agent::sounds::play(agent::sounds::Sound::TabSwitch);
-        self.dock.active = index;
-        self.save_dock();
-        self.sync_dock(cx);
     }
 
     pub(crate) fn close_dock_tab(&mut self, index: usize, cx: &mut Context<Self>) {
@@ -274,6 +280,9 @@ impl MiraiWindow {
         if self.dock.active > index || self.dock.active >= self.dock.tabs.len() {
             self.dock.active = self.dock.active.saturating_sub(1);
         }
+        if closed.pane == DockPane::Terminal && self.bottom_terminal_id().is_none() && self.terminal_in_front() {
+            self.bottom_open = false;
+        }
         self.save_dock();
         self.sync_dock(cx);
     }
@@ -288,78 +297,18 @@ impl MiraiWindow {
         self.search_panel.update(cx, |panel, cx| panel.show_replace_and_focus(window, cx));
     }
 
+    /// The editor area in the middle: the browser when a browser tab is in front, else the editor with its file tabs.
+    /// The Editor | Browser strip shows only while a browser tab is open.
     pub(crate) fn render_right_dock(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let body = match self.dock.active_tab() {
-            Some(DockTab { pane: DockPane::Explorer, .. }) => self.render_explorer(cx),
-            Some(DockTab { pane: DockPane::Terminal, id, .. }) => {
-                let server_notice = self.render_server_notice(cx).map(|notice| div().absolute().left_0().right_0().bottom_0().child(notice));
-                div().relative().size_full().child(self.terminal_panel(id)).children(server_notice).into_any_element()
-            }
             Some(DockTab { pane: DockPane::Browser, id, .. }) => self.render_browser_pane(id, window, cx),
-            Some(DockTab { pane: DockPane::Git, .. }) => self.render_git_pane(cx),
-            Some(DockTab { pane: DockPane::Search, .. }) => div().size_full().child(self.search_panel.clone()).into_any_element(),
-            None => self.render_dock_launcher(window, cx),
+            _ => self.render_editor_column(cx),
         };
-        v_flex()
-            .size_full()
-            .min_w_0()
-            .overflow_hidden()
-            .child(self.render_dock_strip(cx))
-            .child(div().flex_1().min_h_0().w_full().overflow_hidden().child(body))
-            .into_any_element()
-    }
-
-    fn render_dock_launcher(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let muted = cx.theme().muted_foreground;
-        let launcher_rows = [(DockPane::Terminal, "Terminal"), (DockPane::Explorer, "Files"), (DockPane::Git, "Source control"), (DockPane::Browser, "Browser")];
-        let rows: Vec<AnyElement> = launcher_rows
-            .into_iter()
-            .map(|(pane, label)| {
-                ui::kit::sidebar::sidebar_row(format!("dock-launch-{}", pane.key()), ui::kit::sidebar::SidebarRowSize::Default, false, window, cx)
-                    .text_color(muted)
-                    .child(pane.icon().text_color(muted))
-                    .child(label)
-                    .on_click(cx.listener(move |this, _, _, cx| this.open_dock_pane(pane, cx)))
-                    .into_any_element()
-            })
-            .collect();
-        v_flex().size_full().items_center().justify_center().child(v_flex().w(LAUNCHER_WIDTH).gap_0p5().children(rows)).into_any_element()
-    }
-
-    /// Synara's editor view: the file tree on the left, the editor on the right with its breadcrumb and actions.
-    fn render_explorer(&mut self, cx: &mut Context<Self>) -> AnyElement {
-        let tree = self.project_panel.clone().into_any_element();
-        let editor_column = self.render_editor_column(cx);
-        self.render_side_by_editor("explorer-row", tree, editor_column, cx)
-    }
-
-    /// Git pane: the changes list alone, or beside the open diff like Zed's git panel and editor.
-    fn render_git_pane(&mut self, cx: &mut Context<Self>) -> AnyElement {
-        if !self.git_diffs.is_showing() {
-            return div().size_full().child(self.git_panel.clone()).into_any_element();
-        }
-        let panel = self.git_panel.clone().into_any_element();
-        let editor_column = self.render_editor_column(cx);
-        self.render_side_by_editor("git-row", panel, editor_column, cx)
-    }
-
-    fn render_side_by_editor(&mut self, id: &'static str, side: AnyElement, editor_column: AnyElement, cx: &mut Context<Self>) -> AnyElement {
-        h_flex()
-            .id(id)
-            .relative()
-            .size_full()
-            .child(crate::explorer_resize::row_probe())
-            .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, _, cx| this.drag_tree_width(event.position.x, cx)))
-            .on_mouse_up(MouseButton::Left, cx.listener(|this, _, _, _| this.stop_tree_drag()))
-            .on_mouse_up_out(MouseButton::Left, cx.listener(|this, _, _, _| this.stop_tree_drag()))
-            .child(div().w(crate::explorer_resize::tree_width()).flex_none().h_full().overflow_hidden().child(side))
-            .child(self.render_tree_divider(cx))
-            .child(div().flex_1().min_w_0().h_full().overflow_hidden().child(editor_column))
-            .into_any_element()
+        body
     }
 
     fn render_editor_column(&mut self, cx: &mut Context<Self>) -> AnyElement {
-        let has_files = self.editor_pane.read(cx).has_files();
+        let has_files = self.editor_pane.read(cx).has_files() && !self.project_focus.editor_blank;
         let editor_column = if let Some(diff) = self.git_diffs.active_view().filter(|_| self.git_diffs.is_showing()) {
             v_flex().size_full().child(self.render_file_strip(cx)).child(div().flex_1().min_h_0().w_full().overflow_hidden().child(diff)).into_any_element()
         } else if has_files {
@@ -381,7 +330,7 @@ impl MiraiWindow {
         } else {
             v_flex()
                 .size_full()
-                .child(div().flex_1().flex().items_center().justify_center().child(ui::muted_row("Pick a file in the tree to open it.", cx)))
+                .child(div().flex_1().flex().items_center().justify_center().child(ui::muted_row("Open a file from Explorer (Ctrl+Shift+E) or Go to file (Ctrl+P).", cx)))
                 .into_any_element()
         };
         editor_column

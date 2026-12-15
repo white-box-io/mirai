@@ -1,9 +1,8 @@
-//! The Problems panel under the editor (Ctrl+Shift+M): language server errors and warnings of every open file, grouped by file.
+//! The Problems tab of the bottom panel (Ctrl+Shift+M): language server errors and warnings of every open file, grouped by file.
 
 use editor_pane::{FileProblems, Problem, ProblemSeverity};
-use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::resizable::{ResizableState, resizable_panel, v_resizable};
 use gpui_kit::component::scroll::ScrollableElement as _;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, h_flex, v_flex};
 use gpui_kit::*;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -12,9 +11,6 @@ use std::path::{Path, PathBuf};
 
 use crate::MiraiWindow;
 use crate::keymap::ToggleProblems;
-
-const DEFAULT_HEIGHT: Pixels = px(220.);
-const HEIGHT_RANGE: std::ops::Range<Pixels> = px(120.)..px(900.);
 
 fn display_path(path: &Path, root: &str) -> String {
     let shown = path.strip_prefix(root).unwrap_or(path);
@@ -45,33 +41,21 @@ fn summary(errors: usize, warnings: usize, notes: usize) -> String {
 
 impl MiraiWindow {
     pub(crate) fn on_toggle_problems(&mut self, _: &ToggleProblems, _: &mut Window, cx: &mut Context<Self>) {
-        self.set_problems_open(!self.show_problems, cx);
+        let shown = self.bottom_open && self.bottom_tab == crate::layout_regions::BottomTab::Problems;
+        self.set_problems_open(!shown, cx);
     }
 
+    /// Problems is a tab of the bottom panel: opening it brings the panel up on that tab;
+    /// closing it hides the panel only while Problems is the tab in front.
     pub(crate) fn set_problems_open(&mut self, open: bool, cx: &mut Context<Self>) {
-        self.show_problems = open;
+        if open {
+            self.bottom_open = true;
+            self.bottom_tab = crate::layout_regions::BottomTab::Problems;
+        } else if self.bottom_tab == crate::layout_regions::BottomTab::Problems {
+            self.bottom_open = false;
+        }
         self.save_layout_now();
         cx.notify();
-    }
-
-    fn remember_problems_height(&mut self, state: &Entity<ResizableState>, cx: &mut Context<Self>) {
-        let Some(height) = state.read(cx).sizes().get(1).map(|size| f32::from(*size)) else { return };
-        self.problems_height = height;
-        self.layout_unsaved = true;
-        self.schedule_layout_save(cx);
-    }
-
-    /// The editor area with the Problems panel under it when it is open.
-    pub(crate) fn with_problems_panel(&mut self, above: AnyElement, cx: &mut Context<Self>) -> AnyElement {
-        if !self.show_problems {
-            return above;
-        }
-        let height = if self.problems_height > 0.0 { px(self.problems_height) } else { DEFAULT_HEIGHT };
-        v_resizable("mirai-problems-layout")
-            .on_resize(cx.listener(|this, state: &Entity<ResizableState>, _, cx| this.remember_problems_height(state, cx)))
-            .child(resizable_panel().child(above))
-            .child(resizable_panel().size(height).size_range(HEIGHT_RANGE).child(self.render_problems_panel(cx)))
-            .into_any_element()
     }
 
     /// The language servers' problems and the last tasks' problems together, with (errors, warnings).
@@ -124,8 +108,9 @@ impl MiraiWindow {
             .into_any_element()
     }
 
-    fn render_problems_panel(&mut self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
+    /// The Problems tab of the bottom panel: every open file's errors and warnings, grouped by file,
+    /// with the last task's problems and its output toggle.
+    pub(crate) fn render_problems_list(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let (files, errors, warnings) = self.all_problems(cx);
         let all_items: usize = files.iter().map(|file| file.problems.len()).sum();
         let notes = all_items.saturating_sub(errors + warnings);
@@ -139,31 +124,17 @@ impl MiraiWindow {
         };
         v_flex()
             .size_full()
-            .bg(theme.background)
-            .border_t_1()
-            .border_color(theme.border)
             .child(
                 h_flex()
-                    .h(theme::sizes::PANEL_HEADER_HEIGHT)
+                    .h(px(24.))
                     .flex_none()
                     .px_3()
                     .gap_2()
                     .items_center()
-                    .border_b_1()
-                    .border_color(theme.border)
                     .text_sm()
-                    .child(div().font_weight(FontWeight::MEDIUM).child("Problems"))
-                    .child(div().text_color(theme.muted_foreground).child(summary(errors, warnings, notes)))
-                    .child(div().flex_1())
-                    .child(self.render_task_controls(cx))
-                    .child(
-                        Button::new("problems-close")
-                            .ghost()
-                            .with_size(ui::ICON_BUTTON)
-                            .icon(ui::mirai_icon("close"))
-                            .tooltip_with_action("Close", &ToggleProblems, Some(crate::keymap::KEY_CONTEXT))
-                            .on_click(cx.listener(|this, _, _, cx| this.set_problems_open(false, cx))),
-                    ),
+                    .text_color(cx.theme().muted_foreground)
+                    .child(div().flex_1().child(summary(errors, warnings, notes)))
+                    .child(self.render_task_controls(cx)),
             )
             .child(
                 div()
@@ -173,6 +144,7 @@ impl MiraiWindow {
                     .child(div().id("problems-scroll").size_full().overflow_y_scroll().track_scroll(&self.problems_scroll).child(body))
                     .vertical_scrollbar(&self.problems_scroll),
             )
+            .into_any_element()
     }
 
     fn render_file_problems(&self, file_index: usize, file: &FileProblems, cx: &mut Context<Self>) -> impl IntoElement + use<> {

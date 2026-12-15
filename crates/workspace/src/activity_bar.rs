@@ -1,5 +1,6 @@
 //! The thin strip on the left, like VS Code's activity bar: one home for the panel toggles and the pages.
-//! Top: new thread, threads, the dock panes (files, terminal), then the pages. Bottom: notifications, theme, settings.
+//! Top: the side bar views (threads, explorer, search, source control), the terminal panel, then the pages.
+//! Bottom: notifications, theme, settings. A lit view button hides the side bar when clicked, like VS Code.
 //! It has the shell colour and no divider lines, so it reads as one surface with the title bar.
 //! Icons look like Zed's status bar: small and muted, the open place in the accent colour.
 
@@ -9,8 +10,8 @@ use gpui_kit::*;
 use hub::HubCall;
 use ui_probe::ProbeExt as _;
 
-use crate::dock_tabs::DockPane;
-use crate::keymap::{KEY_CONTEXT, NewThread, OpenAccounts, OpenDatabase, OpenExtensions, OpenSettings, OpenTodo, OpenUsage, ToggleClaudePanel, ToggleProjectPanel, ToggleSidebar};
+use crate::keymap::{FocusProjectSearch, KEY_CONTEXT, OpenAccounts, OpenDatabase, OpenExtensions, OpenSettings, OpenTodo, OpenUsage, ShowSourceControl, ToggleClaudePanel, ToggleProjectPanel, ToggleSidebar};
+use crate::layout_regions::SideView;
 use crate::{MiraiWindow, Page, SettingsTab};
 
 pub(crate) use ui::kit::shell::activity_bar::strip_button;
@@ -22,21 +23,30 @@ impl MiraiWindow {
         let page = self.page;
         let settings_open = matches!(page, Page::Settings(_));
         let top = strip_group()
-            .child(strip_button("new-thread", ui::mirai_icon("new-thread"), false, cx).tooltip_with_action("New thread", &NewThread, Some(KEY_CONTEXT)).on_click(cx.listener(|this, _, _, cx| this.new_thread(None, cx))))
             .child(
-                strip_button("sidebar-toggle", ui::mirai_icon("threads"), self.show_sidebar, cx)
+                strip_button("side-threads", ui::mirai_icon("threads"), self.side_view_shown(SideView::Threads), cx)
                     .tooltip_with_action("Threads", &ToggleSidebar, Some(KEY_CONTEXT))
-                    .on_click(cx.listener(|this, _, _, cx| this.toggle_sidebar(cx))),
+                    .on_click(cx.listener(|this, _, _, cx| this.toggle_side_view(SideView::Threads, cx))),
             )
             .child(
-                strip_button("project-panel-toggle", ui::mirai_icon("explorer"), self.dock.shows(DockPane::Explorer), cx)
-                    .tooltip_with_action("Files", &ToggleProjectPanel, Some(KEY_CONTEXT))
-                    .on_click(cx.listener(|this, _, _, cx| this.toggle_project_panel(cx))),
+                strip_button("project-panel-toggle", ui::mirai_icon("explorer"), self.side_view_shown(SideView::Explorer), cx)
+                    .tooltip_with_action("Explorer", &ToggleProjectPanel, Some(KEY_CONTEXT))
+                    .on_click(cx.listener(|this, _, _, cx| this.toggle_side_view(SideView::Explorer, cx))),
             )
             .child(
-                strip_button("claude-panel-toggle", ui::mirai_icon("terminal"), self.dock.shows(DockPane::Terminal), cx)
+                strip_button("side-search", ui::mirai_icon("search"), self.side_view_shown(SideView::Search), cx)
+                    .tooltip_with_action("Search", &FocusProjectSearch, Some(KEY_CONTEXT))
+                    .on_click(cx.listener(|this, _, _, cx| this.toggle_side_view(SideView::Search, cx))),
+            )
+            .child(
+                strip_button("side-git", ui::mirai_icon("branch"), self.side_view_shown(SideView::Git), cx)
+                    .tooltip_with_action("Source control", &ShowSourceControl, Some(KEY_CONTEXT))
+                    .on_click(cx.listener(|this, _, _, cx| this.toggle_side_view(SideView::Git, cx))),
+            )
+            .child(
+                strip_button("claude-panel-toggle", ui::mirai_icon("terminal"), self.terminal_in_front(), cx)
                     .tooltip_with_action("Terminal", &ToggleClaudePanel, Some(KEY_CONTEXT))
-                    .on_click(cx.listener(|this, _, _, cx| this.toggle_dock_pane(DockPane::Terminal, cx))),
+                    .on_click(cx.listener(|this, _, _, cx| this.toggle_bottom_terminal(cx))),
             )
             .child(self.page_button("accounts-page", ui::mirai_icon("workers"), "Accounts, quotas and limits", &OpenAccounts, Page::Settings(SettingsTab::Accounts), cx))
             .child(self.page_button("usage-page", ui::mirai_icon("usage"), "Usage: tokens and cost", &OpenUsage, Page::Usage, cx))

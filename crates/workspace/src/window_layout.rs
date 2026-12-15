@@ -42,7 +42,7 @@ impl MiraiWindow {
     /// Called after a panel edge moves: keeps the widths for next time. Panels never close on their own;
     /// each stops at its smallest width (see `panel_min_width`).
     pub(super) fn remember_panel_widths(&mut self, sizes: &[Pixels], panels: &[PanelKind], window_width: f32, cx: &mut Context<Self>) {
-        if self.dock.maximized {
+        if self.dock.maximized && self.page == Page::Thread {
             return;
         }
         for (kind, size) in panels.iter().zip(sizes) {
@@ -79,13 +79,18 @@ impl MiraiWindow {
             state.sidebar_width = self.sidebar_width;
             state.sidebar_hidden = !self.show_sidebar;
             state.dock_width = self.claude_panel_width;
-            state.dock_hidden = !self.dock.open;
+            state.dock_hidden = false;
             state.dock_maximized = self.dock.maximized;
             state.dock_tabs = self.dock_tab_keys();
             state.dock_active = self.dock.active;
-            state.problems_open = self.show_problems;
+            state.problems_open = false;
             state.problems_height = self.problems_height;
             state.thread_info_open = self.show_thread_info;
+            state.side_view = self.side_view.key().to_string();
+            state.bottom_open = self.bottom_open;
+            state.bottom_tab = self.bottom_tab.key().to_string();
+            state.bottom_terminal = self.bottom_terminal;
+            state.chat_hidden = !self.chat_open;
         });
     }
 
@@ -93,20 +98,21 @@ impl MiraiWindow {
         px(panel_min_width(kind))..px(if kind == PanelKind::Dock { 2400. } else if kind == PanelKind::Middle { 10_000. } else { 900. })
     }
 
+    /// Side bar, editor area, chat. `PanelKind::Dock` is the chat panel; `dock_on_left` puts it left of the editor.
     pub(super) fn visible_panels(&self) -> Vec<PanelKind> {
-        if self.dock.open && self.dock.maximized {
-            return vec![PanelKind::Dock];
+        if self.dock.maximized && self.page == Page::Thread {
+            return vec![PanelKind::Middle];
         }
         let mut panels = Vec::new();
         if self.show_sidebar {
             panels.push(PanelKind::Sidebar);
         }
-        let dock_on_left = self.dock_on_left;
-        if self.dock.open && dock_on_left {
+        let chat_on_left = self.dock_on_left;
+        if self.chat_open && chat_on_left {
             panels.push(PanelKind::Dock);
         }
         panels.push(PanelKind::Middle);
-        if self.dock.open && !dock_on_left {
+        if self.chat_open && !chat_on_left {
             panels.push(PanelKind::Dock);
         }
         panels
@@ -161,14 +167,26 @@ impl MiraiWindow {
         self.remembered_view = view;
     }
 
+    /// The editor area: the editor, a browser or a page, under one strip of tabs (shown once there is more
+    /// than the editor to switch to).
     pub(super) fn middle(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        match self.page {
-            Page::Thread => self.render_thread_page(window, cx).into_any_element(),
+        self.note_open_page();
+        let body = match self.page {
+            Page::Thread => self.render_right_dock(window, cx),
             Page::Usage => self.render_usage_page(cx).into_any_element(),
             Page::Database => self.render_database_page(window, cx).into_any_element(),
             Page::Todo => self.todo.clone().into_any_element(),
             Page::Extensions => self.extensions.clone().into_any_element(),
             Page::Settings(tab) => self.render_settings(tab, window, cx).into_any_element(),
-        }
+        };
+        let has_browser = self.dock.tabs.iter().any(|tab| tab.pane == crate::dock_tabs::DockPane::Browser);
+        let show_strip = has_browser || self.has_page_tabs();
+        gpui_kit::component::v_flex()
+            .size_full()
+            .min_w_0()
+            .overflow_hidden()
+            .when(show_strip, |area| area.child(self.render_dock_strip(cx)))
+            .child(div().flex_1().min_h_0().w_full().overflow_hidden().child(body))
+            .into_any_element()
     }
 }

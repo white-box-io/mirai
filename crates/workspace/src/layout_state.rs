@@ -1,5 +1,5 @@
 //! The window layout that survives a restart, in one small file (`layout.json` in the Mirai folder):
-//! window frame, sidebar, right dock, Problems panel and thread details.
+//! window frame, side bar and its view, editor area tabs, bottom panel, chat panel and thread details.
 
 use std::path::{Path, PathBuf};
 
@@ -30,6 +30,18 @@ pub(crate) struct LayoutState {
     pub problems_height: f32,
     #[serde(default)]
     pub thread_info_open: bool,
+    /// The left side bar's view: threads, explorer, search or git.
+    #[serde(default)]
+    pub side_view: String,
+    #[serde(default)]
+    pub bottom_open: bool,
+    /// The bottom panel's tab in front: terminal or problems.
+    #[serde(default)]
+    pub bottom_tab: String,
+    #[serde(default)]
+    pub bottom_terminal: u32,
+    #[serde(default)]
+    pub chat_hidden: bool,
 }
 
 fn state_path() -> PathBuf {
@@ -114,6 +126,11 @@ mod tests {
             problems_open: true,
             problems_height: 222.,
             thread_info_open: true,
+            side_view: "explorer".into(),
+            bottom_open: true,
+            bottom_tab: "problems".into(),
+            bottom_terminal: 3,
+            chat_hidden: true,
         };
         state.write_to(&path);
         assert_eq!(LayoutState::read_from(&path), Some(state));
