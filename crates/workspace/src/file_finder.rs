@@ -124,15 +124,15 @@ fn file_row(hit: &Hit, cx: &App) -> impl IntoElement + use<> {
         .child(div().flex_1().min_w_0().truncate().text_xs().opacity(0.7).child(hit.folder.clone()))
 }
 
-fn command_row(label: &'static str, key: Option<&'static str>, positions: &[usize]) -> impl IntoElement + use<> {
-    let keystroke = key.and_then(|key| Keystroke::parse(key).ok());
+fn command_row(label: &'static str, key: Option<SharedString>, positions: &[usize]) -> impl IntoElement + use<> {
+    let keystrokes = key.map(|key| keymap::keystrokes_of(&key)).unwrap_or_default();
     h_flex()
         .flex_1()
         .min_w_0()
         .gap_2()
         .items_center()
         .child(div().flex_1().min_w_0().child(bold_matches(label, positions)))
-        .when_some(keystroke, |row, keystroke| row.child(Kbd::new(keystroke)))
+        .when(!keystrokes.is_empty(), |row| row.child(h_flex().gap_1().children(keystrokes.into_iter().map(Kbd::new))))
 }
 
 fn symbol_row(symbol: &Symbol, positions: &[usize], cx: &App) -> impl IntoElement + use<> {
@@ -432,8 +432,8 @@ impl FileFinder {
                     CommandItem::new().child(move |_, cx| file_row(&hit, cx))
                 }
                 Row::Command { index, positions } => {
-                    let (label, key, positions) = (self.commands[*index].label, self.commands[*index].key, positions.clone());
-                    CommandItem::new().child(move |_, _| command_row(label, key, &positions))
+                    let (label, key, positions) = (self.commands[*index].label, self.commands[*index].key.clone(), positions.clone());
+                    CommandItem::new().child(move |_, _| command_row(label, key.clone(), &positions))
                 }
                 Row::Line { line, column } => {
                     let text = format!("Go to line {line}, column {column}");

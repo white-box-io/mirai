@@ -99,6 +99,8 @@ impl Render for MiraiWindow {
             .on_action(cx.listener(Self::on_toggle_split))
             .on_action(cx.listener(Self::on_split_down))
             .on_action(cx.listener(Self::on_toggle_theme))
+            .on_action(cx.listener(Self::on_reload_keybindings))
+            .on_action(cx.listener(Self::on_open_keybindings_file))
             .on_action(cx.listener(Self::on_show_thread))
             .on_action(cx.listener(Self::on_previous_thread_tab))
             .on_mouse_up(MouseButton::Left, cx.listener(|this, _, _, _| this.save_layout_if_changed()))

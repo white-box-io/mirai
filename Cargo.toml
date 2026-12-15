@@ -44,6 +44,7 @@ workspace = { path = "crates/workspace" }
 zed_bridge = { path = "crates/zed_bridge" }
 vscode_diff = { path = "crates/vscode_diff" }
 vscode_merge = { path = "crates/vscode_merge" }
+keymap_core = { path = "crates/keymap_core" }
 gpui-kit = "=0.10.0"
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = { version = "1", features = ["preserve_order"] }
