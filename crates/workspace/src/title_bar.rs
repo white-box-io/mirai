@@ -165,11 +165,7 @@ impl MiraiWindow {
         h_flex()
             .items_center()
             .gap_1()
-            .child(
-                title_text_button("title-project", project_name)
-                    .tooltip(working_folder.clone())
-                    .on_click(cx.listener(|this, _, window, cx| this.on_open_recent_projects(&OpenRecentProjects, window, cx))),
-            )
+            .child(self.render_title_project_switcher(project_name, cx))
             .child(folder_path_text(working_folder.clone(), cx))
             .children(branch.map(|branch| {
                 branch_button(branch, cx)

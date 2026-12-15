@@ -1,4 +1,5 @@
-//! Open threads as tabs in the middle area: open, switch, close, cycle, and restore after a restart.
+//! Open threads as tabs in the chat panel: open, switch, close, cycle, and restore after a restart.
+//! The panel shows the open project's tabs only (see `project_focus`).
 
 use agent::thread::ThreadState;
 use gpui_kit::component::ActiveTheme as _;
@@ -72,8 +73,11 @@ impl MiraiWindow {
             self.claude_panel.update(cx, |panel, cx| panel.close_page_launcher(cx));
         }
         if self.selected_thread.as_deref() == Some(thread_id) {
-            let neighbour = self.thread_tabs.get(position).or_else(|| position.checked_sub(1).and_then(|before| self.thread_tabs.get(before)));
-            self.selected_thread = neighbour.cloned();
+            // The next tab of the same project, so closing a tab never switches project.
+            let shown = self.shown_thread_tabs();
+            let after = self.thread_tabs[position..].iter().find(|id| shown.contains(id));
+            let before = self.thread_tabs[..position].iter().rev().find(|id| shown.contains(id));
+            self.selected_thread = after.or(before).cloned();
             self.show_changes = false;
             self.last_item_count = 0;
         }
@@ -88,12 +92,13 @@ impl MiraiWindow {
     }
 
     pub(crate) fn cycle_thread_tab(&mut self, step: isize, cx: &mut Context<Self>) {
-        let count = self.thread_tabs.len() as isize;
+        let shown = self.shown_thread_tabs();
+        let count = shown.len() as isize;
         if count < 2 {
             return;
         }
-        let current = self.selected_thread.as_ref().and_then(|active| self.thread_tabs.iter().position(|id| id == active)).unwrap_or(0) as isize;
-        let next = self.thread_tabs[(current + step).rem_euclid(count) as usize].clone();
+        let current = self.selected_thread.as_ref().and_then(|active| shown.iter().position(|id| id == active)).unwrap_or(0) as isize;
+        let next = shown[(current + step).rem_euclid(count) as usize].clone();
         self.open_thread(next, cx);
     }
 
@@ -102,8 +107,9 @@ impl MiraiWindow {
     }
 
     fn tab_infos(&self) -> Vec<TabInfo> {
+        let shown = self.shown_thread_tabs();
         let hub = self.hub.read();
-        self.thread_tabs
+        shown
             .iter()
             .filter_map(|id| {
                 if is_new_terminal_tab(id) {

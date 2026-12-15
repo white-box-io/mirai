@@ -203,6 +203,7 @@ impl MiraiWindow {
             bottom_open: saved_layout.as_ref().is_some_and(|layout| layout.bottom_open || layout.problems_open),
             bottom_tab: saved_layout.as_ref().map_or(Default::default(), |layout| if layout.problems_open { layout_regions::BottomTab::Problems } else { layout_regions::BottomTab::from_key(&layout.bottom_tab) }),
             bottom_terminal: saved_layout.as_ref().map_or(right_dock::MAIN_TERMINAL_ID, |layout| layout.bottom_terminal),
+            project_focus: Default::default(),
             chat_open: !saved_layout.as_ref().is_some_and(|layout| layout.chat_hidden),
             problems_height: preferences.problems_panel_height,
             layout_unsaved: false,

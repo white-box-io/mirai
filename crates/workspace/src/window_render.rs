@@ -7,7 +7,8 @@ impl Render for MiraiWindow {
         let window_view = cx.entity();
         cx.defer(move |cx| window_view.update(cx, |this, cx| this.sync_page_thread(cx)));
         self.prune_thread_tabs();
-        self.sync_project_root(cx);
+        self.sync_project_root(window, cx);
+        self.tick_project_focus();
         self.toast_new_notice(window, cx);
         let theme = cx.theme().clone();
         let sidebar = self.render_side_bar(window, cx);

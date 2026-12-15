@@ -16,11 +16,12 @@ use crate::{MiraiWindow, NoticeExt as _, Page};
 
 impl MiraiWindow {
     pub(crate) fn showing_file(&self, cx: &App) -> bool {
-        self.page == Page::Thread && self.dock.shows(DockPane::Explorer) && !self.git_diffs.is_showing() && self.editor_pane.read(cx).has_files()
+        self.page == Page::Thread && !self.project_focus.editor_blank && self.dock.shows(DockPane::Explorer) && !self.git_diffs.is_showing() && self.editor_pane.read(cx).has_files()
     }
 
     pub(crate) fn open_file(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
         self.git_diffs.hide();
+        self.project_focus.editor_blank = false;
         crate::file_finder::remember_recent(&path);
         self.refresh_git_branch();
         let opened = self.editor_pane.update(cx, |pane, cx| pane.open(path.clone(), window, cx));
@@ -40,6 +41,7 @@ impl MiraiWindow {
             self.hub.read_notice("No closed tab to reopen".to_string());
             return;
         }
+        self.project_focus.editor_blank = false;
         self.open_dock_pane(DockPane::Explorer, cx);
         cx.notify();
     }
@@ -48,6 +50,7 @@ impl MiraiWindow {
         let previous = self.editor_pane.read(cx).active_index();
         let was_diff = self.git_diffs.is_showing();
         self.git_diffs.hide();
+        self.project_focus.editor_blank = false;
         if previous != index && !was_diff {
             self.auto_save_on_tab_leave(previous, window, cx);
         }
@@ -157,7 +160,7 @@ impl MiraiWindow {
     }
 
     /// The panel follows the open thread's folder, else the folder new threads open in.
-    pub(crate) fn sync_project_root(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn sync_project_root(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let folder = {
             let hub = self.hub.read();
             let chat_folder = self.selected_thread.as_deref().and_then(|thread_id| hub.thread(thread_id)).map(|thread| thread.cwd.clone());
@@ -170,6 +173,7 @@ impl MiraiWindow {
         if folder == self.project_root {
             return;
         }
+        self.leave_project(cx);
         self.git_branch = crate::editor_status::read_git_branch(std::path::Path::new(&folder));
         self.project_panel.update(cx, |panel, cx| panel.set_root(PathBuf::from(&folder), cx));
         self.git_panel.update(cx, |panel, cx| panel.set_root(PathBuf::from(&folder), cx));
@@ -178,6 +182,7 @@ impl MiraiWindow {
         self.index_project(&folder, cx);
         self.show_workspace_of(&folder);
         self.project_root = folder;
+        self.enter_project(window, cx);
     }
 
     /// The sidebar follows the open project: a thread from another workspace shows that workspace.
@@ -201,17 +206,20 @@ impl MiraiWindow {
         self.middle(window, cx)
     }
 
-    /// The open files as tabs, above the editor in the Explorer pane.
+    /// The open project's files as tabs above the editor. The file in front always shows, even from another folder.
     pub(crate) fn render_file_strip(&mut self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let showing_file = self.showing_file(cx);
+        let blank = self.project_focus.editor_blank;
         let pane = self.editor_pane.read(cx);
         let active_file = pane.active_index();
+        let shown: Vec<bool> = pane.files().iter().enumerate().map(|(index, file)| (!blank && index == active_file) || self.path_in_open_project(file.path())).collect();
         let paths: Vec<&std::path::Path> = pane.files().iter().map(|file| file.path()).collect();
         let labels = tab_labels(&paths);
         let files: Vec<(String, bool, bool, bool)> = pane.files().iter().zip(labels).map(|(file, label)| (label, file.is_dirty(), file.is_preview(), file.is_pinned())).collect();
         let file_tabs: Vec<AnyElement> = files
             .into_iter()
             .enumerate()
+            .filter(|(index, _)| shown.get(*index).copied().unwrap_or(true))
             .map(|(index, (name, dirty, preview, pinned))| self.render_file_tab(index, name, (dirty, preview, pinned), showing_file && index == active_file, cx).into_any_element())
             .collect();
         let diff_tabs = self.render_git_diff_tabs(cx);

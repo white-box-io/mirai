@@ -316,7 +316,7 @@ impl MiraiWindow {
     }
 
     fn render_editor_column(&mut self, cx: &mut Context<Self>) -> AnyElement {
-        let has_files = self.editor_pane.read(cx).has_files();
+        let has_files = self.editor_pane.read(cx).has_files() && !self.project_focus.editor_blank;
         let editor_column = if let Some(diff) = self.git_diffs.active_view().filter(|_| self.git_diffs.is_showing()) {
             v_flex().size_full().child(self.render_file_strip(cx)).child(div().flex_1().min_h_0().w_full().overflow_hidden().child(diff)).into_any_element()
         } else if has_files {

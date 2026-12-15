@@ -52,6 +52,7 @@ use browser::{engine as browser_engine, overlay as browser_overlay, pane as brow
 mod dock_tabs;
 mod right_dock;
 mod layout_regions;
+mod project_focus;
 mod editor_header;
 mod explorer_resize;
 mod git_view;
@@ -251,6 +252,8 @@ pub struct MiraiWindow {
     bottom_terminal: u32,
     /// The chat panel on the right (thread tabs: chats and terminal threads).
     chat_open: bool,
+    /// One project at a time: what each project had open, and the known project folders.
+    project_focus: project_focus::ProjectFocus,
     /// The bottom panel's height (named after the Problems panel it replaced, as it is saved).
     problems_height: f32,
     /// A panel edge moved and the sizes are not saved yet; they are saved when the mouse button goes up.
