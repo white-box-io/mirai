@@ -8825,6 +8825,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "vscode_fuzzy"
+version = "0.1.0"
+
+[[package]]
 name = "vscode_merge"
 version = "0.1.0"
 dependencies = [
@@ -10554,6 +10558,7 @@ dependencies = [
  "usage",
  "video_dl",
  "voice",
+ "vscode_fuzzy",
  "webview2-com",
  "windows 0.62.2",
  "windows-sys 0.59.0",
