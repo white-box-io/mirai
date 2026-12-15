@@ -10568,6 +10568,7 @@ dependencies = [
  "video_dl",
  "voice",
  "vscode_fuzzy",
+ "vscode_tasks",
  "webview2-com",
  "windows 0.62.2",
  "windows-sys 0.59.0",
