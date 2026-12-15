@@ -1,0 +1,12 @@
+[package]
+name = "vscode_debug"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "VS Code's breakpoint model, launch.json and a Debug Adapter Protocol client, for Mirai"
+publish = false
+
+[dependencies]
+futures = "0.3"
+regex = "1"
+serde_json.workspace = true

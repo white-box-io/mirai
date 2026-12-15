@@ -8818,6 +8818,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "vscode_debug"
+version = "0.1.0"
+dependencies = [
+ "futures",
+ "regex",
+ "serde_json",
+]
+
+[[package]]
 name = "vscode_diff"
 version = "0.1.0"
 dependencies = [
