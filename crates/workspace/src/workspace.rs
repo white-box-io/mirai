@@ -31,6 +31,7 @@ mod editor_status;
 mod layout_state;
 mod problems_panel;
 mod task_runs;
+mod encoding_picker;
 mod recent_projects;
 mod docs_window;
 mod change_map;

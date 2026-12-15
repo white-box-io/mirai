@@ -124,6 +124,7 @@ impl TextEncoding {
 }
 
 /// `detectEncodingByBOMFromBuffer`.
+#[cfg(test)]
 pub fn detect_by_bom(bytes: &[u8]) -> Option<&'static str> {
     if bytes.starts_with(&UTF16_BE_BOM) {
         return Some(UTF16BE);
