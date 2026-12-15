@@ -53,10 +53,10 @@ fn application_menus() -> Vec<(&'static str, Vec<MenuEntry>)> {
         (
             "View",
             vec![
-                Item("Threads sidebar", |this, _, cx| this.toggle_sidebar(cx)),
-                Item("Right dock", |this, _, cx| this.toggle_dock(cx)),
-                Item("Files", |this, window, cx| this.on_toggle_project_panel(&ToggleProjectPanel, window, cx)),
-                Item("Terminal", |this, window, cx| this.on_toggle_claude_panel(&ToggleClaudePanel, window, cx)),
+                Item("Side bar", |this, _, cx| this.toggle_sidebar(cx)),
+                Item("Chat panel", |this, _, cx| this.toggle_chat(cx)),
+                Item("Explorer", |this, window, cx| this.on_toggle_project_panel(&ToggleProjectPanel, window, cx)),
+                Item("Terminal", |this, _, cx| this.toggle_bottom_terminal(cx)),
                 Item("Problems", |this, window, cx| this.on_toggle_problems(&ToggleProblems, window, cx)),
                 Separator,
                 Item("Light or dark", |this, window, cx| this.on_toggle_theme(&ToggleTheme, window, cx)),
@@ -121,7 +121,7 @@ impl MiraiWindow {
             .children(render_recording_badge(cx))
             .children(self.render_running_status(cx))
             .child(
-                dock_toggle_button(self.dock.open, self.dock_on_left, cx)
+                dock_toggle_button(self.chat_open, self.dock_on_left, cx)
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .on_click(cx.listener(|this, _, _, cx| this.toggle_dock(cx))),
             );

@@ -112,7 +112,7 @@ impl MiraiWindow {
             setting_row("Dark theme", "Quite, Mirai, One, GitHub and more. Type to search.", theme_picker(true, &preferences, cx), cx),
             setting_row("Light theme", "Quite, Mirai, One, GitHub and more. Type to search.", theme_picker(false, &preferences, cx), cx),
             setting_row("File icon theme", "Icons in the file tree: Seti or a Zed-format icon theme from ~/.mirai/extensions.", icon_theme_picker(&preferences), cx),
-            setting_row("Dock on left", "Show the explorer and editor dock left of the thread. Off keeps it on the right.", dock_left_switch, cx),
+            setting_row("Chat on left", "Show the chat panel left of the editor. Off keeps it on the right, like Cursor.", dock_left_switch, cx),
             setting_row("Empty chat backdrop", "A dotted classical scene behind the start-a-thread page, tinted by the theme.", backdrop_switch, cx),
             setting_row("Blur backdrop in threads", "Keep the scene behind a running thread, blurred like glass. Off shows no scene.", thread_blur_switch, cx),
             setting_row("Blur amount", "How soft the scene behind a thread looks.", blur_slider, cx),

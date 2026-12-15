@@ -2,11 +2,11 @@
 
 use gpui_kit::*;
 
-use crate::{MiraiWindow, Page, SettingsTab};
+use crate::{MiraiWindow, SettingsTab};
 
 actions!(
     mirai,
-    [NewThread, OpenSettings, OpenAccounts, OpenUsage, OpenDatabase, OpenTodo, OpenExtensions, QueuePrompt, ImprovePrompt, OpenCommandPalette, ShowShortcuts, FocusSearch, FocusComposer, ToggleClaudePanel, ToggleTheme, ShowThread, ToggleProjectPanel, ToggleSidebar, SaveFile, CloseFile, ReopenClosedTab, OpenFileFinder, FocusProjectSearch, ProjectReplace, GoToSymbol, ToggleOutline, GoToLine, ToggleProblems, OpenRecentProjects, GoToDefinitionAtCursor, FindReferences, RenameSymbol, QuickFix, FormatDocument, CycleRecentFile, PreviousThreadTab, ToggleSplit, SplitDown, OpenServerTerminal, DeployChanges, RecordWindow, StopWindowRecording]
+    [NewThread, OpenSettings, OpenAccounts, OpenUsage, OpenDatabase, OpenTodo, OpenExtensions, QueuePrompt, ImprovePrompt, OpenCommandPalette, ShowShortcuts, FocusSearch, FocusComposer, ToggleClaudePanel, ToggleChatPanel, ShowSourceControl, ToggleTheme, ShowThread, ToggleProjectPanel, ToggleSidebar, SaveFile, CloseFile, ReopenClosedTab, OpenFileFinder, FocusProjectSearch, ProjectReplace, GoToSymbol, ToggleOutline, GoToLine, ToggleProblems, OpenRecentProjects, GoToDefinitionAtCursor, FindReferences, RenameSymbol, QuickFix, FormatDocument, CycleRecentFile, PreviousThreadTab, ToggleSplit, SplitDown, OpenServerTerminal, DeployChanges, RecordWindow, StopWindowRecording]
 );
 
 pub const KEY_CONTEXT: &str = "Mirai";
@@ -74,9 +74,11 @@ commands!(
     ("Record window", None, KEY_CONTEXT, RecordWindow),
     ("Stop recording", None, KEY_CONTEXT, StopWindowRecording),
     ("Toggle problems panel", Some("ctrl-shift-m"), KEY_CONTEXT, ToggleProblems),
-    ("Toggle Claude panel", Some("ctrl-j"), KEY_CONTEXT, ToggleClaudePanel),
-    ("Toggle project panel", Some("ctrl-shift-e"), KEY_CONTEXT, ToggleProjectPanel),
-    ("Toggle threads sidebar", Some("ctrl-b"), KEY_CONTEXT, ToggleSidebar),
+    ("Toggle panel (terminal, problems)", Some("ctrl-j"), KEY_CONTEXT, ToggleClaudePanel),
+    ("Toggle chat panel", Some("ctrl-alt-b"), KEY_CONTEXT, ToggleChatPanel),
+    ("Show explorer", Some("ctrl-shift-e"), KEY_CONTEXT, ToggleProjectPanel),
+    ("Show source control", Some("ctrl-shift-g"), KEY_CONTEXT, ShowSourceControl),
+    ("Toggle side bar", Some("ctrl-b"), KEY_CONTEXT, ToggleSidebar),
     ("Save file", Some("ctrl-s"), KEY_CONTEXT, SaveFile),
     ("Close file tab", Some("ctrl-w"), KEY_CONTEXT, CloseFile),
     ("Reopen closed tab", Some("ctrl-shift-t"), KEY_CONTEXT, ReopenClosedTab),
@@ -130,8 +132,7 @@ impl MiraiWindow {
     }
 
     pub(crate) fn on_show_thread(&mut self, _: &ShowThread, _: &mut Window, cx: &mut Context<Self>) {
-        self.page = Page::Thread;
-        cx.notify();
+        self.show_chat(cx);
     }
 
     pub(crate) fn on_focus_search(&mut self, _: &FocusSearch, window: &mut Window, cx: &mut Context<Self>) {
@@ -139,13 +140,18 @@ impl MiraiWindow {
     }
 
     pub(crate) fn on_focus_composer(&mut self, _: &FocusComposer, window: &mut Window, cx: &mut Context<Self>) {
-        self.page = Page::Thread;
+        self.show_chat(cx);
         self.composer.update(cx, |composer, cx| composer.focus(window, cx));
         cx.notify();
     }
 
+    /// Ctrl+J: the bottom panel (terminals and Problems), like VS Code.
     pub(crate) fn on_toggle_claude_panel(&mut self, _: &ToggleClaudePanel, _: &mut Window, cx: &mut Context<Self>) {
-        self.toggle_dock_pane(crate::dock_tabs::DockPane::Terminal, cx);
+        self.toggle_bottom_panel(cx);
+    }
+
+    pub(crate) fn on_show_source_control(&mut self, _: &ShowSourceControl, _: &mut Window, cx: &mut Context<Self>) {
+        self.show_side_view(crate::layout_regions::SideView::Git, cx);
     }
 
     pub(crate) fn on_toggle_sidebar(&mut self, _: &ToggleSidebar, _: &mut Window, cx: &mut Context<Self>) {

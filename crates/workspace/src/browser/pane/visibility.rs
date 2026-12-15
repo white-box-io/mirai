@@ -13,7 +13,7 @@ impl MiraiWindow {
     }
 
     pub(crate) fn browser_may_show(&self, id: u32) -> bool {
-        self.dock.shown_browser_id() == Some(id) && self.drawer.is_none()
+        self.page == crate::Page::Thread && self.dock.shown_browser_id() == Some(id) && self.drawer.is_none()
     }
 
     /// Clicks on a WebView never reach gpui, so any gpui click means every page must give up Win32 focus.

@@ -16,7 +16,7 @@ use crate::{MiraiWindow, NoticeExt as _, Page};
 
 impl MiraiWindow {
     pub(crate) fn showing_file(&self, cx: &App) -> bool {
-        self.dock.shows(DockPane::Explorer) && !self.git_diffs.is_showing() && self.editor_pane.read(cx).has_files()
+        self.page == Page::Thread && self.dock.shows(DockPane::Explorer) && !self.git_diffs.is_showing() && self.editor_pane.read(cx).has_files()
     }
 
     pub(crate) fn open_file(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
@@ -144,8 +144,9 @@ impl MiraiWindow {
         self.toggle_project_panel(cx);
     }
 
+    /// Ctrl+Shift+E: the Explorer side bar view, hidden again when it is already shown.
     pub(crate) fn toggle_project_panel(&mut self, cx: &mut Context<Self>) {
-        self.toggle_dock_pane(DockPane::Explorer, cx);
+        self.toggle_side_view(crate::layout_regions::SideView::Explorer, cx);
     }
 
     /// The one way to switch project: new threads open there, and a fresh thread tab in it becomes active.

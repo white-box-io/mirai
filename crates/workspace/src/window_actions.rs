@@ -4,7 +4,7 @@ impl MiraiWindow {
     pub fn open_thread(&mut self, thread_id: String, cx: &mut Context<Self>) {
         self.add_thread_tab(&thread_id);
         self.selected_thread = Some(thread_id);
-        self.page = Page::Thread;
+        self.chat_open = true;
         self.show_changes = false;
         self.last_item_count = 0;
         cx.notify();

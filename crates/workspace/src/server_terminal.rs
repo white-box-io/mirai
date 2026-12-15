@@ -49,7 +49,7 @@ impl MiraiWindow {
 
     fn start_ssh_tab(&mut self, title: String, arguments: Vec<String>, folder: String, window: &mut Window, cx: &mut Context<Self>) {
         self.open_dock_pane(DockPane::Terminal, cx);
-        let terminal_id = self.dock.active_tab().filter(|tab| tab.pane == DockPane::Terminal).map_or(crate::right_dock::MAIN_TERMINAL_ID, |tab| tab.id);
+        let terminal_id = self.bottom_terminal_id().unwrap_or(crate::right_dock::MAIN_TERMINAL_ID);
         self.terminal_panel(terminal_id).update(cx, |panel, cx| panel.open_command_terminal(title, SSH_PROGRAM.to_string(), arguments, folder, window, cx));
     }
 }

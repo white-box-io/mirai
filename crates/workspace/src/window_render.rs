@@ -10,7 +10,7 @@ impl Render for MiraiWindow {
         self.sync_project_root(cx);
         self.toast_new_notice(window, cx);
         let theme = cx.theme().clone();
-        let sidebar = self.render_sidebar(window, cx);
+        let sidebar = self.render_side_bar(window, cx);
         let middle = self.render_middle_area(window, cx);
         let panels = self.visible_panels();
         let layout_id = Self::layout_id(&panels);
@@ -19,7 +19,7 @@ impl Render for MiraiWindow {
             .iter()
             .filter_map(|kind| match kind {
                 PanelKind::Sidebar => Some((*kind, saved(self.sidebar_width, theme::sizes::SIDEBAR_WIDTH))),
-                PanelKind::Dock if !self.dock.maximized => Some((*kind, saved(self.claude_panel_width, theme::sizes::CLAUDE_PANEL_WIDTH))),
+                PanelKind::Dock => Some((*kind, saved(self.claude_panel_width, theme::sizes::CLAUDE_PANEL_WIDTH))),
                 _ => None,
             })
             .collect();
@@ -29,10 +29,11 @@ impl Render for MiraiWindow {
         let squeezed = |kind: PanelKind| fitted(kind).is_some_and(|width| f32::from(width) < panel_min_width(kind));
         let sidebar_width = fitted(PanelKind::Sidebar).unwrap_or(theme::sizes::SIDEBAR_WIDTH);
         let dock_width = fitted(PanelKind::Dock).unwrap_or(theme::sizes::CLAUDE_PANEL_WIDTH);
-        let middle = self.with_problems_panel(middle, cx);
+        let middle = self.with_bottom_panel(middle, cx);
         self.sync_browser_visibility();
-        let dock = self.dock.open.then(|| self.render_right_dock(window, cx));
-        let (mut sidebar, mut middle, mut dock) = (Some(sidebar.into_any_element()), Some(middle), dock);
+        // The chat panel: the open thread with its tabs (chats and terminal threads).
+        let dock = self.chat_open.then(|| self.render_thread_page(window, cx).into_any_element());
+        let (mut sidebar, mut middle, mut dock) = (Some(sidebar), Some(middle), dock);
         // Panels already draw their own border; the handle stays invisible so the 3 px gap shows no extra line.
         let invisible_handle: std::rc::Rc<dyn Fn(&_, &mut Window, &mut App) -> Option<AnyElement>> = std::rc::Rc::new(|_, _, _| Some(div().into_any_element()));
         let mut layout = h_resizable(layout_id).with_handle_appearance(invisible_handle).with_state(&self.main_layout_state).on_resize(cx.listener({
@@ -46,7 +47,6 @@ impl Render for MiraiWindow {
             let panel = match kind {
                 PanelKind::Sidebar => resizable_panel().size(sidebar_width).fixed().child(Self::inset_card(sidebar.take(), cx)),
                 PanelKind::Middle => resizable_panel().child(Self::inset_card(Some(div().size_full().min_w_0().overflow_hidden().probe("middle", "panel", "").children(middle.take()).into_any_element()), cx)),
-                PanelKind::Dock if self.dock.maximized => resizable_panel().child(Self::inset_card(dock.take(), cx)),
                 PanelKind::Dock => resizable_panel().size(dock_width).fixed().child(Self::inset_card(dock.take(), cx)),
             }
             .size_range(if squeezed(*kind) { px(SQUEEZED_PANEL_WIDTH)..Self::panel_size_range(*kind).end } else { Self::panel_size_range(*kind) });
@@ -88,6 +88,8 @@ impl Render for MiraiWindow {
             .on_action(cx.listener(Self::on_toggle_outline))
             .on_action(cx.listener(Self::on_focus_composer))
             .on_action(cx.listener(Self::on_toggle_claude_panel))
+            .on_action(cx.listener(Self::on_toggle_chat_panel))
+            .on_action(cx.listener(Self::on_show_source_control))
             .on_action(cx.listener(Self::on_open_server_terminal))
             .on_action(cx.listener(Self::on_deploy_changes))
             .on_action(cx.listener(Self::on_toggle_sidebar))
