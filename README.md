@@ -71,9 +71,7 @@ The full guide opens from **Help → Mirai docs** in the title bar, or read [`do
 
 <div align="center">
 
-<iframe src="https://github.com/sponsors/white-box-io/button" title="Sponsor white-box-io" height="32" width="114" style="border: 0; border-radius: 6px;"></iframe>
-
-<iframe src="https://github.com/sponsors/white-box-io/card" title="Sponsor white-box-io" height="225" width="600" style="border: 0;"></iframe>
+[![Sponsor white-box-io](https://img.shields.io/badge/Sponsor-white--box--io-ea4aaa?style=for-the-badge)](https://github.com/sponsors/white-box-io)
 
 </div>
 
