@@ -67,6 +67,16 @@ Accounts live in `~/.mirai/agents.json`. Any agent that speaks MCP can drive Mir
 
 The full guide opens from **Help → Mirai docs** in the title bar, or read [`docs/`](docs/) directly.
 
+## Sponsor
+
+<div align="center">
+
+<iframe src="https://github.com/sponsors/white-box-io/button" title="Sponsor white-box-io" height="32" width="114" style="border: 0; border-radius: 6px;"></iframe>
+
+<iframe src="https://github.com/sponsors/white-box-io/card" title="Sponsor white-box-io" height="225" width="600" style="border: 0;"></iframe>
+
+</div>
+
 ## License
 
 Mirai is free software under the [GNU General Public License v3.0](LICENSE) (or later).
