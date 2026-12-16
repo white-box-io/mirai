@@ -38,6 +38,13 @@ impl Hub {
         projects::group_threads(&self.projects, &self.local_project_settings(), &self.threads, &self.visible_threads(search), searching)
     }
 
+    /// Every project of every workspace, so a file or thread can be matched to its project
+    /// whichever workspace the sidebar shows.
+    pub fn all_project_groups(&self) -> Vec<ProjectGroup> {
+        let local = projects::LocalProjectSettings { current_workspace: "", ..self.local_project_settings() };
+        projects::group_threads(&self.projects, &local, &self.threads, &self.visible_threads(""), false)
+    }
+
     pub fn is_folded(&self, folder: &str) -> bool {
         self.folded_projects.iter().any(|folded| projects::same_folder(folded, folder))
     }

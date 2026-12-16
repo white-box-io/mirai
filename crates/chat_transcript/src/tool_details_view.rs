@@ -80,7 +80,7 @@ impl ChatList {
                     .w_full()
                     .px_3()
                     .py_2()
-                    .rounded(ui::kit::tokens::RADIUS_LG)
+                    .bg(theme.muted)
                     .border_1()
                     .border_color(theme.border)
                     .font_family(theme.mono_font_family.clone())

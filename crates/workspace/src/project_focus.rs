@@ -1,5 +1,5 @@
-//! One project at a time. The editor's file tabs and the chat's thread tabs show only what belongs to the open
-//! project, and each project remembers its last thread and file, so switching project (title bar switcher,
+//! One project at a time. The editor's file tabs, the chat's thread tabs and the bottom terminals show only what
+//! belongs to the open project, and each project remembers its last thread, file and terminal, so switching project (title bar switcher,
 //! a thread from another project) swaps the whole window without a new window like VS Code.
 
 use std::path::{Path, PathBuf};
@@ -30,13 +30,18 @@ fn owner<'a>(path: &str, folders: impl Iterator<Item = &'a String>) -> Option<&'
 /// Per-project memory and the known project folders.
 #[derive(Default)]
 pub(crate) struct ProjectFocus {
-    /// Every project folder of the shown list, normalized.
+    /// Every project folder of every workspace, normalized. Not just the shown workspace's: a file of a
+    /// project in another workspace would otherwise count as the open project's after a workspace switch.
     folders: Vec<String>,
     refreshed_at: Option<(u64, std::time::Instant)>,
     /// Normalized project folder → the thread open there last.
     last_thread: std::collections::HashMap<String, String>,
     /// Normalized project folder → the file in front there last.
     last_file: std::collections::HashMap<String, PathBuf>,
+    /// Normalized project folder → the bottom terminal shown there last.
+    pub last_terminal: std::collections::HashMap<String, u32>,
+    /// Workspace name → the project folder open there last, so switching back to a workspace returns to it.
+    pub last_project_in_workspace: std::collections::HashMap<String, String>,
     /// The open project has no file tab yet: the editor shows its empty state, not another project's file.
     pub editor_blank: bool,
 }
@@ -50,7 +55,7 @@ impl MiraiWindow {
         if !stale {
             return;
         }
-        let folders: Vec<String> = self.hub.read().project_groups("").into_iter().map(|group| normalize_folder(&group.folder)).collect();
+        let folders: Vec<String> = self.hub.read().all_project_groups().into_iter().map(|group| normalize_folder(&group.folder)).collect();
         self.project_focus.folders = folders;
         self.project_focus.refreshed_at = Some((self.hub_changes, std::time::Instant::now()));
     }

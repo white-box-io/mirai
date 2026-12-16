@@ -4,8 +4,17 @@
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
+use std::sync::{Mutex, MutexGuard};
 
 use crate::Connection;
+
+/// Parallel pulls and uploads update the file at the same time: one read or write of it at a time, so no
+/// thread reads it half written or saves over another thread's hashes.
+static SEEN_LOCK: Mutex<()> = Mutex::new(());
+
+fn lock() -> MutexGuard<'static, ()> {
+    SEEN_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
 
 fn seen_file() -> PathBuf {
     paths::mirai_dir().join("server_seen.json")
@@ -23,6 +32,7 @@ pub fn remember(connection: &Connection, seen: &[(String, String)]) {
     if seen.is_empty() {
         return;
     }
+    let _guard = lock();
     let mut hashes = load();
     for (remote_path, hash) in seen {
         hashes.insert(key(connection, remote_path), hash.clone());
@@ -34,6 +44,7 @@ pub fn remember(connection: &Connection, seen: &[(String, String)]) {
 }
 
 pub fn last_seen(connection: &Connection, remote_path: &str) -> Option<String> {
+    let _guard = lock();
     load().get(&key(connection, remote_path)).cloned()
 }
 

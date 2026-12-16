@@ -1,4 +1,4 @@
-//! Mirai's look: its own Mirai Dark / Mirai Light (GitHub Default with brighter accents), Zed's "One" theme family (colors from Zed's `assets/themes/one/one.json`) and GitHub's
+//! Mirai's look: its own Mirai Dark / Mirai Light (warm neutrals with a clay accent, hand-tuned in `assets/mirai.json`), Zed's "One" theme family (colors from Zed's `assets/themes/one/one.json`) and GitHub's
 //! themes (from github-vscode-theme, MIT), mapped onto gpui-kit's theme keys in `assets/*.json`.
 
 use gpui_kit::component::theme::{Theme, ThemeMode, ThemeRegistry};
@@ -12,7 +12,7 @@ pub use vscode_themes::load_vscode_extension_themes;
 mod zed_theme;
 
 /// Families with both a dark and a light theme.
-/// Mirai's own pair is GitHub Default with brighter accents (built by a script from github.json).
+/// Mirai's own pair is hand-tuned: milk white, soft gray and white with a clay accent, no blue tint.
 /// Synara is the Synara app's neutral look (built by `make_synara_theme.py`).
 const THEME_FAMILIES: [&str; 6] = [
     include_str!("../assets/quite.json"),

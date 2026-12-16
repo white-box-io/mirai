@@ -1,5 +1,6 @@
 pub mod acp;
 pub mod keys;
+pub mod mcp;
 pub mod prompt;
 pub mod provider;
 pub mod session;

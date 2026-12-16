@@ -6,6 +6,7 @@ pub mod app_assets;
 pub mod app_setup;
 pub mod brand;
 pub mod kit;
+pub mod motion;
 pub mod synara;
 pub mod working_animation;
 
@@ -54,11 +55,13 @@ pub fn chat_item(index: usize, item: &ChatItem, sent: Option<String>, key: &str,
     match item {
         ChatItem::User(text) => {
             let group = SharedString::from(format!("{key}-sent-{index}"));
+            // Square, like the rest of Mirai: a quiet fill with a hairline edge.
             let bubble = div()
                 .px_3p5()
-                .py_2()
-                .rounded(kit::tokens::RADIUS_2XL)
+                .py_2p5()
                 .bg(theme.secondary)
+                .border_1()
+                .border_color(synara::hairline(theme))
                 .child(TextView::markdown(SharedString::from(format!("{key}-{index}")), text.clone()).selectable(true).text_size(synara::ui_size(cx)));
             // Copy and the time sit left of the bubble on hover, so they add no height.
             let actions = h_flex()
@@ -76,7 +79,7 @@ pub fn chat_item(index: usize, item: &ChatItem, sent: Option<String>, key: &str,
                 .justify_end()
                 .items_center()
                 .gap_1()
-                .pt_3()
+                .pt_4()
                 .child(actions)
                 .child(div().max_w(relative(0.8)).child(bubble))
                 .into_any_element()
@@ -88,6 +91,7 @@ pub fn chat_item(index: usize, item: &ChatItem, sent: Option<String>, key: &str,
             v_flex()
                 .group(group.clone())
                 .w_full()
+                .pt_1()
                 .child(
                     TextView::markdown(SharedString::from(format!("{key}-{index}")), text.clone())
                         .selectable(true)
@@ -97,7 +101,7 @@ pub fn chat_item(index: usize, item: &ChatItem, sent: Option<String>, key: &str,
                 .child(h_flex().h(ICON_BUTTON).opacity(0.).group_hover(group, |style| style.opacity(1.)).child(copy_button(format!("{key}-copy-{index}"), "Copy reply", text)).children(extra_actions))
                 .into_any_element()
         }
-        ChatItem::Thought(text) => div().w_full().min_w_0().whitespace_normal().text_xs().text_color(theme.muted_foreground).line_clamp(3).child(text.split_whitespace().collect::<Vec<_>>().join(" ")).into_any_element(),
+        ChatItem::Thought(text) => thought_block(text, cx).into_any_element(),
         ChatItem::Tool { title, kind, status, .. } => tool_row(SharedString::from(format!("{key}-tool-{index}")), title, kind, status, Some(open_path), cx).into_any_element(),
         ChatItem::Note(text) => note_line(text, cx).into_any_element(),
         ChatItem::Checks { results, skipped } => checks_line(results, skipped, cx).into_any_element(),
@@ -136,14 +140,33 @@ pub fn chat_item(index: usize, item: &ChatItem, sent: Option<String>, key: &str,
             .items_start()
             .px_3()
             .py_2()
-            .rounded(kit::tokens::RADIUS_LG)
-            .bg(theme.danger.opacity(0.1))
+            .border_l_2()
+            .border_color(theme.danger)
+            .bg(theme.danger.opacity(0.07))
             .text_sm()
             .text_color(theme.danger)
             .child(div().pt_0p5().child(crate::mirai_icon("warning").small()))
             .child(div().flex_1().min_w_0().child(text.clone()))
             .into_any_element(),
     }
+}
+
+/// The agent's thinking: quiet text on a thin rule, paragraphs kept, nothing cut, so it reads like notes.
+fn thought_block(text: &str, cx: &App) -> impl IntoElement {
+    let theme = cx.theme();
+    let paragraphs = text.split("\n\n").map(|paragraph| paragraph.split_whitespace().collect::<Vec<_>>().join(" ")).filter(|paragraph| !paragraph.is_empty()).map(|paragraph| div().whitespace_normal().child(paragraph));
+    v_flex()
+        .w_full()
+        .min_w_0()
+        .gap_1p5()
+        .py_0p5()
+        .pl_3()
+        .border_l_1()
+        .border_color(theme.border)
+        .text_size(synara::ui_sm_size(cx))
+        .line_height(relative(1.55))
+        .text_color(theme.muted_foreground)
+        .children(paragraphs)
 }
 
 fn copy_button(id: String, tooltip: &'static str, text: &str) -> Button {
@@ -235,20 +258,20 @@ pub fn tool_row(id: SharedString, title: &str, kind: &str, status: &str, open_pa
         _ => div().flex_1().truncate().font_family(mono).text_color(theme.foreground).child(title.to_string()).into_any_element(),
     };
     let status_part = match status {
-        "completed" => crate::mirai_icon("check").xsmall().text_color(theme.green).into_any_element(),
+        "completed" => crate::mirai_icon("check").xsmall().text_color(theme.muted_foreground.opacity(0.8)).into_any_element(),
         "failed" => crate::mirai_icon("x-circle").xsmall().text_color(theme.danger).into_any_element(),
         _ => spinner(theme.muted_foreground).into_any_element(),
     };
+    // A flat line, not a boxed card: the step list reads as one calm column.
+    let hover = theme.list_hover;
     h_flex()
         .w_full()
-        .h(px(30.))
-        .px(px(12.))
+        .h(px(26.))
+        .px(px(8.))
         .gap_2()
         .items_center()
-        .text_size(px(13.))
-        .rounded(px(3.))
-        .border_1()
-        .border_color(theme.foreground.opacity(0.08))
+        .text_size(synara::ui_sm_size(cx))
+        .hover(move |style| style.bg(hover))
         .child(title_part)
         .child(status_part)
 }
@@ -263,7 +286,7 @@ fn split_title_path(title: &str) -> Option<(&str, &str)> {
 /// The agent's step list.
 pub fn plan(steps: &[(String, String)], cx: &App) -> impl IntoElement {
     let theme = cx.theme();
-    let mut list = v_flex().gap_1().p_2().rounded(kit::tokens::RADIUS_LG).border_1().border_color(theme.border).child(div().text_xs().font_weight(FontWeight::MEDIUM).child("Plan"));
+    let mut list = v_flex().gap_1().p_2().border_1().border_color(theme.border).child(div().text_xs().font_weight(FontWeight::MEDIUM).child("Plan"));
     for (step, status) in steps {
         let icon = match status.as_str() {
             "completed" => crate::mirai_icon("check-circle"),

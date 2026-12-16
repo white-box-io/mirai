@@ -58,7 +58,12 @@ impl Transport for Ftp {
         let mut stream = self.stream.borrow_mut();
         for folder in folder_chain(remote_folder) {
             if stream.cwd(folder.as_str()).is_err() {
-                stream.mkdir(folder.as_str()).with_context(|| format!("could not create {folder}"))?;
+                // Another parallel upload may have made it a moment ago.
+                if let Err(error) = stream.mkdir(folder.as_str()) {
+                    if stream.cwd(folder.as_str()).is_err() {
+                        return Err(error).with_context(|| format!("could not create {folder}"));
+                    }
+                }
             }
         }
         let _ = stream.cwd("/");

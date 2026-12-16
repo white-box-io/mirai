@@ -72,6 +72,8 @@ impl MiraiWindow {
         let button = Button::new("browser-zoom")
             .ghost()
             .xsmall()
+            .h(ui::ICON_BUTTON)
+            .px_1p5()
             .rounded(tokens::BUTTON_RADIUS)
             .label(label)
             .tooltip("Zoom for this site. Click to reset (Ctrl+0)")
@@ -84,7 +86,7 @@ impl MiraiWindow {
         let view = cx.entity();
         Button::new("browser-device")
             .ghost()
-            .map(|button| if device == Device::Responsive { button.with_size(ui::ICON_BUTTON) } else { button.xsmall() })
+            .map(|button| if device == Device::Responsive { button.with_size(ui::ICON_BUTTON) } else { button.xsmall().h(ui::ICON_BUTTON).px_1p5() })
             .rounded(tokens::BUTTON_RADIUS)
             .icon(ui::mirai_icon("browser-devices").size(BROWSER_ICON).text_color(cx.theme().muted_foreground))
             .when(device != Device::Responsive, |button| button.label(device.label()))
@@ -113,12 +115,12 @@ impl MiraiWindow {
         let color = if error_count > 0 { cx.theme().danger } else { cx.theme().muted_foreground };
         Button::new("browser-errors")
             .ghost()
-            .with_size(ui::ICON_BUTTON)
+            // With a count it grows wider, but keeps the other icons' height.
+            .map(|button| if error_count > 0 { button.h(ui::ICON_BUTTON).px_1p5().label(error_count.to_string()) } else { button.with_size(ui::ICON_BUTTON) })
             .rounded(tokens::BUTTON_RADIUS)
             .icon(ui::mirai_icon("browser-errors").size(BROWSER_ICON).text_color(color))
             .tooltip("Console and network errors")
             .selected(errors_open)
-            .when(error_count > 0, |button| button.label(error_count.to_string()))
             .on_click(cx.listener(move |this, _, _, cx| {
                 if let Some(browser) = this.browsers.get_mut(&id) {
                     browser.errors_open = !browser.errors_open;

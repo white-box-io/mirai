@@ -35,6 +35,9 @@ fn uploaded_file() -> PathBuf {
 
 /// Called after a verified upload: these bytes of this file are on the server now.
 pub fn remember_uploaded(local: &Path, md5: &str) {
+    // Parallel uploads finish at the same time: one read-change-save at a time, so none is lost.
+    static UPLOADED_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _guard = UPLOADED_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let mut uploaded = read_json(&uploaded_file());
     uploaded[path_key(local)] = json!(md5);
     let _ = write_json(&uploaded_file(), &uploaded);

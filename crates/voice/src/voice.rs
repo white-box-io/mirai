@@ -16,7 +16,7 @@ mod wav;
 
 pub use catalog::{Item, Kind, ITEMS, delete, find, installed, items_of_kind};
 pub use config::{VoiceConfig, is_enabled, load, save, set_thread_reading, thread_reads};
-pub use devices::{find_input, find_output, input_device_names, open_output_stream, output_device_names};
+pub use devices::{chosen_output_name, find_input, find_output, input_device_names, open_output_stream, output_device_names};
 pub use download::{DownloadState, bytes_done, download_state, start_download};
 pub use eleven::{ElevenVoice, eleven_voices, fetch_eleven_voices_in_background};
 pub use listen::{ListenState, input_level, listen_state, start_listening, stop_listening_and_transcribe, take_dictation};

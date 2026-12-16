@@ -31,7 +31,7 @@ pub fn sidebar_header(workspace_switcher: impl IntoElement, buttons: Vec<AnyElem
         .h(::theme::sizes::PANEL_HEADER_HEIGHT)
         .flex_none()
         .pl_3()
-        .pr_1p5()
+        // No right padding: the last button sits flush with the panel edge.
         .gap_0p5()
         .items_center()
         .child(workspace_switcher)
@@ -96,8 +96,9 @@ pub fn list_toolbar(label: &'static str, sort_button: impl IntoElement, cx: &App
         .child(sort_button)
 }
 
+/// The sort and view button; it sits in the sidebar header next to +, sized like the header's other buttons.
 pub fn sort_button(cx: &App) -> Button {
-    Button::new("sort-projects").ghost().with_size(px(28.)).rounded(tokens::BUTTON_RADIUS).icon(crate::mirai_icon("filter").text_color(cx.theme().muted_foreground)).tooltip("Sort and view")
+    Button::new("sort-projects").ghost().with_size(px(32.)).rounded(tokens::BUTTON_RADIUS).icon(crate::mirai_icon("list-filter").text_color(cx.theme().muted_foreground)).tooltip("Sort and view")
 }
 
 pub fn show_more_row(folder: &str, label: String, indent: Pixels, window: &mut Window, cx: &mut App) -> Stateful<Div> {

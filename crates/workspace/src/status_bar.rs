@@ -1,7 +1,6 @@
 //! Bottom bar, like Zed's: agent pool health on the left, running work and editor status on the right.
 
-use ui::kit::hover::ClickableHover as _;
-use gpui_kit::component::{ActiveTheme as _, h_flex};
+use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -30,51 +29,84 @@ impl MiraiWindow {
             (hub.pool.totals(), limited, hub.running_thread_count())
         };
         let lsp_label = self.showing_file(cx).then(|| self.editor_pane.read(cx).lsp_label());
-        let git_branch = self.render_git_branch(cx);
         let editor_status = self.showing_file(cx).then(|| self.render_editor_status(cx)).flatten();
         let transfer_status = self.render_transfer_status(cx);
-        let own_ram_mb =agent::winproc::own_ram_bytes() / 1_048_576;
-        let dot = |color: Hsla, label: String| div().text_color(color).child(label);
+        let own_ram_mb = agent::winproc::own_ram_bytes() / 1_048_576;
+        let agents_ram_mb = totals.ram_bytes / 1_048_576;
+        // A small round light and its words: the bar reads as calm text, the colour lives in the dot.
+        let light = |color: Hsla, label: String| {
+            h_flex().gap_1p5().items_center().child(div().flex_none().size(px(6.)).rounded_full().bg(color)).child(label)
+        };
+        let quiet = theme.muted_foreground.opacity(0.45);
         h_flex()
             .probe("status-bar", "panel", "")
             .h(ui::kit::tokens::space(6.))
-            .pl(theme::sizes::ACTIVITY_BAR_WIDTH + px(8.))
-            .pr_2()
-            .gap_3()
+            .pl(theme::sizes::ACTIVITY_BAR_WIDTH)
+            .pr_1()
             .items_center()
+            .border_t_1()
+            .border_color(theme.border)
             .text_size(ui::synara::ui_xs_size(cx))
             .text_color(theme.muted_foreground)
             .bg(ui::synara::shell_bg(cx))
-            .when(ui_probe::agent_busy(), |row| row.child(dot(theme.primary, "Agent is using the screen".to_string())))
-            .children(git_branch)
+            .when(ui_probe::agent_busy(), |row| row.child(status_segment("status-screen", cx).child(light(theme.primary, "Agent is using the screen".to_string()))))
             .child(
                 // Only the counts that are not zero; "off" is the normal resting state, so it stays out.
-                h_flex()
-                    .id("pool-status")
+                status_segment("pool-status", cx)
                     .gap_3()
-                    .clickable_row(cx)
                     .tooltip({
-                        let summary = SharedString::from(format!("{} ready · {} busy · {} frozen · {} off · {} warm · agents {} MB", totals.ready, totals.busy, totals.frozen, totals.stopped, totals.warm, totals.ram_bytes / 1_048_576));
+                        let summary = SharedString::from(format!("{} ready · {} busy · {} frozen · {} off · {} warm · agents {} MB", totals.ready, totals.busy, totals.frozen, totals.stopped, totals.warm, agents_ram_mb));
                         move |window, cx| gpui_kit::component::tooltip::Tooltip::new(summary.clone()).build(window, cx)
                     })
-                    .when(totals.ready > 0, |row| row.child(dot(theme.success, format!("{} ready", totals.ready))))
-                    .when(totals.busy > 0, |row| row.child(dot(theme.primary, format!("{} busy", totals.busy))))
-                    .when(totals.frozen > 0, |row| row.child(dot(theme.muted_foreground, format!("{} frozen", totals.frozen))))
-                    .when(totals.ready + totals.busy + totals.frozen + totals.starting + totals.down == 0, |row| row.child(dot(theme.border, "agents idle".to_string())))
-                    .when(totals.starting > 0, |row| row.child(dot(theme.warning, format!("{} starting", totals.starting))))
-                    .when(totals.down > 0, |row| row.child(dot(theme.danger, format!("{} down", totals.down))))
-                    .when(limited > 0, |row| row.child(dot(theme.warning, format!("{limited} at limit"))))
+                    .when(totals.ready > 0, |row| row.child(light(theme.success, format!("{} ready", totals.ready))))
+                    .when(totals.busy > 0, |row| row.child(light(theme.primary, format!("{} busy", totals.busy))))
+                    .when(totals.frozen > 0, |row| row.child(light(theme.muted_foreground, format!("{} frozen", totals.frozen))))
+                    .when(totals.ready + totals.busy + totals.frozen + totals.starting + totals.down == 0, |row| row.child(light(quiet, "Agents idle".to_string())))
+                    .when(totals.starting > 0, |row| row.child(light(theme.warning, format!("{} starting", totals.starting))))
+                    .when(totals.down > 0, |row| row.child(light(theme.danger, format!("{} down", totals.down))))
+                    .when(limited > 0, |row| row.child(light(theme.warning, format!("{limited} at limit"))))
                     .on_click(cx.listener(|this, _, _, cx| this.open_accounts(cx))),
             )
-            .child(div().child(format!("agents {} MB · Mirai {} MB", totals.ram_bytes / 1_048_576, own_ram_mb)))
+            .child(
+                status_segment("status-memory", cx)
+                    .cursor_default()
+                    .child(ui::mirai_icon("cpu").xsmall().text_color(quiet))
+                    .child(format!("{} MB", agents_ram_mb + own_ram_mb))
+                    .tooltip({
+                        let detail = SharedString::from(format!("Memory: agents {agents_ram_mb} MB · Mirai {own_ram_mb} MB"));
+                        move |window, cx| gpui_kit::component::tooltip::Tooltip::new(detail.clone()).build(window, cx)
+                    }),
+            )
+            .when(running > 0, |row| {
+                row.child(status_segment("status-running", cx).cursor_default().child(ui::spinner(theme.primary)).child(format!("{running} running")))
+            })
             .child(div().flex_1())
             .children(transfer_status)
-            .when_some(lsp_label, |row, label| row.child(div().child(label)))
-            .when(running > 0, |row| {
-                row.child(h_flex().gap_1().items_center().child(ui::spinner(theme.primary)).child(format!("{running} running")))
-            })
+            .when_some(lsp_label, |row, label| row.child(status_segment("status-lsp", cx).cursor_default().child(label)))
             .child(self.render_problem_counts(cx))
             .children(editor_status)
-            .when_some(APP_VERSION.get(), |row, version| row.child(div().child(format!("Mirai v{version} · Developed by White"))))
+            .when_some(APP_VERSION.get(), |row, version| {
+                let credit = SharedString::from(format!("Mirai v{version} · Developed by White"));
+                row.child(
+                    status_segment("status-version", cx)
+                        .cursor_default()
+                        .text_color(quiet)
+                        .child(format!("v{version}"))
+                        .tooltip(move |window, cx| gpui_kit::component::tooltip::Tooltip::new(credit.clone()).build(window, cx)),
+                )
+            })
     }
+}
+
+/// One item of the bar: full height, roomy sides, and a fill that reaches the bar's edges on hover.
+pub(crate) fn status_segment(id: &'static str, cx: &App) -> Stateful<gpui::Div> {
+    let (hover, foreground) = (cx.theme().list_hover, cx.theme().foreground);
+    h_flex()
+        .id(id)
+        .h_full()
+        .px_2()
+        .gap_1()
+        .items_center()
+        .cursor_pointer()
+        .hover(move |style| style.bg(hover).text_color(foreground))
 }

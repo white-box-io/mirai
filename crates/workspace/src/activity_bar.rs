@@ -1,5 +1,6 @@
 //! The thin strip on the left, like VS Code's activity bar: one home for the panel toggles and the pages.
-//! Top: the side bar views (threads, explorer, search, source control), the terminal panel, then the pages.
+//! Top: the side bar views (threads, explorer, search, source control, problems), then the pages. The terminal
+//! opens from the title bar's bottom panel button or Ctrl+J.
 //! Bottom: notifications, theme, settings. A lit view button hides the side bar when clicked, like VS Code.
 //! It has the shell colour and no divider lines, so it reads as one surface with the title bar.
 //! Icons look like Zed's status bar: small and muted, the open place in the accent colour.
@@ -10,7 +11,7 @@ use gpui_kit::*;
 use hub::HubCall;
 use ui_probe::ProbeExt as _;
 
-use crate::keymap::{FocusProjectSearch, KEY_CONTEXT, OpenAccounts, OpenDatabase, OpenExtensions, OpenSettings, OpenTodo, OpenUsage, ShowSourceControl, ToggleClaudePanel, ToggleProjectPanel, ToggleSidebar};
+use crate::keymap::{FocusProjectSearch, KEY_CONTEXT, OpenAccounts, OpenDatabase, OpenExtensions, OpenSettings, OpenTodo, OpenUsage, ShowSourceControl, ToggleProblems, ToggleProjectPanel, ToggleSidebar};
 use crate::layout_regions::SideView;
 use crate::{MiraiWindow, Page, SettingsTab};
 
@@ -44,9 +45,9 @@ impl MiraiWindow {
                     .on_click(cx.listener(|this, _, _, cx| this.toggle_side_view(SideView::Git, cx))),
             )
             .child(
-                strip_button("claude-panel-toggle", ui::mirai_icon("terminal"), self.terminal_in_front(), cx)
-                    .tooltip_with_action("Terminal", &ToggleClaudePanel, Some(KEY_CONTEXT))
-                    .on_click(cx.listener(|this, _, _, cx| this.toggle_bottom_terminal(cx))),
+                strip_button("side-problems", ui::mirai_icon("warning"), self.side_view_shown(SideView::Problems), cx)
+                    .tooltip_with_action("Problems", &ToggleProblems, Some(KEY_CONTEXT))
+                    .on_click(cx.listener(|this, _, _, cx| this.toggle_side_view(SideView::Problems, cx))),
             )
             .child(self.page_button("accounts-page", ui::mirai_icon("workers"), "Accounts, quotas and limits", &OpenAccounts, Page::Settings(SettingsTab::Accounts), cx))
             .child(self.page_button("usage-page", ui::mirai_icon("usage"), "Usage: tokens and cost", &OpenUsage, Page::Usage, cx))

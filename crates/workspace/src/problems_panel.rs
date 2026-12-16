@@ -1,4 +1,4 @@
-//! The Problems tab of the bottom panel (Ctrl+Shift+M): language server errors and warnings of every open file, grouped by file.
+//! The Problems view of the side bar (Ctrl+Shift+M): language server errors and warnings of every open file, grouped by file.
 
 use editor_pane::{FileProblems, Problem, ProblemSeverity};
 use gpui_kit::component::scroll::ScrollableElement as _;
@@ -41,21 +41,17 @@ fn summary(errors: usize, warnings: usize, notes: usize) -> String {
 
 impl MiraiWindow {
     pub(crate) fn on_toggle_problems(&mut self, _: &ToggleProblems, _: &mut Window, cx: &mut Context<Self>) {
-        let shown = self.bottom_open && self.bottom_tab == crate::layout_regions::BottomTab::Problems;
-        self.set_problems_open(!shown, cx);
+        self.toggle_side_view(crate::layout_regions::SideView::Problems, cx);
     }
 
-    /// Problems is a tab of the bottom panel: opening it brings the panel up on that tab;
-    /// closing it hides the panel only while Problems is the tab in front.
+    /// Problems is a side bar view: opening it shows the side bar on Problems;
+    /// closing it hides the side bar only while Problems is the view shown.
     pub(crate) fn set_problems_open(&mut self, open: bool, cx: &mut Context<Self>) {
         if open {
-            self.bottom_open = true;
-            self.bottom_tab = crate::layout_regions::BottomTab::Problems;
-        } else if self.bottom_tab == crate::layout_regions::BottomTab::Problems {
-            self.bottom_open = false;
+            self.show_side_view(crate::layout_regions::SideView::Problems, cx);
+        } else if self.side_view_shown(crate::layout_regions::SideView::Problems) {
+            self.toggle_side_view(crate::layout_regions::SideView::Problems, cx);
         }
-        self.save_layout_now();
-        cx.notify();
     }
 
     /// The language servers' problems and the last tasks' problems together, with (errors, warnings).
@@ -108,7 +104,7 @@ impl MiraiWindow {
             .into_any_element()
     }
 
-    /// The Problems tab of the bottom panel: every open file's errors and warnings, grouped by file,
+    /// The Problems view of the side bar: every open file's errors and warnings, grouped by file,
     /// with the last task's problems and its output toggle.
     pub(crate) fn render_problems_list(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let (files, errors, warnings) = self.all_problems(cx);

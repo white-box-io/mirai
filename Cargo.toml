@@ -49,6 +49,8 @@ vscode_fuzzy = { path = "crates/vscode_fuzzy" }
 vscode_tasks = { path = "crates/vscode_tasks" }
 vscode_debug = { path = "crates/vscode_debug" }
 gpui-kit = "=0.10.0"
+# Mirai's own copy of spanda 0.9.3 (easing, springs, tweens). See vendor/spanda/MIRAI.md.
+spanda = { path = "vendor/spanda", default-features = false, features = ["std"] }
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 

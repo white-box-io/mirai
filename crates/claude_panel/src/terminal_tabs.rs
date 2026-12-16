@@ -1,7 +1,6 @@
 //! Several Claude Code sessions in the Terminal view: a Zed-style tab strip, one terminal per tab.
 //! Only the active tab is drawn; the other sessions keep running. Dropping a tab's view stops its process.
 
-use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::theme::Theme;
 use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex};

@@ -189,7 +189,7 @@ impl MiraiWindow {
             .overflow_y_scrollbar()
             .bg(theme.background)
             .child(width_probe)
-            .child(v_flex().w_full().max_w(px(1040.)).p_5().gap_5().child(header).child(body))
+            .child(v_flex().w_full().p_5().gap_5().child(header).child(body))
     }
 
     fn render_usage_failure(&self, note: String, cx: &mut Context<Self>) -> impl IntoElement + use<> {

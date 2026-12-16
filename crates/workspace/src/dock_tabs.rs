@@ -9,6 +9,8 @@ use gpui_kit::*;
 use crate::MiraiWindow;
 
 const STRIP_HEIGHT: Pixels = px(32.);
+/// The strip's end buttons fill its height (less the bottom border), so they sit flush with the panel edges.
+const END_BUTTON: Pixels = px(31.);
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum DockPane {
@@ -89,7 +91,7 @@ impl MiraiWindow {
         let editor_color = if editor_in_front { ui::kit::tokens::foreground(cx) } else { theme.muted_foreground };
         let editor_tab = h_flex()
             .id("dock-tab-editor")
-            .h(px(26.))
+            .h_full()
             .flex_none()
             .px_2()
             .gap_1p5()
@@ -120,7 +122,7 @@ impl MiraiWindow {
                 let color = if active { ui::kit::tokens::foreground(cx) } else { theme.muted_foreground };
                 h_flex()
                     .id(("dock-tab", index))
-                    .h(px(26.))
+                    .h_full()
                     .flex_shrink(1.)
                     .min_w(px(84.))
                     .pl_2()
@@ -155,7 +157,7 @@ impl MiraiWindow {
         let view = cx.entity();
         let add_menu = Button::new("dock-add")
             .ghost()
-            .with_size(px(32.))
+            .with_size(END_BUTTON)
             .rounded(ui::kit::tokens::BUTTON_RADIUS)
             .icon(ui::mirai_icon("new-thread").text_color(cx.theme().muted_foreground))
             .tooltip("New browser tab or terminal")
@@ -172,17 +174,16 @@ impl MiraiWindow {
             .h(STRIP_HEIGHT)
             .w_full()
             .flex_none()
-            .px_1()
-            .gap_0p5()
             .items_center()
             .border_b_1()
             .border_color(ui::synara::inset_border(cx))
-            .child(h_flex().id("dock-tabs").flex_1().min_w_0().gap_0p5().overflow_x_scroll().children(tabs))
+            // No padding at the ends: the first tab and the last button touch the panel edges.
+            .child(h_flex().id("dock-tabs").h_full().flex_1().min_w_0().gap_0p5().overflow_x_scroll().children(tabs))
             .child(add_menu)
             .child(
                 Button::new("dock-maximize")
                     .ghost()
-                    .with_size(px(32.))
+                    .with_size(END_BUTTON)
                     .rounded(ui::kit::tokens::BUTTON_RADIUS)
                     .icon(if maximized { ui::mirai_icon("minimize").size(ui::kit::tokens::ICON) } else { ui::mirai_icon("expand") }.text_color(cx.theme().muted_foreground))
                     .tooltip(if maximized { "Show side bar and chat" } else { "Maximize the editor area" })

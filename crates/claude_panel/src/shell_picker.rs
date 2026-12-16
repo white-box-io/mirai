@@ -1,9 +1,6 @@
-//! The shell dropdown next to "+": lists installed shells, opens one, and saves the default shell
+//! Installed shells for the bottom panel's shell menu, opening one, and the default shell saved
 //! in `~/.mirai/terminal_shell.json`.
 
-use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
-use gpui_kit::component::{Sizable as _, h_flex};
 use gpui_kit::*;
 use terminal::shells::{self, ShellSpec};
 
@@ -23,25 +20,11 @@ fn default_key_cache() -> &'static std::sync::Mutex<Option<Option<String>>> {
     &CACHE
 }
 
-/// Read from disk once, then served from memory; `save_default_key` refreshes it.
+/// Read from disk once, then served from memory.
 pub(crate) fn load_default_key() -> Option<String> {
     let mut cache = default_key_cache().lock().ok()?;
     cache.get_or_insert_with(read_default_key_from_disk).clone()
 }
-
-fn save_default_key(key: &str) {
-    if let Ok(mut cache) = default_key_cache().lock() {
-        *cache = Some(Some(key.to_string()));
-    }
-    let Ok(text) = serde_json::to_string(key) else { return };
-    let path = default_file();
-    let temporary = path.with_extension(format!("json.{}.tmp", std::process::id()));
-    if std::fs::write(&temporary, text).is_ok() {
-        let _ = std::fs::rename(&temporary, &path);
-    }
-}
-
-const SCROLLBACK_CHOICES: [(&str, usize); 4] = [("1k", 1_000), ("5k", 5_000), ("10k", 10_000), ("50k", 50_000)];
 
 fn scrollback_file() -> std::path::PathBuf {
     paths::mirai_dir().join("terminal_scrollback.json")
@@ -55,47 +38,16 @@ pub(crate) fn apply_saved_scrollback() {
     }
 }
 
-fn save_scrollback(lines: usize) {
-    terminal::set_scrollback_lines(lines);
-    let Ok(text) = serde_json::to_string(&lines) else { return };
-    let path = scrollback_file();
-    let temporary = path.with_extension(format!("json.{}.tmp", std::process::id()));
-    if std::fs::write(&temporary, text).is_ok() {
-        let _ = std::fs::rename(&temporary, &path);
-    }
-}
-
-fn scrollback_items(menu: PopupMenu, panel: &Entity<ClaudePanel>) -> PopupMenu {
-    let mut menu = menu;
-    let current = terminal::scrollback_lines();
-    for (label, lines) in SCROLLBACK_CHOICES {
-        let panel = panel.clone();
-        let text = if lines == current { format!("Scrollback {label} (current)") } else { format!("Scrollback {label} lines") };
-        menu = menu.item(PopupMenuItem::new(text).on_click(move |_, _, cx| {
-            save_scrollback(lines);
-            panel.update(cx, |_, cx| cx.notify());
-        }));
-    }
-    menu
-}
-
-fn shell_menu(menu: PopupMenu, shells: &[ShellSpec], default_key: Option<&str>, panel: &Entity<ClaudePanel>) -> PopupMenu {
-    let mut menu = menu;
-    for shell in shells {
-        let (open_panel, open_shell) = (panel.clone(), shell.clone());
-        let label = if default_key == Some(shell.key) { format!("{} (default)", shell.label) } else { shell.label.to_string() };
-        menu = menu.item(PopupMenuItem::new(label).on_click(move |_, window, cx| {
-            open_panel.update(cx, |panel, cx| panel.open_shell(&open_shell, window, cx));
-        }));
-    }
-    for shell in shells.iter().filter(|shell| default_key != Some(shell.key)) {
-        let (default_panel, key) = (panel.clone(), shell.key);
-        menu = menu.item(PopupMenuItem::new(format!("Set {} as default", shell.label)).on_click(move |_, _, cx| {
-            save_default_key(key);
-            default_panel.update(cx, |_, cx| cx.notify());
-        }));
-    }
-    ui::picker_menu(scrollback_items(menu, panel))
+/// The installed shells as (key, menu label) for the bottom panel's shell menu; the saved default is marked.
+pub fn shell_choices() -> Vec<(String, String)> {
+    let default_key = load_default_key();
+    installed_shells()
+        .iter()
+        .map(|shell| {
+            let label = if default_key.as_deref() == Some(shell.key) { format!("{} (default)", shell.label) } else { shell.label.to_string() };
+            (shell.key.to_string(), label)
+        })
+        .collect()
 }
 
 impl ClaudePanel {
@@ -123,27 +75,24 @@ impl ClaudePanel {
         shells::pick_default(&installed, key.as_deref()).map(|shell| shell_command(shell, folder))
     }
 
-    /// "+" : the default shell when one is saved, else the launcher.
-    pub(crate) fn open_default_or_launcher(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(key) = load_default_key() else { return self.show_launcher(window, cx) };
+    /// The saved default shell (else the first installed) in a new tab, in the panel's project folder.
+    /// Sets `terminal_error` when no shell is installed, so a bottom panel does not retry every frame.
+    pub(crate) fn open_default_shell(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let installed = installed_shells();
-        match shells::pick_default(&installed, Some(&key)).filter(|shell| shell.key == key).cloned() {
-            Some(shell) => self.open_shell(&shell, window, cx),
-            None => self.show_launcher(window, cx),
+        let key = load_default_key();
+        match shells::pick_default(&installed, key.as_deref()) {
+            Some(shell) => self.open_shell(shell, window, cx),
+            None => {
+                self.terminal_error = Some("No shell found on this computer.".to_string());
+                cx.notify();
+            }
         }
     }
 
-    pub(crate) fn shell_dropdown_button(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let panel = cx.entity();
-        let installed = installed_shells();
-        let default_key = load_default_key();
-        let chevron = Button::new("claude-terminal-shells")
-            .ghost()
-            .with_size(ui::ICON_BUTTON)
-            .icon(ui::mirai_icon("chevron-down"))
-            .tooltip("Choose shell")
-            .dropdown_menu(move |menu, _, _| shell_menu(menu, &installed, default_key.as_deref(), &panel));
-        h_flex().flex_none().w(ui::ICON_BUTTON).overflow_hidden().child(chevron)
+    /// Opens the installed shell with this key (from `shell_choices`) in a new terminal tab.
+    pub fn open_shell_by_key(&mut self, key: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(shell) = installed_shells().into_iter().find(|shell| shell.key == key) else { return };
+        self.open_shell(&shell, window, cx);
     }
 }
 

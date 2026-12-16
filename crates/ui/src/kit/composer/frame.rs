@@ -9,7 +9,7 @@ pub const BOX_PADDING: Pixels = px(12.);
 const COMPACT_BELOW: u32 = 520;
 static CONTROL_ROW_WIDTH: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
-/// The outer box, like Synara's: token radius, hairline border (ring colour while focused), soft shadow.
+/// The outer box: square corners, hairline border (ring colour while focused), soft shadow.
 pub fn composer_frame(_id: &'static str, focused: bool, _running: bool, theme: &Theme, children: Vec<AnyElement>) -> AnyElement {
     let dark = theme.mode.is_dark();
     let border = if focused { theme.ring } else { crate::synara::hairline(theme) };
@@ -21,7 +21,6 @@ pub fn composer_frame(_id: &'static str, focused: bool, _running: bool, theme: &
         .pt(BOX_PADDING)
         .pb(px(8.))
         .gap(GAP)
-        .rounded(crate::synara::COMPOSER_RADIUS)
         .border_1()
         .border_color(border)
         .bg(surface)

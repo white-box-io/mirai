@@ -3,11 +3,14 @@
 //! check = one batched md5; pull = back up the local copy, then download; diff = download to temp and compare.
 //! `upload_files` is for the window's Upload button only: it backs up the server copy first, then fixes ownership
 //! (SSH only).
+//! Many-file pulls and uploads run `PARALLEL_TRANSFERS` files at once, each worker on its own kept login.
 
 use anyhow::{Result, bail};
 use serde::Serialize;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::mpsc;
 
 use crate::backup::{copy_with_folders, timestamp_folder};
 use crate::transport::{self, Transport, md5_hex};
@@ -144,34 +147,88 @@ pub fn pull_files(connection: &Connection, files: &[String]) -> Result<Vec<PullR
     Ok(results)
 }
 
-/// Same as `pull_files`, handing over each file's result as soon as it is done (one connection for all).
+/// How many files move at once in a pull or upload. Each worker logs in on its own, so a server that caps
+/// logins per user still gets at most this many.
+const PARALLEL_TRANSFERS: usize = 4;
+
+/// Runs `work` over `items` on up to `PARALLEL_TRANSFERS` threads, each with its own kept login, and hands
+/// every result to `on_done` on the calling thread, in the order they finish. `on_done` returns false to stop:
+/// no new item starts, and files already on their way are still reported. Fails only when no worker could log in.
+fn in_parallel<T: Sync, R: Send>(connection: &Connection, items: &[T], work: impl Fn(&dyn Transport, &T) -> R + Sync, mut on_done: impl FnMut(R) -> bool) -> Result<()> {
+    if items.is_empty() {
+        return Ok(());
+    }
+    let next = AtomicUsize::new(0);
+    let stop = AtomicBool::new(false);
+    let workers = PARALLEL_TRANSFERS.min(items.len());
+    let (sender, receiver) = mpsc::channel::<R>();
+    let login_errors: Vec<anyhow::Error> = std::thread::scope(|scope| {
+        let handles: Vec<_> = (0..workers)
+            .map(|_| {
+                let sender = sender.clone();
+                let (next, stop, work) = (&next, &stop, &work);
+                scope.spawn(move || -> Option<anyhow::Error> {
+                    let transport = match transport::open_kept(connection) {
+                        Ok(transport) => transport,
+                        Err(error) => return Some(error),
+                    };
+                    while !stop.load(Ordering::Relaxed) {
+                        let Some(item) = items.get(next.fetch_add(1, Ordering::Relaxed)) else { break };
+                        if sender.send(work(transport.as_ref(), item)).is_err() {
+                            break;
+                        }
+                    }
+                    None
+                })
+            })
+            .collect();
+        drop(sender);
+        for result in receiver.iter() {
+            if !on_done(result) {
+                stop.store(true, Ordering::Relaxed);
+            }
+        }
+        handles.into_iter().filter_map(|handle| handle.join().ok().flatten()).collect()
+    });
+    if login_errors.len() == workers {
+        if let Some(error) = login_errors.into_iter().next() {
+            return Err(error);
+        }
+    }
+    Ok(())
+}
+
+/// Same as `pull_files`, handing over each file's result as soon as it is done.
 /// SSH checks every file in one `md5sum` first and downloads only the stale ones. SFTP/FTP download each file
-/// once and compare it locally, so nothing travels twice. `on_done` returns false to stop (cancel).
+/// once and compare it locally, so nothing travels twice. Downloads run in parallel. `on_done` returns false to
+/// stop (cancel).
 pub fn pull_files_each(connection: &Connection, files: &[String], mut on_done: impl FnMut(PullResult) -> bool) -> Result<()> {
-    let transport = transport::open(connection)?;
     let backup_folder = connection.backup_root().join(&connection.name).join(timestamp_folder());
     let mut now_like_server = Vec::new();
-    let mut finish = |result: PullResult, now_like_server: &mut Vec<PathBuf>| {
+    let finish = |result: PullResult| {
         if result.downloaded || result.status == FileStatus::Same {
             now_like_server.push(connection.local_path(&result.file));
         }
         on_done(result)
     };
-    if transport.has_shell() {
-        for check in check_files_with(connection, transport.as_ref(), files)? {
-            let file = check.file.clone();
-            let result = pull_checked(connection, transport.as_ref(), &backup_folder, check).unwrap_or_else(|error| PullResult { file, ..failed_pull(&error) });
-            if !finish(result, &mut now_like_server) {
-                break;
-            }
-        }
+    if connection.protocol_name() == "ssh" {
+        let checks = check_files_with(connection, transport::open_kept(connection)?.as_ref(), files)?;
+        in_parallel(
+            connection,
+            &checks,
+            |transport, check| {
+                let file = check.file.clone();
+                pull_checked(connection, transport, &backup_folder, check.clone()).unwrap_or_else(|error| PullResult { file, ..failed_pull(&error) })
+            },
+            finish,
+        )?;
     } else {
-        for file in files {
-            let result = pull_by_download(connection, transport.as_ref(), &backup_folder, file).unwrap_or_else(|error| PullResult { file: file.clone(), ..failed_pull(&error) });
-            if !finish(result, &mut now_like_server) {
-                break;
-            }
-        }
+        in_parallel(
+            connection,
+            files,
+            |transport, file| pull_by_download(connection, transport, &backup_folder, file).unwrap_or_else(|error| PullResult { file: file.clone(), ..failed_pull(&error) }),
+            finish,
+        )?;
     }
     crate::git_checkpoints::record_server_copies(&connection.local_root, &now_like_server, &format!("pulled {} file(s)", now_like_server.len()));
     Ok(())
@@ -298,21 +355,27 @@ pub fn upload_files(connection: &Connection, files: &[String]) -> Result<Vec<Upl
     Ok(results)
 }
 
-/// Same as `upload_files`, handing over each file's result as soon as it is done (one connection for all).
+/// Same as `upload_files`, handing over each file's result as soon as it is done. Files go in parallel.
 /// A file that fails is reported and the next one still goes.
 /// `force`: skip the server-change checks (the user chose Force upload). The server copy is backed up either way.
 pub fn upload_files_each(connection: &Connection, files: &[String], force: bool, mut on_done: impl FnMut(UploadResult)) -> Result<()> {
-    let transport = transport::open(connection)?;
     let server_backup_folder = connection.backup_root().join(&connection.name).join("_server").join(timestamp_folder());
     let mut uploaded = Vec::new();
-    for file in files {
-        let result = upload_one(connection, transport.as_ref(), &server_backup_folder, file, force)
-            .unwrap_or_else(|error| UploadResult { file: file.clone(), uploaded: false, server_backup: None, note: format!("FAILED: {error:#}") });
-        if result.uploaded {
-            uploaded.push(connection.local_path(&result.file));
-        }
-        on_done(result);
-    }
+    in_parallel(
+        connection,
+        files,
+        |transport, file| {
+            upload_one(connection, transport, &server_backup_folder, file, force)
+                .unwrap_or_else(|error| UploadResult { file: file.clone(), uploaded: false, server_backup: None, note: format!("FAILED: {error:#}") })
+        },
+        |result| {
+            if result.uploaded {
+                uploaded.push(connection.local_path(&result.file));
+            }
+            on_done(result);
+            true
+        },
+    )?;
     crate::git_checkpoints::record_server_copies(&connection.local_root, &uploaded, &format!("uploaded {} file(s)", uploaded.len()));
     Ok(())
 }

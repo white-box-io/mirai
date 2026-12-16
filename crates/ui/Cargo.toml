@@ -13,4 +13,5 @@ path = "src/ui.rs"
 agent.workspace = true
 gpui-kit.workspace = true
 rust-embed = "8"
+spanda.workspace = true
 theme.workspace = true

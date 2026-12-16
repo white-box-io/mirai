@@ -3,7 +3,6 @@ use super::*;
 pub(super) const SIDEBAR_THREAD_INDENT: Pixels = px(38.);
 
 pub(super) use ui::kit::shell::sidebar_chrome::section_title;
-pub(super) use ui::kit::shell::thread_rows::running_spinner;
 
 /// "now", "3m", "2h", "5d" from seconds ago.
 pub(crate) fn relative_time(seconds_ago: u64) -> String {

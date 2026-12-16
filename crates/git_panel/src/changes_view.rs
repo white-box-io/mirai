@@ -91,8 +91,11 @@ impl GitPanel {
             .child(div().flex_1().text_xs().text_color(theme.muted_foreground).child(label))
             .child(
                 Button::new("git-stage-all")
-                    .outline()
-                    .label(if all_staged { "Unstage All" } else { "Stage All" })
+                    .ghost()
+                    .xsmall()
+                    .h(px(22.))
+                    .px_2()
+                    .label(if all_staged { "Unstage all" } else { "Stage all" })
                     .disabled(self.busy)
                     .on_click(cx.listener(move |this, _, window, cx| this.toggle_all(!all_staged, window, cx))),
             )

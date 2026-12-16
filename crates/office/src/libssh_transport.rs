@@ -126,7 +126,12 @@ impl Transport for Sftp {
     fn mkdir_all(&self, remote_folder: &str) -> Result<()> {
         for folder in folder_chain(remote_folder) {
             if self.sftp.stat(Path::new(&folder)).is_err() {
-                self.sftp.mkdir(Path::new(&folder), 0o755).with_context(|| format!("could not create {folder}"))?;
+                // Another parallel upload may have made it a moment ago.
+                if let Err(error) = self.sftp.mkdir(Path::new(&folder), 0o755) {
+                    if self.sftp.stat(Path::new(&folder)).is_err() {
+                        return Err(error).with_context(|| format!("could not create {folder}"));
+                    }
+                }
             }
         }
         Ok(())

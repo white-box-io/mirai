@@ -118,7 +118,6 @@ pub(crate) struct SidebarLayout {
     pinned: Vec<ThreadRow>,
     rows: Vec<ProjectRow>,
     shown_counts: Vec<usize>,
-    switcher_projects: Vec<SwitcherProject>,
 }
 
 /// Everything besides the hub that decides how the sidebar looks.

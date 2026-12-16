@@ -12,8 +12,8 @@ const GROUP: &str = "Composer";
 
 pub fn pieces() -> Vec<Piece> {
     vec![
-        Piece::new("Composer box", GROUP, "composer_frame with text area, chips, queue and send. Model pill shows a fixed name.", composer_box).wide().search_words("message input chat send textarea frame"),
-        Piece::new("Composer buttons", GROUP, "send_button (idle, ready, running), queue_button, add_button.", buttons).search_words("send stop queue plus add"),
+        Piece::new("Composer box", GROUP, "composer_frame with text area, chips and send. Model pill shows a fixed name.", composer_box).wide().search_words("message input chat send textarea frame"),
+        Piece::new("Composer buttons", GROUP, "send_button (idle, ready, running), add_button.", buttons).search_words("send stop plus add"),
         Piece::new("Model and effort chips", GROUP, "model_chip_content, effort_chip_content, mode_chip_content in pill.", chips).wide().search_words("pill model provider effort mode picker thinking"),
         Piece::new("Effort bars", GROUP, "effort_bars at each level.", effort_bars).search_words("thinking level"),
     ]
@@ -47,7 +47,7 @@ fn composer_box(shared: &Shared, window: &mut Window, cx: &mut App) -> AnyElemen
     let theme = cx.theme().clone();
     let focused = shared.composer_text.read(cx).focus_handle(cx).is_focused(window);
     let left = h_flex().flex_1().min_w_0().overflow_hidden().gap(px(8.)).items_center().child(composer::add_button("gallery-plus", &theme)).child(model_pill(&theme)).child(effort_pill(&theme)).child(mode_pill(&theme));
-    let right = h_flex().flex_none().gap(px(8.)).items_center().child(composer::queue_button("gallery-queue", true, &theme)).child(composer::send_button("gallery-send", false, true, &theme));
+    let right = h_flex().flex_none().gap(px(8.)).items_center().child(composer::send_button("gallery-send", false, true, &theme));
     let controls = composer::control_row().child(left).child(right).into_any_element();
     composer::composer_frame("gallery-composer", focused, false, &theme, vec![text_area(shared).into_any_element(), controls])
 }
@@ -58,8 +58,6 @@ fn buttons(_: &Shared, _: &mut Window, cx: &mut App) -> AnyElement {
         .child(composer::send_button("gallery-send-empty", false, false, &theme))
         .child(composer::send_button("gallery-send-ready", false, true, &theme))
         .child(composer::send_button("gallery-send-running", true, true, &theme))
-        .child(composer::queue_button("gallery-queue-empty", false, &theme))
-        .child(composer::queue_button("gallery-queue-ready", true, &theme))
         .child(composer::add_button("gallery-add", &theme))
         .into_any_element()
 }

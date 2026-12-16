@@ -28,6 +28,12 @@ pub fn find_output(saved: Option<&str>) -> Option<Device> {
     named.or_else(|| host.default_output_device())
 }
 
+/// The name of the speaker `open_output_stream` would open now: the saved one when plugged in, else the default.
+/// Callers compare it to the one they opened to notice a new default or a speaker plugged in or out.
+pub fn chosen_output_name() -> Option<String> {
+    find_output(crate::config::load().output_device.as_deref()).and_then(|device| device.name().ok())
+}
+
 /// Opens the chosen speaker (or the default) for playing sound.
 pub fn open_output_stream() -> anyhow::Result<(rodio::OutputStream, rodio::OutputStreamHandle)> {
     let saved = crate::config::load().output_device;

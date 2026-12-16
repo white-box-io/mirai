@@ -1,8 +1,9 @@
 //! The work area's tabs. Editor (open files and diffs) and Browser tabs fill the middle of the window;
-//! Terminal tabs show in the bottom panel (see `layout_regions`). Search and Git are side bar views now, so
-//! opening one shows it there. State is saved in the layout file.
+//! Terminal tabs show in the bottom panel (see `layout_regions`), each one a shell panel that belongs to the
+//! project it was opened in. Search and Git are side bar views now, so opening one shows it there.
+//! Editor and browser tabs are saved in the layout file; terminals are not, they start fresh each run.
 
-use claude_panel::{ClaudePanel, LeaderTab};
+use claude_panel::{ClaudePanel, ClaudePanelEvent, LeaderTab};
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::*;
 
@@ -11,7 +12,7 @@ use crate::browser_pane::BrowserState;
 use crate::dock_tabs::{DockPane, DockTab};
 use crate::keymap::FocusProjectSearch;
 
-/// The first Terminal tab shows the main terminal panel (the one that restores its sessions).
+/// The main terminal panel (agent terminal threads). Bottom panel terminals never use this id.
 pub(crate) const MAIN_TERMINAL_ID: u32 = 0;
 const URL_SEPARATOR: char = '|';
 /// Saved after the pane key of a pinned tab, e.g. `browser+pinned|https://example.com`.
@@ -73,7 +74,7 @@ impl RightDock {
         for saved in &preferences.dock_tabs {
             let (key, pinned, url) = parse_saved_tab(saved);
             let Some(pane) = DockPane::from_key(key) else { continue };
-            if matches!(pane, DockPane::Search | DockPane::Git) {
+            if matches!(pane, DockPane::Search | DockPane::Git | DockPane::Terminal) {
                 continue;
             }
             if !pane.allows_many() && dock.tabs.iter().any(|tab| tab.pane == pane) {
@@ -93,14 +94,8 @@ impl RightDock {
     /// A tab for `pane` with a fresh id and the next number for its kind; not added yet.
     pub(crate) fn new_tab(&mut self, pane: DockPane) -> DockTab {
         let number = self.tabs.iter().filter(|tab| tab.pane == pane).map(|tab| tab.number).max().unwrap_or(0) + 1;
-        let main_terminal_free = pane == DockPane::Terminal && !self.tabs.iter().any(|tab| tab.pane == pane && tab.id == MAIN_TERMINAL_ID);
-        let id = if main_terminal_free {
-            MAIN_TERMINAL_ID
-        } else {
-            self.next_id += 1;
-            self.next_id
-        };
-        DockTab { pane, id, number, pinned: false }
+        self.next_id += 1;
+        DockTab { pane, id: self.next_id, number, pinned: false }
     }
 
     pub(crate) fn active_tab(&self) -> Option<DockTab> {
@@ -133,8 +128,14 @@ impl MiraiWindow {
         self.save_layout_now();
     }
 
+    /// The saved tabs: editor and browser ones. Terminals are left out, they start fresh each run.
     pub(crate) fn dock_tab_keys(&self) -> Vec<String> {
-        self.dock.tabs.iter().map(|tab| self.dock_tab_key(tab)).collect()
+        self.dock.tabs.iter().filter(|tab| tab.pane != DockPane::Terminal).map(|tab| self.dock_tab_key(tab)).collect()
+    }
+
+    /// The active tab's place among the saved tabs (terminals left out).
+    pub(crate) fn saved_dock_active(&self) -> usize {
+        self.dock.tabs.iter().take(self.dock.active).filter(|tab| tab.pane != DockPane::Terminal).count()
     }
 
     pub(crate) fn dock_tab_key(&self, tab: &DockTab) -> String {
@@ -153,16 +154,28 @@ impl MiraiWindow {
         std::iter::once(self.claude_panel.clone()).chain(self.extra_terminals.values().cloned()).collect()
     }
 
-    /// Creates what a new tab needs: a blank browser, or an extra terminal panel.
+    /// Creates what a new tab needs: a blank browser, or a shell panel for the open project.
     pub(crate) fn create_tab_instance(&mut self, tab: DockTab, cx: &mut Context<Self>) {
         match tab.pane {
             DockPane::Browser => {
                 self.browsers.entry(tab.id).or_insert_with(|| BrowserState::blank(None));
             }
-            DockPane::Terminal if tab.id != MAIN_TERMINAL_ID => {
+            DockPane::Terminal => {
                 let hub = self.hub.clone();
                 let folder = self.project_root.clone();
-                self.extra_terminals.insert(tab.id, cx.new(|cx| ClaudePanel::new_extra(hub, folder, cx)));
+                let panel = cx.new(|cx| ClaudePanel::new_extra(hub, folder.clone(), cx));
+                let id = tab.id;
+                // The panel's last shell closed: close its tab too.
+                cx.subscribe(&panel, move |this, _, event: &ClaudePanelEvent, cx| {
+                    if matches!(event, ClaudePanelEvent::ShellPanelEmpty) {
+                        if let Some(index) = this.dock.tabs.iter().position(|tab| tab.pane == DockPane::Terminal && tab.id == id) {
+                            this.close_dock_tab(index, cx);
+                        }
+                    }
+                })
+                .detach();
+                self.terminal_projects.insert(id, crate::project_focus::normalize_folder(&folder));
+                self.extra_terminals.insert(id, panel);
             }
             _ => {}
         }
@@ -274,6 +287,7 @@ impl MiraiWindow {
             }
             DockPane::Terminal => {
                 self.extra_terminals.remove(&closed.id);
+                self.terminal_projects.remove(&closed.id);
             }
             _ => {}
         }

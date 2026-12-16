@@ -26,7 +26,7 @@ impl MiraiWindow {
     }
 
     pub(crate) fn on_claude_panel_event(&mut self, event: &ClaudePanelEvent, cx: &mut Context<Self>) {
-        let ClaudePanelEvent::TerminalThreadStarted(thread) = event;
+        let ClaudePanelEvent::TerminalThreadStarted(thread) = event else { return };
         let thread_tab_id = tab_id(&thread.id);
         self.terminal_threads.add(thread.clone());
         if self.new_terminal_tab_is_open() {

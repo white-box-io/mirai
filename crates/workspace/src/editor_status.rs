@@ -1,4 +1,4 @@
-//! Status bar items that follow the editor: git branch, problem counts, cursor, indentation, encoding, line ending, language.
+//! Status bar items that follow the editor: problem counts, cursor, indentation, encoding, line ending, language.
 
 use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex};
 use gpui_kit::*;
@@ -22,8 +22,7 @@ pub(crate) fn read_git_branch(root: &Path) -> Option<String> {
 }
 
 fn status_item(id: &'static str, cx: &App) -> Stateful<gpui::Div> {
-    let hover = cx.theme().list_hover;
-    h_flex().id(id).gap_1().px_1().rounded(cx.theme().radius).items_center().cursor_pointer().hover(move |style| style.bg(hover))
+    crate::status_bar::status_segment(id, cx)
 }
 
 impl MiraiWindow {
@@ -35,27 +34,22 @@ impl MiraiWindow {
         self.open_dock_pane(crate::dock_tabs::DockPane::Git, cx);
     }
 
-    pub(crate) fn render_git_branch(&self, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
-        let branch = self.git_branch.clone()?;
-        Some(
-            status_item("status-git-branch", cx)
-                .child(ui::mirai_icon("branch").small())
-                .child(branch)
-                .on_click(cx.listener(|this, _, _, cx| this.show_git_panel(cx))),
-        )
-    }
-
     pub(crate) fn render_problem_counts(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let theme = cx.theme().clone();
         let (editor_errors, editor_warnings) = self.editor_pane.read(cx).problem_counts();
         // A task's problems count too (a file both report may count twice here; the panel shows them once).
         let (task_errors, task_warnings) = self.task_runs.problems.counts();
         let (errors, warnings) = (editor_errors + task_errors, editor_warnings + task_warnings);
+        let calm = theme.muted_foreground.opacity(0.6);
+        let tooltip = SharedString::from(match (errors, warnings) {
+            (0, 0) => "No problems".to_string(),
+            _ => format!("{errors} error{} · {warnings} warning{}", if errors == 1 { "" } else { "s" }, if warnings == 1 { "" } else { "s" }),
+        });
         status_item("status-problems", cx)
-            .child(ui::mirai_icon("x-circle").small().text_color(if errors > 0 { theme.danger } else { theme.muted_foreground }))
-            .child(errors.to_string())
-            .child(ui::mirai_icon("warning").small().text_color(if warnings > 0 { theme.warning } else { theme.muted_foreground }))
-            .child(warnings.to_string())
+            .gap_1p5()
+            .child(h_flex().gap_1().items_center().child(ui::mirai_icon("x-circle").xsmall().text_color(if errors > 0 { theme.danger } else { calm })).child(errors.to_string()))
+            .child(h_flex().gap_1().items_center().child(ui::mirai_icon("warning").xsmall().text_color(if warnings > 0 { theme.warning } else { calm })).child(warnings.to_string()))
+            .tooltip(move |window, cx| gpui_kit::component::tooltip::Tooltip::new(tooltip.clone()).build(window, cx))
             .on_click(cx.listener(|this, _, _, cx| this.set_problems_open(true, cx)))
     }
 
@@ -65,13 +59,13 @@ impl MiraiWindow {
         let language = editor_pane::language_label(status.language);
         Some(
             h_flex()
-                .gap_1()
+                .h_full()
                 .items_center()
                 .child(status_item("status-cursor", cx).child(format!("Ln {}, Col {}", status.line, status.column)).on_click(cx.listener(|this, _, window, cx| this.on_go_to_line(&GoToLine, window, cx))))
-                .child(div().px_1().child(format!("Spaces: {}", status.tab_size)))
+                .child(div().px_2().child(format!("Spaces: {}", status.tab_size)))
                 .child(status_item("status-encoding", cx).child(status.encoding).tooltip(|window, cx| gpui_kit::component::tooltip::Tooltip::new("Reopen or save with another encoding").build(window, cx)).on_click(cx.listener(|this, _, window, cx| this.open_encoding_picker(window, cx))))
                 .child(status_item("status-line-ending", cx).child(status.line_ending).tooltip(|window, cx| gpui_kit::component::tooltip::Tooltip::new("Click to convert line endings").build(window, cx)).on_click(cx.listener(|this, _, window, cx| this.toggle_editor_line_ending(window, cx))))
-                .child(div().px_1().child(language))
+                .child(div().px_2().text_color(cx.theme().foreground.opacity(0.75)).child(language))
                 .into_any_element(),
         )
     }

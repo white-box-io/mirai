@@ -1,10 +1,12 @@
 use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
+use std::rc::Rc;
 
 use tokio::sync::watch;
 
 use super::store::SessionStore;
 use crate::keys::ProviderChoice;
+use crate::mcp::{McpServerConfig, McpToolSet};
 use crate::turn::History;
 
 pub struct Session {
@@ -15,6 +17,10 @@ pub struct Session {
     pub cancel: watch::Sender<bool>,
     pub running: Cell<bool>,
     pub store: SessionStore,
+    /// MCP servers Mirai sent with `session/new` or `session/load`.
+    pub mcp_servers: Vec<McpServerConfig>,
+    /// Their tools, connected on the first prompt and kept for the session.
+    pub mcp_tools: RefCell<Option<Rc<McpToolSet>>>,
 }
 
 impl Session {
@@ -28,7 +34,14 @@ impl Session {
             cancel,
             running: Cell::new(false),
             store,
+            mcp_servers: Vec::new(),
+            mcp_tools: RefCell::new(None),
         }
+    }
+
+    pub fn with_mcp_servers(mut self, servers: Vec<McpServerConfig>) -> Self {
+        self.mcp_servers = servers;
+        self
     }
 }
 

@@ -96,13 +96,8 @@ impl MiraiWindow {
             div().text_color(theme.success).child("✓").into_any_element()
         };
         Some(
-            h_flex()
-                .id("transfer-status")
-                .gap_1()
-                .items_center()
+            crate::status_bar::status_segment("transfer-status", cx)
                 .max_w(px(360.))
-                .cursor_pointer()
-                .hover(|style| style.text_color(theme.foreground))
                 .child(icon)
                 .child(div().truncate().child(transfer.summary()))
                 .on_click(cx.listener(|this, _, window, cx| this.open_transfers_sheet(window, cx))),

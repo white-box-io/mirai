@@ -11,6 +11,7 @@ pub mod conflicts;
 mod dialogs;
 pub mod git_assist;
 mod git_cli;
+pub mod git_graph;
 mod git_network;
 mod git_ops;
 mod git_timeout;
@@ -33,6 +34,7 @@ use std::time::{Duration, Instant};
 use git_cli::{Commit, LineCounts};
 use git_ops::RepoSnapshot;
 
+pub use git_graph::GitGraph;
 pub use quick_commit::{ChangedEntry, add_worktree, status_badge_for};
 
 const POLL_INTERVAL: Duration = Duration::from_secs(3);
@@ -51,6 +53,8 @@ pub enum GitPanelEvent {
     ResolveConflicts { folder: PathBuf, files: Vec<String>, prompt: String },
     /// Open a terminal tab in this folder so the user can sign in.
     OpenTerminal { folder: PathBuf },
+    /// Open the Git tab (branches and commit graph) in the editor area.
+    OpenGraph,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

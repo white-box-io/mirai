@@ -135,7 +135,7 @@ use composer_input::{chat_pickers, composer_kit, composer_mic, composer_paste, f
 use chat_transcript::{chat_list, empty_chat_backdrop};
 use claude_panel::ClaudePanel;
 use editor_pane::EditorPane;
-use git_panel::{GitPanel, GitPanelEvent};
+use git_panel::{GitGraph, GitPanel, GitPanelEvent};
 use search_panel::{SearchPanel, SearchPanelEvent};
 use project_panel::{ProjectPanel, ProjectPanelEvent};
 use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
@@ -197,6 +197,8 @@ pub enum Page {
     Database,
     Todo,
     Extensions,
+    /// Branches and the commit graph of the open project.
+    Git,
     Settings(SettingsTab),
 }
 
@@ -237,18 +239,22 @@ pub struct MiraiWindow {
     dock: right_dock::RightDock,
     browsers: std::collections::HashMap<u32, browser_pane::BrowserState>,
     browser_shared: browser_pane::BrowserShared,
+    /// The bottom panel's terminals, one shell panel per Terminal tab.
     extra_terminals: std::collections::HashMap<u32, Entity<ClaudePanel>>,
+    /// Terminal tab id → the normalized project folder it belongs to. The bottom panel shows the open project's.
+    terminal_projects: std::collections::HashMap<u32, String>,
     show_sidebar: bool,
     /// The title bar shows the File / Edit / View menu row instead of the project and branch.
     show_app_menu: bool,
     project_panel: Entity<ProjectPanel>,
     git_panel: Entity<GitPanel>,
+    git_graph: Entity<GitGraph>,
     search_panel: Entity<SearchPanel>,
     editor_pane: Entity<EditorPane>,
     git_diffs: git_diff_tab::GitDiffTabs,
     /// The left side bar's view (threads, files, search or source control); `show_sidebar` hides it.
     side_view: layout_regions::SideView,
-    /// The bottom panel under the editor: terminals and Problems as tabs.
+    /// The bottom panel under the editor: the open project's terminals as tabs.
     bottom_open: bool,
     bottom_tab: layout_regions::BottomTab,
     /// The terminal tab the bottom panel shows.

@@ -1,4 +1,4 @@
-//! Top bar, like Zed's: thread search over the sidebar, a menu button, then project, branch and workspace.
+//! Top bar, like Zed's: thread search over the sidebar, a menu button, then project and workspace.
 //! The menu button swaps the project items for the File / Edit / View menu row. Window buttons sit at the right.
 
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
@@ -6,7 +6,8 @@ use gpui_kit::component::h_flex;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use ui::kit::shell::title_bar::{
-    branch_button, brand_block, dock_toggle_button, folder_path_text, menu_toggle_button, menu_toggle_slot, recording_badge, running_status, title_bar_frame, title_bar_row, title_text_button,
+    LayoutPanel, brand_block, folder_path_text, layout_toggle_button, menu_toggle_button, menu_toggle_slot, recording_badge, running_status, title_bar_frame, title_bar_row,
+    title_text_button,
 };
 
 use crate::keymap::*;
@@ -120,12 +121,31 @@ impl MiraiWindow {
             .child(div().flex_1())
             .children(render_recording_badge(cx))
             .children(self.render_running_status(cx))
+            .child(self.render_layout_toggles(cx));
+        title_bar_frame(row, cx)
+    }
+
+    /// Side bar, bottom panel and chat panel toggles, each filled while its panel is open.
+    fn render_layout_toggles(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        h_flex()
+            .items_center()
+            .gap_0p5()
+            .pr_1()
             .child(
-                dock_toggle_button(self.chat_open, self.dock_on_left, cx)
+                layout_toggle_button(LayoutPanel::Left, self.show_sidebar, cx)
+                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                    .on_click(cx.listener(|this, _, _, cx| this.toggle_sidebar(cx))),
+            )
+            .child(
+                layout_toggle_button(LayoutPanel::Bottom, self.bottom_open, cx)
+                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                    .on_click(cx.listener(|this, _, _, cx| this.toggle_bottom_panel(cx))),
+            )
+            .child(
+                layout_toggle_button(LayoutPanel::Right, self.chat_open, cx)
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .on_click(cx.listener(|this, _, _, cx| this.toggle_dock(cx))),
-            );
-        title_bar_frame(row, cx)
+            )
     }
 
     fn render_brand(&self, width: Pixels, cx: &mut Context<Self>) -> impl IntoElement + use<> {
@@ -161,16 +181,12 @@ impl MiraiWindow {
     fn render_project_items(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let working_folder = self.project_root.clone();
         let project_name = self.hub.read().project_for_folder(&working_folder).map(|(_, name)| name).unwrap_or_else(|| short_folder_name(&working_folder));
-        let branch = self.git_branch.clone();
+        // The git branch shows only in the chat composer.
         h_flex()
             .items_center()
             .gap_1()
             .child(self.render_title_project_switcher(project_name, cx))
             .child(folder_path_text(working_folder.clone(), cx))
-            .children(branch.map(|branch| {
-                branch_button(branch, cx)
-                    .on_click(cx.listener(|this, _, _, cx| this.show_git_panel(cx)))
-            }))
     }
 
     /// Work in progress, shown at the right like Zed's update and indexing status.

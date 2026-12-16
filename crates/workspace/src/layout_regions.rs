@@ -1,8 +1,9 @@
 //! The VS Code style regions around the editor: the side bar on the left (one view at a time, picked in the
-//! activity bar), the bottom panel under the editor (terminals and Problems as tabs) and the chat panel on the right.
+//! activity bar), the bottom panel under the editor (terminals only, as tabs) and the chat panel on the right.
 
 use claude_panel::LeaderTab;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::resizable::{ResizableState, resizable_panel, v_resizable};
 use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -24,6 +25,7 @@ pub(crate) enum SideView {
     Explorer,
     Search,
     Git,
+    Problems,
 }
 
 impl SideView {
@@ -33,32 +35,28 @@ impl SideView {
             SideView::Explorer => "explorer",
             SideView::Search => "search",
             SideView::Git => "git",
+            SideView::Problems => "problems",
         }
     }
 
     pub(crate) fn from_key(key: &str) -> SideView {
-        [SideView::Threads, SideView::Explorer, SideView::Search, SideView::Git].into_iter().find(|view| view.key() == key).unwrap_or_default()
+        [SideView::Threads, SideView::Explorer, SideView::Search, SideView::Git, SideView::Problems].into_iter().find(|view| view.key() == key).unwrap_or_default()
     }
 }
 
-/// The bottom panel's tab in front: a terminal (which one is `bottom_terminal`) or Problems.
+/// The bottom panel's tab in front. It holds only terminals now (which one is `bottom_terminal`);
+/// Problems moved to the side bar.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub(crate) enum BottomTab {
     #[default]
     Terminal,
-    Problems,
 }
 
 impl BottomTab {
     pub(crate) fn key(self) -> &'static str {
         match self {
             BottomTab::Terminal => "terminal",
-            BottomTab::Problems => "problems",
         }
-    }
-
-    pub(crate) fn from_key(key: &str) -> BottomTab {
-        if key == "problems" { BottomTab::Problems } else { BottomTab::Terminal }
     }
 }
 
@@ -99,6 +97,7 @@ impl MiraiWindow {
             SideView::Explorer => div().size_full().child(self.project_panel.clone()).into_any_element(),
             SideView::Search => div().size_full().child(self.search_panel.clone()).into_any_element(),
             SideView::Git => div().size_full().child(self.git_panel.clone()).into_any_element(),
+            SideView::Problems => self.render_problems_list(cx),
         }
     }
 
@@ -125,14 +124,25 @@ impl MiraiWindow {
 
     // Bottom panel
 
+    /// The open project's terminal tabs. Other projects' terminals keep running, hidden, until you come back.
     fn terminal_tabs(&self) -> Vec<DockTab> {
-        self.dock.tabs.iter().filter(|tab| tab.pane == DockPane::Terminal).copied().collect()
+        let project = crate::project_focus::normalize_folder(&self.project_root);
+        self.dock.tabs.iter().filter(|tab| tab.pane == DockPane::Terminal && self.terminal_projects.get(&tab.id) == Some(&project)).copied().collect()
     }
 
-    /// The terminal the bottom panel shows: the one picked last, else the first.
+    /// The terminal the bottom panel shows: the one this project showed last, else the first of the project's.
     pub(crate) fn bottom_terminal_id(&self) -> Option<u32> {
         let tabs = self.terminal_tabs();
-        tabs.iter().find(|tab| tab.id == self.bottom_terminal).or(tabs.first()).map(|tab| tab.id)
+        let remembered = self.project_focus.last_terminal.get(&crate::project_focus::normalize_folder(&self.project_root)).copied().unwrap_or(self.bottom_terminal);
+        tabs.iter().find(|tab| tab.id == remembered).or(tabs.first()).map(|tab| tab.id)
+    }
+
+    /// Every frame: while the bottom panel is open, the open project has a terminal. It covers the first
+    /// start and switching to a project that has none yet, so the panel never sits empty.
+    pub(crate) fn ensure_bottom_terminal(&mut self, cx: &mut Context<Self>) {
+        if self.bottom_open && self.bottom_tab == BottomTab::Terminal && self.terminal_tabs().is_empty() {
+            self.add_dock_pane(DockPane::Terminal, cx);
+        }
     }
 
     pub(crate) fn terminal_in_front(&self) -> bool {
@@ -144,12 +154,21 @@ impl MiraiWindow {
         self.bottom_open = true;
         self.bottom_tab = BottomTab::Terminal;
         self.bottom_terminal = id;
+        self.project_focus.last_terminal.insert(crate::project_focus::normalize_folder(&self.project_root), id);
         self.terminal_panel(id).update(cx, |panel, cx| panel.show_tab(LeaderTab::Terminal, cx));
         self.save_layout_now();
         cx.notify();
     }
 
-    /// Ctrl+J: shows or hides the bottom panel, on the tab it had. A terminal is made when there is none.
+    /// The shell menu on the bottom row: a new terminal tab running that shell.
+    pub(crate) fn open_bottom_shell(&mut self, key: &str, window: &mut Window, cx: &mut Context<Self>) {
+        self.add_dock_pane(DockPane::Terminal, cx);
+        let Some(id) = self.dock.tabs.iter().rev().find(|tab| tab.pane == DockPane::Terminal).map(|tab| tab.id) else { return };
+        self.terminal_panel(id).update(cx, |panel, cx| panel.open_shell_by_key(key, window, cx));
+    }
+
+    /// Ctrl+J and the title bar's bottom panel button: shows or hides the bottom panel. The open project gets a
+    /// terminal in its folder when it has none.
     pub(crate) fn toggle_bottom_panel(&mut self, cx: &mut Context<Self>) {
         if self.bottom_open {
             self.bottom_open = false;
@@ -159,14 +178,13 @@ impl MiraiWindow {
             return;
         }
         agent::sounds::play(agent::sounds::Sound::PanelOpen);
-        match (self.bottom_tab, self.bottom_terminal_id()) {
-            (BottomTab::Problems, _) => self.set_problems_open(true, cx),
-            (BottomTab::Terminal, Some(id)) => self.show_bottom_terminal(id, cx),
-            (BottomTab::Terminal, None) => self.add_dock_pane(DockPane::Terminal, cx),
+        match self.bottom_terminal_id() {
+            Some(id) => self.show_bottom_terminal(id, cx),
+            None => self.add_dock_pane(DockPane::Terminal, cx),
         }
     }
 
-    /// The activity bar's terminal button: opens the terminal, or hides the panel when a terminal is in front.
+    /// The title bar menu's Terminal item: opens the terminal, or hides the panel when a terminal is in front.
     pub(crate) fn toggle_bottom_terminal(&mut self, cx: &mut Context<Self>) {
         if self.terminal_in_front() {
             self.bottom_open = false;
@@ -212,10 +230,7 @@ impl MiraiWindow {
                 let server_notice = self.render_server_notice(cx).map(|notice| div().absolute().left_0().right_0().bottom_0().child(notice));
                 div().relative().size_full().child(self.terminal_panel(id)).children(server_notice).into_any_element()
             }
-            None if self.bottom_tab == BottomTab::Terminal => {
-                div().size_full().flex().items_center().justify_center().child(ui::muted_row("No terminal open. Use + to start one.", cx)).into_any_element()
-            }
-            None => self.render_problems_list(cx),
+            None => div().size_full().flex().items_center().justify_center().child(ui::muted_row("No terminal open. Use + to start one.", cx)).into_any_element(),
         };
         v_flex()
             .size_full()
@@ -251,7 +266,7 @@ impl MiraiWindow {
         let shown_terminal = self.bottom_terminal_id().filter(|_| self.bottom_tab == BottomTab::Terminal);
         let terminals = self.terminal_tabs();
         let many = terminals.len() > 1;
-        let mut tabs: Vec<AnyElement> = terminals
+        let tabs: Vec<AnyElement> = terminals
             .iter()
             .map(|tab| {
                 let id = tab.id;
@@ -279,16 +294,8 @@ impl MiraiWindow {
                     .into_any_element()
             })
             .collect();
-        let (errors, warnings) = self.editor_pane.read(cx).problem_counts();
-        let problems_label = if errors + warnings == 0 { "Problems".to_string() } else { format!("Problems · {}", errors + warnings) };
-        tabs.push(
-            self.bottom_tab_button("bottom-problems".into(), "warning", problems_label, self.bottom_tab == BottomTab::Problems, cx)
-                .on_click(cx.listener(|this, _, _, cx| {
-                    agent::sounds::play(agent::sounds::Sound::TabSwitch);
-                    this.set_problems_open(true, cx);
-                }))
-                .into_any_element(),
-        );
+        let shells = claude_panel::shell_choices();
+        let view = cx.entity();
         h_flex()
             .h(BOTTOM_STRIP_HEIGHT)
             .w_full()
@@ -307,6 +314,22 @@ impl MiraiWindow {
                     .icon(ui::mirai_icon("plus").text_color(muted))
                     .tooltip("New terminal")
                     .on_click(cx.listener(|this, _, _, cx| this.add_dock_pane(DockPane::Terminal, cx))),
+            )
+            .child(
+                Button::new("bottom-shells")
+                    .ghost()
+                    .with_size(px(28.))
+                    .rounded(ui::kit::tokens::BUTTON_RADIUS)
+                    .icon(ui::mirai_icon("chevron-down").text_color(muted))
+                    .tooltip("New terminal with a shell")
+                    .dropdown_menu(move |menu, _, _| {
+                        let mut menu = menu;
+                        for (key, label) in shells.clone() {
+                            let view = view.clone();
+                            menu = menu.item(PopupMenuItem::new(label).on_click(move |_, window, cx| view.update(cx, |this, cx| this.open_bottom_shell(&key, window, cx))));
+                        }
+                        ui::picker_menu(menu)
+                    }),
             )
             .child(
                 Button::new("bottom-close")

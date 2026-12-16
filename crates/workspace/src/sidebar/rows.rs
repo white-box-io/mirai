@@ -1,6 +1,6 @@
 use super::select_mode::select_checkbox;
 use super::*;
-use ui::kit::shell::sidebar_chrome::{ProjectHeadingLook, list_toolbar, project_heading, project_heading_actions, project_menu_button, project_new_thread_button, show_more_row, sort_button};
+use ui::kit::shell::sidebar_chrome::{ProjectHeadingLook, project_heading, project_heading_actions, project_menu_button, project_new_thread_button, show_more_row, sort_button};
 use ui::kit::shell::thread_rows::{ThreadMeta, ThreadRowLook, compact_thread_row};
 
 /// Right side of a thread row: "Needs you", a spinner while running, else the time since last activity.
@@ -24,11 +24,8 @@ pub(super) fn thread_row_look(thread: &ThreadRow, is_terminal: bool, selected: b
 }
 
 impl MiraiWindow {
-    /// "Threads" (focus list) or "Projects" (full tree) label with the sort and density menu; "N selected" in select mode.
-    pub(super) fn render_list_toolbar(&self, label: &'static str, cx: &mut Context<Self>) -> AnyElement {
-        if self.select_mode {
-            return self.render_select_toolbar(cx).into_any_element();
-        }
+    /// The sort and density menu button for the sidebar header, next to +.
+    pub(super) fn render_sort_button(&self, cx: &mut Context<Self>) -> AnyElement {
         let view = cx.entity();
         let (by_name, detailed) = (self.sort_projects_by_name, self.detailed_threads);
         let sort_menu = sort_button(cx).dropdown_menu(move |menu, _, _| {
@@ -41,7 +38,7 @@ impl MiraiWindow {
                     .item(PopupMenuItem::new("Detailed").checked(detailed).on_click(move |_, _, cx| detailed_view.update(cx, |this, cx| this.set_detailed_threads(true, cx)))),
             )
         });
-        list_toolbar(label, sort_menu, cx).into_any_element()
+        sort_menu.into_any_element()
     }
 
     pub(super) fn render_show_more_row(&self, folder: &str, hidden: usize, expand: bool, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {

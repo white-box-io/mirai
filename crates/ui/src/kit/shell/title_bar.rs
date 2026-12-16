@@ -67,6 +67,29 @@ pub fn dock_toggle_button(open: bool, on_left: bool, cx: &App) -> Button {
         .tooltip("Toggle the right dock")
 }
 
+/// Which panel a layout toggle shows or hides.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum LayoutPanel {
+    Left,
+    Bottom,
+    Right,
+}
+
+/// One of the three layout toggles at the right of the bar: side bar, bottom panel, chat panel.
+/// The panel's part of the icon is filled while `open`.
+pub fn layout_toggle_button(panel: LayoutPanel, open: bool, cx: &App) -> Button {
+    let (id, icon, tooltip) = match (panel, open) {
+        (LayoutPanel::Left, true) => ("layout-toggle-left", "layout-left-on", "Hide the side bar"),
+        (LayoutPanel::Left, false) => ("layout-toggle-left", "layout-left", "Show the side bar"),
+        (LayoutPanel::Bottom, true) => ("layout-toggle-bottom", "layout-bottom-on", "Hide the bottom panel"),
+        (LayoutPanel::Bottom, false) => ("layout-toggle-bottom", "layout-bottom", "Show the bottom panel"),
+        (LayoutPanel::Right, true) => ("layout-toggle-right", "layout-right-on", "Hide the chat panel"),
+        (LayoutPanel::Right, false) => ("layout-toggle-right", "layout-right", "Show the chat panel"),
+    };
+    let color = if open { tokens::foreground(cx) } else { cx.theme().muted_foreground };
+    Button::new(id).ghost().w(px(28.)).h(px(28.)).rounded(tokens::BUTTON_RADIUS).icon(crate::mirai_icon(icon).text_color(color)).tooltip(tooltip)
+}
+
 /// Work in progress at the right, like Zed's update and indexing status.
 pub fn running_status(running: usize, cx: &App) -> Div {
     let theme = cx.theme();

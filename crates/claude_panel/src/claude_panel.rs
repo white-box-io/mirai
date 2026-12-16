@@ -8,6 +8,7 @@ pub use launcher::LAUNCHER_BACKDROP;
 mod launcher_run;
 mod terminal_recent;
 mod shell_picker;
+pub use shell_picker::shell_choices;
 pub mod transcript;
 mod run_as_user;
 mod saved_sessions;
@@ -36,9 +37,10 @@ pub enum LeaderTab {
     Terminal,
 }
 
-/// Sent when the launcher started a terminal that is stored as a thread.
+/// Sent when the launcher started a terminal that is stored as a thread, or when a bottom panel's last shell closed.
 pub enum ClaudePanelEvent {
     TerminalThreadStarted(terminal_threads::TerminalThread),
+    ShellPanelEmpty,
 }
 
 impl EventEmitter<ClaudePanelEvent> for ClaudePanel {}
@@ -67,25 +69,31 @@ pub struct ClaudePanel {
     active_folder: String,
     /// Only the main panel saves its tabs and restores them at start.
     persists: bool,
+    /// A bottom panel terminal: plain shells in one project folder, never the launcher.
+    shell_only: bool,
     /// The stored terminal threads, read once and kept current in memory.
     terminal_store: terminal_threads::ThreadStore,
 }
 
 impl ClaudePanel {
     pub fn new(hub: HubHandle, _window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let mut panel = Self { page_thread: Rc::default(), hub, tab: LeaderTab::Chat, chat_view: None, terminal_tabs: Vec::new(), active_terminal_tab: 0, terminal_counter: 0, terminal_error: None, leader_cli: adapter::LeaderCli::Claude, leader_account: None, launcher: None, launcher_focus: cx.focus_handle(), launcher_on_page: false, active_folder: String::new(), persists: true, terminal_store: terminal_threads::ThreadStore::load() };
+        let mut panel = Self { page_thread: Rc::default(), hub, tab: LeaderTab::Chat, chat_view: None, terminal_tabs: Vec::new(), active_terminal_tab: 0, terminal_counter: 0, terminal_error: None, leader_cli: adapter::LeaderCli::Claude, leader_account: None, launcher: None, launcher_focus: cx.focus_handle(), launcher_on_page: false, active_folder: String::new(), persists: true, shell_only: false, terminal_store: terminal_threads::ThreadStore::load() };
         shell_picker::apply_saved_scrollback();
         panel.restore_saved_tabs();
         panel
     }
 
-    /// An extra terminal panel for its own dock tab: starts at the launcher, saves nothing.
+    /// A bottom panel terminal for one project: opens the default shell in `active_folder` (no launcher),
+    /// keeps that folder when the window switches project, and saves nothing.
     pub fn new_extra(hub: HubHandle, active_folder: String, cx: &mut Context<Self>) -> Self {
-        Self { page_thread: Rc::default(), hub, tab: LeaderTab::Terminal, chat_view: None, terminal_tabs: Vec::new(), active_terminal_tab: 0, terminal_counter: 0, terminal_error: None, leader_cli: adapter::LeaderCli::Claude, leader_account: None, launcher: None, launcher_focus: cx.focus_handle(), launcher_on_page: false, active_folder, persists: false, terminal_store: terminal_threads::ThreadStore::load() }
+        Self { page_thread: Rc::default(), hub, tab: LeaderTab::Terminal, chat_view: None, terminal_tabs: Vec::new(), active_terminal_tab: 0, terminal_counter: 0, terminal_error: None, leader_cli: adapter::LeaderCli::Claude, leader_account: None, launcher: None, launcher_focus: cx.focus_handle(), launcher_on_page: false, active_folder, persists: false, shell_only: true, terminal_store: terminal_threads::ThreadStore::load() }
     }
 
+    /// The project folder new tabs open in. A bottom shell panel keeps the project it was made for.
     pub fn set_active_folder(&mut self, folder: String) {
-        self.active_folder = folder;
+        if !self.shell_only {
+            self.active_folder = folder;
+        }
     }
 
     /// From the chat's start page: a terminal tab for `folder`, shown right away.
@@ -124,8 +132,11 @@ impl ClaudePanel {
     fn render_terminal_body(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme().clone();
         self.sync_dock_tabs();
+        if self.shell_only && !self.has_dock_tabs() && self.terminal_error.is_none() {
+            self.open_default_shell(window, cx);
+        }
         let page_launcher = self.launcher_on_page && self.launcher.is_some();
-        if !page_launcher && !self.has_dock_tabs() && self.launcher.is_none() {
+        if !self.shell_only && !page_launcher && !self.has_dock_tabs() && self.launcher.is_none() {
             self.show_launcher(window, cx);
         }
         if page_launcher && !self.has_dock_tabs() {
@@ -135,13 +146,22 @@ impl ClaudePanel {
             return self.render_launcher(cx);
         }
         if let Some(error) = &self.terminal_error {
+            let shell_only = self.shell_only;
+            let hint = if shell_only { "No shell could start. Check that PowerShell or another shell is installed." } else { "Is Claude Code installed? `claude` should be in ~/.local/bin or on PATH." };
             return v_flex()
                 .size_full()
                 .p_4()
                 .gap_2()
                 .child(div().text_sm().text_color(theme.danger).child(error.clone()))
-                .child(ui::muted_row("Is Claude Code installed? `claude` should be in ~/.local/bin or on PATH.", cx))
-                .child(Button::new("claude-terminal-retry").outline().label("Try again").on_click(cx.listener(|this, _, window, cx| this.new_terminal_tab(window, cx))))
+                .child(ui::muted_row(hint, cx))
+                .child(Button::new("claude-terminal-retry").outline().label("Try again").on_click(cx.listener(move |this, _, window, cx| {
+                    if shell_only {
+                        this.terminal_error = None;
+                        this.open_default_shell(window, cx);
+                    } else {
+                        this.new_terminal_tab(window, cx);
+                    }
+                })))
                 .into_any_element();
         }
         self.ensure_active_started(cx);
@@ -175,7 +195,7 @@ impl Render for ClaudePanel {
         // The terminal keeps running while the chat shows; only its drawing is skipped.
         let (body, tab_strip) = match (showing_chat, self.chat_view.clone()) {
             (true, Some(chat)) => (chat.into_any_element(), None),
-            _ => (self.render_terminal_body(window, cx), Some(self.render_terminal_tab_strip(cx))),
+            _ => (self.render_terminal_body(window, cx), self.render_terminal_tab_strip(cx)),
         };
         v_flex()
             .size_full()

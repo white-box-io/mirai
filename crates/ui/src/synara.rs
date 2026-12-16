@@ -297,7 +297,7 @@ pub fn popover_surface(cx: &App) -> Div {
         ])
 }
 
-/// A message you sent: a soft right-aligned bubble, like Synara's.
+/// A message you sent: a square right-aligned block with a hairline edge, matching the thread view.
 pub fn user_message(id: impl Into<SharedString>, text: &str, cx: &App) -> Div {
     let theme = cx.theme();
     let id = id.into();
@@ -305,9 +305,10 @@ pub fn user_message(id: impl Into<SharedString>, text: &str, cx: &App) -> Div {
         div()
             .max_w(relative(0.8))
             .px_3p5()
-            .py_2()
-            .rounded(RADIUS_2XL)
+            .py_2p5()
             .bg(theme.secondary)
+            .border_1()
+            .border_color(hairline(theme))
             .text_color(theme.foreground)
             .child(TextView::markdown(id, text.to_string()).selectable(true).text_size(ui_size(cx))),
     )

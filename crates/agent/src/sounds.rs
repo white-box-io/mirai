@@ -2,16 +2,26 @@
 //! `assets/sounds/ui`; rebuilt by `scripts/make_soft_sounds.py`), embedded in the exe.
 //! One background thread owns the audio device; `play` only queues a message, so it never blocks.
 //! The same sound twice within a moment plays once, so fast clicking or arrow keys never rattle.
+//!
+//! Kept reliable three ways: the speaker plays silence between sounds so Bluetooth and USB speakers
+//! don't fall asleep and cut a short click; a new default speaker (or one plugged in or out) is picked up
+//! within `DEVICE_CHECK_GAP`; and a speaker that fails to open is tried again on the next sound instead of
+//! silencing every sound until Mirai restarts. After `IDLE_CLOSE` with no sound the speaker is let go,
+//! so Windows can still sleep, and the next sound opens it fresh.
 
 use std::io::Cursor;
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
-use std::sync::mpsc::{Sender, channel};
+use std::sync::mpsc::{RecvTimeoutError, Sender, channel};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 const DEFAULT_VOLUME: u8 = 60;
 /// A repeat of the same sound inside this gap is dropped.
 const REPEAT_GAP: Duration = Duration::from_millis(90);
+/// How often, at most, the audio thread checks whether the speaker to use has changed.
+const DEVICE_CHECK_GAP: Duration = Duration::from_secs(2);
+/// With no sound for this long the speaker is closed (an open stream keeps Windows from sleeping).
+const IDLE_CLOSE: Duration = Duration::from_secs(300);
 
 static ENABLED: AtomicBool = AtomicBool::new(false);
 static VOLUME: AtomicU8 = AtomicU8::new(DEFAULT_VOLUME);
@@ -144,14 +154,69 @@ fn queue(sound: Sound) {
     }
 }
 
+/// The open speaker, with a silent track playing so it never sleeps between sounds.
+struct Speaker {
+    name: Option<String>,
+    _stream: rodio::OutputStream,
+    handle: rodio::OutputStreamHandle,
+    _keep_awake: rodio::Sink,
+    checked_at: Instant,
+}
+
+fn open_speaker() -> Option<Speaker> {
+    let name = voice::chosen_output_name();
+    let (stream, handle) = match voice::open_output_stream() {
+        Ok(opened) => opened,
+        Err(error) => {
+            eprintln!("mirai: UI sounds cannot open the speaker, will try again on the next sound: {error}");
+            return None;
+        }
+    };
+    let keep_awake = rodio::Sink::try_new(&handle).ok()?;
+    keep_awake.append(rodio::source::Zero::<f32>::new(2, 48_000));
+    Some(Speaker { name, _stream: stream, handle, _keep_awake: keep_awake, checked_at: Instant::now() })
+}
+
+/// Opens the speaker when none is open, and reopens it when the speaker to use changed.
+fn ready_speaker(speaker: &mut Option<Speaker>) {
+    let changed = match speaker {
+        None => true,
+        Some(open) if open.checked_at.elapsed() >= DEVICE_CHECK_GAP => {
+            open.checked_at = Instant::now();
+            voice::chosen_output_name() != open.name
+        }
+        Some(_) => false,
+    };
+    if changed {
+        // Drop the old stream first, so the device is free for the new one.
+        *speaker = None;
+        *speaker = open_speaker();
+    }
+}
+
 fn start_audio_thread() -> Sender<(Sound, u8)> {
     let (sender, receiver) = channel::<(Sound, u8)>();
     std::thread::Builder::new()
         .name("ui-sounds".into())
         .spawn(move || {
-            let Ok((_stream, handle)) = voice::open_output_stream() else { return };
-            while let Ok((sound, volume)) = receiver.recv() {
-                play_on(&handle, sound, volume);
+            let mut speaker: Option<Speaker> = None;
+            let mut last_sound = Instant::now();
+            loop {
+                match receiver.recv_timeout(Duration::from_secs(30)) {
+                    Ok((sound, volume)) => {
+                        ready_speaker(&mut speaker);
+                        if let Some(open) = &speaker {
+                            play_on(&open.handle, sound, volume);
+                        }
+                        last_sound = Instant::now();
+                    }
+                    Err(RecvTimeoutError::Timeout) => {
+                        if speaker.is_some() && last_sound.elapsed() >= IDLE_CLOSE {
+                            speaker = None;
+                        }
+                    }
+                    Err(RecvTimeoutError::Disconnected) => break,
+                }
             }
         })
         .ok();

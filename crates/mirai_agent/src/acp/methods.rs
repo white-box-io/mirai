@@ -7,6 +7,7 @@ use super::rotator::{SingleKeyRotator, pick_another_key_message};
 use super::server::Server;
 use super::updates::{message_chunk, session_update, stop_reason, tool_call, tool_call_update};
 use crate::keys::ProviderChoice;
+use crate::mcp::{McpToolSet, servers_from_params};
 use crate::prompt::system_prompt;
 use crate::provider::ChatMessage;
 use crate::session::state::{Session, new_session_id};
@@ -26,7 +27,7 @@ impl<B: ChatBackend + 'static> Server<B> {
     pub(super) fn initialize() -> Value {
         json!({
             "protocolVersion": 1,
-            "agentCapabilities": { "loadSession": true },
+            "agentCapabilities": { "loadSession": true, "mcpCapabilities": { "http": true, "sse": false } },
             "authMethods": []
         })
     }
@@ -41,7 +42,7 @@ impl<B: ChatBackend + 'static> Server<B> {
         let history = History::new(&system);
         store.append(history.messages()).map_err(|error| format!("cannot save session: {error}"))?;
         let reply = session_reply(&id, &provider);
-        self.add_session(Session::new(id, cwd, history, provider, store));
+        self.add_session(Session::new(id, cwd, history, provider, store).with_mcp_servers(servers_from_params(params)));
         Ok(reply)
     }
 
@@ -54,7 +55,7 @@ impl<B: ChatBackend + 'static> Server<B> {
         let history = History::from_messages(loaded.messages);
         self.replay(&id, &cwd, history.messages());
         let reply = session_reply(&id, &provider);
-        self.add_session(Session::new(id, cwd, history, provider, store));
+        self.add_session(Session::new(id, cwd, history, provider, store).with_mcp_servers(servers_from_params(params)));
         Ok(reply)
     }
 
@@ -101,6 +102,7 @@ impl<B: ChatBackend + 'static> Server<B> {
 
     async fn run_prompt(&self, session: &Session, text: &str) -> MethodResult {
         session.cancel.send_replace(false);
+        let tools = self.session_tools(session).await;
         let choice = session.provider.borrow().clone();
         let mut history = session.history.borrow_mut();
         let pushed_before = history.pushed_count();
@@ -110,7 +112,7 @@ impl<B: ChatBackend + 'static> Server<B> {
         let mut rotator = SingleKeyRotator;
         let mut backend = (self.deps.new_backend)(&choice);
         let mut end = TurnEnd::default();
-        run_turn(&mut backend, &mut rotator, &choice.configs[0], &mut history, &ToolRegistry::new(), &ctx, &settings, |update| {
+        run_turn(&mut backend, &mut rotator, &choice.configs[0], &mut history, &tools, &ctx, &settings, |update| {
             self.forward_update(session, choice.context_window, &update, &mut end);
         })
         .await;
@@ -122,6 +124,30 @@ impl<B: ChatBackend + 'static> Server<B> {
             Some(message) => Err(pick_another_key_message(&choice.label, &message)),
             None => Ok(json!({ "stopReason": stop_reason(end.stop_reason.as_deref().unwrap_or("end_turn")) })),
         }
+    }
+
+    /// Built-in tools plus the MCP tools of Mirai's shared pool. The servers are connected on the first
+    /// prompt and kept; a cancelled connect, or one where every server failed, is tried again next prompt.
+    async fn session_tools(&self, session: &Session) -> ToolRegistry {
+        if session.mcp_servers.is_empty() {
+            return ToolRegistry::new();
+        }
+        if let Some(set) = session.mcp_tools.borrow().clone() {
+            return ToolRegistry::with_mcp(set);
+        }
+        let set = Rc::new(McpToolSet::connect(&session.mcp_servers, &session.cancel.subscribe()).await);
+        for problem in &set.problems {
+            eprintln!("mirai-agent: MCP server {problem}");
+        }
+        if !set.problems.is_empty() {
+            let note = format!("MCP: could not use {}\n", set.problems.join("; "));
+            self.send_update(&session.id, message_chunk("agent_thought_chunk", &note));
+        }
+        let cancelled = *session.cancel.borrow();
+        if !cancelled && set.server_count() > 0 {
+            *session.mcp_tools.borrow_mut() = Some(set.clone());
+        }
+        ToolRegistry::with_mcp(set)
     }
 
     fn forward_update(&self, session: &Session, context_window: u32, update: &TurnUpdate, end: &mut TurnEnd) {

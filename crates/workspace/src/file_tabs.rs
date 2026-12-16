@@ -177,6 +177,7 @@ impl MiraiWindow {
         self.git_branch = crate::editor_status::read_git_branch(std::path::Path::new(&folder));
         self.project_panel.update(cx, |panel, cx| panel.set_root(PathBuf::from(&folder), cx));
         self.git_panel.update(cx, |panel, cx| panel.set_root(PathBuf::from(&folder), cx));
+        self.git_graph.update(cx, |graph, cx| graph.set_root(PathBuf::from(&folder), cx));
         self.search_panel.update(cx, |panel, cx| panel.set_root(PathBuf::from(&folder), cx));
         self.editor_pane.update(cx, |pane, _| pane.set_project_root(PathBuf::from(&folder)));
         self.index_project(&folder, cx);
@@ -435,6 +436,7 @@ pub(crate) fn page_label(page: Page) -> &'static str {
         Page::Database => "Database",
         Page::Todo => "Todo",
         Page::Extensions => "Extensions",
+        Page::Git => "Git",
         Page::Settings(_) => "Settings",
     }
 }

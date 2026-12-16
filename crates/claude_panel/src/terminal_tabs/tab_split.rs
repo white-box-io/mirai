@@ -58,22 +58,6 @@ impl ClaudePanel {
         self.split_active_tab(true, window, cx);
     }
 
-    pub(crate) fn split_buttons(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let right = Button::new("claude-terminal-split-right")
-            .ghost()
-            .with_size(ui::ICON_BUTTON)
-            .icon(ui::mirai_icon("split"))
-            .tooltip("Split right")
-            .on_click(cx.listener(|this, _, window, cx| this.split_active_tab(false, window, cx)));
-        let down = Button::new("claude-terminal-split-down")
-            .ghost()
-            .with_size(ui::ICON_BUTTON)
-            .icon(ui::mirai_icon("layout"))
-            .tooltip("Split down")
-            .on_click(cx.listener(|this, _, window, cx| this.split_active_tab(true, window, cx)));
-        h_flex().gap_1().flex_none().child(right).child(down)
-    }
-
     /// The active tab's panes: one view, or two with a draggable divider.
     pub(crate) fn render_tab_panes(&self, view: Entity<terminal::TerminalView>) -> AnyElement {
         let Some(tab) = self.terminal_tabs.get(self.active_terminal_tab) else { return div().child(view).into_any_element() };

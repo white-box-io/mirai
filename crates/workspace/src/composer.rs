@@ -66,7 +66,6 @@ impl MiraiWindow {
             }
             _ => this.send_and_remember(window, cx),
         }));
-        let queue_button = composer_kit::queue_button("queue-prompt", has_text, &theme).on_click(cx.listener(|this, _, window, cx| this.send_message(window, cx)));
         let context_ring = thread.and_then(|thread| match (thread.context_used, thread.context_window) {
             (Some(used), Some(window_tokens)) if window_tokens > 0 => Some(context_ring::context_ring(self.hub.clone(), thread.id.clone(), used, window_tokens, thread.can_compact, &theme)),
             _ => None,
@@ -74,7 +73,6 @@ impl MiraiWindow {
         let compact_offer = thread
             .filter(|thread| thread.can_compact && compact_banner::should_show(thread.context_used, thread.context_window, agent::context_prefs::compact_threshold_percent(), thread.state == ThreadState::Running))
             .map(|thread| compact_banner::banner(self.hub.clone(), thread.id.clone(), &theme));
-        let improve_button = crate::prompt_improver::improve_button(has_text, &theme).on_click(cx.listener(|this, _, window, cx| this.improve_prompt(window, cx)));
         let composer_text = self.composer.read(cx).value().to_string();
         let token_count = token_counter::draft_tokens(&composer_text, &self.mention_folder());
         let attachment_chips = attachment_chips::chip_row(
@@ -143,8 +141,6 @@ impl MiraiWindow {
                                     .children(token_counter::counter(token_count, composer_kit::is_compact(), &theme))
                                     .children(context_ring)
                                     .children(crate::composer_mic::mic_button(&self.composer, &theme))
-                            .child(improve_button)
-                                    .child(queue_button)
                                     .child(send),
                             )
                             .into_any_element(),

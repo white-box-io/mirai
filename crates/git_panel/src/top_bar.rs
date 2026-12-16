@@ -4,6 +4,7 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _, h_flex};
 use gpui_kit::*;
+use gpui_kit::prelude::FluentBuilder as _;
 
 use crate::actions::SyncAction;
 use crate::git_cli::{Branch, BranchStatus};
@@ -90,17 +91,65 @@ impl GitPanel {
             )
     }
 
+    /// Changes / History as flat text tabs: the open one in full colour with a line under it, the count in a small pill.
     pub(crate) fn render_tabs(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let theme = cx.theme().clone();
         let changed = self.snapshot.as_ref().map_or(0, |snapshot| snapshot.status.files.len());
-        let tab_button = |id: &'static str, label: String, tab: GitTab, first: bool, cx: &mut Context<Self>| {
-            ui::segment(id, label, self.tab == tab, first, cx).on_click(cx.listener(move |this, _, _, cx| this.set_tab(tab, cx)))
-        };
-        h_flex().flex_none().px_2().py_1().border_b_1().border_color(theme.sidebar_border).child({
-            let changes = tab_button("git-tab-changes", format!("Changes ({changed})"), GitTab::Changes, true, cx);
-            let history = tab_button("git-tab-history", "History".to_string(), GitTab::History, false, cx);
-            ui::segmented(cx).child(changes).child(history)
-        })
+        let count = (changed > 0).then(|| changed.to_string());
+        let changes = self.underline_tab("git-tab-changes", "Changes", count, GitTab::Changes, cx);
+        let history = self.underline_tab("git-tab-history", "History", None, GitTab::History, cx);
+        h_flex()
+            .flex_none()
+            .h(theme::sizes::PANEL_HEADER_HEIGHT)
+            .pl_2()
+            .gap_3()
+            .items_end()
+            .border_b_1()
+            .border_color(theme.sidebar_border)
+            .child(changes)
+            .child(history)
+            .child(div().flex_1())
+            .child(
+                Button::new("git-open-graph")
+                    .ghost()
+                    .with_size(theme::sizes::PANEL_HEADER_HEIGHT - px(1.))
+                    .self_center()
+                    .icon(ui::mirai_icon("commit"))
+                    .tooltip("Open the Git tab: branches and commit graph")
+                    .on_click(cx.listener(|_, _, _, cx| cx.emit(crate::GitPanelEvent::OpenGraph))),
+            )
+    }
+
+    fn underline_tab(&self, id: &'static str, label: &'static str, count: Option<String>, tab: GitTab, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let theme = cx.theme().clone();
+        let selected = self.tab == tab;
+        let text_color = if selected { theme.foreground } else { theme.muted_foreground };
+        let hover_color = theme.foreground;
+        h_flex()
+            .id(id)
+            .h_full()
+            .gap_1p5()
+            .items_center()
+            .px_1()
+            .border_b_2()
+            .border_color(if selected { theme.foreground } else { gpui_kit::transparent_black() })
+            .text_size(ui::kit::tokens::text_ui(cx))
+            .text_color(text_color)
+            .when(selected, |tab| tab.font_weight(FontWeight::MEDIUM))
+            .when(!selected, |tab| tab.cursor_pointer().hover(move |style| style.text_color(hover_color)))
+            .child(label)
+            .when_some(count, |tab, count| {
+                tab.child(
+                    div()
+                        .px_1p5()
+                        .rounded_full()
+                        .bg(ui::kit::tokens::secondary_fill(cx))
+                        .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .child(count),
+                )
+            })
+            .on_click(cx.listener(move |this, _, _, cx| this.set_tab(tab, cx)))
     }
 }
 

@@ -1,5 +1,4 @@
 use super::*;
-use ui::kit::shell::sidebar_chrome::{project_running_badge, project_switcher_button, project_switcher_content};
 
 pub(super) fn switcher_project(project: &ProjectRow) -> SwitcherProject {
     SwitcherProject {
@@ -10,10 +9,6 @@ pub(super) fn switcher_project(project: &ProjectRow) -> SwitcherProject {
         needs_you: project.threads.iter().filter(|thread| thread.needs_approval).count(),
         is_working_folder: project.is_working_folder,
     }
-}
-
-fn thread_count_label(count: usize) -> String {
-    if count == 1 { "1 thread".to_string() } else { format!("{count} threads") }
 }
 
 /// (text, is_attention) shown at the right of a project in the menu.
@@ -86,23 +81,6 @@ impl MiraiWindow {
         })
         .detach();
     }
-
-    pub(super) fn render_project_switcher(&self, layout: &SidebarLayout, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
-        let current = layout.switcher_projects.iter().find(|project| project.is_working_folder);
-        let title = current.map(|project| project.title.clone()).unwrap_or_else(|| agent::projects::short_folder_name(&self.project_root));
-        let thread_count = current.map(|project| project.thread_count).unwrap_or(0);
-        let running_elsewhere: usize = layout.switcher_projects.iter().filter(|project| !project.is_working_folder).map(|project| project.running).sum();
-        let workspace = self.hub.read().workspace.clone();
-        let workspace_label = if workspace.is_empty() { "All workspaces".to_string() } else { workspace };
-        let (projects, view) = (layout.switcher_projects.clone(), cx.entity());
-        let running_badge = (running_elsewhere > 0).then(|| {
-            let spinner = running_spinner("project-switcher", theme.primary, cx);
-            project_running_badge(running_elsewhere, spinner, &theme, cx)
-        });
-        let content = project_switcher_content(title, thread_count_label(thread_count), running_badge, &theme, cx);
-        project_switcher_button(content, move |menu, _, _| ui::picker_menu(build_project_menu(menu, &projects, workspace_label.clone(), &view)))
-    }
 }
 
 impl MiraiWindow {
@@ -125,8 +103,9 @@ impl MiraiWindow {
             .count()
     }
 
-    /// The project name in the title bar: a menu of every project with what runs and what needs you there.
-    /// Picking one swaps the whole window to it (threads, chat tabs, files, explorer), with no new window.
+    /// The project name in the title bar: a menu of every project with what runs and what needs you there,
+    /// then the workspaces. This is the one place to switch either one.
+    /// Picking a project swaps the whole window to it (threads, chat tabs, files, explorer), with no new window.
     pub(crate) fn render_title_project_switcher(&self, project_name: String, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let view = cx.entity();
         let workspace = self.hub.read().workspace.clone();
@@ -137,12 +116,17 @@ impl MiraiWindow {
             .tooltip(format!("{}  ·  Switch project (Ctrl+Alt+R)", self.project_root))
             .dropdown_menu(move |menu, _, cx| {
                 let projects = view.read(cx).title_switcher_projects();
+                let (workspaces, current_workspace) = {
+                    let hub = view.read(cx).hub.read();
+                    (hub.workspaces.clone(), hub.workspace.clone())
+                };
                 let recent_view = view.clone();
                 let menu = build_project_menu(menu, &projects, workspace_label.clone(), &view).item(
                     PopupMenuItem::new("Open recent…").on_click(move |_, window, cx| {
                         recent_view.update(cx, |this, cx| this.on_open_recent_projects(&crate::keymap::OpenRecentProjects, window, cx))
                     }),
                 );
+                let menu = super::workspace_switcher::add_workspace_items(menu, &workspaces, &current_workspace, &view);
                 ui::picker_menu(menu)
             });
         h_flex().items_center().gap_1().child(button).when(waiting > 0, |row| {

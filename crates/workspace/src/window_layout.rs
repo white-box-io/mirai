@@ -82,7 +82,7 @@ impl MiraiWindow {
             state.dock_hidden = false;
             state.dock_maximized = self.dock.maximized;
             state.dock_tabs = self.dock_tab_keys();
-            state.dock_active = self.dock.active;
+            state.dock_active = self.saved_dock_active();
             state.problems_open = false;
             state.problems_height = self.problems_height;
             state.thread_info_open = self.show_thread_info;
@@ -177,16 +177,19 @@ impl MiraiWindow {
             Page::Database => self.render_database_page(window, cx).into_any_element(),
             Page::Todo => self.todo.clone().into_any_element(),
             Page::Extensions => self.extensions.clone().into_any_element(),
+            Page::Git => self.git_graph.clone().into_any_element(),
             Page::Settings(tab) => self.render_settings(tab, window, cx).into_any_element(),
         };
-        let has_browser = self.dock.tabs.iter().any(|tab| tab.pane == crate::dock_tabs::DockPane::Browser);
-        let show_strip = has_browser || self.has_page_tabs();
+        // The strip with Editor, + and maximize always shows, even with only files open.
         gpui_kit::component::v_flex()
             .size_full()
             .min_w_0()
             .overflow_hidden()
-            .when(show_strip, |area| area.child(self.render_dock_strip(cx)))
-            .child(div().flex_1().min_h_0().w_full().overflow_hidden().child(body))
+            .child(self.render_dock_strip(cx))
+            .child(div().flex_1().min_h_0().w_full().overflow_hidden().child(ui::motion::page_enter(
+                div().size_full().child(body),
+                ElementId::Name(format!("middle-page-{}", super::window_pages::page_name(self.page)).into()),
+            )))
             .into_any_element()
     }
 }

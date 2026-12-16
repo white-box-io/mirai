@@ -21,6 +21,7 @@ fn page_label(page: Page) -> &'static str {
         Page::Database => "Database",
         Page::Todo => "Todo",
         Page::Extensions => "Extensions",
+        Page::Git => "Git",
         Page::Settings(SettingsTab::Accounts) => "Accounts",
         Page::Settings(_) => "Settings",
     }
@@ -33,6 +34,7 @@ fn page_icon(page: Page) -> Icon {
         Page::Database => "database",
         Page::Todo => "checklist",
         Page::Extensions => "extensions",
+        Page::Git => "branch",
         Page::Settings(SettingsTab::Accounts) => "workers",
         Page::Settings(_) => "settings",
     })
@@ -49,11 +51,6 @@ impl MiraiWindow {
             Some(open) => *open = page,
             None => self.open_pages.push(page),
         }
-    }
-
-    /// True when the editor area's strip has something besides the editor.
-    pub(crate) fn has_page_tabs(&self) -> bool {
-        !self.open_pages.is_empty()
     }
 
     fn close_page_tab(&mut self, page: Page, cx: &mut Context<Self>) {
@@ -76,7 +73,7 @@ impl MiraiWindow {
                 let color = if active { ui::kit::tokens::foreground(cx) } else { theme.muted_foreground };
                 h_flex()
                     .id(("page-tab", index))
-                    .h(px(26.))
+                    .h_full()
                     .flex_none()
                     .pl_2()
                     .pr_1()

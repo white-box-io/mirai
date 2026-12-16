@@ -2,7 +2,6 @@
 //! out, only the last reply is regrouped when the chat grows, and older blocks wait behind "Show earlier".
 //! Cost per frame stays the same for a chat of ten messages or of 100,000.
 
-use std::cell::RefCell;
 use std::collections::HashSet;
 
 use agent::thread::{ChatItem, ThreadState};
@@ -127,8 +126,6 @@ pub struct ChatList {
     shown_from: usize,
     /// Open step groups: (thread, reply key).
     open_groups: HashSet<(String, usize)>,
-    /// Groups that were just opened this frame (for animation). Using RefCell for interior mutability.
-    just_opened: RefCell<HashSet<(String, usize)>>,
 }
 
 impl ChatList {
@@ -143,7 +140,7 @@ impl ChatList {
                 let _ = view.update(cx, |_, cx| cx.notify());
             }
         });
-        Self { hub, open_path, id_prefix, reading_width, thread_id: None, rows: ChatRows::default(), state, shown_from: 0, open_groups: HashSet::new(), just_opened: RefCell::new(HashSet::new()) }
+        Self { hub, open_path, id_prefix, reading_width, thread_id: None, rows: ChatRows::default(), state, shown_from: 0, open_groups: HashSet::new() }
     }
 
     /// Shows another thread (or none). The same thread again keeps its scroll place.
@@ -220,9 +217,7 @@ impl ChatList {
         let Some(thread_id) = self.thread_id.clone() else { return };
         let entry = (thread_id, key);
         if !self.open_groups.remove(&entry) {
-            // Opening the group - mark it as just opened for animation
-            self.open_groups.insert(entry.clone());
-            self.just_opened.borrow_mut().insert(entry);
+            self.open_groups.insert(entry);
         }
         self.state.remeasure_items(row..row + 1);
     }
@@ -239,10 +234,6 @@ impl ChatList {
                 })),
             )
         });
-        
-        // Clear just_opened after rendering to avoid re-animating
-        self.just_opened.borrow_mut().clear();
-        
         div().relative().flex_1().min_h_0().child(rows).vertical_scrollbar(&self.state).children(jump_to_latest)
     }
 
@@ -316,17 +307,24 @@ impl ChatList {
     fn render_step_group<V: 'static>(&self, items: &[ChatItem], thread_id: &str, key: usize, steps: &[usize], tool_count: usize, running: bool, row: usize, of: ChatListOf<V>, cx: &mut Context<V>) -> impl IntoElement + use<V> {
         let theme = cx.theme().clone();
         let open = self.open_groups.contains(&(thread_id.to_string(), key));
-        let animate = self.just_opened.borrow().contains(&(thread_id.to_string(), key));
         
         let header = h_flex()
             .id(SharedString::from(format!("{}-steps-{thread_id}-{key}", self.id_prefix)))
-            .gap_1p5()
+            .h(px(26.))
+            .gap_2()
             .items_center()
             .cursor_pointer()
-            .text_size(px(13.))
+            .text_size(ui::synara::ui_sm_size(cx))
             .text_color(theme.muted_foreground)
             .hover(|style| style.text_color(theme.foreground))
-            .child(ui::mirai_icon(if open { "chevron-down" } else { "chevron-right" }))
+            // While working, a small clay dot; once done, the chevron that opens the steps.
+            .child(
+                div().w(px(14.)).flex_none().flex().items_center().justify_center().child(if running {
+                    div().size(px(6.)).rounded_full().bg(theme.primary).into_any_element()
+                } else {
+                    ui::mirai_icon(if open { "chevron-down" } else { "chevron-right" }).size(px(14.)).into_any_element()
+                }),
+            )
             .child({
                 // Summary text with shimmer animation while running
                 let summary_text = step_groups::summary(items, steps, tool_count, running);
@@ -350,9 +348,10 @@ impl ChatList {
                 of(view).toggle_group(key, row);
                 cx.notify();
             }));
-        let mut group = v_flex().w_full().gap_1().child(header);
+        let mut group = v_flex().w_full().gap_0p5().child(header);
         if open {
-            let mut body = v_flex().w_full().min_w_0().gap(px(4.)).py_1();
+            // The steps hang off a thin guide line under the chevron, so they read as part of this reply.
+            let mut body = v_flex().w_full().min_w_0().gap(px(2.)).ml(px(6.)).pl(px(13.)).py_1().border_l_1().border_color(theme.border);
             let notices: Vec<&str> = steps
                 .iter()
                 .filter_map(|&index| match items.get(index) {
@@ -360,52 +359,23 @@ impl ChatList {
                     _ => None,
                 })
                 .collect();
-            for (row_idx, &index) in steps.iter().enumerate() {
+            for &index in steps {
                 if let Some(item) = items.get(index).filter(|item| !matches!(item, ChatItem::Note(_))) {
                     let chat_row = if matches!(item, ChatItem::Tool { .. }) {
                         self.tool_item(index, item, thread_id, row, of, cx)
                     } else {
                         ui::chat_item(index, item, None, thread_id, &self.open_path, Vec::new(), cx)
                     };
-                    let chat_row = div().w_full().min_w_0().child(chat_row);
+                    body = body.child(div().w_full().min_w_0().child(chat_row));
 
-                    // Wrap in animated container if this group was just opened
-                    if animate {
-                        let delay_ms = 90.0 + (row_idx as f32 * 90.0);
-                        let total_ms = delay_ms + 360.0;
-                        let animated_row = div()
-                            .w_full()
-                            .min_w_0()
-                            .with_animation(
-                                format!("{}-row-{}-{}-{}", self.id_prefix, thread_id, key, row_idx),
-                                gpui::Animation::new(std::time::Duration::from_millis(total_ms as u64)),
-                                move |div, delta| {
-                                    // Calculate progress considering delay
-                                    let time_ms = delta * total_ms;
-                                    if time_ms < delay_ms {
-                                        // Still in delay period - invisible
-                                        div.opacity(0.0)
-                                    } else {
-                                        // Animation period (360ms)
-                                        let anim_progress = ((time_ms - delay_ms) / 360.0).min(1.0);
-                                        // Ease out: starts fast, ends slow
-                                        let eased = 1.0 - (1.0 - anim_progress).powi(3);
-                                        div.opacity(eased as f32)
-                                    }
-                                }
-                            )
-                            .child(chat_row);
-                        body = body.child(animated_row);
-                    } else {
-                        // No animation for already-open groups
-                        body = body.child(chat_row);
-                    }
                 }
             }
             for (text, count) in count_duplicates(&notices) {
                 body = body.child(ui::notice_line(text, count, cx));
             }
-            group = group.child(body);
+            // One short settle as the steps open: a fade and a 4 px rise, no stagger.
+            let enter_id = SharedString::from(format!("{}-steps-in-{thread_id}-{key}", self.id_prefix));
+            group = group.child(ui::motion::enter(body, enter_id, std::time::Duration::from_millis(180), ui::motion::Easing::EaseOutCubic, ui::motion::Start::Below(4.)));
         }
         group
     }

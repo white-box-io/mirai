@@ -6,7 +6,6 @@ impl MiraiWindow {
         let search = self.search.read(cx).value().to_string();
         let layout = self.sidebar_layout(&search);
         let SidebarLayout { pinned, rows, shown_counts, .. } = &*layout;
-        let project_switcher = self.render_project_switcher(&layout, cx);
         self.picked_threads.retain(|id| self.visible_thread_order.contains(id));
         let theme = cx.theme().clone();
         let mut list = v_flex()
@@ -25,7 +24,10 @@ impl MiraiWindow {
             }
         }
         let focus = self.is_focus_mode(&search);
-        list = list.child(self.render_list_toolbar(if focus { "Threads" } else { "Projects" }, cx));
+        // The sort menu lives in the header; only select mode keeps a row here, for "N selected".
+        if self.select_mode {
+            list = list.child(self.render_select_toolbar(cx));
+        }
         if rows.is_empty() {
             list = list.child(muted_row(if !search.is_empty() { "Nothing matches." } else if focus { "No threads yet. Press + to start one." } else { "No projects yet. Use the project menu to add a folder." }, cx).py_2());
         }
@@ -51,6 +53,7 @@ impl MiraiWindow {
 
         let header_buttons = vec![
             sidebar_header_button("sidebar-new-thread", "plus", "New thread  Ctrl N", &theme).on_click(cx.listener(|this, _, _, cx| this.new_thread(None, cx))).into_any_element(),
+            self.render_sort_button(cx),
             sidebar_header_button("sidebar-search", "search", "Search threads", &theme)
                 .on_click(cx.listener(|this, _, window, cx| {
                     if this.sidebar_search_open {
@@ -60,16 +63,16 @@ impl MiraiWindow {
                     }
                 }))
                 .into_any_element(),
-            sidebar_header_button("sidebar-collapse", "panel-left", "Hide the sidebar", &theme).on_click(cx.listener(|this, _, _, cx| this.toggle_sidebar(cx))).into_any_element(),
         ];
-        let header = sidebar_header(self.render_workspace_switcher(cx), header_buttons);
+        // Projects and workspaces are switched only from the title bar menu.
+        // pl(2px) puts "Threads" on the same left edge as the rows' icons (header pl_3 vs list px_1p5 + row pl_2).
+        let header = sidebar_header(div().pl(px(2.)).text_color(theme.muted_foreground).child("Threads"), header_buttons);
         v_flex()
             .size_full()
             .bg(theme.background)
             .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| this.sidebar_key(event, window, cx)))
             .child(header)
             .when(self.sidebar_search_open, |column| column.child(div().px_1p5().pb_1().child(gpui_kit::component::input::Input::new(&self.search).cleanable(true))))
-            .child(project_switcher)
             .child(div().relative().flex_1().min_h_0().child(list).vertical_scrollbar(&self.sidebar_scroll))
             .when(self.select_mode, |column| column.child(self.render_select_bar(cx)))
     }

@@ -5,8 +5,7 @@ use gpui_kit::component::scroll::ScrollableElement as _;
 use std::os::windows::process::CommandExt as _;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::theme::Theme;
-use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _, Size, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Disableable as _, h_flex, v_flex};
 use gpui_kit::*;
 use ui::kit::tokens;
 
@@ -71,18 +70,6 @@ struct ImproverView {
     mirai: Entity<MiraiWindow>,
     original: String,
     stage: Stage,
-}
-
-pub(crate) fn improve_button(has_text: bool, theme: &Theme) -> Button {
-    Button::new("improve-prompt")
-        .ghost()
-        .with_size(Size::Size(tokens::CHIP_HEIGHT))
-        .icon(ui::mirai_icon("sparkle").size(tokens::ICON).text_color(theme.muted_foreground))
-        .rounded(px(3.))
-        .border_1()
-        .border_color(ui::synara::hairline(theme))
-        .opacity(if has_text { 1. } else { 0.5 })
-        .tooltip("Improve prompt (Ctrl+Shift+I)")
 }
 
 impl MiraiWindow {

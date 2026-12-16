@@ -85,8 +85,14 @@ fn tool_title(name: &str, args: &Value) -> String {
         "grep" => format!("Grep {}", text_arg(args, "pattern")),
         "glob" => format!("Glob {}", text_arg(args, "pattern")),
         "shell" => text_arg(args, "command").chars().take(120).collect(),
-        other => other.to_string(),
+        other => mcp_title(other).unwrap_or_else(|| other.to_string()),
     }
+}
+
+/// `mcp__files__read_file` shows as "files: read_file".
+fn mcp_title(name: &str) -> Option<String> {
+    let (server, tool) = name.strip_prefix("mcp__")?.split_once("__")?;
+    Some(format!("{server}: {tool}"))
 }
 
 fn tool_locations(args: &Value, cwd: &Path) -> Vec<Value> {
@@ -115,6 +121,12 @@ mod tests {
         assert_eq!(update["toolCallId"], "c1");
         assert_eq!(update["rawInput"]["path"], "a.txt");
         assert!(update["locations"][0]["path"].as_str().unwrap().ends_with("a.txt"));
+    }
+
+    #[::core::prelude::v1::test]
+    fn mcp_tool_title_names_server_and_tool() {
+        assert_eq!(tool_title("mcp__files__read_file", &json!({})), "files: read_file");
+        assert_eq!(tool_title("custom", &json!({})), "custom");
     }
 
     #[::core::prelude::v1::test]

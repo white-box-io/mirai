@@ -34,7 +34,6 @@ impl MiraiWindow {
         if self.sort_projects_by_name {
             rows.sort_by_key(|project| project.title.to_lowercase());
         }
-        let switcher_projects: Vec<SwitcherProject> = rows.iter().map(super::project_switcher::switcher_project).collect();
         let pinned: Vec<ThreadRow> = rows.iter().flat_map(|project| project.threads.iter()).filter(|thread| self.pinned_threads.contains(&thread.id)).cloned().collect();
         for project in rows.iter_mut() {
             project.threads.retain(|thread| !self.pinned_threads.contains(&thread.id));
@@ -49,7 +48,7 @@ impl MiraiWindow {
             .map(|thread| thread.id.clone())
             .chain(rows.iter().zip(&shown_counts).filter(|(project, _)| focus || !project.folded).flat_map(|(project, count)| project.threads.iter().take(*count).map(|thread| thread.id.clone())))
             .collect();
-        SidebarLayout { pinned, rows, shown_counts, switcher_projects }
+        SidebarLayout { pinned, rows, shown_counts }
     }
 
     /// Only the working project's threads are listed, without project headings.

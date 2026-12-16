@@ -83,6 +83,9 @@ impl ClaudePanel {
     pub(crate) fn restart_active_terminal_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let index = self.active_terminal_tab;
         let Some(tab) = self.terminal_tabs.get_mut(index) else {
+            if self.shell_only {
+                return self.open_default_shell(window, cx);
+            }
             return self.new_terminal_tab(window, cx);
         };
         tab.view = None;
@@ -110,7 +113,10 @@ impl ClaudePanel {
             self.active_terminal_tab -= 1;
         }
         self.active_terminal_tab = self.active_terminal_tab.min(self.terminal_tabs.len().saturating_sub(1));
-        if self.terminal_tabs.is_empty() {
+        if self.terminal_tabs.is_empty() && self.shell_only {
+            // The bottom panel closes this terminal's tab; it would only open a new shell again.
+            cx.emit(crate::ClaudePanelEvent::ShellPanelEmpty);
+        } else if self.terminal_tabs.is_empty() {
             self.show_launcher(window, cx);
         } else {
             self.ensure_active_started(cx);
@@ -170,7 +176,9 @@ impl ClaudePanel {
     }
 
     pub(crate) fn on_new_terminal_tab(&mut self, _: &NewTerminalTab, window: &mut Window, cx: &mut Context<Self>) {
-        if self.showing_terminal() {
+        if self.shell_only {
+            self.open_default_shell(window, cx);
+        } else if self.showing_terminal() {
             self.show_launcher(window, cx);
         }
     }
@@ -211,24 +219,20 @@ impl ClaudePanel {
         if tab.cli.is_generic_title(title) { base } else { format!("{base} · {title}") }
     }
 
-    pub(super) fn new_session_button(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        Button::new("claude-terminal-add")
-            .ghost()
-            .with_size(ui::ICON_BUTTON)
-            .icon(IconName::Plus)
-            .tooltip("New terminal")
-            .on_click(cx.listener(|this, _, window, cx| this.open_default_or_launcher(window, cx)))
-    }
-
-    pub(crate) fn render_terminal_tab_strip(&mut self, cx: &mut Context<Self>) -> AnyElement {
+    /// The panel's own tab row, only when it holds more than one terminal. New terminals, shells and
+    /// closing live on the bottom panel's row; split stays on its keyboard shortcuts.
+    pub(crate) fn render_terminal_tab_strip(&mut self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let theme = cx.theme().clone();
         let titles: Vec<(usize, String)> = self.terminal_tabs.iter().enumerate().filter(|(_, tab)| !tab.in_thread_view).map(|(index, tab)| (index, self.terminal_tab_title(tab, cx))).collect();
+        if titles.len() <= 1 {
+            return None;
+        }
         let active = self.active_terminal_tab;
         let tabs: Vec<AnyElement> = titles
             .into_iter()
             .map(|(index, title)| self.render_terminal_tab_item(index, title, index == active, cx).into_any_element())
             .collect();
-        h_flex()
+        let strip = h_flex()
             .h(theme::sizes::TAB_BAR_HEIGHT)
             .w_full()
             .flex_none()
@@ -236,8 +240,8 @@ impl ClaudePanel {
             .border_b_1()
             .border_color(theme.border)
             .child(h_flex().id("claude-terminal-tabs").flex_1().min_w_0().h_full().overflow_x_scroll().children(tabs))
-            .child(h_flex().px_1().gap_1().flex_none().child(self.split_buttons(cx)).child(self.shell_dropdown_button(cx)).child(self.new_session_button(cx)))
-            .into_any_element()
+            .into_any_element();
+        Some(strip)
     }
 
     pub(super) fn render_terminal_tab_item(&mut self, index: usize, title: String, active: bool, cx: &mut Context<Self>) -> impl IntoElement + use<> {

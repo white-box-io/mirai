@@ -90,7 +90,7 @@ commands!(
     ("Record window", None, KEY_CONTEXT, RecordWindow),
     ("Stop recording", None, KEY_CONTEXT, StopWindowRecording),
     ("Toggle problems panel", Some("ctrl-shift-m"), KEY_CONTEXT, ToggleProblems),
-    ("Toggle panel (terminal, problems)", Some("ctrl-j"), KEY_CONTEXT, ToggleClaudePanel),
+    ("Toggle terminal", Some("ctrl-j"), KEY_CONTEXT, ToggleClaudePanel),
     ("Toggle chat panel", Some("ctrl-alt-b"), KEY_CONTEXT, ToggleChatPanel),
     ("Show explorer", Some("ctrl-shift-e"), KEY_CONTEXT, ToggleProjectPanel),
     ("Show source control", Some("ctrl-shift-g"), KEY_CONTEXT, ShowSourceControl),
@@ -324,7 +324,7 @@ impl MiraiWindow {
         cx.notify();
     }
 
-    /// Ctrl+J: the bottom panel (terminals and Problems), like VS Code.
+    /// Ctrl+J: the bottom terminal panel, like VS Code.
     pub(crate) fn on_toggle_claude_panel(&mut self, _: &ToggleClaudePanel, _: &mut Window, cx: &mut Context<Self>) {
         self.toggle_bottom_panel(cx);
     }
