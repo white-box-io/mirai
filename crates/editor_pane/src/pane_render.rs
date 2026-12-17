@@ -65,12 +65,32 @@ impl Render for EditorPane {
                     .on_action(cx.listener(|this, _: &crate::GoForward, window, cx| this.go_forward(window, cx)))
                     .on_action(cx.listener(|this, _: &crate::NextProblem, window, cx| this.jump_to_problem(true, window, cx)))
                     .on_action(cx.listener(|this, _: &crate::PreviousProblem, window, cx| this.jump_to_problem(false, window, cx)))
+                    .on_action(cx.listener(|this, _: &crate::NextChange, window, cx| this.go_to_change(true, false, window, cx)))
+                    .on_action(cx.listener(|this, _: &crate::PreviousChange, window, cx| this.go_to_change(false, false, window, cx)))
+                    .on_action(cx.listener(|this, _: &crate::ShowNextChange, window, cx| this.go_to_change(true, true, window, cx)))
+                    .on_action(cx.listener(|this, _: &crate::ShowPreviousChange, window, cx| this.go_to_change(false, true, window, cx)))
+                    .on_action(cx.listener(|this, _: &crate::ShowChange, window, cx| this.show_change_at_cursor(window, cx)))
+                    .on_action(cx.listener(|this, _: &crate::RevertChange, window, cx| this.revert_change_at_cursor(window, cx)))
                     .capture_action(cx.listener(|this, _: &IndentInline, window, cx| {
                         if this.next_snippet_stop(cx) || this.expand_emmet(window, cx) {
                             cx.stop_propagation();
                         }
                     }))
-                    .child(div().relative().flex_1().min_w_0().h_full().child(editor).children(self.render_sticky_scroll(cx)).child(self.text_area_probe()).children(self.render_inline_blame(cx)).children(self.render_code_action_bulb(cx)).children(self.render_agent_caption(cx)))
+                    .child(
+                        div()
+                            .relative()
+                            .flex_1()
+                            .min_w_0()
+                            .h_full()
+                            .capture_any_mouse_down(cx.listener(|this, event: &MouseDownEvent, _, cx| this.on_gutter_mouse_down(event, cx)))
+                            .child(editor)
+                            .children(self.render_sticky_scroll(cx))
+                            .child(self.text_area_probe())
+                            .children(self.render_inline_blame(cx))
+                            .children(self.render_code_action_bulb(cx))
+                            .children(self.render_agent_caption(cx))
+                            .children(self.render_change_peek(cx)),
+                    )
                     .when(self.minimap_on && !file.heavy, |body| body.child(minimap::minimap(file.editor.clone(), lines, cx)))
                     .context_menu(move |menu, _, _| editor_menu(menu, focus_handle.clone(), read_only))
                     .into_any_element()
@@ -86,6 +106,7 @@ impl Render for EditorPane {
             .bg(background)
             .on_key_down(cx.listener(|pane, event: &KeyDownEvent, window, cx| {
                 if event.keystroke.key == "escape" {
+                    pane.close_change_peek(cx);
                     pane.close_overlay(window, cx);
                     pane.signature = None;
                     if let Some(file) = pane.files.get(pane.active) {

@@ -18,15 +18,15 @@ use std::sync::Arc;
 
 /// The file, text and cursor a server request is made for; the text is copied on the UI thread.
 pub struct SymbolRequest {
-    client: Arc<LspClient>,
-    path: PathBuf,
+    pub(crate) client: Arc<LspClient>,
+    pub(crate) path: PathBuf,
     text: String,
-    position: Position,
-    word: String,
+    pub(crate) position: Position,
+    pub(crate) word: String,
 }
 
 impl SymbolRequest {
-    fn sync(&self) {
+    pub(crate) fn sync(&self) {
         self.client.sync_document(&self.path, &self.text);
     }
 }
@@ -57,7 +57,7 @@ pub fn render_rename_box(rename: &RenameBox, cx: &App) -> impl IntoElement + use
 }
 
 impl EditorPane {
-    fn symbol_request(&self, cx: &App) -> Option<SymbolRequest> {
+    pub(crate) fn symbol_request(&self, cx: &App) -> Option<SymbolRequest> {
         let file = self.files.get(self.active).filter(|file| !file.read_only)?;
         let server = file.server.as_ref()?;
         let state = file.editor.read(cx);
@@ -68,7 +68,7 @@ impl EditorPane {
         Some(SymbolRequest { client: server.client.clone(), path: file.server_path.borrow().clone(), text, position, word })
     }
 
-    fn say(&mut self, message: impl Into<String>, cx: &mut Context<Self>) {
+    pub(crate) fn say(&mut self, message: impl Into<String>, cx: &mut Context<Self>) {
         self.notice = Some(message.into());
         cx.notify();
     }
@@ -313,11 +313,16 @@ fn reference_rows(request: &SymbolRequest, root: &Path) -> Result<(usize, Vec<Re
         .collect();
     let count = places.len();
     let mut texts: HashMap<PathBuf, String> = HashMap::new();
-    let rows = references::group_references(places, root, |path, line| {
-        let text = texts.entry(path.to_path_buf()).or_insert_with(|| request.client.document_text(path).or_else(|| std::fs::read_to_string(path).ok()).unwrap_or_default());
-        text.lines().nth(line as usize).unwrap_or_default().to_string()
-    });
+    let rows = references::group_references(places, root, line_reader(&request.client, &mut texts));
     Ok((count, rows))
+}
+
+/// Gives the text of a line, from the server's copy of an open file or from disk; files are read once.
+pub(crate) fn line_reader<'a>(client: &'a LspClient, texts: &'a mut HashMap<PathBuf, String>) -> impl FnMut(&Path, u32) -> String + 'a {
+    move |path, line| {
+        let text = texts.entry(path.to_path_buf()).or_insert_with(|| client.document_text(path).or_else(|| std::fs::read_to_string(path).ok()).unwrap_or_default());
+        text.lines().nth(line as usize).unwrap_or_default().to_string()
+    }
 }
 
 fn read_texts(paths: Vec<PathBuf>) -> Vec<(PathBuf, String)> {

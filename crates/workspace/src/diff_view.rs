@@ -25,7 +25,11 @@ const STRIP_WIDTH: Pixels = px(12.);
 const MIN_MARK_HEIGHT: Pixels = px(2.);
 
 pub(crate) fn bind_keys(cx: &mut App) {
-    cx.bind_keys([KeyBinding::new("alt-f5", NextChange, Some(KEY_CONTEXT)), KeyBinding::new("shift-alt-f5", PreviousChange, Some(KEY_CONTEXT))]);
+    cx.bind_keys(default_bindings());
+}
+
+pub(crate) fn default_bindings() -> Vec<KeyBinding> {
+    vec![KeyBinding::new("alt-f5", NextChange, Some(KEY_CONTEXT)), KeyBinding::new("shift-alt-f5", PreviousChange, Some(KEY_CONTEXT))]
 }
 
 /// Opens the diff in the right drawer and focuses it for the change keys.

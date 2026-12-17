@@ -80,6 +80,20 @@ async fn idle_stop_loop() {
     }
 }
 
+/// A second `mirai <folder or file>` while Mirai runs: queue the path for the window, then wake it with a
+/// harmless hub call (the window reads the queue each time the hub changes).
+async fn open_from_command_line(stream: &mut TcpStream, hub: &HubHandle, message: &Value) -> Result<()> {
+    let Some(path) = message.get("path").and_then(Value::as_str).map(std::path::PathBuf::from) else {
+        return http::respond(stream, "400 Bad Request", "").await;
+    };
+    if !path.is_absolute() || !path.exists() {
+        return http::respond(stream, "404 Not Found", "").await;
+    }
+    paths::open_request::push(path);
+    hub.send(hub::HubCall::Project(hub::ProjectCall::List));
+    http::respond_json(stream, &json!({ "queued": true })).await
+}
+
 async fn handle_connection(mut stream: TcpStream, hub: HubHandle) -> Result<()> {
     let (head, body) = http::read_request(&mut stream).await?;
     let request_line = head.lines().next().unwrap_or_default();
@@ -97,6 +111,9 @@ async fn handle_connection(mut stream: TcpStream, hub: HubHandle) -> Result<()> 
         Err(_) => return http::respond(&mut stream, "400 Bad Request", "").await,
     };
     let path = request_line.split_whitespace().nth(1).unwrap_or("/");
+    if path == "/open" {
+        return open_from_command_line(&mut stream, &hub, &message).await;
+    }
     if let Some(server_name) = path.strip_prefix("/router/") {
         return route(&mut stream, server_name.trim_end_matches('/'), message).await;
     }

@@ -79,6 +79,8 @@ impl Render for MiraiWindow {
             .on_action(cx.listener(Self::on_go_to_definition_at_cursor))
             .on_action(cx.listener(Self::on_find_references))
             .on_action(cx.listener(Self::on_find_all_references))
+            .on_action(cx.listener(Self::on_show_callers))
+            .on_action(cx.listener(Self::on_show_type_hierarchy))
             .on_action(cx.listener(Self::on_rename_symbol))
             .on_action(cx.listener(Self::on_quick_fix))
             .on_action(cx.listener(Self::on_format_document))

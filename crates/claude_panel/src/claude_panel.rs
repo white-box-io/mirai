@@ -19,7 +19,7 @@ mod terminal_thread_api;
 mod cline_sessions;
 
 pub use adapter::LeaderCli;
-pub use terminal_tabs::bind_keys;
+pub use terminal_tabs::{bind_keys, default_bindings};
 
 use std::cell::RefCell;
 use std::rc::Rc;

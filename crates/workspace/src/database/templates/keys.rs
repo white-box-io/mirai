@@ -8,7 +8,11 @@ const NOT_TYPING_CONTEXT: &str = "DatabasePage && !Input";
 actions!(mirai, [FocusTableSearch, RunTemplate1, RunTemplate2, RunTemplate3, RunTemplate4, RunTemplate5, RunTemplate6, RunTemplate7, RunTemplate8, RunTemplate9]);
 
 pub(crate) fn bind_keys(cx: &mut App) {
-    cx.bind_keys([
+    cx.bind_keys(default_bindings());
+}
+
+pub(crate) fn default_bindings() -> Vec<KeyBinding> {
+    vec![
         KeyBinding::new("ctrl-p", FocusTableSearch, Some(PAGE_CONTEXT)),
         KeyBinding::new("1", RunTemplate1, Some(NOT_TYPING_CONTEXT)),
         KeyBinding::new("2", RunTemplate2, Some(NOT_TYPING_CONTEXT)),
@@ -19,7 +23,7 @@ pub(crate) fn bind_keys(cx: &mut App) {
         KeyBinding::new("7", RunTemplate7, Some(NOT_TYPING_CONTEXT)),
         KeyBinding::new("8", RunTemplate8, Some(NOT_TYPING_CONTEXT)),
         KeyBinding::new("9", RunTemplate9, Some(NOT_TYPING_CONTEXT)),
-    ]);
+    ]
 }
 
 /// Adds the page's key actions to its root element.

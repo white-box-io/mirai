@@ -21,4 +21,6 @@ mod table_menu;
 mod templates;
 
 pub(crate) use templates::keys::bind_keys;
+#[cfg(test)]
+pub(crate) use templates::keys::default_bindings;
 pub(crate) use inputs::{MysqlInputs, subscribe_database_pickers};

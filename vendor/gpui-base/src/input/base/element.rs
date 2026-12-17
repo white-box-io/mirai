@@ -2953,6 +2953,8 @@ pub(super) struct PrepaintState {
     line_number_offset: Pixels,
     hover_definition_hitbox: Option<Hitbox>,
     indent_guides_path: Option<Path<Pixels>>,
+    /// Mirai patch: the guide for the bracket pair around the cursor.
+    bracket_guide_path: Option<Path<Pixels>>,
     /// The whole input, for deciding whether a long press started in it.
     hitbox: Hitbox,
     bounds: Bounds<Pixels>,
@@ -3678,6 +3680,8 @@ impl<M: InputModeKind> Element for TextElement<M> {
         let hover_definition_hitbox = M::hover_definition_hitbox(state, window, cx);
         let indent_guides_path =
             self.layout_indent_guides(state, &bounds, &last_layout, &text_style, window);
+        let bracket_guide_path =
+            self.layout_bracket_guide(state, &bounds, &last_layout, &text_style, window);
         state
             .editor_scrollbar_snapshot
             .set(Some(EditorScrollbarSnapshot::new(
@@ -3815,6 +3819,7 @@ impl<M: InputModeKind> Element for TextElement<M> {
             gutter_decorations,
             line_number_offset,
             indent_guides_path,
+            bracket_guide_path,
             fold_icon_layout,
             folded_lines,
             ghost_first_line,
@@ -3963,6 +3968,9 @@ impl<M: InputModeKind> Element for TextElement<M> {
         // Paint indent guides
         if let Some(path) = prepaint.indent_guides_path.take() {
             window.paint_path(path, editor_style.border.opacity(0.85));
+        }
+        if let Some(path) = prepaint.bracket_guide_path.take() {
+            window.paint_path(path, editor_style.muted_foreground.opacity(0.55));
         }
 
         // Application decorations sit below the user's selection.

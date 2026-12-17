@@ -54,7 +54,12 @@ actions!(
 );
 
 pub fn bind_keys(cx: &mut App) {
-    cx.bind_keys([
+    cx.bind_keys(default_bindings());
+}
+
+/// The file tree's shortcuts (Mirai's shortcut check reads these too).
+pub fn default_bindings() -> Vec<KeyBinding> {
+    vec![
         KeyBinding::new("up", SelectPrevious, Some(KEY_CONTEXT)),
         KeyBinding::new("down", SelectNext, Some(KEY_CONTEXT)),
         KeyBinding::new("left", CollapseSelected, Some(KEY_CONTEXT)),
@@ -68,7 +73,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-d", DuplicateSelected, Some(KEY_CONTEXT)),
         KeyBinding::new("ctrl-alt-c", CopyPathSelected, Some(KEY_CONTEXT)),
         KeyBinding::new("ctrl-alt-shift-c", CopyRelativePathSelected, Some(KEY_CONTEXT)),
-    ]);
+    ]
 }
 
 #[derive(Clone)]

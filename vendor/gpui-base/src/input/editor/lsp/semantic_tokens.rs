@@ -124,10 +124,10 @@ impl Lsp {
         let range = 0..text.len();
         let input_state = cx.entity();
 
-        // debounce timer 100ms
+        // debounce timer: a whole-file request, so wait for a pause in typing
         self._semantic_tokens_task = cx.spawn_in(window, async move |_, cx| {
             cx.background_executor()
-                .timer(Duration::from_millis(100))
+                .timer(Duration::from_millis(300))
                 .await;
 
             let task_result = cx

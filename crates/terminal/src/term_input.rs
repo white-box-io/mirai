@@ -14,6 +14,7 @@ impl TerminalView {
             term.scroll_display(Scroll::Bottom);
             term.selection = None;
         }
+        self.jump_from = None;
         write_bytes(&self.notifier, bytes);
     }
 
@@ -49,6 +50,11 @@ impl TerminalView {
         }
         if control_only && keystroke.modifiers.shift && keystroke.key == "f12" {
             self.write_debug_dump();
+            cx.stop_propagation();
+            return;
+        }
+        let plain_control = control_only && !keystroke.modifiers.shift && !keystroke.modifiers.platform;
+        if plain_control && (keystroke.key == "up" || keystroke.key == "down") && self.jump_to_command(keystroke.key == "up", cx) {
             cx.stop_propagation();
             return;
         }
@@ -122,6 +128,9 @@ impl TerminalView {
     pub(super) fn on_mouse_down(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         window.focus(&self.focus_handle, cx);
         if event.modifiers.control && self.open_link_at(event.position, cx) {
+            return;
+        }
+        if self.copy_output_at(event.position, cx) {
             return;
         }
         if self.mouse_reporting(event.modifiers.shift) {

@@ -110,7 +110,7 @@ pub use highlighting::{
     SyntaxContext, SyntaxContextProvider,
 };
 pub use indent::TabSize;
-pub use inlay_hints::InlayHint;
+pub use inlay_hints::{InlayHint, InlayHintKind};
 pub use input::{Input, InputState};
 pub use kind::{
     EditorExtras, EditorMode, InputExtras, InputMode, InputModeKind, MultiLineMode, TextareaExtras,

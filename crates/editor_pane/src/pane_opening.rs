@@ -122,6 +122,7 @@ impl EditorPane {
         self.files[index].preview = preview;
         self.files[index].pinned = pinned;
         self.reserve_git_mark_strip(index, cx);
+        self.apply_recovered_text(index, window, cx);
         let shown = if was_active { index } else if previous_active >= index { previous_active + 1 } else { previous_active };
         self.set_active(shown, window, cx);
         if let Some(position) = position {
@@ -205,6 +206,7 @@ impl EditorPane {
                 this.refresh_dirty(editor.entity_id(), cx);
                 this.schedule_server_sync(editor.entity_id(), cx);
                 this.close_typed_tag(editor.entity_id(), window, cx);
+                this.mirror_linked_tag(editor.entity_id(), window, cx);
                 this.update_signature_help(editor.entity_id(), cx);
                 this.schedule_bracket_colors(editor.entity_id(), cx);
                 this.on_text_changed(editor.entity_id(), cx);
@@ -212,7 +214,11 @@ impl EditorPane {
                 this.schedule_inlay_hints(editor.entity_id(), cx);
             }
         });
-        let cursor_watch = cx.observe(&editor, |this, _, cx| this.notify_if_status_changed(cx));
+        let cursor_watch = cx.observe(&editor, |this, editor, cx| {
+            this.notify_if_status_changed(cx);
+            this.update_bracket_guide(editor.entity_id(), cx);
+            this.watch_linked_tag(editor.entity_id(), cx);
+        });
         let new_editor_id = editor.entity_id();
         let server_path: SharedPath = Rc::new(RefCell::new(path.clone()));
         let server = if read_only || large { None } else { self.attach_server(&path, &saved_text, &editor, &server_path, cx) };
@@ -244,6 +250,8 @@ impl EditorPane {
             dirty: false,
             read_only,
             bracket_colors: None,
+            bracket_guide: Default::default(),
+            linked_tag: None,
             git: Default::default(),
             agent_flash: Default::default(),
             last_length: text_length,

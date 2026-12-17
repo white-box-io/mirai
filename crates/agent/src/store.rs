@@ -230,6 +230,9 @@ pub struct Preferences {
     /// Editor auto-save: "" or "off", "delay" (1 s after the last edit) or "focus" (when focus leaves the file or window).
     #[serde(default)]
     pub editor_auto_save: String,
+    /// Editor: ask to save unsaved files on close instead of keeping them for the next start (hot exit, default on).
+    #[serde(default)]
+    pub hot_exit_off: bool,
     /// Editor: no Prettier on save (default formats when Prettier is found).
     #[serde(default)]
     pub format_on_save_off: bool,

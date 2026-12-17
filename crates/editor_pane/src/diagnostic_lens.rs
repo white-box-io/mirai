@@ -85,7 +85,7 @@ pub fn lens_hints(diagnostics: &[Diagnostic], text: &str, cx: &App) -> Vec<Inlay
                 LensSeverity::Warning => theme.warning,
                 LensSeverity::Info => theme.muted_foreground,
             };
-            InlayHint { offset: entry.offset, text: SharedString::from(entry.text), color: Some(color) }
+            InlayHint { offset: entry.offset, text: SharedString::from(entry.text), color: Some(color), kind: gpui_component::input::InlayHintKind::Diagnostic }
         })
         .collect()
 }

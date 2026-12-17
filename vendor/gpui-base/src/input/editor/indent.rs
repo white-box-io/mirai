@@ -165,6 +165,64 @@ impl<M: InputModeKind> TextElement<M> {
         let path = builder.build().unwrap();
         Some(path)
     }
+
+    /// Mirai patch: the guide for the bracket pair around the cursor, a line
+    /// at the pair's indent through the lines between its two brackets.
+    pub(super) fn layout_bracket_guide(
+        &self,
+        state: &InputBaseState<M>,
+        bounds: &Bounds<Pixels>,
+        last_layout: &LastLayout,
+        text_style: &TextStyle,
+        window: &mut Window,
+    ) -> Option<Path<Pixels>> {
+        if !state.is_multi_line() || !state.mode.has_indent_guides() {
+            return None;
+        }
+        let (open, close) = state.bracket_guide?;
+        let len = state.text.len();
+        if open >= len || close > len {
+            return None;
+        }
+        let open_row = state.text.offset_to_point(open).row;
+        let close_row = state.text.offset_to_point(close).row;
+        if close_row <= open_row + 1 {
+            return None;
+        }
+
+        let tab_size = state.mode.tab_size();
+        let open_indent = tab_size.indent_count(&state.text.slice_line(open_row));
+        let close_indent = tab_size.indent_count(&state.text.slice_line(close_row));
+        let column = open_indent.min(close_indent);
+        let x = if column == 0 {
+            px(0.)
+        } else {
+            self.measure_indent_width(text_style, column, window)
+        } + last_layout.line_number_width;
+
+        let line_height = last_layout.line_height;
+        let mut builder = PathBuilder::stroke(px(1.));
+        let mut offset_y = last_layout.visible_top;
+        let mut drew = false;
+        for (&buffer_line, line_layout) in last_layout
+            .visible_buffer_lines
+            .iter()
+            .zip(last_layout.lines.iter())
+        {
+            let height = line_layout.wrapped_lines.len() * line_height;
+            if buffer_line > open_row && buffer_line < close_row {
+                builder.move_to(point(x, offset_y));
+                builder.line_to(point(x, offset_y + height));
+                drew = true;
+            }
+            offset_y += height;
+        }
+        if !drew {
+            return None;
+        }
+        builder.translate(bounds.origin);
+        builder.build().ok()
+    }
 }
 
 /// Indent guides are a code-editor affordance.
@@ -179,6 +237,15 @@ impl InputBaseState<crate::input::EditorMode> {
             *l = indent_guides;
         }
         self
+    }
+
+    /// Mirai patch: set the bracket pair (byte offsets of the opening and
+    /// closing bracket) whose guide line is drawn, or `None` for no guide.
+    pub fn set_bracket_guide(&mut self, pair: Option<(usize, usize)>, cx: &mut Context<Self>) {
+        if self.bracket_guide != pair {
+            self.bracket_guide = pair;
+            cx.notify();
+        }
     }
 
     /// Set indent guides at runtime.

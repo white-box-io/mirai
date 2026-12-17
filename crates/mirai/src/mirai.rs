@@ -71,6 +71,7 @@ fn run_cli_command(command: &str) -> Result<()> {
 
 fn print_help() {
     println!("mirai.exe                     open the window");
+    println!("mirai <folder or file>        open it in Mirai (`mirai .` opens this folder); a running Mirai takes it");
     println!("mirai-cli serve               agents + mirai-mcp on http://127.0.0.1:{}/mcp, no window", paths::mcp_port());
     println!("mirai-cli check [--only=id-prefix] [agent-id…]  start agents, print their state, say hi to the named ones");
     println!("mirai-cli usage [days]        tokens and cost from Claude Code, Codex and OpenCode logs");
@@ -156,7 +157,15 @@ fn is_parent_session_variable(name: &str) -> bool {
     name.starts_with("CLAUDE_CODE_") || name == "CLAUDECODE" || name == "CLAUDE_PID"
 }
 
+/// `mirai .` / `mirai <folder or file>`: what to open, made absolute against the terminal's folder.
+fn command_line_target() -> Option<std::path::PathBuf> {
+    let argument = std::env::args().nth(1)?;
+    let base = std::env::current_dir().ok()?;
+    paths::open_request::resolve(&argument, &base)
+}
+
 fn run_app() -> Result<()> {
+    let open_target = command_line_target();
     match std::net::TcpListener::bind(("127.0.0.1", paths::mcp_port())) {
         Ok(_) => {}
         Err(error) if error.kind() == std::io::ErrorKind::PermissionDenied => {
@@ -164,9 +173,17 @@ fn run_app() -> Result<()> {
             return Ok(());
         }
         Err(_) => {
+            if let Some(target) = &open_target
+                && let Err(error) = send_to_running(target)
+            {
+                eprintln!("mirai: could not hand {} to the running Mirai: {error}", target.display());
+            }
             tell_already_running();
             return Ok(());
         }
+    }
+    if let Some(target) = open_target {
+        paths::open_request::push(target);
     }
     #[cfg(windows)]
     terminal::use_bundled_conpty();
@@ -201,6 +218,41 @@ fn run_app() -> Result<()> {
     agent::mcp_router::stop_all_servers();
     runtime.shutdown_timeout(std::time::Duration::from_secs(2));
     std::process::exit(0);
+}
+
+/// Hands a `mirai <path>` to the Mirai that already runs, through mirai-mcp's `POST /open`.
+fn send_to_running(target: &std::path::Path) -> std::io::Result<()> {
+    use std::io::{Read, Write};
+    let timeout = Some(std::time::Duration::from_secs(2));
+    let mut stream = std::net::TcpStream::connect(("127.0.0.1", paths::mcp_port()))?;
+    stream.set_read_timeout(timeout)?;
+    stream.set_write_timeout(timeout)?;
+    let body = format!("{{\"path\":\"{}\"}}", json_escape(&target.to_string_lossy()));
+    let request = format!(
+        "POST /open HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    );
+    stream.write_all(request.as_bytes())?;
+    let mut reply = String::new();
+    let _ = stream.read_to_string(&mut reply);
+    if reply.starts_with("HTTP/1.1 200") || reply.starts_with("HTTP/1.0 200") {
+        Ok(())
+    } else {
+        Err(std::io::Error::other(reply.lines().next().unwrap_or("no reply").to_string()))
+    }
+}
+
+fn json_escape(text: &str) -> String {
+    let mut escaped = String::with_capacity(text.len());
+    for character in text.chars() {
+        match character {
+            '"' => escaped.push_str("\\\""),
+            '\\' => escaped.push_str("\\\\"),
+            control if control < ' ' => escaped.push_str(&format!("\\u{:04x}", control as u32)),
+            other => escaped.push(other),
+        }
+    }
+    escaped
 }
 
 /// Windows (Hyper-V / WinNAT) sometimes reserves a port range that covers Mirai's port; bind then fails

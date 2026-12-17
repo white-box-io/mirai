@@ -20,7 +20,11 @@ const RESIZE_HANDLE_WIDTH: Pixels = px(6.);
 const SCRIM_OPACITY: f32 = 0.18;
 
 pub(crate) fn bind_keys(cx: &mut App) {
-    cx.bind_keys([KeyBinding::new("escape", CloseDrawer, Some(KEY_CONTEXT))]);
+    cx.bind_keys(default_bindings());
+}
+
+pub(crate) fn default_bindings() -> Vec<KeyBinding> {
+    vec![KeyBinding::new("escape", CloseDrawer, Some(KEY_CONTEXT))]
 }
 
 pub(crate) struct Drawer {

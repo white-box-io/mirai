@@ -156,9 +156,9 @@ impl MiraiWindow {
             .child(settings_page_header("Advanced", "Per-computer paths and developer tools.", div(), cx))
             .child(settings_section("This computer", "Paths and ports that differ between machines.", settings_card(computer_rows, cx), cx))
             .child(settings_section("Developer", "For testing Mirai itself.", settings_card(developer_rows, cx), cx))
-            .child(card(cx).overflow_hidden().child(muted_row(format!("Mirai keeps its files in {}", paths::mirai_dir().display()), cx)).child(muted_row(
+            .when(!ui::kit::settings::search::active(), |page| page.child(card(cx).overflow_hidden().child(muted_row(format!("Mirai keeps its files in {}", paths::mirai_dir().display()), cx)).child(muted_row(
                 format!("mirai-mcp: http://127.0.0.1:{}/mcp", paths::mcp_port()),
                 cx,
-            )))
+            ))))
     }
 }

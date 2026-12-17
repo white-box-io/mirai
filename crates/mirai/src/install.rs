@@ -30,9 +30,13 @@ pub fn install() -> Result<()> {
         }
     }
     make_shortcut(&target)?;
+    let added_to_path = set_on_user_path(&folder, true)?;
     let moved = move_zed_entry(&source, &target)?;
     println!("installed {}", target.display());
     println!("Start menu: Mirai");
+    if added_to_path {
+        println!("added {} to your PATH: open a new terminal, then `mirai .` opens that folder", folder.display());
+    }
     if moved {
         println!("Zed's Mirai entries now point at the installed copy");
     }
@@ -42,6 +46,7 @@ pub fn install() -> Result<()> {
 pub fn uninstall() -> Result<()> {
     agent::autostart::set(false)?;
     let _ = std::fs::remove_file(start_menu_shortcut());
+    let _ = set_on_user_path(&install_folder(), false);
     let target = install_folder().join("mirai.exe");
     if target.exists() && std::env::current_exe()? != target {
         std::fs::remove_file(&target)?;
@@ -64,6 +69,22 @@ fn make_shortcut(target: &std::path::Path) -> Result<()> {
     let status = std::process::Command::new("powershell.exe").args(["-NoProfile", "-NonInteractive", "-Command", &script]).status()?;
     anyhow::ensure!(status.success(), "could not create the Start menu shortcut");
     Ok(())
+}
+
+/// Adds (or removes) the install folder on the user's PATH so `mirai .` works from any terminal.
+/// True when PATH changed.
+fn set_on_user_path(folder: &std::path::Path, present: bool) -> Result<bool> {
+    let quoted = folder.display().to_string().replace('\'', "''");
+    let script = format!(
+        "$folder = '{quoted}'; $old = [Environment]::GetEnvironmentVariable('Path', 'User'); if ($null -eq $old) {{ $old = '' }}; \
+         $parts = @($old -split ';' | Where-Object {{ $_ -ne '' }}); $has = @($parts | Where-Object {{ $_.TrimEnd('\\') -ieq $folder.TrimEnd('\\') }}).Count -gt 0; \
+         if ({want} -and -not $has) {{ [Environment]::SetEnvironmentVariable('Path', (($parts + $folder) -join ';'), 'User'); 'changed' }} \
+         elseif (-not {want} -and $has) {{ [Environment]::SetEnvironmentVariable('Path', (($parts | Where-Object {{ $_.TrimEnd('\\') -ine $folder.TrimEnd('\\') }}) -join ';'), 'User'); 'changed' }}",
+        want = if present { "$true" } else { "$false" }
+    );
+    let output = std::process::Command::new("powershell.exe").args(["-NoProfile", "-NonInteractive", "-Command", &script]).output()?;
+    anyhow::ensure!(output.status.success(), "could not update PATH: {}", String::from_utf8_lossy(&output.stderr).trim());
+    Ok(String::from_utf8_lossy(&output.stdout).contains("changed"))
 }
 
 /// Zed's agent entry names the exe that ran `zed-connect`; point it at the installed one.

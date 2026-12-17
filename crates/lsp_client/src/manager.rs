@@ -57,6 +57,21 @@ impl LspManager {
         });
     }
 
+    /// Stops, right away, servers of other project roots that have no open file.
+    /// Call it when the window switches project, so the old project's servers don't wait out the idle limit.
+    pub fn stop_unused_outside(&mut self, project_root: &Path) {
+        self.clients.retain(|(_, root), client| {
+            if !client.is_alive() {
+                return false;
+            }
+            let unused = root.as_path() != project_root && client.open_document_count() == 0;
+            if unused {
+                client.stop();
+            }
+            !unused
+        });
+    }
+
     /// Stops every server and returns when they are gone. Call it when the app quits.
     pub fn stop_all(&mut self) {
         let workers: Vec<_> = self

@@ -26,13 +26,77 @@ const TEXT_BLOCK_MIN_WIDTH: Pixels = px(200.);
 /// Leading tile of a list row (`size-8`).
 const LEADING_TILE_SIZE: Pixels = px(32.);
 
+/// Settings search: while a query is set, a row whose title and description miss it draws nothing. Matching
+/// rows draw their own card edges, so a card whose rows all miss leaves nothing on screen.
+pub mod search {
+    use std::cell::{Cell, RefCell};
+
+    thread_local! {
+        static QUERY: RefCell<Option<String>> = const { RefCell::new(None) };
+        static PAGE_MATCHES: Cell<usize> = const { Cell::new(0) };
+    }
+
+    /// Starts filtering by `query` (lowercased, trimmed), or stops when it is empty.
+    pub fn begin(query: &str) {
+        let query = query.trim().to_lowercase();
+        QUERY.with(|cell| *cell.borrow_mut() = if query.is_empty() { None } else { Some(query) });
+        PAGE_MATCHES.with(|cell| cell.set(0));
+    }
+
+    pub fn end() {
+        begin("");
+    }
+
+    pub fn active() -> bool {
+        QUERY.with(|cell| cell.borrow().is_some())
+    }
+
+    /// Rows that matched since the last call; resets the count (one call per page).
+    pub fn take_page_matches() -> usize {
+        PAGE_MATCHES.with(|cell| cell.replace(0))
+    }
+
+    pub(super) fn row_matches(title: &str, description: &str) -> bool {
+        let matched = QUERY.with(|cell| match cell.borrow().as_deref() {
+            None => true,
+            Some(query) => matches(query, title, description),
+        });
+        if matched && active() {
+            PAGE_MATCHES.with(|cell| cell.set(cell.get() + 1));
+        }
+        matched
+    }
+
+    /// Every word of the query must appear in the title or the description.
+    pub fn matches(query: &str, title: &str, description: &str) -> bool {
+        let haystack = format!("{} {}", title.to_lowercase(), description.to_lowercase());
+        query.split_whitespace().all(|word| haystack.contains(word))
+    }
+
+    #[cfg(test)]
+    mod tests {
+        #[test]
+        fn every_word_must_match() {
+            assert!(super::matches("word wrap", "Word wrap", "Long lines wrap"));
+            assert!(super::matches("save prettier", "Format on save", "Runs Prettier on Ctrl+S"));
+            assert!(!super::matches("save minimap", "Format on save", "Runs Prettier"));
+        }
+    }
+}
+
 /// The card frame alone, for callers that lay out their own rows.
 pub fn settings_card_frame(cx: &App) -> Div {
+    let (surface, edge) = card_colors(cx);
+    v_flex().w_full().overflow_hidden().bg(surface).border_1().border_color(edge).rounded(CARD_RADIUS)
+}
+
+/// The card's fill and edge colours.
+fn card_colors(cx: &App) -> (Hsla, Hsla) {
     let theme = cx.theme();
     let dark = theme.mode.is_dark();
     let surface = if dark { theme.background.blend(theme.foreground.opacity(0.035)) } else { theme.background.blend(theme.foreground.opacity(0.025)) };
     let edge = if dark { theme.foreground.opacity(0.12) } else { theme.border };
-    v_flex().w_full().overflow_hidden().bg(surface).border_1().border_color(edge).rounded(CARD_RADIUS)
+    (surface, edge)
 }
 
 /// "Theme. Colours for dark and light.": the lead in grey, the sentence in ink, wrapping as one line of text.
@@ -65,6 +129,10 @@ pub fn mono_hint(text: impl Into<SharedString>, cx: &App) -> Div {
 pub fn settings_card(rows: Vec<AnyElement>, cx: &App) -> Div {
     let divider = border(cx);
     let mut card = settings_card_frame(cx);
+    if search::active() {
+        // Each matching row draws its own edges, overlapping the one above by a pixel.
+        return v_flex().w_full().pt(px(1.)).children(rows);
+    }
     for (position, row) in rows.into_iter().enumerate() {
         card = card.child(div().w_full().when(position > 0, |wrapper| wrapper.border_t_1().border_color(divider)).child(row));
     }
@@ -82,7 +150,14 @@ fn row_description(description: SharedString, cx: &App) -> Div {
 /// One setting (`SettingsRow`): title and muted description left, the control right. Wraps on narrow panes.
 pub fn settings_row(title: impl Into<SharedString>, description: impl Into<SharedString>, control: impl IntoElement, cx: &App) -> Div {
     let description: SharedString = description.into();
+    let title: SharedString = title.into();
+    if !search::row_matches(&title, &description) {
+        return div();
+    }
+    let (surface, edge) = card_colors(cx);
+    let searching = search::active();
     h_flex()
+        .when(searching, |row| row.mt(px(-1.)).bg(surface).border_1().border_color(edge))
         .w_full()
         .flex_wrap()
         .min_h(ROW_MIN_HEIGHT)
@@ -187,6 +262,10 @@ pub fn settings_section_label(label: impl Into<SharedString>, cx: &App) -> Div {
 /// `SettingsSectionShell`: the label outside the card, small actions on its right, then the content.
 /// On a narrow pane the actions wrap under the label.
 pub fn settings_section_shell(title: impl Into<SharedString>, description: impl Into<SharedString>, action: Option<AnyElement>, content: impl IntoElement, cx: &App) -> Div {
+    if search::active() {
+        let _ = (title, description, action);
+        return div().w_full().child(content);
+    }
     let heading = div().flex_1().min_w(TEXT_BLOCK_MIN_WIDTH).child(two_tone_heading(title, description, SECTION_TITLE_SIZE, cx));
     v_flex().w_full().gap(px(14.)).child(h_flex().w_full().flex_wrap().items_center().gap_x(space(2.)).gap_y(space(1.)).child(heading).children(action.map(|action| div().flex_none().child(action)))).child(content)
 }
@@ -234,6 +313,10 @@ pub fn used_by_chips(names: &[String], cx: &App) -> Div {
 /// Page title (`text-xl`) and one-line description on the first row; the page's own actions on a
 /// second row, left-aligned under the title.
 pub fn settings_page_header(title: impl Into<SharedString>, description: impl Into<SharedString>, action: impl IntoElement, cx: &App) -> Div {
+    if search::active() {
+        let _ = (description, action);
+        return v_flex().w_full().child(two_tone_heading(title, "", PAGE_TITLE_SIZE, cx));
+    }
     v_flex()
         .w_full()
         .gap(space(3.))

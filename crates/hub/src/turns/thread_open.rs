@@ -3,6 +3,8 @@ use super::*;
 impl Hub {
     /// New empty thread. Threads are only appended, so indexes held by running turns stay valid.
     pub fn new_thread_in(&mut self, agent_index: usize, cwd: String) -> usize {
+        // A chat started here: from now on the ready agents keep their spare sessions in this folder.
+        self.warm_folder = cwd.clone();
         self.open_thread(agent_index, cwd, None, false)
     }
 

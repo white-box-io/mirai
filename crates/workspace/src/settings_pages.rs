@@ -97,6 +97,13 @@ impl MiraiWindow {
             agent::store::save_preferences(&preferences);
             cx.notify();
         }));
+        let hot_exit_switch = Switch::new("hot-exit").checked(!preferences.hot_exit_off).on_click(cx.listener(|_, on: &bool, _, cx| {
+            agent::sounds::play(agent::sounds::Sound::Toggle);
+            let mut preferences = agent::store::load_preferences();
+            preferences.hot_exit_off = !*on;
+            agent::store::save_preferences(&preferences);
+            cx.notify();
+        }));
         let restore = Button::new("restore-editor-defaults").outline().disabled(!self.look_differs_from_defaults()).label("Restore defaults")
             .on_click(cx.listener(|this, _, window, cx| this.restore_look_defaults(window, cx)));
         let mut behaviour_rows = vec![
@@ -106,6 +113,7 @@ impl MiraiWindow {
             setting_row("Pull and back up server files when opened", "Opening a server-linked file pulls the live copy and backs up the old one. Files with your edits are never overwritten.", pull_on_open_switch, cx),
         ];
         behaviour_rows.push(self.auto_save_setting_row(cx));
+        behaviour_rows.push(setting_row("Keep unsaved changes on close", "Closing Mirai, or a crash, keeps unsaved edits and brings them back next time. Off: closing asks to save.", hot_exit_switch, cx));
         behaviour_rows.push(setting_row("Keep local history", "Keeps a copy on every save for 7 days (50 per file). Editor menu, Local history.", local_history_switch, cx));
         behaviour_rows.extend(self.editor_git_setting_rows(cx));
         behaviour_rows.push(setting_row("Minimap", "A small overview of the file on the right edge.", minimap_switch, cx));
@@ -317,7 +325,7 @@ impl MiraiWindow {
         v_flex()
             .gap_4()
             .child(settings_page_header("Rules and prompts", "Instructions every session gets, and saved prompts for the + menu.", div(), cx))
-            .child(figures)
+            .when(!ui::kit::settings::search::active(), |page| page.child(figures))
             .child(settings_section(
                 "Rules and prompts",
                 "Both open in a side drawer.",

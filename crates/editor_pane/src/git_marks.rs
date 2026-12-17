@@ -1,5 +1,6 @@
 //! Git change marks in the gutter (added, modified, deleted lines against HEAD) and the inline blame text
 //! for the cursor line. Git runs off the UI thread; the marks follow edits and refresh 1 s after typing stops.
+//! The hunks and the HEAD text are kept per file, so `quick_diff` can show and revert one change.
 
 use std::collections::HashMap;
 use std::io::Write as _;
@@ -27,18 +28,27 @@ pub enum MarkKind {
 }
 
 /// A changed block of the current text: `first_line` is 0-based; a deletion has `line_count == 0` and sits
-/// between line `first_line - 1` and `first_line`.
+/// between line `first_line - 1` and `first_line`. `old_start` (0-based) and `old_count` are the HEAD lines
+/// it replaced; an addition has `old_count == 0`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Hunk {
     pub kind: MarkKind,
     pub first_line: usize,
     pub line_count: usize,
+    pub old_start: usize,
+    pub old_count: usize,
 }
 
 /// Per open file: the gutter marks and the blame text per cursor line.
 #[derive(Default)]
 pub struct GitState {
     marks: Option<GutterDecorationCollection>,
+    /// The changes the marks show, for the text at `hunks_revision`.
+    pub(crate) hunks: Vec<Hunk>,
+    /// The file at HEAD; None when the file is not committed yet (no revert then).
+    pub(crate) head: Option<std::sync::Arc<str>>,
+    /// `OpenFile::revision` when the hunks were worked out; another revision means they are stale.
+    pub(crate) hunks_revision: u64,
     marks_task: Option<Task<()>>,
     blame: HashMap<u32, String>,
     blame_requested: Option<u32>,
@@ -67,14 +77,15 @@ pub fn parse_hunks(diff: &str) -> Vec<Hunk> {
         .filter(|line| line.starts_with("@@ "))
         .filter_map(|line| {
             let mut parts = line.split_whitespace().skip(1);
-            let (_, old_count) = parse_range(parts.next()?)?;
+            let (old_line, old_count) = parse_range(parts.next()?)?;
             let (new_start, new_count) = parse_range(parts.next()?)?;
-            let hunk = match (old_count, new_count) {
-                (0, count) => Hunk { kind: MarkKind::Added, first_line: new_start.saturating_sub(1), line_count: count },
-                (_, 0) => Hunk { kind: MarkKind::Deleted, first_line: new_start, line_count: 0 },
-                (_, count) => Hunk { kind: MarkKind::Modified, first_line: new_start.saturating_sub(1), line_count: count },
+            let old_start = if old_count == 0 { old_line } else { old_line.saturating_sub(1) };
+            let (kind, first_line) = match (old_count, new_count) {
+                (0, _) => (MarkKind::Added, new_start.saturating_sub(1)),
+                (_, 0) => (MarkKind::Deleted, new_start),
+                _ => (MarkKind::Modified, new_start.saturating_sub(1)),
             };
-            Some(hunk)
+            Some(Hunk { kind, first_line, line_count: new_count, old_start, old_count })
         })
         .collect()
 }
@@ -176,17 +187,17 @@ fn committed_text(folder: &Path, path: &Path, name: &str) -> Option<String> {
     Some(text)
 }
 
-/// The file's text at HEAD. An untracked file in a repository counts as empty (every line is new).
-/// `None` = not in a repository, or ignored by git.
-fn head_text(path: &Path) -> Option<String> {
+/// The file's text at HEAD, and whether it is committed. An untracked file in a repository counts as
+/// empty (every line is new). `None` = not in a repository, or ignored by git.
+fn head_text(path: &Path) -> Option<(String, bool)> {
     let folder = path.parent()?;
     let name = path.file_name()?.to_string_lossy().into_owned();
     if let Some(text) = committed_text(folder, path, &name) {
-        return Some(text);
+        return Some((text, true));
     }
     git_output(folder, &["rev-parse", "--is-inside-work-tree"])?;
     let ignored = git_in(folder).args(["check-ignore", "-q", "--", &name]).status().is_ok_and(|status| status.success());
-    (!ignored).then(String::new)
+    (!ignored).then(|| (String::new(), false))
 }
 
 static TEMP_COUNTER: AtomicU32 = AtomicU32::new(0);
@@ -196,15 +207,17 @@ fn temp_file_path(label: &str) -> PathBuf {
     std::env::temp_dir().join(format!("mirai-gitmarks-{}-{number}-{label}.txt", std::process::id()))
 }
 
-/// Changed blocks of `text` against HEAD; empty when the file is not tracked by a repository.
-pub fn diff_against_head(path: &Path, text: &str) -> Vec<Hunk> {
-    let Some(head) = head_text(path) else { return Vec::new() };
+/// Changed blocks of `text` against HEAD, with the HEAD text when the file is committed.
+/// No hunks when the file is not tracked by a repository.
+pub fn diff_against_head(path: &Path, text: &str) -> (Vec<Hunk>, Option<String>) {
+    let Some((head, committed)) = head_text(path) else { return (Vec::new(), None) };
     let (old_path, new_path) = (temp_file_path("head"), temp_file_path("buffer"));
-    let written = std::fs::write(&old_path, head).is_ok() && std::fs::write(&new_path, text).is_ok();
+    let written = std::fs::write(&old_path, &head).is_ok() && std::fs::write(&new_path, text).is_ok();
     let diff = if written { run_no_index_diff(&old_path, &new_path) } else { None };
     let _ = std::fs::remove_file(&old_path);
     let _ = std::fs::remove_file(&new_path);
-    diff.map(|output| parse_hunks(&output)).unwrap_or_default()
+    let hunks = diff.map(|output| parse_hunks(&output)).unwrap_or_default();
+    (hunks, committed.then_some(head))
 }
 
 /// Exit code 1 only means "files differ", so the status is not checked.
@@ -296,8 +309,8 @@ impl EditorPane {
             cx.background_executor().timer(delay).await;
             let text = cx.update(|cx| editor.read(cx).value().to_string());
             let (diff_path, diff_text) = (path.clone(), text.clone());
-            let hunks = cx.background_executor().spawn(async move { diff_against_head(&diff_path, &diff_text) }).await;
-            let _ = this.update(cx, |pane, cx| pane.apply_git_marks(editor_id, &text, &hunks, cx));
+            let (hunks, head) = cx.background_executor().spawn(async move { diff_against_head(&diff_path, &diff_text) }).await;
+            let _ = this.update(cx, |pane, cx| pane.apply_git_marks(editor_id, &text, hunks, head, cx));
         }));
     }
 
@@ -310,14 +323,14 @@ impl EditorPane {
         }
     }
 
-    fn apply_git_marks(&mut self, editor_id: EntityId, text: &str, hunks: &[Hunk], cx: &mut Context<Self>) {
+    fn apply_git_marks(&mut self, editor_id: EntityId, text: &str, hunks: Vec<Hunk>, head: Option<String>, cx: &mut Context<Self>) {
         let theme = cx.theme().clone();
         let color_of = |kind| match kind {
             MarkKind::Added => theme.success,
             MarkKind::Modified => theme.warning,
             MarkKind::Deleted => theme.danger,
         };
-        let marks: Vec<GutterDecoration> = mark_ranges(text, hunks).into_iter().map(|(range, kind)| GutterDecoration::new(range).with_color(color_of(kind))).collect();
+        let marks: Vec<GutterDecoration> = mark_ranges(text, &hunks).into_iter().map(|(range, kind)| GutterDecoration::new(range).with_color(color_of(kind))).collect();
         let Some(file) = self.files.iter_mut().find(|file| file.editor.entity_id() == editor_id) else { return };
         // The text moved on while git ran: the next refresh will fix the marks.
         if file.editor.read(cx).value() != text {
@@ -330,6 +343,11 @@ impl EditorPane {
                 file.git.marks = Some(collection);
             }
         }
+        let hunk_count = hunks.len();
+        file.git.hunks = hunks;
+        file.git.head = head.map(std::sync::Arc::from);
+        file.git.hunks_revision = file.revision;
+        self.keep_change_peek_in_range(editor_id, hunk_count, cx);
     }
 
     /// Called while rendering: asks for the blame of the cursor line once it rests for 500 ms.
@@ -429,15 +447,15 @@ mod tests {
     fn hunk_headers_become_added_modified_deleted() {
         let diff = "@@ -0,0 +1,2 @@\n+a\n+b\n@@ -5 +6 @@\n-x\n+y\n@@ -9,2 +9,0 @@\n-p\n-q\n";
         let hunks = parse_hunks(diff);
-        assert_eq!(hunks[0], Hunk { kind: MarkKind::Added, first_line: 0, line_count: 2 });
-        assert_eq!(hunks[1], Hunk { kind: MarkKind::Modified, first_line: 5, line_count: 1 });
-        assert_eq!(hunks[2], Hunk { kind: MarkKind::Deleted, first_line: 9, line_count: 0 });
+        assert_eq!(hunks[0], Hunk { kind: MarkKind::Added, first_line: 0, line_count: 2, old_start: 0, old_count: 0 });
+        assert_eq!(hunks[1], Hunk { kind: MarkKind::Modified, first_line: 5, line_count: 1, old_start: 4, old_count: 1 });
+        assert_eq!(hunks[2], Hunk { kind: MarkKind::Deleted, first_line: 9, line_count: 0, old_start: 8, old_count: 2 });
     }
 
     #[::core::prelude::v1::test]
     fn ranges_cover_whole_lines_and_deletion_is_empty() {
         let text = "one\ntwo\nthree\n";
-        let hunks = [Hunk { kind: MarkKind::Modified, first_line: 1, line_count: 1 }, Hunk { kind: MarkKind::Deleted, first_line: 3, line_count: 0 }];
+        let hunks = [Hunk { kind: MarkKind::Modified, first_line: 1, line_count: 1, old_start: 1, old_count: 1 }, Hunk { kind: MarkKind::Deleted, first_line: 3, line_count: 0, old_start: 3, old_count: 1 }];
         let ranges = mark_ranges(text, &hunks);
         assert_eq!(ranges[0].0, 4..8);
         assert_eq!(ranges[1].0, 14..14);

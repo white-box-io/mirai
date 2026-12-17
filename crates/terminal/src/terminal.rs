@@ -13,6 +13,7 @@ mod links;
 mod lock_ext;
 mod mouse_report;
 mod paste_text;
+mod shell_marks;
 pub mod shells;
 #[cfg(all(test, windows))]
 mod live_check;
@@ -22,7 +23,7 @@ pub use bundled_conpty::use_bundled_conpty;
 
 use std::borrow::Cow;
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use alacritty_terminal::event::{Event as TermEvent, EventListener, Notify as _, OnResize as _, WindowSize};
@@ -42,6 +43,7 @@ use gpui_kit::*;
 use colors::Palette;
 use find::FindState;
 use lock_ext::LockExt;
+use shell_marks::{Mark, ShellState};
 
 const FONT_SIZE: f32 = 14.;
 const LINE_HEIGHT_RATIO: f32 = 1.35;
@@ -70,13 +72,20 @@ pub struct TerminalCommand {
     pub env: HashMap<String, String>,
 }
 
+/// What reaches the view from the terminal's IO thread, in the order it happened: alacritty's events, and
+/// the shell integration marks found in the output just before alacritty parsed it.
+enum ViewEvent {
+    Term(TermEvent),
+    Mark(Mark),
+}
+
 /// Forwards alacritty's events (new output, title, exit, replies to queries) to the view.
 #[derive(Clone)]
-struct Listener(UnboundedSender<TermEvent>);
+struct Listener(UnboundedSender<ViewEvent>);
 
 impl EventListener for Listener {
     fn send_event(&self, event: TermEvent) {
-        let _ = self.0.unbounded_send(event);
+        let _ = self.0.unbounded_send(ViewEvent::Term(event));
     }
 }
 
@@ -184,6 +193,13 @@ pub struct TerminalView {
     hover_link: Option<find::FindMatch>,
     scroll_remainder: f32,
     page_remainder: i32,
+    /// Commands, exit codes and the current folder, from the PowerShell and Git Bash prompt hook.
+    shell: ShellState,
+    /// The prompt line Ctrl+Up/Down last jumped to; typing clears it.
+    jump_from: Option<usize>,
+    /// A short note in the corner, like "Copied output".
+    notice: Option<SharedString>,
+    _notice_timer: Option<Task<()>>,
     _events: Task<()>,
 }
 
@@ -201,6 +217,8 @@ impl TerminalView {
             let notifier = notifier.clone();
             let layout = layout.clone();
             async move |this, cx| {
+                // Marks wait here until the Wakeup for the output they came with, so the cursor is past them.
+                let mut marks: Vec<Mark> = Vec::new();
                 while let Some(event) = event_stream.next().await {
                     let mut redraw = false;
                     // Drain whatever else is queued so a burst of output costs one redraw.
@@ -209,8 +227,25 @@ impl TerminalView {
                         batch.push(more);
                     }
                     for event in batch {
+                        let event = match event {
+                            ViewEvent::Mark(mark) => {
+                                marks.push(mark);
+                                continue;
+                            }
+                            ViewEvent::Term(event) => event,
+                        };
                         match event {
-                            TermEvent::Wakeup => redraw = true,
+                            TermEvent::Wakeup => {
+                                redraw = true;
+                                if !marks.is_empty() {
+                                    let cursor_line = {
+                                        let term = term.lock();
+                                        term.grid().history_size() + term.grid().cursor.point.line.0.max(0) as usize
+                                    };
+                                    let found = std::mem::take(&mut marks);
+                                    let _ = this.update(cx, |this, _| this.shell.apply(found, cursor_line));
+                                }
+                            }
                             TermEvent::PtyWrite(text) => write_bytes(&notifier, text.into_bytes()),
                             TermEvent::TextAreaSizeRequest(format) => {
                                 let layout = *layout.lock_safe();
@@ -260,6 +295,10 @@ impl TerminalView {
             hover_link: None,
             scroll_remainder: 0.,
             page_remainder: 0,
+            shell: ShellState::default(),
+            jump_from: None,
+            notice: None,
+            _notice_timer: None,
             _events: events_task,
         }
     }
@@ -273,6 +312,8 @@ impl TerminalView {
         let Some((command, listener)) = self.pending.take() else { return };
         self.term.lock().resize(GridSize { columns: layout.columns, lines: layout.lines });
         let program_name = command.program.clone();
+        let command = shell_marks::with_integration(command);
+        let send_mark = shell_marks::mark_sender(listener.0.clone());
         let options = tty::Options {
             shell: Some(tty::Shell::new(command.program, command.args)),
             working_directory: Some(command.cwd),
@@ -283,6 +324,7 @@ impl TerminalView {
         };
         let started = tty::new(&options, window_size_of(&layout), 0).and_then(|pty| {
             let child_pid = child_pid_of(&pty);
+            let pty = shell_marks::MarkedPty::new(pty, send_mark);
             EventLoop::new(self.term.clone(), listener, pty, true, false).map(|event_loop| (event_loop, child_pid))
         });
         match started {
@@ -330,6 +372,23 @@ impl TerminalView {
         self.exited
     }
 
+    /// The shell's current folder, when its prompt hook has said (PowerShell and Git Bash started by Mirai).
+    pub fn cwd(&self) -> Option<&Path> {
+        self.shell.cwd.as_deref()
+    }
+
+    fn show_notice(&mut self, text: impl Into<SharedString>, cx: &mut Context<Self>) {
+        self.notice = Some(text.into());
+        self._notice_timer = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(std::time::Duration::from_millis(1400)).await;
+            let _ = this.update(cx, |this, cx| {
+                this.notice = None;
+                cx.notify();
+            });
+        }));
+        cx.notify();
+    }
+
     pub fn focus(&self, window: &mut Window, cx: &mut App) {
         window.focus(&self.focus_handle, cx);
     }
@@ -338,4 +397,5 @@ impl TerminalView {
 
 mod term_input;
 mod term_paint;
+mod term_shell;
 use term_paint::*;

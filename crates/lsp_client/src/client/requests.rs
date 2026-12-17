@@ -113,6 +113,71 @@ impl LspClient {
         serde_json::from_value(reply).map_err(|error| format!("unexpected answer: {error}"))
     }
 
+    /// Colours written in the file (CSS `#fff`, `rgb(...)`), for the swatches.
+    pub fn document_colors(&self, path: &Path) -> Result<Vec<lsp_types::ColorInformation>, String> {
+        let params = json!({ "textDocument": { "uri": path_to_uri(&normalize_path(path)) } });
+        let colors: Option<Vec<lsp_types::ColorInformation>> = parse_reply(self.request("textDocument/documentColor", params)?)?;
+        Ok(colors.unwrap_or_default())
+    }
+
+    /// Semantic tokens for the whole file, encoded with the server's legend (`semantic_legend`).
+    /// Uses `full` when the server has it, else a `range` over `whole`.
+    pub fn semantic_tokens(&self, path: &Path, whole: Range) -> Result<Option<lsp_types::SemanticTokens>, String> {
+        let uri = path_to_uri(&normalize_path(path));
+        let reply = if self.semantic_full.load(std::sync::atomic::Ordering::SeqCst) {
+            self.request("textDocument/semanticTokens/full", json!({ "textDocument": { "uri": uri } }))?
+        } else {
+            self.request("textDocument/semanticTokens/range", json!({ "textDocument": { "uri": uri }, "range": whole }))?
+        };
+        let result: Option<lsp_types::SemanticTokensResult> = parse_reply(reply)?;
+        Ok(result.and_then(|result| match result {
+            lsp_types::SemanticTokensResult::Tokens(tokens) => Some(tokens),
+            lsp_types::SemanticTokensResult::Partial(_) => None,
+        }))
+    }
+
+    /// Code lenses for the file (like "5 references"); some come without a command until resolved.
+    pub fn code_lenses(&self, path: &Path) -> Result<Vec<lsp_types::CodeLens>, String> {
+        let params = json!({ "textDocument": { "uri": path_to_uri(&normalize_path(path)) } });
+        let lenses: Option<Vec<lsp_types::CodeLens>> = parse_reply(self.request("textDocument/codeLens", params)?)?;
+        Ok(lenses.unwrap_or_default())
+    }
+
+    pub fn resolve_code_lens(&self, lens: &lsp_types::CodeLens) -> Result<lsp_types::CodeLens, String> {
+        let reply = self.request("codeLens/resolve", json!(lens))?;
+        serde_json::from_value(reply).map_err(|error| format!("unexpected answer: {error}"))
+    }
+
+    /// The function or method at `position`, as the root of a call hierarchy.
+    pub fn prepare_call_hierarchy(&self, path: &Path, position: Position) -> Result<Vec<lsp_types::CallHierarchyItem>, String> {
+        let items: Option<Vec<lsp_types::CallHierarchyItem>> = parse_reply(self.request("textDocument/prepareCallHierarchy", position_params(path, position))?)?;
+        Ok(items.unwrap_or_default())
+    }
+
+    /// Who calls `item`.
+    pub fn incoming_calls(&self, item: &lsp_types::CallHierarchyItem) -> Result<Vec<lsp_types::CallHierarchyIncomingCall>, String> {
+        let calls: Option<Vec<lsp_types::CallHierarchyIncomingCall>> = parse_reply(self.request("callHierarchy/incomingCalls", json!({ "item": item }))?)?;
+        Ok(calls.unwrap_or_default())
+    }
+
+    /// The class or interface at `position`, as the root of a type hierarchy.
+    pub fn prepare_type_hierarchy(&self, path: &Path, position: Position) -> Result<Vec<lsp_types::TypeHierarchyItem>, String> {
+        let items: Option<Vec<lsp_types::TypeHierarchyItem>> = parse_reply(self.request("textDocument/prepareTypeHierarchy", position_params(path, position))?)?;
+        Ok(items.unwrap_or_default())
+    }
+
+    /// The types `item` extends or implements.
+    pub fn supertypes(&self, item: &lsp_types::TypeHierarchyItem) -> Result<Vec<lsp_types::TypeHierarchyItem>, String> {
+        let items: Option<Vec<lsp_types::TypeHierarchyItem>> = parse_reply(self.request("typeHierarchy/supertypes", json!({ "item": item }))?)?;
+        Ok(items.unwrap_or_default())
+    }
+
+    /// The types that extend or implement `item`.
+    pub fn subtypes(&self, item: &lsp_types::TypeHierarchyItem) -> Result<Vec<lsp_types::TypeHierarchyItem>, String> {
+        let items: Option<Vec<lsp_types::TypeHierarchyItem>> = parse_reply(self.request("typeHierarchy/subtypes", json!({ "item": item }))?)?;
+        Ok(items.unwrap_or_default())
+    }
+
     /// Bumps each time the server publishes for `path`; 0 until it does.
     pub fn diagnostics_revision(&self, path: &Path) -> u64 {
         self.diagnostics.lock_safe().get(&normalize_path(path)).map_or(0, |published| published.revision)

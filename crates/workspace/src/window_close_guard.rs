@@ -1,4 +1,5 @@
-//! Closing the window (or Quit) with unsaved editor files asks first: Save all, Don't save or Cancel.
+//! Closing the window (or Quit) with unsaved editor files: with hot exit (default) their text is backed up and
+//! comes back on the next start; with hot exit off it asks first: Save all, Don't save or Cancel.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::dialog::{DialogAction, DialogClose, DialogFooter};
@@ -29,6 +30,10 @@ impl MiraiWindow {
         if names.is_empty() {
             return true;
         }
+        if !agent::store::load_preferences().hot_exit_off {
+            self.editor_pane.update(cx, |pane, cx| pane.back_up_unsaved_now(cx));
+            return true;
+        }
         self.ask_before_closing_window(names, window, cx);
         false
     }
@@ -47,6 +52,7 @@ impl MiraiWindow {
         agent::sounds::play(agent::sounds::Sound::DialogOpen);
         window.open_dialog(cx, move |dialog, _, cx| {
             let view_for_save = view.clone();
+            let view_for_discard = view.clone();
             dialog
                 .title(title.clone())
                 .child(div().text_sm().text_color(cx.theme().muted_foreground).child(format!("{summary}. Your changes are lost if you don't save them.")))
@@ -54,6 +60,7 @@ impl MiraiWindow {
                     DialogFooter::new()
                         .child(DialogClose::new().child(Button::new("close-window-cancel").label("Cancel").outline()))
                         .child(Button::new("close-window-discard").label("Don't save").outline().on_click(move |_, window, cx| {
+                            let _ = view_for_discard.update(cx, |this, cx| this.editor_pane.update(cx, |pane, _| pane.discard_unsaved_backups()));
                             window.close_dialog(cx);
                             window.remove_window();
                         }))

@@ -46,6 +46,22 @@ impl Render for TerminalView {
         let exited = self.exited;
         let scrollback = ScrollbackHandle { term: self.term.clone(), layout: self.layout.clone() };
         let overlay = self.grid_overlay(self.layout.lock_safe().lines);
+        let dots = self.command_dots();
+        let notice = self.notice.clone().map(|text| {
+            div()
+                .absolute()
+                .bottom_2()
+                .right_4()
+                .px_2()
+                .py_1()
+                .rounded_md()
+                .border_1()
+                .border_color(palette.foreground().opacity(0.3))
+                .bg(palette.background())
+                .text_color(palette.foreground())
+                .text_sm()
+                .child(text)
+        });
         let find_bar = self.find_bar_text().map(|text| {
             div()
                 .absolute()
@@ -102,11 +118,11 @@ impl Render for TerminalView {
                                 notifier.on_resize(window_size_of(&new_layout));
                             }
                         }
-                        (new_layout, font, term, has_area, overlay)
+                        (new_layout, font, term, has_area, overlay, dots)
                     },
-                    move |_, (layout, font, term, has_area, overlay), window, cx| {
+                    move |_, (layout, font, term, has_area, overlay, dots), window, cx| {
                         if has_area {
-                            paint_grid(&term, &layout, font, palette, focused && !exited, &overlay, window, cx);
+                            paint_grid(&term, &layout, font, palette, focused && !exited, &overlay, &dots, window, cx);
                         }
                         if waiting_for_size && has_area {
                             // The size is known now; draw again so render() can start the program.
@@ -118,11 +134,14 @@ impl Render for TerminalView {
             )
             .vertical_scrollbar(&scrollback)
             .children(find_bar)
+            .children(notice)
     }
 }
 
-pub(super) fn paint_grid(term: &FairMutex<Term<Listener>>, layout: &Layout, font: Font, palette: &Palette, show_cursor: bool, overlay: &GridOverlay, window: &mut Window, cx: &mut App) {
+#[allow(clippy::too_many_arguments)]
+pub(super) fn paint_grid(term: &FairMutex<Term<Listener>>, layout: &Layout, font: Font, palette: &Palette, show_cursor: bool, overlay: &GridOverlay, dots: &[(usize, bool)], window: &mut Window, cx: &mut App) {
     let term = term.lock();
+    paint_command_dots(term.grid().history_size(), term.grid().display_offset(), layout, dots, window);
     let content = term.renderable_content();
     let display_offset = content.display_offset as i32;
     let selection = content.selection;
@@ -200,6 +219,19 @@ pub(super) fn paint_grid(term: &FairMutex<Term<Listener>>, layout: &Layout, font
         let left = layout.origin.x + layout.cell_width * cursor_point.column.0 as f32;
         let top = layout.origin.y + layout.line_height * cursor_row as f32;
         window.paint_quad(fill(Bounds::new(point(left, top), size(px(2.), layout.line_height)), palette.foreground()));
+    }
+}
+
+/// A small green or red dot in the left padding beside each finished command's prompt. A click copies its output.
+fn paint_command_dots(history: usize, display_offset: usize, layout: &Layout, dots: &[(usize, bool)], window: &mut Window) {
+    const DOT: f32 = 6.;
+    let screen_top = history.saturating_sub(display_offset);
+    for &(line, worked) in dots {
+        let Some(row) = line.checked_sub(screen_top).filter(|row| *row < layout.lines) else { continue };
+        let color = if worked { hsla(0.38, 0.6, 0.42, 1.) } else { hsla(0.0, 0.7, 0.5, 1.) };
+        let top = layout.origin.y + layout.line_height * row as f32 + (layout.line_height - px(DOT)) / 2.;
+        let left = layout.origin.x - px(DOT + 1.);
+        window.paint_quad(fill(Bounds::new(point(left, top), size(px(DOT), px(DOT))), color).corner_radii(px(DOT / 2.)));
     }
 }
 

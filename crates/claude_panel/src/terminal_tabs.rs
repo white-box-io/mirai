@@ -29,7 +29,12 @@ const CLOSE_BUTTON: Pixels = px(24.);
 const TAB_MAX_WIDTH: Pixels = px(160.);
 
 pub fn bind_keys(cx: &mut App) {
-    cx.bind_keys([
+    cx.bind_keys(default_bindings());
+}
+
+/// The terminal panel's shortcuts (Mirai's shortcut check reads these too).
+pub fn default_bindings() -> Vec<KeyBinding> {
+    vec![
         KeyBinding::new("ctrl-shift-t", NewTerminalTab, Some(KEY_CONTEXT)),
         KeyBinding::new("enter", crate::launcher::OpenLauncherTerminal, Some(crate::launcher::LAUNCHER_CONTEXT)),
         KeyBinding::new("ctrl-shift-w", CloseTerminalTab, Some(KEY_CONTEXT)),
@@ -37,7 +42,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-shift-tab", PreviousTerminalTab, Some(KEY_CONTEXT)),
         KeyBinding::new("ctrl-shift-5", SplitTerminalRight, Some(KEY_CONTEXT)),
         KeyBinding::new("ctrl-shift--", SplitTerminalDown, Some(KEY_CONTEXT)),
-    ]);
+    ]
 }
 
 /// A project a session works in: (folder, display name).

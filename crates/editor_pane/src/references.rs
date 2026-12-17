@@ -16,20 +16,26 @@ const LIST_HEIGHT: Pixels = px(240.);
 const LINE_NUMBER_WIDTH: Pixels = px(36.);
 
 pub enum ReferenceRow {
+    /// A heading over a group of files, like "Supertypes".
+    Section(String),
     File { name: String, folder: String },
     Line { path: PathBuf, position: Position, preview: String },
 }
 
 pub struct ReferenceList {
-    symbol: String,
-    count: usize,
+    title: String,
     rows: Rc<Vec<ReferenceRow>>,
     scroll: UniformListScrollHandle,
 }
 
 impl ReferenceList {
     pub fn new(symbol: String, count: usize, rows: Vec<ReferenceRow>) -> Self {
-        Self { symbol, count, rows: Rc::new(rows), scroll: UniformListScrollHandle::new() }
+        Self::titled(format!("References to {symbol}: {count}"), rows)
+    }
+
+    /// A list with its own title, used by the caller and type hierarchy views.
+    pub fn titled(title: String, rows: Vec<ReferenceRow>) -> Self {
+        Self { title, rows: Rc::new(rows), scroll: UniformListScrollHandle::new() }
     }
 }
 
@@ -70,7 +76,7 @@ fn preview_of(line: &str) -> String {
 pub fn render_references(list: &ReferenceList, cx: &mut Context<EditorPane>) -> impl IntoElement + use<> {
     let theme = cx.theme().clone();
     let rows = list.rows.clone();
-    let title = format!("References to {}: {}", list.symbol, list.count);
+    let title = list.title.clone();
     let header = h_flex()
         .h(theme::sizes::PANEL_HEADER_HEIGHT)
         .flex_none()
@@ -94,6 +100,14 @@ fn render_rows(rows: &[ReferenceRow], range: Range<usize>, cx: &mut Context<Edit
 fn render_row(index: usize, row: &ReferenceRow, cx: &mut Context<EditorPane>) -> AnyElement {
     let theme = cx.theme().clone();
     match row {
+        ReferenceRow::Section(label) => h_flex()
+            .id(("reference-section", index))
+            .h(theme::sizes::ROW_HEIGHT)
+            .w_full()
+            .px_2()
+            .items_center()
+            .child(div().text_xs().font_weight(FontWeight::SEMIBOLD).text_color(theme.muted_foreground).child(label.clone()))
+            .into_any_element(),
         ReferenceRow::File { name, folder } => h_flex()
             .id(("reference-file", index))
             .h(theme::sizes::ROW_HEIGHT)
@@ -141,6 +155,7 @@ mod tests {
         let labels: Vec<String> = rows
             .iter()
             .map(|row| match row {
+                ReferenceRow::Section(label) => format!("section {label}"),
                 ReferenceRow::File { name, folder } => format!("file {name} [{folder}]"),
                 ReferenceRow::Line { position, preview, .. } => format!("{} {preview}", position.line),
             })

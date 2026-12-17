@@ -4,7 +4,9 @@ use crate::EditorPane;
 use crate::disk_snippets;
 use crate::suggestions;
 use crate::text_edits::offset_to_position;
-use gpui_component::input::{CodeActionProvider, CompletionProvider, DefinitionProvider, EditorState, HoverProvider, Rope, RopeExt as _, ShowDocumentHandler};
+use gpui_component::input::{
+    CodeActionProvider, CompletionProvider, DefinitionProvider, DocumentColorProvider, DocumentRangeSemanticTokensProvider, EditorState, HoverProvider, Rope, RopeExt as _, ShowDocumentHandler,
+};
 use gpui_kit::*;
 use lsp_client::{LspClient, normalize_path, uri_to_path};
 use lsp_types::{CodeAction, CompletionContext, CompletionItem, CompletionResponse, Hover, LocationLink, Position};
@@ -124,6 +126,62 @@ impl CodeActionProvider for ServerProvider {
     }
 }
 
+impl DocumentColorProvider for ServerProvider {
+    fn document_colors(&self, text: &Rope, _: &mut Window, cx: &mut App) -> Task<anyhow::Result<Vec<lsp_types::ColorInformation>>> {
+        let (client, path, text) = (self.client.clone(), self.path.borrow().clone(), text.to_string());
+        cx.background_spawn(async move {
+            client.sync_document(&path, &text);
+            client.document_colors(&path).map_err(anyhow::Error::msg)
+        })
+    }
+}
+
+/// The names Mirai's theme colours semantic tokens by; the server's own legend is mapped onto these.
+const THEME_TOKEN_NAMES: [&str; 8] = ["namespace", "type", "variable.parameter", "variable", "property", "constant", "function", "function.method"];
+
+/// The theme name for one of the server's token types. Keywords, strings, comments and numbers
+/// are left to the syntax colours, so only names (types, functions, variables) change colour.
+fn theme_token_index(server_type: &str) -> Option<u32> {
+    let name = match server_type {
+        "namespace" => "namespace",
+        "type" | "class" | "enum" | "interface" | "struct" | "typeParameter" => "type",
+        "parameter" => "variable.parameter",
+        "variable" => "variable",
+        "property" => "property",
+        "enumMember" => "constant",
+        "function" | "macro" => "function",
+        "method" => "function.method",
+        _ => return None,
+    };
+    THEME_TOKEN_NAMES.iter().position(|known| *known == name).map(|index| index as u32)
+}
+
+/// Rewrites token types from the server's legend to `THEME_TOKEN_NAMES`. Unmapped tokens keep
+/// their place in the delta encoding but get an index the editor skips.
+fn remap_semantic_tokens(tokens: &mut lsp_types::SemanticTokens, legend: &lsp_types::SemanticTokensLegend) {
+    for token in &mut tokens.data {
+        token.token_type = legend.token_types.get(token.token_type as usize).and_then(|kind| theme_token_index(kind.as_str())).unwrap_or(u32::MAX);
+    }
+}
+
+impl DocumentRangeSemanticTokensProvider for ServerProvider {
+    fn legend(&self) -> lsp_types::SemanticTokensLegend {
+        lsp_types::SemanticTokensLegend { token_types: THEME_TOKEN_NAMES.iter().map(|name| lsp_types::SemanticTokenType::new(name)).collect(), token_modifiers: Vec::new() }
+    }
+
+    fn semantic_tokens(&self, text: &Rope, _: std::ops::Range<usize>, _: &mut Window, cx: &mut App) -> Task<anyhow::Result<lsp_types::SemanticTokens>> {
+        let whole = lsp_types::Range::new(Position::new(0, 0), text.offset_to_position(text.len()));
+        let (client, path, text) = (self.client.clone(), self.path.borrow().clone(), text.to_string());
+        cx.background_spawn(async move {
+            client.sync_document(&path, &text);
+            let tokens = client.semantic_tokens(&path, whole).map_err(anyhow::Error::msg)?;
+            let (Some(mut tokens), Some(legend)) = (tokens, client.semantic_legend()) else { return Ok(lsp_types::SemanticTokens::default()) };
+            remap_semantic_tokens(&mut tokens, &legend);
+            Ok(tokens)
+        })
+    }
+}
+
 /// Asks the server to fill in the edit when the action came without one.
 fn with_edit(client: &LspClient, action: CodeAction) -> anyhow::Result<CodeAction> {
     if action.edit.is_some() || action.data.is_none() {
@@ -181,6 +239,8 @@ pub fn install_providers(editor: &Entity<EditorState>, client: Arc<LspClient>, p
         lsp.snippet_expander = Some(Rc::new(suggest::snippet::expand));
         lsp.hover_provider = Some(provider.clone());
         lsp.definition_provider = Some(provider.clone());
+        lsp.document_color_provider = Some(provider.clone());
+        lsp.semantic_tokens_provider = Some(provider.clone());
         lsp.code_action_providers = vec![provider];
         lsp.show_document = Some(show_document);
         state.refresh(cx);
@@ -213,6 +273,17 @@ mod tests {
 
     fn context(trigger_character: Option<&str>) -> CompletionContext {
         CompletionContext { trigger_kind: CompletionTriggerKind::TRIGGER_CHARACTER, trigger_character: trigger_character.map(str::to_string) }
+    }
+
+    #[test]
+    fn semantic_token_types_map_onto_theme_names() {
+        use lsp_types::{SemanticToken, SemanticTokenType, SemanticTokens, SemanticTokensLegend};
+        let legend = SemanticTokensLegend { token_types: vec![SemanticTokenType::KEYWORD, SemanticTokenType::CLASS, SemanticTokenType::METHOD], token_modifiers: vec![] };
+        let token = |token_type| SemanticToken { delta_line: 0, delta_start: 1, length: 1, token_type, token_modifiers_bitset: 0 };
+        let mut tokens = SemanticTokens { result_id: None, data: vec![token(0), token(1), token(2), token(9)] };
+        super::remap_semantic_tokens(&mut tokens, &legend);
+        let names: Vec<Option<&str>> = tokens.data.iter().map(|token| super::THEME_TOKEN_NAMES.get(token.token_type as usize).copied()).collect();
+        assert_eq!(names, vec![None, Some("type"), Some("function.method"), None]);
     }
 
     #[test]

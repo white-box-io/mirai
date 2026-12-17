@@ -107,6 +107,9 @@ pub struct Hub {
     /// One session opened ahead of time on the default agent, so a new thread starts instantly.
     spare: Option<(usize, String, SessionInfo)>,
     spare_opening: bool,
+    /// Folder the ready agents keep spare sessions in: the last one a chat was started in.
+    /// Opening or switching projects doesn't start agents; the first new chat there does.
+    pub(crate) warm_folder: String,
     settings_loaded_at: Option<std::time::SystemTime>,
     last_save_at: std::cell::Cell<Option<std::time::Instant>>,
     save_pending: std::cell::Cell<bool>,
@@ -256,6 +259,7 @@ impl Hub {
             carry_pending,
             spare: None,
             spare_opening: false,
+            warm_folder: String::new(),
             settings_loaded_at: settings_modified_at(),
             last_save_at: Default::default(),
             save_pending: Default::default(),
@@ -365,10 +369,11 @@ impl Hub {
         self.load_new_accounts();
     }
 
-    /// Tells the pool which accounts keep a spare session, for the newest project folder. Cheap when nothing changed.
+    /// Tells the pool which accounts keep a spare session, for the folder of the last chat started. Cheap when nothing changed.
     fn refresh_warm_agents(&mut self) {
         let mut wanted = Vec::new();
-        if self.keep_agents_ready && std::path::Path::new(&self.working_folder).is_dir() {
+        let folder = if std::path::Path::new(&self.warm_folder).is_dir() { self.warm_folder.clone() } else { String::new() };
+        if self.keep_agents_ready && !folder.is_empty() {
             let default_agent = self.default_agent;
             if default_agent < self.pool.agent_count() && !self.pool.is_limited(default_agent) {
                 wanted.push(default_agent);
@@ -376,7 +381,6 @@ impl Hub {
         }
         let kept_warm: Vec<usize> = self.keep_warm_accounts.iter().filter_map(|agent_id| self.pool.index_of(agent_id)).collect();
         self.pool.set_kept_warm(kept_warm.clone());
-        let folder = if std::path::Path::new(&self.working_folder).is_dir() { self.working_folder.clone() } else { String::new() };
         for agent_index in kept_warm {
             if !wanted.contains(&agent_index) {
                 wanted.push(agent_index);

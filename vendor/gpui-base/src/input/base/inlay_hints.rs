@@ -16,12 +16,25 @@ const GAP_IN_SPACES: f32 = 2.;
 const HINT_SEPARATOR: &str = "  ";
 
 /// One hint. `offset` is a byte offset in the source text.
-/// A hint with a `color` is a diagnostic lens: painted in that colour, not italic, after type hints.
+/// A hint with a `color` is painted in that colour, not italic, after the plain hints.
 #[derive(Clone, Debug, PartialEq)]
 pub struct InlayHint {
     pub offset: usize,
     pub text: SharedString,
     pub color: Option<Hsla>,
+    /// Which set the hint belongs to; each set is replaced on its own.
+    pub kind: InlayHintKind,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum InlayHintKind {
+    /// Type and parameter hints from the language server.
+    #[default]
+    Type,
+    /// Diagnostic messages shown at the end of their line.
+    Diagnostic,
+    /// Code lenses such as "5 references".
+    CodeLens,
 }
 
 /// The pieces of one line, in paint order.
@@ -63,12 +76,17 @@ impl EditorState {
     /// Show type hints after the end of their lines. Any text edit clears them.
     /// Keeps the diagnostic lens that is already set.
     pub fn set_inlay_hints(&mut self, hints: Vec<InlayHint>, cx: &mut gpui::Context<Self>) {
-        self.replace_hints_of_kind(false, hints, cx);
+        self.replace_hints_of_kind(InlayHintKind::Type, hints, cx);
+    }
+
+    /// Show code lenses (like "5 references") at the end of their lines. Keeps the other hints.
+    pub fn set_code_lenses(&mut self, lenses: Vec<InlayHint>, cx: &mut gpui::Context<Self>) {
+        self.replace_hints_of_kind(InlayHintKind::CodeLens, lenses, cx);
     }
 
     /// Show diagnostic lens entries (hints with a colour). Keeps the type hints.
     pub fn set_diagnostic_lens(&mut self, lens: Vec<InlayHint>, cx: &mut gpui::Context<Self>) {
-        self.replace_hints_of_kind(true, lens, cx);
+        self.replace_hints_of_kind(InlayHintKind::Diagnostic, lens, cx);
     }
 
     pub fn clear_inlay_hints(&mut self, cx: &mut gpui::Context<Self>) {
@@ -81,7 +99,7 @@ impl EditorState {
 
     fn replace_hints_of_kind(
         &mut self,
-        coloured: bool,
+        kind: InlayHintKind,
         new_hints: Vec<InlayHint>,
         cx: &mut gpui::Context<Self>,
     ) {
@@ -89,9 +107,9 @@ impl EditorState {
             .extras
             .inlay_hints
             .iter()
-            .filter(|hint| hint.color.is_some() != coloured)
+            .filter(|hint| hint.kind != kind)
             .cloned()
-            .chain(new_hints)
+            .chain(new_hints.into_iter().map(|hint| InlayHint { kind, ..hint }))
             .collect();
         merged.sort_by_key(|hint| hint.offset);
         if self.extras.inlay_hints == merged {
@@ -221,6 +239,7 @@ mod tests {
             offset,
             text: text.to_string().into(),
             color: None,
+            kind: InlayHintKind::Type,
         }
     }
 
@@ -291,6 +310,7 @@ mod tests {
             offset: 5,
             text: "error".into(),
             color: Some(gpui::red()),
+            kind: InlayHintKind::Diagnostic,
         };
         let hints = vec![hint(3, "a"), lens, hint(10, "b")];
         let result = texts_by_line(&hints, &[0..10]);

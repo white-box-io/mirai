@@ -41,6 +41,10 @@ pub fn open_main_window(hub: HubHandle, cx: &mut App) {
         mirai_dev_mcp::set_enabled(agent::store::load_preferences().dev_mcp, cx);
         let composer = view.read(cx).composer.clone();
         composer.update(cx, |composer, cx| composer.focus(window, cx));
+        view.update(cx, |this, cx| {
+            this.restore_unsaved_files(window, cx);
+            this.open_command_line_paths(window, cx);
+        });
         view
     });
     if let Err(error) = opened {

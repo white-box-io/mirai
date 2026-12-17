@@ -21,6 +21,7 @@ impl EditorPane {
                 file.bracket_colors = Some(collection);
             }
         }
+        self.store_bracket_pairs(editor_id, &text, cx);
     }
 
     /// Tab in an HTML-like file: expand the Emmet abbreviation before the cursor. False = not one; Tab indents.
@@ -74,6 +75,59 @@ impl EditorPane {
             state.insert(closing, window, cx);
             state.set_selected_range(cursor..cursor, cx);
         });
+    }
+
+    /// Linked tag editing: when the cursor rests in an HTML tag name, remember the tag and its partner.
+    pub(crate) fn watch_linked_tag(&mut self, editor_id: EntityId, cx: &mut Context<Self>) {
+        let Some(file) = self.files.iter_mut().find(|file| file.editor.entity_id() == editor_id) else { return };
+        if file.read_only || file.large_readonly || file.heavy || !emmet::is_markup_file(&file.path) {
+            file.linked_tag = None;
+            return;
+        }
+        let state = file.editor.read(cx);
+        let value = state.value();
+        let text: &str = &value;
+        if file.linked_tag.as_ref().is_some_and(|session| session.length != text.len()) {
+            // An edit is waiting for mirror_linked_tag; keep the session for it.
+            return;
+        }
+        if !state.selected_range().is_empty() {
+            file.linked_tag = None;
+            return;
+        }
+        let cursor = state.cursor();
+        if file.linked_tag.as_ref().is_some_and(|session| session.edited.start <= cursor && cursor <= session.edited.end) {
+            return;
+        }
+        file.linked_tag = linked_tags::start_session(text, cursor);
+    }
+
+    /// Linked tag editing: after the tag name changed, make the same change to its partner tag.
+    pub(super) fn mirror_linked_tag(&mut self, editor_id: EntityId, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(file) = self.files.iter_mut().find(|file| file.editor.entity_id() == editor_id) else { return };
+        let Some(session) = file.linked_tag.clone() else { return };
+        let state = file.editor.read(cx);
+        let value = state.value();
+        let text: &str = &value;
+        if text.len() == session.length {
+            return;
+        }
+        let cursor = state.cursor();
+        let mirror = if state.selected_range().is_empty() { linked_tags::mirror_edit(&session, text, cursor) } else { None };
+        let Some((partner, name)) = mirror else {
+            file.linked_tag = None;
+            return;
+        };
+        let shift = name.len() as isize - partner.len() as isize;
+        let cursor_after = if partner.start < cursor { (cursor as isize + shift) as usize } else { cursor };
+        let text_after = file.editor.update(cx, |state, cx| {
+            state.set_selected_range(partner.clone(), cx);
+            state.replace(name.clone(), window, cx);
+            state.set_selected_range(cursor_after..cursor_after, cx);
+            state.value()
+        });
+        file.last_length = text_after.len();
+        file.linked_tag = linked_tags::after_mirror(&text_after, cursor_after, partner, &name);
     }
 
     pub(super) fn duplicate_selection(&mut self, window: &mut Window, cx: &mut Context<Self>) {

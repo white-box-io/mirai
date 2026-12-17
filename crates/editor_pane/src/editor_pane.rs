@@ -22,6 +22,7 @@ mod stdin_formatters;
 mod tree_symbols;
 mod code_action_bulb;
 mod git_marks;
+mod quick_diff;
 mod sticky_scroll;
 mod image_view;
 mod inlay_requests;
@@ -36,6 +37,7 @@ mod extension_servers;
 mod pdf_view;
 mod prettier;
 pub mod recovery;
+mod hierarchy;
 mod references;
 mod rename_preview;
 mod side_preview;
@@ -90,10 +92,15 @@ const FILE_WATCH: Duration = Duration::from_secs(5);
 const OVERWRITE_CONFIRM_WINDOW: Duration = Duration::from_secs(10);
 const EDITOR_KEY_CONTEXT: &str = "Input && mode == editor";
 
-actions!(editor_pane, [DuplicateSelection, AddNextOccurrence, SelectAllOccurrences, AddCursorAbove, AddCursorBelow, AskAiAboutSelection, FindAllReferences, InlineAiEdit, ExpandSelection, ShrinkSelection, GoBack, GoForward, NextProblem, PreviousProblem]);
+actions!(editor_pane, [DuplicateSelection, AddNextOccurrence, SelectAllOccurrences, AddCursorAbove, AddCursorBelow, AskAiAboutSelection, FindAllReferences, ShowCallers, ShowTypeHierarchy, InlineAiEdit, ExpandSelection, ShrinkSelection, GoBack, GoForward, NextProblem, PreviousProblem, NextChange, PreviousChange, ShowNextChange, ShowPreviousChange, ShowChange, RevertChange]);
 
 pub fn bind_keys(cx: &mut App) {
-    cx.bind_keys([
+    cx.bind_keys(default_bindings());
+}
+
+/// The editor's own shortcuts (Mirai's shortcut check reads these too).
+pub fn default_bindings() -> Vec<KeyBinding> {
+    vec![
         KeyBinding::new("ctrl-d", AddNextOccurrence, Some(EDITOR_KEY_CONTEXT)),
         KeyBinding::new("ctrl-shift-l", SelectAllOccurrences, Some(EDITOR_KEY_CONTEXT)),
         KeyBinding::new("shift-alt-up", AddCursorAbove, Some(EDITOR_KEY_CONTEXT)),
@@ -104,13 +111,18 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("shift-alt-left", ShrinkSelection, Some(EDITOR_KEY_CONTEXT)),
         KeyBinding::new("ctrl-shift-alt-d", DuplicateSelection, Some(EDITOR_KEY_CONTEXT)),
         KeyBinding::new("ctrl-i", InlineAiEdit, Some(EDITOR_KEY_CONTEXT)),
-        KeyBinding::new("f12", GoToDefinition, Some(EDITOR_KEY_CONTEXT)),
+        // F12 is Mirai's "Go to definition" command (workspace keymap), which users can rebind.
         KeyBinding::new("ctrl-space", ShowCompletions, Some(EDITOR_KEY_CONTEXT)),
         KeyBinding::new("alt-left", GoBack, Some(EDITOR_KEY_CONTEXT)),
         KeyBinding::new("alt-right", GoForward, Some(EDITOR_KEY_CONTEXT)),
         KeyBinding::new("f8", NextProblem, Some(EDITOR_KEY_CONTEXT)),
         KeyBinding::new("shift-f8", PreviousProblem, Some(EDITOR_KEY_CONTEXT)),
-    ]);
+        // Git changes, as in VS Code: Alt+F5 moves to a change, Alt+F3 also shows what HEAD had there.
+        KeyBinding::new("alt-f5", NextChange, Some(EDITOR_KEY_CONTEXT)),
+        KeyBinding::new("shift-alt-f5", PreviousChange, Some(EDITOR_KEY_CONTEXT)),
+        KeyBinding::new("alt-f3", ShowNextChange, Some(EDITOR_KEY_CONTEXT)),
+        KeyBinding::new("shift-alt-f3", ShowPreviousChange, Some(EDITOR_KEY_CONTEXT)),
+    ]
 }
 
 /// The editor's right-click menu, styled like Mirai's other menus, with each item's shortcut.
@@ -119,6 +131,8 @@ fn editor_menu(menu: PopupMenu, focus_handle: FocusHandle, read_only: bool) -> P
         .action_context(focus_handle)
         .menu("Go to Definition", Box::new(GoToDefinition))
         .menu("Find All References", Box::new(FindAllReferences))
+        .menu("Show Callers", Box::new(ShowCallers))
+        .menu("Show Type Hierarchy", Box::new(ShowTypeHierarchy))
         .menu_with_disabled("Show Code Actions", Box::new(ToggleCodeActions), read_only)
         .separator()
         .menu_with_disabled("Cut", Box::new(Cut), read_only)
@@ -127,6 +141,9 @@ fn editor_menu(menu: PopupMenu, focus_handle: FocusHandle, read_only: bool) -> P
         .menu_with_disabled("Duplicate", Box::new(DuplicateSelection), read_only)
         .menu_with_disabled("Ask AI about selection", Box::new(AskAiAboutSelection), read_only)
         .menu_with_disabled("Edit selection with AI", Box::new(InlineAiEdit), read_only)
+        .separator()
+        .menu_with_disabled("Show Change", Box::new(ShowChange), read_only)
+        .menu_with_disabled("Revert Change", Box::new(RevertChange), read_only)
         .separator()
         .menu("Select All", Box::new(SelectAll))
 }
@@ -154,6 +171,10 @@ pub struct OpenFile {
     dirty: bool,
     read_only: bool,
     bracket_colors: Option<gpui_component::input::TextDecorationCollection>,
+    /// Matched bracket pairs from the last bracket scan, and the pair whose guide is showing.
+    bracket_guide: bracket_guide::BracketGuide,
+    /// Linked tag editing: the HTML tag name being renamed and its partner.
+    linked_tag: Option<linked_tags::LinkedSession>,
     git: git_marks::GitState,
     /// Text length after the last change: one more byte means a single typed character.
     last_length: usize,
@@ -254,6 +275,8 @@ pub struct EditorPane {
     /// A manual save stopped by a change on disk: saving that file again before this time overwrites it.
     overwrite_armed: Option<(PathBuf, Instant)>,
     last_recovery_save: HashMap<PathBuf, Instant>,
+    /// Hot exit: unsaved text from the last session, put back into its tab once the file finishes loading.
+    recovered: HashMap<PathBuf, String>,
     /// Breadcrumb symbols for (file, cursor line), worked out only when either changes.
     crumb_symbols: Option<(PathBuf, u32, Vec<String>)>,
     /// Parameter hint shown above the caret: (editor it belongs to, what it shows).
@@ -276,6 +299,8 @@ pub struct EditorPane {
     nav_history: nav_history::NavHistory,
     /// True while Go Back / Go Forward moves the caret, so that move is not recorded.
     navigating: bool,
+    /// The git change popup (what HEAD had, with Revert), when open.
+    change_peek: Option<quick_diff::ChangePeek>,
 }
 
 fn modified_time(path: &Path) -> Option<std::time::SystemTime> {
@@ -293,6 +318,7 @@ impl EditorPane {
             syntax_selection: Default::default(),
             nav_history: Default::default(),
             navigating: false,
+            change_peek: None,
             signature: None,
             inline_blame: true,
             text_area: Rc::new(std::cell::Cell::new(Bounds::default())),
@@ -327,6 +353,7 @@ impl EditorPane {
             disk_conflicts: Vec::new(),
             overwrite_armed: None,
             last_recovery_save: HashMap::new(),
+            recovered: HashMap::new(),
         }
     }
 
@@ -341,6 +368,9 @@ impl EditorPane {
     }
 
     pub fn set_project_root(&mut self, root: PathBuf) {
+        if root != self.project_root {
+            self.servers.stop_unused_outside(&root);
+        }
         self.project_root = root;
     }
 
@@ -463,6 +493,9 @@ mod pane_saving;
 mod pane_editing;
 mod pane_file_ops;
 mod pane_file_reading;
+mod hot_exit;
+mod bracket_guide;
+mod linked_tags;
 mod pane_render;
 use pane_file_reading::*;
 use pane_watchers::is_outside_change;

@@ -94,6 +94,33 @@ pub fn bracket_depths(text: &str) -> Vec<(Range<usize>, usize)> {
     found
 }
 
+/// Every matched bracket pair as (opener offset, closer offset), in the order the closers appear.
+pub fn bracket_pairs(text: &str) -> Vec<(usize, usize)> {
+    let bytes = text.as_bytes();
+    let mut open: Vec<usize> = Vec::new();
+    let mut pairs = Vec::new();
+    for (range, _) in bracket_depths(text) {
+        match bytes[range.start] {
+            b'(' | b'[' | b'{' => open.push(range.start),
+            _ => {
+                if let Some(start) = open.pop() {
+                    pairs.push((start, range.start));
+                }
+            }
+        }
+    }
+    pairs
+}
+
+/// The innermost pair around the cursor, counting a cursor just before the opener or just after the closer.
+pub fn innermost_pair(pairs: &[(usize, usize)], cursor: usize) -> Option<(usize, usize)> {
+    pairs
+        .iter()
+        .copied()
+        .filter(|&(open, close)| open <= cursor && cursor <= close + 1)
+        .min_by_key(|&(open, close)| close - open)
+}
+
 fn opening_of(closer: u8) -> u8 {
     match closer {
         b')' => b'(',
@@ -164,6 +191,17 @@ mod tests {
     fn dark_colors_are_lightened_on_a_dark_background() {
         let black = color(0.0, 0.0);
         assert!(contrast_ratio(readable_on(color(0.6, 0.15), black), black) >= MIN_CONTRAST);
+    }
+
+    #[::core::prelude::v1::test]
+    fn pairs_and_the_innermost_one_around_the_cursor() {
+        let text = "if (a) {\n  f([1]);\n}";
+        let pairs = bracket_pairs(text);
+        assert_eq!(pairs, vec![(3, 5), (13, 15), (12, 16), (7, 19)]);
+        assert_eq!(innermost_pair(&pairs, 14), Some((13, 15)));
+        assert_eq!(innermost_pair(&pairs, 11), Some((7, 19)));
+        assert_eq!(innermost_pair(&pairs, 20), Some((7, 19)));
+        assert_eq!(innermost_pair(&pairs, 1), None);
     }
 
     #[::core::prelude::v1::test]

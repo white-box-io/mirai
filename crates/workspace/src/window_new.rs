@@ -110,6 +110,7 @@ impl MiraiWindow {
                         this.show_upload_approvals(window, cx);
                         this.refresh_thread_uploads(cx);
                         this.note_thread_changes(cx);
+                        this.open_command_line_paths(window, cx);
                         if this.page == Page::Todo {
                             this.todo.update(cx, |_, cx| cx.notify());
                         }

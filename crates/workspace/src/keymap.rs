@@ -67,6 +67,8 @@ commands!(
     ("Open recent project", Some("ctrl-alt-r"), KEY_CONTEXT, OpenRecentProjects),
     ("Go to definition", Some("f12"), EDITOR_CONTEXT, GoToDefinitionAtCursor),
     ("Find references", Some("shift-f12"), EDITOR_CONTEXT, FindReferences),
+    ("Show callers", Some("shift-alt-h"), EDITOR_CONTEXT, editor_pane::ShowCallers),
+    ("Show type hierarchy", None, EDITOR_CONTEXT, editor_pane::ShowTypeHierarchy),
     ("Rename symbol", Some("f2"), EDITOR_CONTEXT, RenameSymbol),
     ("Quick fix", Some("ctrl-."), EDITOR_CONTEXT, QuickFix),
     ("Format document", Some("shift-alt-f"), EDITOR_CONTEXT, FormatDocument),
@@ -347,6 +349,18 @@ impl MiraiWindow {
         self.editor_pane.update(cx, |pane, cx| pane.find_references(window, cx));
     }
 
+    pub(crate) fn on_show_callers(&mut self, _: &editor_pane::ShowCallers, window: &mut Window, cx: &mut Context<Self>) {
+        if self.showing_file(cx) {
+            self.editor_pane.update(cx, |pane, cx| pane.show_callers(window, cx));
+        }
+    }
+
+    pub(crate) fn on_show_type_hierarchy(&mut self, _: &editor_pane::ShowTypeHierarchy, window: &mut Window, cx: &mut Context<Self>) {
+        if self.showing_file(cx) {
+            self.editor_pane.update(cx, |pane, cx| pane.show_type_hierarchy(window, cx));
+        }
+    }
+
     pub(crate) fn on_find_references(&mut self, _: &FindReferences, window: &mut Window, cx: &mut Context<Self>) {
         if self.showing_file(cx) {
             self.editor_pane.update(cx, |pane, cx| pane.find_references(window, cx));
@@ -419,6 +433,63 @@ mod tests {
         let ids: Vec<String> = rows().iter().map(|row| command_id(&*(row.action)())).collect();
         for (vscode, mirai) in keymap_core::aliases::all() {
             assert!(ids.iter().any(|id| id == mirai), "{vscode} maps to {mirai}, which no row has");
+        }
+    }
+
+    /// A default shortcut as the check compares it: its chords, where it works and what it runs.
+    type Shortcut = (Vec<(Modifiers, String)>, String, String);
+
+    fn chords(keystrokes: impl IntoIterator<Item = Keystroke>) -> Vec<(Modifiers, String)> {
+        keystrokes.into_iter().map(|keystroke| (keystroke.modifiers, keystroke.key)).collect()
+    }
+
+    /// Every default shortcut: Mirai's command table plus the panels' own lists.
+    fn all_default_shortcuts() -> Vec<Shortcut> {
+        let mut shortcuts: Vec<Shortcut> = rows()
+            .into_iter()
+            .filter_map(|row| {
+                let key = row.key?;
+                let keystrokes = key.split_whitespace().map(|part| Keystroke::parse(part).unwrap_or_else(|error| panic!("{} has a bad key {key}: {error}", row.label)));
+                let context = KeyBindingContextPredicate::parse(row.context).expect("context parses").to_string();
+                Some((chords(keystrokes), context, (row.action)().name().to_string()))
+            })
+            .collect();
+        let panel_lists = [
+            editor_pane::default_bindings(),
+            project_panel::default_bindings(),
+            claude_panel::default_bindings(),
+            crate::diff_view::default_bindings(),
+            crate::drawer::default_bindings(),
+            crate::database::default_bindings(),
+        ];
+        for binding in panel_lists.into_iter().flatten() {
+            let keystrokes = binding.keystrokes().iter().map(|keystroke| keystroke.inner().clone());
+            let context = binding.predicate().map(|predicate| predicate.to_string()).unwrap_or_default();
+            shortcuts.push((chords(keystrokes), context, binding.action().name().to_string()));
+        }
+        shortcuts
+    }
+
+    /// Two actions on the same keys in the same place means one of them never runs.
+    #[::core::prelude::v1::test]
+    fn no_two_default_shortcuts_clash() {
+        let shortcuts = all_default_shortcuts();
+        let mut clashes = Vec::new();
+        for (index, (keys, context, action)) in shortcuts.iter().enumerate() {
+            for (other_keys, other_context, other_action) in &shortcuts[index + 1..] {
+                if keys == other_keys && context == other_context && action != other_action {
+                    clashes.push(format!("{keys:?} in \"{context}\": {action} and {other_action}"));
+                }
+            }
+        }
+        assert!(clashes.is_empty(), "shortcuts that clash:\n{}", clashes.join("\n"));
+    }
+
+    #[::core::prelude::v1::test]
+    fn the_clash_check_sees_every_list() {
+        let shortcuts = all_default_shortcuts();
+        for action in ["mirai::SaveFile", "editor_pane::AddNextOccurrence", "project_panel::RenameSelected", "claude_panel::NewTerminalTab", "drawer::CloseDrawer"] {
+            assert!(shortcuts.iter().any(|(_, _, name)| name == action), "{action} is missing from the check");
         }
     }
 

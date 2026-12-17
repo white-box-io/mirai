@@ -11,13 +11,16 @@ pub(crate) struct TabSplit {
 }
 
 impl ClaudePanel {
-    fn split_command(&self, tab: &TerminalTab) -> Option<terminal::TerminalCommand> {
+    fn split_command(&self, tab: &TerminalTab, cx: &App) -> Option<terminal::TerminalCommand> {
         if let Some(custom) = &tab.custom {
             return Some(custom.command.clone());
         }
-        let folder = match &tab.project {
-            Some((folder, _)) => folder.clone(),
-            None => self.shell_folder(),
+        // The folder the shell is in now (shell integration), else where the tab started.
+        let shell_folder = tab.view.as_ref().and_then(|view| view.read(cx).cwd().filter(|folder| folder.is_dir()).map(|folder| folder.to_string_lossy().into_owned()));
+        let folder = match (shell_folder, &tab.project) {
+            (Some(folder), _) => folder,
+            (None, Some((folder, _))) => folder.clone(),
+            (None, None) => self.shell_folder(),
         };
         self.default_shell_command(&folder)
     }
@@ -27,7 +30,7 @@ impl ClaudePanel {
         if tab.view.is_none() || tab.split.is_some() {
             return;
         }
-        let Some(command) = self.split_command(tab) else { return };
+        let Some(command) = self.split_command(tab, cx) else { return };
         let view = cx.new(|cx| terminal::TerminalView::new(command, cx));
         let subscription = cx.subscribe(&view, |_, _, _: &terminal::TerminalEvent, cx| cx.notify());
         let focus_handle = view.read(cx).focus_handle(cx);

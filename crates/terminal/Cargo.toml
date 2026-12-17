@@ -14,6 +14,8 @@ paths.workspace = true
 alacritty_terminal = "0.26"
 anyhow.workspace = true
 futures = "0.3"
+# Same version alacritty_terminal uses; needed to wrap its PTY (shell integration marks).
+polling = "3.8"
 gpui-kit.workspace = true
 theme.workspace = true
 

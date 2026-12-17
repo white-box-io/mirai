@@ -10,6 +10,8 @@ const INLAY_DEBOUNCE: Duration = Duration::from_millis(300);
 const INLAY_RETRY_DELAY: Duration = Duration::from_secs(3);
 const MAX_INLAY_ATTEMPTS: usize = 6;
 const MAX_HINT_LINES: u32 = 5000;
+/// Lenses that come without a title are resolved one by one; the rest wait for the next round.
+const MAX_LENS_RESOLVES: usize = 40;
 
 /// True while the server gave no hints and the attempts so far are below the limit.
 fn should_retry(attempt: usize, got_hints: bool) -> bool {
@@ -24,13 +26,34 @@ pub struct InlayRequest {
 }
 
 impl InlayRequest {
-    /// The hints as editor offsets, with the text length they were asked for.
-    fn run(self) -> (usize, Vec<InlayHint>) {
+    /// The hints and code lenses as editor offsets, with the text length they were asked for.
+    fn run(self) -> (usize, Vec<InlayHint>, Vec<InlayHint>) {
         let length = self.text.len();
         self.client.sync_document(&self.server_path, &self.text);
-        let range = hint_range(&self.text);
-        let hints = self.client.inlay_hints(&self.server_path, range).unwrap_or_default();
-        (length, editor_hints(&self.text, &hints))
+        let hints = if self.client.has_inlay_hints() {
+            let range = hint_range(&self.text);
+            self.client.inlay_hints(&self.server_path, range).unwrap_or_default()
+        } else {
+            Vec::new()
+        };
+        let lenses = if self.client.has_code_lens() { self.code_lenses() } else { Vec::new() };
+        (length, editor_hints(&self.text, &hints), lens_hints(&self.text, &lenses))
+    }
+
+    /// The file's code lenses, with titles filled in for the ones the server sent without.
+    fn code_lenses(&self) -> Vec<lsp_types::CodeLens> {
+        let mut lenses = self.client.code_lenses(&self.server_path).unwrap_or_default();
+        let mut resolved = 0;
+        for lens in lenses.iter_mut().filter(|lens| lens.command.is_none()) {
+            if resolved == MAX_LENS_RESOLVES {
+                break;
+            }
+            resolved += 1;
+            if let Ok(full) = self.client.resolve_code_lens(lens) {
+                *lens = full;
+            }
+        }
+        lenses
     }
 }
 
@@ -53,8 +76,41 @@ fn type_hint_texts(hints: &[lsp_types::InlayHint]) -> Vec<(u32, u32, String)> {
 fn editor_hints(text: &str, hints: &[lsp_types::InlayHint]) -> Vec<InlayHint> {
     type_hint_texts(hints)
         .into_iter()
-        .map(|(line, character, label)| InlayHint { offset: position_to_offset(text, lsp_types::Position::new(line, character)), text: SharedString::from(label), color: None })
+        .map(|(line, character, label)| InlayHint { offset: position_to_offset(text, lsp_types::Position::new(line, character)), text: SharedString::from(label), color: None, kind: gpui_component::input::InlayHintKind::Type })
         .collect()
+}
+
+/// Code lenses with a title, as muted text at the end of the line they belong to (VS Code puts them above).
+fn lens_hints(text: &str, lenses: &[lsp_types::CodeLens]) -> Vec<InlayHint> {
+    lenses
+        .iter()
+        .filter_map(|lens| {
+            let title = strip_icons(&lens.command.as_ref()?.title);
+            (!title.is_empty()).then(|| InlayHint {
+                offset: position_to_offset(text, lens.range.start),
+                text: SharedString::from(title),
+                color: None,
+                kind: gpui_component::input::InlayHintKind::CodeLens,
+            })
+        })
+        .collect()
+}
+
+/// Drops VS Code icon names like `$(play)` from a lens title.
+fn strip_icons(title: &str) -> String {
+    let mut out = String::new();
+    let mut rest = title;
+    while let Some(start) = rest.find("$(") {
+        out.push_str(&rest[..start]);
+        match rest[start..].find(')') {
+            Some(end) => rest = &rest[start + end + 1..],
+            None => {
+                rest = "";
+            }
+        }
+    }
+    out.push_str(rest);
+    out.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 impl EditorPane {
@@ -74,10 +130,10 @@ impl EditorPane {
         let Some(request) = self.inlay_request(editor_id, cx) else { return };
         let Some(file) = self.files.iter_mut().find(|file| file.editor.entity_id() == editor_id) else { return };
         file.inlay_task = cx.spawn(async move |this, cx| {
-            let (length, hints) = cx.background_executor().spawn(async move { request.run() }).await;
-            let got_hints = !hints.is_empty();
+            let (length, hints, lenses) = cx.background_executor().spawn(async move { request.run() }).await;
+            let got_hints = !hints.is_empty() || !lenses.is_empty();
             this.update(cx, |pane, cx| {
-                pane.apply_inlay_hints(editor_id, length, hints, cx);
+                pane.apply_inlay_hints(editor_id, length, hints, lenses, cx);
                 if should_retry(attempt, got_hints) {
                     pane.schedule_inlay_retry(editor_id, attempt, cx);
                 }
@@ -97,17 +153,20 @@ impl EditorPane {
 
     fn inlay_request(&self, editor_id: EntityId, cx: &gpui_kit::App) -> Option<InlayRequest> {
         let file = self.files.iter().find(|file| file.editor.entity_id() == editor_id)?;
-        let server = file.server.as_ref().filter(|server| server.client.is_alive() && server.client.has_inlay_hints())?;
+        let server = file.server.as_ref().filter(|server| server.client.is_alive() && (server.client.has_inlay_hints() || server.client.has_code_lens()))?;
         Some(InlayRequest { client: server.client.clone(), server_path: file.server_path.borrow().clone(), text: file.editor.read(cx).value().to_string() })
     }
 
     /// Shows the hints only when the text still has the length they were asked for.
-    fn apply_inlay_hints(&mut self, editor_id: EntityId, length: usize, hints: Vec<InlayHint>, cx: &mut Context<Self>) {
+    fn apply_inlay_hints(&mut self, editor_id: EntityId, length: usize, hints: Vec<InlayHint>, lenses: Vec<InlayHint>, cx: &mut Context<Self>) {
         let Some(file) = self.files.iter().find(|file| file.editor.entity_id() == editor_id) else { return };
         if file.editor.read(cx).value().len() != length {
             return;
         }
-        file.editor.update(cx, |editor, cx| editor.set_inlay_hints(hints, cx));
+        file.editor.update(cx, |editor, cx| {
+            editor.set_inlay_hints(hints, cx);
+            editor.set_code_lenses(lenses, cx);
+        });
     }
 }
 
@@ -127,6 +186,19 @@ mod tests {
             padding_right: None,
             data: None,
         }
+    }
+
+    #[::core::prelude::v1::test]
+    fn code_lens_titles_become_line_end_hints() {
+        let lens = |line, title: Option<&str>| lsp_types::CodeLens {
+            range: lsp_types::Range::new(Position::new(line, 4), Position::new(line, 9)),
+            command: title.map(|title| lsp_types::Command { title: title.to_string(), command: String::new(), arguments: None }),
+            data: None,
+        };
+        let text = "a\nfunction f() {}\n";
+        let hints = lens_hints(text, &[lens(1, Some("$(play) Run test")), lens(1, None), lens(1, Some("  "))]);
+        assert_eq!(hints.len(), 1);
+        assert_eq!((hints[0].offset, hints[0].text.as_ref()), (6, "Run test"));
     }
 
     #[::core::prelude::v1::test]

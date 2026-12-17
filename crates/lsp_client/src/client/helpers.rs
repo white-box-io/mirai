@@ -73,7 +73,50 @@ pub(super) fn inlay_hint_provider_present(answer: &Value) -> bool {
     answer.pointer("/capabilities/inlayHintProvider").is_some_and(|provider| provider != &Value::Bool(false))
 }
 
-pub(super) fn initialize_params(root: &Path) -> Value {
+/// Settings Mirai gives a server, keyed by the section the server asks for in `workspace/configuration`.
+///
+/// rust-analyzer's defaults index every dependency up front and run `cargo check` on each save,
+/// which on a big workspace reached 6 GB plus ~900 MB per rustc and ran Windows out of memory.
+pub(crate) fn server_settings(name: &str) -> Option<(&'static str, Value)> {
+    match name {
+        "rust-analyzer" => Some((
+            "rust-analyzer",
+            json!({
+                "cachePriming": { "enable": false },
+                "checkOnSave": false,
+                "lru": { "capacity": 64 },
+                "numThreads": 2,
+                "files": { "excludeDirs": ["target", "dist", "_ref", "node_modules"] },
+            }),
+        )),
+        _ => None,
+    }
+}
+
+/// The answer to `workspace/configuration`: this server's settings for its own section, null for the rest.
+pub(super) fn configuration_answer(name: &str, params: Option<&Value>) -> Value {
+    let items = params.and_then(|params| params.get("items")).and_then(Value::as_array).cloned().unwrap_or_default();
+    let settings = server_settings(name);
+    Value::Array(
+        items
+            .iter()
+            .map(|item| match (&settings, item.get("section").and_then(Value::as_str)) {
+                (Some((section, value)), Some(asked)) if asked == *section => value.clone(),
+                _ => Value::Null,
+            })
+            .collect(),
+    )
+}
+
+pub(super) fn initialize_params(name: &str, root: &Path) -> Value {
+    let mut params = base_initialize_params(root);
+    if let Some((_, settings)) = server_settings(name) {
+        params["initializationOptions"] = settings;
+    }
+    params
+}
+
+fn base_initialize_params(root: &Path) -> Value {
     let root_uri = path_to_uri(root);
     let folder_name = root.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
     json!({
@@ -105,6 +148,22 @@ pub(super) fn initialize_params(root: &Path) -> Value {
                 },
                 "publishDiagnostics": { "relatedInformation": true },
                 "inlayHint": { "dynamicRegistration": false },
+                "colorProvider": {},
+                "semanticTokens": {
+                    "requests": { "range": true, "full": true },
+                    "tokenTypes": [
+                        "namespace", "type", "class", "enum", "interface", "struct", "typeParameter", "parameter", "variable", "property",
+                        "enumMember", "event", "function", "method", "macro", "keyword", "modifier", "comment", "string", "number",
+                        "regexp", "operator", "decorator",
+                    ],
+                    "tokenModifiers": ["declaration", "definition", "readonly", "static", "deprecated", "abstract", "async", "modification", "documentation", "defaultLibrary"],
+                    "formats": ["relative"],
+                    "overlappingTokenSupport": false,
+                    "multilineTokenSupport": false,
+                },
+                "callHierarchy": { "dynamicRegistration": false },
+                "typeHierarchy": { "dynamicRegistration": false },
+                "codeLens": { "dynamicRegistration": false },
             },
         },
     })

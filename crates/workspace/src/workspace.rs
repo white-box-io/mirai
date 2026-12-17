@@ -9,6 +9,8 @@ mod accounts_detail_sections;
 mod accounts_list;
 mod accounts_view;
 mod auto_save;
+mod command_line_open;
+mod hot_exit_restore;
 mod editor_ai;
 mod inline_ai_edit;
 mod history_view;

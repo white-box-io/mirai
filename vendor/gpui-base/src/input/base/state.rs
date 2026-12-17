@@ -485,6 +485,9 @@ pub struct InputBaseState<M: InputModeKind> {
     /// Text before an unannounced IME composition, until the next change.
     ime_original_text: Option<Rope>,
     pub(super) last_layout: Option<LastLayout>,
+    /// Mirai patch: byte offsets of the bracket pair around the cursor, drawn
+    /// as a stronger guide line beside the indent guides.
+    pub(crate) bracket_guide: Option<(usize, usize)>,
     /// Fresh caret geometry stashed during prepaint for caret-anchored popups.
     ///
     /// Popups are positioned in their deferred prepaint, which runs after the
@@ -1031,6 +1034,7 @@ impl<M: InputModeKind> InputBaseState<M> {
             number_max: None,
             mode: LayoutMode::default(),
             last_layout: None,
+            bracket_guide: None,
             prepaint_caret_geometry: None,
             last_bounds: None,
             revealed_viewport: None,

@@ -57,6 +57,11 @@ pub struct LspClient {
     alive: AtomicBool,
     resolves_completions: AtomicBool,
     inlay_hints: AtomicBool,
+    /// The server's semantic token legend, once `initialize` answered with one.
+    semantic_legend: Mutex<Option<lsp_types::SemanticTokensLegend>>,
+    /// True when the server answers `semanticTokens/full` (else only `range`).
+    semantic_full: AtomicBool,
+    code_lens: AtomicBool,
     last_activity: Mutex<Instant>,
 }
 
@@ -84,6 +89,9 @@ impl LspClient {
             alive: AtomicBool::new(true),
             resolves_completions: AtomicBool::new(false),
             inlay_hints: AtomicBool::new(false),
+            semantic_legend: Mutex::new(None),
+            semantic_full: AtomicBool::new(false),
+            code_lens: AtomicBool::new(false),
             last_activity: Mutex::new(Instant::now()),
         });
         spawn_reader(Arc::downgrade(&client), stdout);
@@ -108,6 +116,16 @@ impl LspClient {
     /// True when the server advertised `inlayHintProvider`.
     pub fn has_inlay_hints(&self) -> bool {
         self.inlay_hints.load(Ordering::SeqCst)
+    }
+
+    /// True when the server advertised `codeLensProvider`.
+    pub fn has_code_lens(&self) -> bool {
+        self.code_lens.load(Ordering::SeqCst)
+    }
+
+    /// The server's semantic token legend; None until `initialize` answered, or when it has none.
+    pub fn semantic_legend(&self) -> Option<lsp_types::SemanticTokensLegend> {
+        self.semantic_legend.lock_safe().clone()
     }
 
     pub fn root(&self) -> &Path {
@@ -166,7 +184,7 @@ impl LspClient {
     }
 
     fn initialize(&self) {
-        let reply = self.request_now("initialize", initialize_params(&self.root), INITIALIZE_TIMEOUT);
+        let reply = self.request_now("initialize", initialize_params(&self.name, &self.root), INITIALIZE_TIMEOUT);
         let answer = match reply {
             Ok(answer) => answer,
             Err(error) => {
@@ -178,6 +196,11 @@ impl LspClient {
         };
         self.resolves_completions.store(answer.pointer("/capabilities/completionProvider/resolveProvider").and_then(Value::as_bool).unwrap_or(false), Ordering::SeqCst);
         self.inlay_hints.store(inlay_hint_provider_present(&answer), Ordering::SeqCst);
+        self.code_lens.store(answer.pointer("/capabilities/codeLensProvider").is_some_and(|provider| !provider.is_null() && provider != &Value::Bool(false)), Ordering::SeqCst);
+        if let Some(provider) = answer.pointer("/capabilities/semanticTokensProvider") {
+            *self.semantic_legend.lock_safe() = provider.get("legend").and_then(|legend| serde_json::from_value(legend.clone()).ok());
+            self.semantic_full.store(provider.get("full").is_some_and(|full| full != &Value::Bool(false)), Ordering::SeqCst);
+        }
         self.write(&notification("initialized", json!({})));
         let mut gate = self.gate.lock_safe();
         for message in std::mem::take(&mut gate.queued) {
@@ -247,10 +270,7 @@ impl LspClient {
 
     fn answer_server_request(&self, method: &str, id: Value, params: Option<&Value>) {
         let result = match method {
-            "workspace/configuration" => {
-                let count = params.and_then(|params| params.get("items")).and_then(Value::as_array).map_or(0, Vec::len);
-                Value::Array(vec![Value::Null; count])
-            }
+            "workspace/configuration" => configuration_answer(&self.name, params),
             _ => Value::Null,
         };
         self.write(&json!({ "jsonrpc": "2.0", "id": id, "result": result }));
