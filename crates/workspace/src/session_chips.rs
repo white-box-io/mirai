@@ -1,7 +1,8 @@
 //! The worker message box model chip: provider logo, model name, effort bars.
 //! The chip opens the three-column picker. Sizes come from `composer_kit`.
 
-use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::component::{ActiveTheme as _, h_flex};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::MiraiWindow;
@@ -37,8 +38,24 @@ pub(crate) fn short_account_name(display_name: &str) -> String {
     display_name.split(" · ").next().unwrap_or(display_name).to_string()
 }
 
+/// The single model + effort pill: logo, model name, effort word in mono xs, chevron.
+fn model_pill_content(provider: &str, model: String, loading: bool, effort: Option<&str>, theme: &gpui_kit::component::theme::Theme) -> Div {
+    let mark = if loading { ui::spinner(theme.muted_foreground).into_any_element() } else { composer_kit::provider_mark(provider, theme) };
+    h_flex()
+        .min_w_0()
+        .gap(px(6.))
+        .items_center()
+        .text_size(px(14.))
+        .when(!composer_kit::is_compact(), |row| row.child(mark))
+        .child(div().min_w_0().truncate().text_color(theme.foreground).child(model))
+        .when_some(effort, |row, effort| {
+            row.child(div().flex_none().font_family(theme.mono_font_family.clone()).text_xs().text_color(theme.muted_foreground).child(effort.to_lowercase()))
+        })
+        .child(ui::mirai_icon("chevron-down").text_color(theme.muted_foreground))
+}
+
 impl MiraiWindow {
-    /// The model chip. It opens the picker, which also holds account and thinking level.
+    /// The model + effort chip. It opens the picker, which also holds account and thinking level.
     pub(crate) fn render_session_controls(&self, thread: &ThreadSnapshot, cx: &App) -> Vec<AnyElement> {
         let theme = cx.theme().clone();
         let account_name = short_account_name(&thread.agent_name);
@@ -58,16 +75,12 @@ impl MiraiWindow {
             (false, false) => model_name.clone(),
         };
         let tooltip = if thread.needs_sign_in { format!("{account_name} · sign in needed") } else { format!("{account_name} · {}", thread.model.as_deref().unwrap_or(&model_name)) };
-        let content = composer_kit::model_chip_content(&thread.provider, shown_model, loading, &theme);
+        let effort_word = (!loading && !thread.efforts.is_empty()).then_some(thread.effort.as_deref()).flatten();
+        let content = model_pill_content(&thread.provider, shown_model, loading, effort_word, &theme);
         let chip = composer_kit::pill("model-pill", true, &theme).child(content).tooltip(tooltip);
-        // The model pill is the one that gives way in a narrow panel, so mode and effort stay readable.
+        // The merged model + effort pill is the one that gives way in a narrow panel.
         let model_popover = crate::model_picker::model_picker_popover("model-picker", chip, self.hub.clone(), thread.id.clone());
-        let mut controls = vec![div().min_w_0().flex_shrink(1.).overflow_hidden().child(model_popover).into_any_element()];
-        if !thread.efforts.is_empty() && !loading {
-            let effort_chip = composer_kit::pill("effort-pill", false, &theme).child(composer_kit::effort_chip_content(&thread.efforts, thread.effort.as_ref(), &theme)).tooltip("Thinking effort");
-            controls.push(crate::model_picker::model_picker_popover("effort-picker", effort_chip,self.hub.clone(), thread.id.clone()).into_any_element());
-        }
-        controls
+        vec![div().min_w_0().flex_shrink(1.).overflow_hidden().child(model_popover).into_any_element()]
     }
 }
 

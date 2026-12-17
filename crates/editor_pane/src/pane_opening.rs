@@ -123,6 +123,7 @@ impl EditorPane {
         self.files[index].pinned = pinned;
         self.reserve_git_mark_strip(index, cx);
         self.apply_recovered_text(index, window, cx);
+        self.sync_host_documents(cx);
         let shown = if was_active { index } else if previous_active >= index { previous_active + 1 } else { previous_active };
         self.set_active(shown, window, cx);
         if let Some(position) = position {
@@ -214,6 +215,8 @@ impl EditorPane {
                 this.schedule_inlay_hints(editor.entity_id(), cx);
             }
         });
+        let edits_subscription = cx.subscribe(&editor, |this, editor, event: &gpui_component::input::InputEditsEvent, _cx| this.on_host_edits(editor.entity_id(), event));
+        let subscription = Subscription::join(subscription, edits_subscription);
         let cursor_watch = cx.observe(&editor, |this, editor, cx| {
             this.notify_if_status_changed(cx);
             this.update_bracket_guide(editor.entity_id(), cx);
@@ -254,6 +257,7 @@ impl EditorPane {
             linked_tag: None,
             git: Default::default(),
             agent_flash: Default::default(),
+            host_doc: None,
             last_length: text_length,
             preview: false,
             pinned: false,

@@ -1,68 +1,43 @@
-//! The context ring in the composer row: a real arc, and a card with the numbers and a Compact action.
-
-use std::f32::consts::PI;
+//! The context indicator in the composer row: usage text over a 2 px bar, and a card with the numbers and a Compact action.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::popover::Popover;
 use gpui_kit::component::theme::Theme;
-use gpui_kit::component::{ActiveTheme as _, Sizable as _, Size, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
 use gpui_kit::*;
 use hub::{HubCall, HubHandle};
 
-const RING_SIZE: f32 = 18.;
-const STROKE: f32 = 2.;
-const ARC_SEGMENTS: usize = 48;
+const BAR_WIDTH: f32 = 28.;
+const BAR_HEIGHT: f32 = 2.;
 
 pub(crate) fn percent_used(used: u64, window: u64) -> f32 {
     used as f32 / window.max(1) as f32 * 100.
 }
 
 fn progress_color(percent: f32, theme: &Theme) -> Hsla {
-    if percent > 90. {
-        rgb(0xf0716b).into()
-    } else if percent > 70. {
-        rgb(0xf2b33d).into()
+    if percent >= 90. {
+        theme.danger
+    } else if percent >= 70. {
+        theme.warning
     } else {
-        theme.primary
+        theme.muted_foreground
     }
 }
 
-fn arc_points(center: Point<Pixels>, radius: f32, fraction: f32) -> Vec<Point<Pixels>> {
-    let start = -PI / 2.;
-    (0..=ARC_SEGMENTS)
-        .map(|step| {
-            let angle = start + fraction * 2. * PI * step as f32 / ARC_SEGMENTS as f32;
-            point(center.x + px(radius * angle.cos()), center.y + px(radius * angle.sin()))
-        })
-        .collect()
-}
-
-fn paint_arc(window: &mut Window, points: &[Point<Pixels>], closed: bool, color: Hsla) {
-    let mut builder = PathBuilder::stroke(px(STROKE));
-    builder.add_polygon(points, closed);
-    if let Ok(path) = builder.build() {
-        window.paint_path(path, color);
-    }
-}
-
-fn ring_canvas(percent: f32, track: Hsla, progress: Hsla) -> impl IntoElement {
-    let fraction = (percent / 100.).clamp(0.01, 1.);
-    canvas(
-        |_, _, _| {},
-        move |bounds, _, window, _| {
-            let center = bounds.center();
-            let radius = RING_SIZE / 2. - STROKE / 2.;
-            paint_arc(window, &arc_points(center, radius, 1.), true, track);
-            paint_arc(window, &arc_points(center, radius, fraction), false, progress);
-        },
-    )
-    .size(px(RING_SIZE))
-}
-
-/// The ring button; clicking it opens the details card.
-pub(crate) fn context_ring(hub: HubHandle, thread_id: String, used: u64, window_tokens: u64, can_compact: bool, theme: &Theme) -> Popover {
+fn indicator(used: u64, window_tokens: u64, theme: &Theme) -> impl IntoElement {
     let percent = percent_used(used, window_tokens);
-    let trigger = Button::new("context-ring-trigger").ghost().with_size(Size::Size(px(28.))).rounded(px(3.)).child(div().size(px(28.)).flex().items_center().justify_center().child(ring_canvas(percent, theme.muted_foreground.opacity(0.3), progress_color(percent, theme))));
+    let fraction = (percent / 100.).clamp(0., 1.);
+    let track = ui::synara::hairline(theme);
+    v_flex()
+        .items_end()
+        .gap(px(3.))
+        .child(div().font_family(theme.mono_font_family.clone()).text_xs().text_color(theme.muted_foreground).child(thousands(used)))
+        .child(div().w(px(BAR_WIDTH)).h(px(BAR_HEIGHT)).bg(track).child(div().w(px(BAR_WIDTH * fraction)).h(px(BAR_HEIGHT)).bg(progress_color(percent, theme))))
+}
+
+/// The indicator button; clicking it opens the details card.
+pub(crate) fn context_ring(hub: HubHandle, thread_id: String, used: u64, window_tokens: u64, can_compact: bool, theme: &Theme) -> Popover {
+    let trigger = Button::new("context-ring-trigger").ghost().rounded(px(3.)).child(indicator(used, window_tokens, theme));
     Popover::new("context-ring-card").anchor(Anchor::BottomRight).trigger(trigger).content(move |_, window, cx| {
         let hub = hub.clone();
         let thread_id = thread_id.clone();

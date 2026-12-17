@@ -29,7 +29,7 @@ pub fn session_rules(projects: &[Project], project_folder: Option<&str>, cwd: &s
 
 /// Where a thread's running summary lives, as a forward-slash path.
 pub fn session_file_path(project_folder: &str, session_file: &str) -> String {
-    format!("{}/_Memory/sessions/{session_file}", project_folder.trim_end_matches(['/', '\\']).replace('\\', "/"))
+    format!("{}/_Memory/session/{session_file}", project_folder.trim_end_matches(['/', '\\']).replace('\\', "/"))
 }
 
 /// The rule that makes the agent keep a running summary of the thread.

@@ -74,6 +74,19 @@ impl EditorPane {
         if file.read_only {
             return;
         }
+        let editor_id = file.editor.entity_id();
+        if self.format_via_host(editor_id, FormatPurpose::Command, window, cx) {
+            return;
+        }
+        self.format_document_without_host(window, cx);
+    }
+
+    /// Prettier (or the language server) on the shown tab, the way Format Document worked before the host.
+    pub(super) fn format_document_without_host(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(file) = self.files.get(self.active) else { return };
+        if file.read_only {
+            return;
+        }
         let (editor, path, text) = (file.editor.clone(), file.path.clone(), file.editor.read(cx).value().to_string());
         let tab_size = self.tab_size as u32;
         let client = file.server.as_ref().map(|server| server.client.clone());
@@ -112,6 +125,13 @@ impl EditorPane {
     }
 
     pub(super) fn format_after_save(&mut self, editor_id: EntityId, path: PathBuf, text: String, window: &mut Window, cx: &mut Context<Self>) {
+        if self.format_via_host(editor_id, FormatPurpose::AfterSave, window, cx) {
+            return;
+        }
+        self.format_after_save_without_host(editor_id, path, text, window, cx);
+    }
+
+    pub(super) fn format_after_save_without_host(&mut self, editor_id: EntityId, path: PathBuf, text: String, window: &mut Window, cx: &mut Context<Self>) {
         if formatter::formatter_for(&path) == formatter::Formatter::None {
             return;
         }
@@ -163,6 +183,32 @@ impl EditorPane {
             server.client.save_document(&file.path, &file.saved_text);
         }
         self.color_brackets(editor_id, cx);
+        cx.notify();
+    }
+
+    /// The host's formatting is already in the editor: writes it to disk and marks the tab saved.
+    pub(super) fn persist_host_formatted(&mut self, editor_id: EntityId, cx: &mut Context<Self>) {
+        let Some(file) = self.files.iter_mut().find(|file| file.editor.entity_id() == editor_id) else { return };
+        if is_outside_change(file.seen_modified, modified_time(&file.path)) {
+            self.notice = Some(format!("{} changed on disk while formatting, so the formatted text was not saved", file.path.display()));
+            cx.notify();
+            return;
+        }
+        let formatted = file.editor.read(cx).value().to_string();
+        if let Err(error) = crate::atomic_write::write_atomic(&file.path, &text_encoding::encode(&formatted, file.encoding)) {
+            self.notice = Some(format!("could not save formatted {}: {error}", file.path.display()));
+            cx.notify();
+            return;
+        }
+        file.seen_modified = modified_time(&file.path);
+        file.revision += 1;
+        file.saved_text = formatted;
+        file.dirty = false;
+        recovery::clear(&file.path);
+        self.last_recovery_save.remove(&file.path);
+        if let Some(server) = &file.server {
+            server.client.save_document(&file.path, &file.saved_text);
+        }
         cx.notify();
     }
 

@@ -19,7 +19,7 @@ pub fn composer_frame(_id: &'static str, focused: bool, _running: bool, theme: &
         .w_full()
         .px(BOX_PADDING)
         .pt(BOX_PADDING)
-        .pb(px(8.))
+        .pb(px(10.))
         .gap(GAP)
         .border_1()
         .border_color(border)
@@ -40,7 +40,8 @@ fn soft_shadow(theme: &Theme) -> Vec<BoxShadow> {
 
 /// The bottom row of controls.
 pub fn control_row() -> Div {
-    h_flex().relative().w_full().min_w_0().h(px(28.)).gap(px(8.)).items_center().child(width_probe())
+    let gap = if is_compact() { px(4.) } else { px(8.) };
+    h_flex().relative().w_full().min_w_0().h(px(28.)).gap(gap).items_center().child(width_probe())
 }
 
 /// True once the control row has been measured narrower than `COMPACT_BELOW`.

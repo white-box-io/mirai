@@ -96,6 +96,7 @@ impl MiraiWindow {
         let edit: crate::follow_ups::EditFollowUp = std::rc::Rc::new(move |text, window, cx| composer.update(cx, |composer, cx| composer.set_value(text, window, cx)));
         let queued = thread.and_then(|thread| crate::follow_ups::render_follow_ups("thread", &thread.id, &thread.follow_ups, running, &self.hub, edit, cx));
         let placeholder_hint = (!hint.is_empty()).then(|| div().flex_1().min_w_0().truncate().text_xs().text_color(theme.muted_foreground).child(hint));
+        let control_gap = if composer_kit::is_compact() { px(4.) } else { px(8.) };
         div().w_full().px_4().pb_2().pt_2().child(
             v_flex()
                 .w_full()
@@ -127,7 +128,7 @@ impl MiraiWindow {
                                     .flex_1()
                                     .min_w_0()
                                     .overflow_hidden()
-                                    .gap(px(8.))
+                                    .gap(control_gap)
                                     .items_center()
                                     .child(self.render_plus_button(routing_state, &theme, cx))
                                     .children(controls)
@@ -136,7 +137,7 @@ impl MiraiWindow {
                             .child(
                                 h_flex()
                                     .flex_none()
-                                    .gap(px(8.))
+                                    .gap(control_gap)
                                     .items_center()
                                     .children(token_counter::counter(token_count, composer_kit::is_compact(), &theme))
                                     .children(context_ring)

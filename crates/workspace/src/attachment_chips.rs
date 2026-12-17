@@ -57,8 +57,7 @@ pub(crate) fn chip(index: usize, path: &str, theme: &Theme, on_remove: impl Fn(&
         .px_1()
         .max_w_full()
         .rounded(tokens::BUTTON_RADIUS)
-        .border_1()
-        .border_color(ui::synara::hairline(theme))
+        .bg(theme.secondary)
         .child(leading)
         .child(div().max_w(px(NAME_MAX_WIDTH)).min_w_0().truncate().text_xs().text_color(theme.foreground).child(file_name(path)))
         .child(

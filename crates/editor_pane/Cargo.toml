@@ -30,6 +30,8 @@ tree-sitter = "0.26.13"
 ui.workspace = true
 regex = "1"
 vscode_ext = { path = "../vscode_ext" }
+vscode_exthost.workspace = true
+exthost_bridge.workspace = true
 textmate = { path = "../textmate" }
 
 # Note: Audio and PDF files open in Windows default viewer

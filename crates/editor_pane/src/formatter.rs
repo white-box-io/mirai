@@ -62,7 +62,7 @@ pub fn formatter_for(path: &Path) -> Formatter {
     }
 }
 
-fn format_off(path: &Path) -> bool {
+pub(crate) fn format_off(path: &Path) -> bool {
     project_root(path).is_some_and(|root| root.join(".mirai/format-off").exists())
 }
 

@@ -42,6 +42,8 @@ video_dl = { path = "crates/video_dl" }
 voice = { path = "crates/voice" }
 workspace = { path = "crates/workspace" }
 zed_bridge = { path = "crates/zed_bridge" }
+exthost_bridge = { path = "crates/exthost_bridge" }
+vscode_exthost = { path = "crates/vscode_exthost" }
 vscode_diff = { path = "crates/vscode_diff" }
 vscode_merge = { path = "crates/vscode_merge" }
 keymap_core = { path = "crates/keymap_core" }

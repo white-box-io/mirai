@@ -1,0 +1,416 @@
+//! Owns one extension host: starts it when asked (Mirai starts it only when an extension with code needs it), runs
+//! its session on a thread of its own, restarts it when it crashes, and stops it cleanly.
+//! Other threads talk to the host through `HostHandle`: commands in, replies out through reply functions.
+
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
+use std::sync::{Arc, Mutex};
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
+
+use serde_json::{Map, Value};
+
+use crate::features::registry::SharedRegistry;
+use crate::pending::{CallId, PendingCalls, ReplyFn, error_result};
+use crate::scan::ScannedExtension;
+use crate::session::{CallResult, Session, SessionPaths};
+use crate::{ExtensionHost, HostOptions, Inbox, Runtime, Waker};
+
+/// What the host is doing, for a status entry.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum State {
+    Stopped,
+    Starting,
+    /// Up, with the time the handshake and `$startExtensionHost` took.
+    Running { started_in: Duration },
+    /// It exited by itself and will start again after a pause.
+    Restarting { attempt: u32 },
+    /// It crashed too often, or could not start; `error` says why. `start` tries again.
+    Failed { error: String },
+}
+
+/// Everything a start needs; kept for restarts.
+#[derive(Clone)]
+pub struct Config {
+    pub runtime: Runtime,
+    pub executable: PathBuf,
+    /// The folder that holds out-exthost/bootstrap-exthost.js.
+    pub app_root: PathBuf,
+    pub user_data: PathBuf,
+    pub folders: Vec<PathBuf>,
+    pub extensions: Vec<ScannedExtension>,
+    /// Flat `section.key` user settings for the extensions.
+    pub settings: Map<String, Value>,
+    /// The version extensions see as `vscode.version`; use `crate::VSCODE_API_VERSION`, not Mirai's version.
+    pub version: String,
+    /// Events to activate once the host is up (`*`, `onStartupFinished`).
+    pub startup_events: Vec<String>,
+}
+
+/// Restart policy: at most `MAX_RESTARTS` crashes within `RESTART_WINDOW`, waiting longer after each.
+const MAX_RESTARTS: u32 = 3;
+const RESTART_WINDOW: Duration = Duration::from_secs(300);
+const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(30);
+const STOP_GRACE: Duration = Duration::from_secs(5);
+const LONGEST_PUMP_WAIT: Duration = Duration::from_secs(1);
+
+/// Runs on the supervisor thread each time a host is up again (also the first time): resend open documents here.
+pub type StartedHook = Arc<dyn Fn() + Send + Sync>;
+
+pub(crate) struct CallRequest {
+    pub id: CallId,
+    pub proxy: &'static str,
+    pub method: &'static str,
+    pub args_json: Vec<u8>,
+    pub timeout: Duration,
+    pub reply: ReplyFn,
+}
+
+pub(crate) enum Command {
+    Stop,
+    ActivateByEvent(String),
+    Notify { proxy: &'static str, method: &'static str, args_json: Vec<u8> },
+    Call(CallRequest),
+    Cancel(CallId),
+}
+
+/// A cloneable way to reach the host from any thread. Nothing here waits for the host.
+#[derive(Clone)]
+pub struct HostHandle {
+    sender: Sender<Command>,
+    waker: Arc<Mutex<Waker>>,
+    next_call_id: Arc<AtomicU64>,
+}
+
+impl HostHandle {
+    fn send(&self, command: Command) {
+        if let Err(failed) = self.sender.send(command) {
+            fail_command(failed.0, "the extension host is not running");
+            return;
+        }
+        self.waker.lock().unwrap().wake();
+    }
+
+    /// Sends `proxy.method` with `args_json` (`[a,b,c]`) and ignores the reply.
+    pub fn notify(&self, proxy: &'static str, method: &'static str, args_json: Vec<u8>) {
+        self.send(Command::Notify { proxy, method, args_json });
+    }
+
+    pub fn notify_values(&self, proxy: &'static str, method: &'static str, args: &[Value]) {
+        self.notify(proxy, method, serde_json::to_vec(args).expect("JSON values always encode"));
+    }
+
+    /// Activates the extensions listening to `event` (`onLanguage:php`).
+    pub fn activate_by_event(&self, event: &str) {
+        self.send(Command::ActivateByEvent(event.to_owned()));
+    }
+
+    pub fn allocate_call_id(&self) -> CallId {
+        self.next_call_id.fetch_add(1, Ordering::Relaxed)
+    }
+
+    /// Sends a cancellable request; `reply` runs on the supervisor thread with the result, an error after `timeout`,
+    /// or an error when the call is cancelled or the host goes away.
+    pub fn send_call(&self, id: CallId, proxy: &'static str, method: &'static str, args_json: Vec<u8>, timeout: Duration, reply: ReplyFn) {
+        self.send(Command::Call(CallRequest { id, proxy, method, args_json, timeout, reply }));
+    }
+
+    /// Like `send_call`; the result arrives on the returned receiver.
+    pub fn call(&self, proxy: &'static str, method: &'static str, args_json: Vec<u8>, timeout: Duration) -> (CallId, Receiver<CallResult>) {
+        let (sender, receiver) = channel();
+        let id = self.allocate_call_id();
+        self.send_call(id, proxy, method, args_json, timeout, Box::new(move |result| drop(sender.send(result))));
+        (id, receiver)
+    }
+
+    /// Tells the host to cancel the call; its reply function gets an error.
+    pub fn cancel(&self, id: CallId) {
+        self.send(Command::Cancel(id));
+    }
+
+    /// A handle that talks to a receiver instead of a host, for tests.
+    #[cfg(test)]
+    pub(crate) fn detached() -> (HostHandle, Receiver<Command>) {
+        let (sender, receiver) = channel();
+        let waker = Arc::new(Mutex::new(Inbox::default().waker()));
+        (HostHandle { sender, waker, next_call_id: Arc::default() }, receiver)
+    }
+}
+
+fn fail_command(command: Command, message: &str) {
+    if let Command::Call(request) = command {
+        (request.reply)(error_result(message));
+    }
+}
+
+pub struct Supervisor {
+    state: Arc<Mutex<State>>,
+    commands: Option<(Sender<Command>, Arc<Mutex<Waker>>)>,
+    thread: Option<JoinHandle<()>>,
+    next_call_id: Arc<AtomicU64>,
+    registry: SharedRegistry,
+    on_started: Option<StartedHook>,
+}
+
+impl Default for Supervisor {
+    fn default() -> Self {
+        Supervisor {
+            state: Arc::new(Mutex::new(State::Stopped)),
+            commands: None,
+            thread: None,
+            next_call_id: Arc::new(AtomicU64::new(1)),
+            registry: SharedRegistry::default(),
+            on_started: None,
+        }
+    }
+}
+
+impl Supervisor {
+    pub fn state(&self) -> State {
+        self.state.lock().unwrap().clone()
+    }
+
+    pub fn is_running(&self) -> bool {
+        matches!(self.state(), State::Running { .. })
+    }
+
+    /// The formatters the host's extensions registered (emptied when the host restarts).
+    pub fn registry(&self) -> SharedRegistry {
+        self.registry.clone()
+    }
+
+    /// A handle for the current start; ask again after `stop` and `start`.
+    pub fn handle(&self) -> Option<HostHandle> {
+        let (sender, waker) = self.commands.as_ref()?;
+        Some(HostHandle { sender: sender.clone(), waker: waker.clone(), next_call_id: self.next_call_id.clone() })
+    }
+
+    /// Set before `start`; see `StartedHook`.
+    pub fn on_host_started(&mut self, hook: StartedHook) {
+        self.on_started = Some(hook);
+    }
+
+    /// Starts the host on its own thread unless it already runs.
+    pub fn start(&mut self, config: Config) {
+        if self.thread.as_ref().is_some_and(|thread| !thread.is_finished()) {
+            return;
+        }
+        let (sender, receiver) = channel();
+        let inbox = Inbox::default();
+        let waker = Arc::new(Mutex::new(inbox.waker()));
+        let context = RunContext { state: self.state.clone(), waker: waker.clone(), registry: self.registry.clone(), on_started: self.on_started.clone() };
+        *context.state.lock().unwrap() = State::Starting;
+        let thread = std::thread::Builder::new()
+            .name("exthost-supervisor".into())
+            .spawn(move || run(config, inbox, receiver, context))
+            .expect("spawn exthost supervisor thread");
+        self.commands = Some((sender, waker));
+        self.thread = Some(thread);
+    }
+
+    /// Activates the extensions listening to `event` (`onLanguage:php`); dropped when the host is not up.
+    pub fn activate_by_event(&self, event: &str) {
+        if let Some(handle) = self.handle() {
+            handle.activate_by_event(event);
+        }
+    }
+
+    /// Sends Terminate, waits up to 5 s for the host to exit, then kills it.
+    pub fn stop(&mut self) {
+        if let Some((sender, waker)) = self.commands.take() {
+            let _ = sender.send(Command::Stop);
+            waker.lock().unwrap().wake();
+        }
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+        *self.state.lock().unwrap() = State::Stopped;
+    }
+}
+
+impl Drop for Supervisor {
+    fn drop(&mut self) {
+        self.stop();
+    }
+}
+
+fn set(state: &Mutex<State>, value: State) {
+    *state.lock().unwrap() = value;
+}
+
+struct RunContext {
+    state: Arc<Mutex<State>>,
+    waker: Arc<Mutex<Waker>>,
+    registry: SharedRegistry,
+    on_started: Option<StartedHook>,
+}
+
+/// The supervisor thread: start, serve until the host exits or Stop comes, restart within the policy.
+fn run(config: Config, mut inbox: Inbox, commands: Receiver<Command>, context: RunContext) {
+    let state = &context.state;
+    let mut crashes: Vec<Instant> = Vec::new();
+    loop {
+        let started = Instant::now();
+        context.registry.lock().unwrap().clear();
+        let mut session = match start_session(&config, inbox, &context.registry) {
+            Ok(session) => session,
+            Err(error) => {
+                set(state, State::Failed { error: format!("{error:#}") });
+                return;
+            }
+        };
+        set(state, State::Running { started_in: started.elapsed() });
+        if let Some(hook) = &context.on_started {
+            hook();
+        }
+        for event in &config.startup_events {
+            activate(&mut session, event);
+        }
+
+        let mut pending = PendingCalls::default();
+        let stopped = serve(&mut session, &commands, &mut pending);
+        pending.fail_all("the extension host stopped");
+        if stopped {
+            session.host.shut_down(STOP_GRACE);
+            return;
+        }
+
+        // The host went away by itself: a crash.
+        let code = session.host.exited().flatten();
+        drop(session);
+        let now = Instant::now();
+        crashes.retain(|time| now.duration_since(*time) < RESTART_WINDOW);
+        crashes.push(now);
+        let attempt = crashes.len() as u32;
+        if attempt > MAX_RESTARTS {
+            set(state, State::Failed { error: format!("the extension host stopped {attempt} times in 5 minutes (last exit code {code:?})") });
+            drain_commands(&commands);
+            return;
+        }
+        set(state, State::Restarting { attempt });
+        // 1 s, 2 s, 4 s; a Stop during the pause ends the thread.
+        match commands.recv_timeout(Duration::from_secs(1 << (attempt - 1))) {
+            Ok(Command::Stop) | Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => return,
+            Ok(other) => fail_command(other, "the extension host is restarting"),
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
+        }
+        // Commands queued while it was down describe documents the new host does not have.
+        if drain_commands(&commands) {
+            return;
+        }
+        set(state, State::Starting);
+        // A new host needs a new inbox; point the supervisor's waker at it so commands arrive at once.
+        inbox = Inbox::default();
+        *context.waker.lock().unwrap() = inbox.waker();
+    }
+}
+
+/// Drops every queued command; true when one of them was Stop.
+fn drain_commands(commands: &Receiver<Command>) -> bool {
+    loop {
+        match commands.try_recv() {
+            Ok(Command::Stop) => return true,
+            Ok(other) => fail_command(other, "the extension host is not running"),
+            Err(TryRecvError::Empty) => return false,
+            Err(TryRecvError::Disconnected) => return true,
+        }
+    }
+}
+
+fn activate(session: &mut Session, event: &str) {
+    if let Err(error) = session.activate_by_event(event, HANDSHAKE_TIMEOUT) {
+        eprintln!("[exthost] {error:#}");
+    }
+}
+
+/// Serves commands and host messages until the host exits (false) or Mirai asks to stop (true).
+fn serve(session: &mut Session, commands: &Receiver<Command>, pending: &mut PendingCalls) -> bool {
+    loop {
+        loop {
+            match commands.try_recv() {
+                Ok(Command::Stop) | Err(TryRecvError::Disconnected) => return true,
+                Ok(command) => run_command(session, pending, command),
+                Err(TryRecvError::Empty) => break,
+            }
+        }
+        let wait = pending.next_deadline().map_or(LONGEST_PUMP_WAIT, |deadline| deadline.saturating_duration_since(Instant::now()).min(LONGEST_PUMP_WAIT));
+        match session.pump(wait) {
+            Ok(true) => {
+                if session.host.exited().is_some() {
+                    return false;
+                }
+            }
+            Ok(false) => return false,
+            Err(error) => eprintln!("[exthost] {error:#}"),
+        }
+        pending.poll(|request| session.take_result(request));
+        for request in pending.expire(Instant::now()) {
+            session.cancel_request(request);
+        }
+    }
+}
+
+fn run_command(session: &mut Session, pending: &mut PendingCalls, command: Command) {
+    match command {
+        Command::Stop => {}
+        Command::ActivateByEvent(event) => activate(session, &event),
+        Command::Notify { proxy, method, args_json } => session.notify_raw(proxy, method, &args_json),
+        Command::Call(request) => {
+            let req = session.send_raw(request.proxy, request.method, &request.args_json, true);
+            pending.insert(req, request.id, Instant::now() + request.timeout, request.reply);
+        }
+        Command::Cancel(id) => {
+            if let Some(request) = pending.cancel(id) {
+                session.cancel_request(request);
+            }
+        }
+    }
+}
+
+fn start_session(config: &Config, inbox: Inbox, registry: &SharedRegistry) -> anyhow::Result<Session> {
+    let paths = SessionPaths { app_root: &config.app_root, user_data: &config.user_data, folders: &config.folders };
+    let init = crate::session::init_data(&paths, &config.extensions, &config.version);
+    let entry = config.app_root.join("out-exthost").join("bootstrap-exthost.js");
+    anyhow::ensure!(entry.is_file(), "the extension host bundle is missing: {}", entry.display());
+    let options = HostOptions {
+        runtime: config.runtime,
+        executable: &config.executable,
+        entry: &entry,
+        extra_env: Vec::new(),
+        extra_args: Vec::new(),
+        inbox,
+        timeout: HANDSHAKE_TIMEOUT,
+    };
+    let host = ExtensionHost::start(options, &init)?;
+    let mut session = Session::new(host);
+    session.registry = registry.clone();
+    let configuration = crate::config::init_data(&config.extensions, &config.settings);
+    session.start(&config.extensions, configuration, crate::session::workspace_data(&config.folders), HANDSHAKE_TIMEOUT)?;
+    Ok(session)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_handle_without_a_host_fails_calls_at_once() {
+        let (handle, receiver) = HostHandle::detached();
+        drop(receiver);
+        let (_, reply) = handle.call("ExtHostLanguageFeatures", "$x", b"[]".to_vec(), Duration::from_secs(1));
+        assert!(matches!(reply.try_recv(), Ok(CallResult::Err(_))));
+    }
+
+    #[test]
+    fn calls_get_increasing_ids_and_queue_in_order() {
+        let (handle, receiver) = HostHandle::detached();
+        let (first, _) = handle.call("ExtHostLanguageFeatures", "$a", b"[]".to_vec(), Duration::from_secs(1));
+        let (second, _) = handle.call("ExtHostLanguageFeatures", "$b", b"[]".to_vec(), Duration::from_secs(1));
+        handle.cancel(first);
+        assert!(second > first);
+        assert!(matches!(receiver.try_recv(), Ok(Command::Call(request)) if request.id == first));
+        assert!(matches!(receiver.try_recv(), Ok(Command::Call(request)) if request.id == second));
+        assert!(matches!(receiver.try_recv(), Ok(Command::Cancel(id)) if id == first));
+    }
+}

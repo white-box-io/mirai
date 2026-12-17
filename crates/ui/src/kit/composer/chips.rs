@@ -34,7 +34,7 @@ pub fn model_chip_content(provider: &str, model: String, loading: bool, theme: &
         .min_w_0()
         .gap(GAP)
         .items_center()
-        .text_size(px(13.))
+        .text_size(px(14.))
         .child(mark)
         .child(div().min_w_0().truncate().text_color(theme.muted_foreground).child(model))
         .child(chevron(theme))
@@ -45,15 +45,22 @@ pub fn effort_chip_content(levels: &[String], effort: Option<&String>, label: St
     h_flex()
         .gap(GAP)
         .items_center()
-        .text_size(px(13.))
+        .text_size(px(14.))
         .child(effort_bars(levels, effort, theme))
         .when(!is_compact(), |row| row.child(div().text_color(theme.muted_foreground).child(label)))
         .child(chevron(theme))
 }
 
-/// The mode pill: mode name and chevron.
+/// The mode pill: lowercase mode word (first word when narrow) in mono xs, chevron.
 pub fn mode_chip_content(label: String, theme: &Theme) -> Div {
-    h_flex().gap(GAP).items_center().text_size(px(13.)).child(div().flex_none().whitespace_nowrap().text_color(theme.muted_foreground).child(label)).child(chevron(theme))
+    let shown = if is_compact() { label.split_whitespace().next().unwrap_or(label.as_str()).to_lowercase() } else { label.to_lowercase() };
+    h_flex()
+        .gap(GAP)
+        .items_center()
+        .font_family(theme.mono_font_family.clone())
+        .text_xs()
+        .child(div().flex_none().whitespace_nowrap().text_color(theme.muted_foreground).child(shown))
+        .child(chevron(theme))
 }
 
 /// The provider's real logo at the standard icon size, else a letter tile.

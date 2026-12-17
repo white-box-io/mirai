@@ -1,0 +1,25 @@
+[package]
+name = "vscode_exthost"
+version = "0.1.0"
+description = "Runs VS Code's extension host on Node (or Bun): the pipe, the wire protocol, the handshake and the host's lifecycle. No UI."
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lib]
+path = "src/vscode_exthost.rs"
+
+[[bin]]
+name = "exthost-probe"
+path = "src/bin/exthost_probe.rs"
+test = false
+
+[dependencies]
+anyhow.workspace = true
+base64 = "0.23"
+getrandom = "0.4"
+md5 = { package = "md-5", version = "0.10" }
+serde_json.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_Console", "Win32_System_IO", "Win32_System_JobObjects", "Win32_System_Pipes", "Win32_System_Threading"] }

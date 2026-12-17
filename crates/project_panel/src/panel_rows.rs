@@ -4,6 +4,8 @@ use super::file_icons::{FileIcon, icon_for_file};
 use super::icon_theme_choice::{themed_chevron, themed_file_icon, themed_folder_icon};
 use ui_probe::ProbeExt as _;
 
+const IGNORED_ROW_OPACITY: f32 = 0.5;
+
 impl ProjectPanel {
     /// VS Code style: the four everyday icons, everything else in the ⋯ menu.
     pub(super) fn render_header(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
@@ -137,6 +139,7 @@ impl ProjectPanel {
             .items_center()
             .cursor_pointer()
             .text_size(ui::kit::tokens::text_ui(cx))
+            .when(entry.ignored, |row| row.opacity(IGNORED_ROW_OPACITY))
             .when(selected, |row| row.bg(cx.theme().primary.opacity(0.22)))
             .when(!selected, |row| row.hover(|style| style.bg(row_hover)))
             .child(match chevron {

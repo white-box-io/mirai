@@ -148,7 +148,7 @@ pub struct Thread {
     pub started_by_task: bool,
     /// A stored session to reopen with `session/load` instead of starting a new one.
     pub load_session_id: Option<String>,
-    /// File name in `<project>/_Memory/sessions/` where the agent keeps a running summary of this thread.
+    /// File name in `<project>/_Memory/session/` where the agent keeps a running summary of this thread.
     pub session_file: Option<String>,
     /// A file the agent reads first, with the first message of a thread continued from it. Cleared once sent.
     pub continue_from_file: Option<String>,

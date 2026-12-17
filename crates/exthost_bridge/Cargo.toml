@@ -1,0 +1,13 @@
+[package]
+name = "exthost_bridge"
+description = "Plain helpers between the editor text and the VS Code extension host: UTF-16 content changes, minimal format edits, formatter choice."
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lib]
+path = "src/exthost_bridge.rs"
+
+[dependencies]
+similar = "2"

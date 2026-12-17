@@ -22,6 +22,11 @@ mod stdin_formatters;
 mod tree_symbols;
 mod code_action_bulb;
 mod git_marks;
+mod host_edits;
+mod host_format;
+mod host_link;
+mod host_start;
+mod host_sync;
 mod quick_diff;
 mod sticky_scroll;
 mod image_view;
@@ -65,6 +70,7 @@ use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenu};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use host_format::FormatPurpose;
 use lsp_bridge::SharedPath;
 use references::{ReferenceList, render_references};
 use symbol_actions::RenameBox;
@@ -218,6 +224,8 @@ pub struct OpenFile {
     /// Size and dimensions of an image tab: None while being read on a background thread.
     image_info: Option<Result<image_view::ImageInfo, String>>,
     agent_flash: agent_flash::AgentFlash,
+    /// This file in the extension host; None until the host runs, or when the file is not synced.
+    host_doc: Option<host_link::HostDoc>,
     _subscription: Subscription,
     _cursor_watch: Subscription,
 }
@@ -301,6 +309,8 @@ pub struct EditorPane {
     navigating: bool,
     /// The git change popup (what HEAD had, with Revert), when open.
     change_peek: Option<quick_diff::ChangePeek>,
+    /// VS Code's extension host, started the first time a file it can format opens.
+    host: host_link::HostLink,
 }
 
 fn modified_time(path: &Path) -> Option<std::time::SystemTime> {
@@ -319,6 +329,7 @@ impl EditorPane {
             nav_history: Default::default(),
             navigating: false,
             change_peek: None,
+            host: Default::default(),
             signature: None,
             inline_blame: true,
             text_area: Rc::new(std::cell::Cell::new(Bounds::default())),
@@ -365,6 +376,7 @@ impl EditorPane {
     /// Ends every language server and waits briefly for them; called when the app quits.
     pub fn stop_language_servers(&mut self) {
         self.servers.stop_all();
+        self.host.stop();
     }
 
     pub fn set_project_root(&mut self, root: PathBuf) {

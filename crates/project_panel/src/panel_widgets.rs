@@ -19,7 +19,7 @@ pub(super) fn insert_new_row(entries: &mut Vec<Entry>, root: &Path, pending: &Pe
             None => return,
         }
     };
-    entries.insert(index, Entry { path: pending.row_path(), depth, is_dir });
+    entries.insert(index, Entry { path: pending.row_path(), depth, is_dir, ignored: false });
 }
 
 impl Render for ProjectPanel {

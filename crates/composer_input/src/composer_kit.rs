@@ -10,7 +10,7 @@ pub use ui::kit::composer::*;
 
 /// The text area. Its own inner padding at Small size is 8, so 8 box + 8 = the 16px edge; no extra side padding.
 pub fn text_area(state: &Entity<TextareaState>) -> Textarea {
-    Textarea::new(state).appearance(false).bordered(false).with_size(Size::Small).px(px(0.)).text_size(px(14.)).on_paste(crate::composer_paste::paste_handler(state.clone()))
+    Textarea::new(state).appearance(false).bordered(false).with_size(Size::Small).px(px(0.)).min_h(px(60.)).text_size(px(15.)).on_paste(crate::composer_paste::paste_handler(state.clone()))
 }
 
 /// The effort pill: bars, capitalised level name, chevron.
