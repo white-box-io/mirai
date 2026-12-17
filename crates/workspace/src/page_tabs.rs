@@ -89,7 +89,7 @@ impl MiraiWindow {
                         Button::new(("page-tab-close", index))
                             .ghost()
                             .with_size(px(24.))
-                            .rounded(ui::kit::tokens::BUTTON_RADIUS)
+                            .rounded(ui::kit::tokens::button_radius())
                             .icon(ui::mirai_icon("close").text_color(theme.muted_foreground))
                             .tooltip(format!("Close {}", page_label(page)))
                             .on_click(cx.listener(move |this, _, _, cx| {

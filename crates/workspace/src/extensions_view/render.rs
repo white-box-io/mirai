@@ -1,4 +1,3 @@
-use extensions::{format_count, provides_label};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::Input;
 use gpui_kit::component::scroll::ScrollableElement as _;
@@ -7,8 +6,8 @@ use gpui_kit::*;
 use ui::kit::settings::{LineTone, SETTINGS_CONTENT_WIDTH_WIDE, settings_card, settings_empty_state, settings_line, settings_list_row, settings_page_header};
 use ui::kit::skeleton::skeleton;
 
-use super::vscode::{VsCodeResults, busy_key};
-use super::{CloseExtensions, ExtensionsView, PAGE_SIZE, Results, Source, Tab};
+use super::vscode::VsCodeResults;
+use super::{CloseExtensions, ExtensionsView, PAGE_SIZE, Tab};
 
 struct Row {
     id: String,
@@ -17,37 +16,49 @@ struct Row {
     description: String,
     provides: Vec<String>,
     downloads: Option<u64>,
-    /// From Open VSX rather than Zed's registry.
-    vscode: bool,
+}
+
+fn format_count(count: u64) -> String {
+    match count {
+        0..=999 => count.to_string(),
+        1_000..=999_999 => format!("{:.1}K", count as f64 / 1_000.0),
+        _ => format!("{:.1}M", count as f64 / 1_000_000.0),
+    }
+}
+
+fn provides_label(provides: &[String]) -> String {
+    let words: Vec<String> = provides.iter().map(|kind| capitalize(&kind.replace(['-', '_'], " "))).collect();
+    words.join(", ")
+}
+
+fn capitalize(text: &str) -> String {
+    let mut letters = text.chars();
+    match letters.next() {
+        Some(first) => first.to_uppercase().chain(letters).collect(),
+        None => String::new(),
+    }
 }
 
 impl Render for ExtensionsView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme().clone();
         let close = Button::new("ext-close").ghost().label("Close").icon(ui::mirai_icon("close")).on_click(cx.listener(|_, _, _, cx| cx.emit(CloseExtensions)));
-        let sources = h_flex().gap_1().child(self.source_button("ext-source-zed", "Zed", Source::Zed, cx)).child(self.source_button("ext-source-vscode", "VS Code", Source::VsCode, cx));
-        let tabs = h_flex().gap_2().child(sources).child(self.tab_button("ext-tab-all", "All", Tab::All, cx)).child(self.tab_button("ext-tab-installed", "Installed", Tab::Installed, cx)).child(close);
-        let subtitle = match self.source {
-            Source::Zed => "Themes, icon themes and languages from Zed's registry.",
-            Source::VsCode => "Themes, snippets, languages and syntax colours from VS Code extensions on Open VSX. Extension code doesn't run in Mirai yet.",
-        };
-        let header = settings_page_header("Extensions", subtitle, tabs, cx);
+        let installing_file = self.is_installing_vsix_file();
+        let vsix_label = if installing_file { "Installing…" } else { "Install from VSIX…" };
+        let install_file = Button::new("ext-install-vsix").outline().label(vsix_label).icon(ui::mirai_icon("download")).disabled(installing_file).on_click(cx.listener(|this, _, _, cx| this.pick_vsix_file(cx)));
+        let tabs = h_flex().gap_2().child(install_file).child(self.tab_button("ext-tab-all", "All", Tab::All, cx)).child(self.tab_button("ext-tab-installed", "Installed", Tab::Installed, cx)).child(close);
+        let header = settings_page_header("Extensions", "Themes, icon themes, snippets and languages from Open VSX. Extension code runs only for formatting.", tabs, cx);
         let mut page = v_flex().w_full().max_w(SETTINGS_CONTENT_WIDTH_WIDE).p_5().gap_4().child(header).child(Input::new(&self.search));
         if let Some(notice) = self.notice.clone() {
             page = page.child(settings_line(notice, LineTone::Muted, cx));
         }
         page = page.child(self.render_body(cx));
-        div().id("extensions-page").size_full().overflow_y_scrollbar().bg(theme.background).child(page)
+        let centered = h_flex().w_full().justify_center().child(page);
+        div().id("extensions-page").size_full().overflow_y_scrollbar().bg(theme.background).child(centered)
     }
 }
 
 impl ExtensionsView {
-    fn source_button(&self, id: &'static str, label: &'static str, source: Source, cx: &mut Context<Self>) -> Button {
-        let button = Button::new(id).label(label);
-        let button = if self.source == source { button.primary() } else { button.ghost() };
-        button.on_click(cx.listener(move |this, _, _, cx| this.set_source(source, cx)))
-    }
-
     fn tab_button(&self, id: &'static str, label: &'static str, tab: Tab, cx: &mut Context<Self>) -> Button {
         let button = Button::new(id).label(label);
         let button = if self.tab == tab { button.primary() } else { button.outline() };
@@ -55,49 +66,8 @@ impl ExtensionsView {
     }
 
     fn render_body(&mut self, cx: &mut Context<Self>) -> AnyElement {
-        if self.source == Source::VsCode {
-            return self.render_vscode_body(cx);
-        }
         if self.tab == Tab::Installed {
             let rows = self.installed_rows(cx);
-            let total = rows.len();
-            let shown = rows.into_iter().skip(self.page * PAGE_SIZE).take(PAGE_SIZE).collect();
-            return self.render_page(shown, total, cx);
-        }
-        match &self.results {
-            Results::Loading => self.render_skeleton(cx),
-            Results::Failed(message) => {
-                let retry = Button::new("ext-retry").primary().label("Retry").icon(ui::mirai_icon("refresh")).on_click(cx.listener(|this, _, _, cx| this.start_search(std::time::Duration::ZERO, cx)));
-                v_flex().gap_3().items_center().child(settings_empty_state("Could not reach the registry", message.clone(), cx)).child(retry).into_any_element()
-            }
-            Results::Ready(entries) => {
-                let total = entries.len();
-                let rows = entries.iter().skip(self.page * PAGE_SIZE).take(PAGE_SIZE).map(|entry| Row { id: entry.id.clone(), name: entry.name.clone(), version: entry.version.clone(), description: entry.description.clone().unwrap_or_default(), provides: entry.provides.clone(), downloads: Some(entry.download_count), vscode: false }).collect();
-                self.render_page(rows, total, cx)
-            }
-        }
-    }
-
-    fn installed_rows(&self, cx: &App) -> Vec<Row> {
-        let query = self.query(cx).to_lowercase();
-        let matches = |manifest: &extensions::Manifest| query.is_empty() || manifest.name.to_lowercase().contains(&query) || manifest.id.to_lowercase().contains(&query);
-        self.installed
-            .iter()
-            .filter(|manifest| matches(manifest))
-            .map(|manifest| Row { id: manifest.id.clone(), name: manifest.name.clone(), version: manifest.version.clone(), description: manifest.description.clone().unwrap_or_default(), provides: manifest.provides(), downloads: None, vscode: false })
-            .collect()
-    }
-
-    fn render_vscode_body(&mut self, cx: &mut Context<Self>) -> AnyElement {
-        if self.tab == Tab::Installed {
-            let query = self.query(cx).to_lowercase();
-            let rows: Vec<Row> = self
-                .vscode
-                .installed
-                .iter()
-                .filter(|extension| query.is_empty() || extension.display_name.to_lowercase().contains(&query) || extension.id.to_lowercase().contains(&query))
-                .map(|extension| Row { id: extension.id.clone(), name: extension.display_name.clone(), version: extension.version.clone(), description: extension.description.clone(), provides: extension.contributes.kinds(), downloads: None, vscode: true })
-                .collect();
             let total = rows.len();
             let shown = rows.into_iter().skip(self.page * PAGE_SIZE).take(PAGE_SIZE).collect();
             return self.render_page(shown, total, cx);
@@ -105,7 +75,7 @@ impl ExtensionsView {
         match &self.vscode.results {
             VsCodeResults::Loading => self.render_skeleton(cx),
             VsCodeResults::Failed(message) => {
-                let retry = Button::new("ext-vscode-retry").primary().label("Retry").icon(ui::mirai_icon("refresh")).on_click(cx.listener(|this, _, _, cx| this.start_search(std::time::Duration::ZERO, cx)));
+                let retry = Button::new("ext-retry").primary().label("Retry").icon(ui::mirai_icon("refresh")).on_click(cx.listener(|this, _, _, cx| this.start_search(std::time::Duration::ZERO, cx)));
                 v_flex().gap_3().items_center().child(settings_empty_state("Could not reach Open VSX", message.clone(), cx)).child(retry).into_any_element()
             }
             VsCodeResults::Ready(listings) => {
@@ -116,12 +86,22 @@ impl ExtensionsView {
                     .take(PAGE_SIZE)
                     .map(|listing| {
                         let name = if listing.display_name.is_empty() { listing.name.clone() } else { listing.display_name.clone() };
-                        Row { id: listing.id.clone(), name, version: listing.version.clone(), description: listing.description.clone(), provides: Vec::new(), downloads: Some(listing.downloads), vscode: true }
+                        Row { id: listing.id.clone(), name, version: listing.version.clone(), description: listing.description.clone(), provides: Vec::new(), downloads: Some(listing.downloads) }
                     })
                     .collect();
                 self.render_page(rows, total, cx)
             }
         }
+    }
+
+    fn installed_rows(&self, cx: &App) -> Vec<Row> {
+        let query = self.query(cx).to_lowercase();
+        self.vscode
+            .installed
+            .iter()
+            .filter(|extension| query.is_empty() || extension.display_name.to_lowercase().contains(&query) || extension.id.to_lowercase().contains(&query))
+            .map(|extension| Row { id: extension.id.clone(), name: extension.display_name.clone(), version: extension.version.clone(), description: extension.description.clone(), provides: extension.contributes.kinds(), downloads: None })
+            .collect()
     }
 
     fn render_skeleton(&self, cx: &App) -> AnyElement {
@@ -180,29 +160,14 @@ impl ExtensionsView {
             lines.push(settings_line(row.description.clone(), LineTone::Muted, cx));
         }
         lines.push(settings_line(facts.join(" · "), LineTone::Muted, cx));
-        let actions = if row.vscode { self.render_vscode_actions(&row.id, cx) } else { self.render_actions(&row.id, cx) };
+        let actions = self.render_actions(&row.id, cx);
         settings_list_row(None, row.name, lines, actions, cx).into_any_element()
     }
 
     fn render_actions(&self, id: &str, cx: &mut Context<Self>) -> AnyElement {
-        let installed = self.is_installed(id);
+        let installed = self.is_vscode_installed(id);
         let button_id = SharedString::from(format!("ext-action-{id}"));
         if self.busy.contains(id) {
-            let label = if installed { "Removing…" } else { "Installing…" };
-            return Button::new(button_id).outline().label(label).disabled(true).into_any_element();
-        }
-        let extension_id = id.to_string();
-        if installed {
-            let remove = Button::new(button_id).outline().label("Uninstall").on_click(cx.listener(move |this, _, _, cx| this.uninstall(extension_id.clone(), cx)));
-            return h_flex().gap_2().items_center().child(settings_line("Installed ✓", LineTone::Muted, cx)).child(remove).into_any_element();
-        }
-        Button::new(button_id).primary().label("Install").on_click(cx.listener(move |this, _, _, cx| this.install(extension_id.clone(), cx))).into_any_element()
-    }
-
-    fn render_vscode_actions(&self, id: &str, cx: &mut Context<Self>) -> AnyElement {
-        let installed = self.is_vscode_installed(id);
-        let button_id = SharedString::from(format!("ext-vscode-action-{id}"));
-        if self.busy.contains(&busy_key(id)) {
             let label = if installed { "Removing…" } else { "Installing…" };
             return Button::new(button_id).outline().label(label).disabled(true).into_any_element();
         }

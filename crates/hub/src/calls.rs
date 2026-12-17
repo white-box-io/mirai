@@ -92,6 +92,12 @@ pub enum HubCall {
     PermissionAnswer { thread_id: String, request_id: u64, option_id: Option<String> },
     /// Change the session mode on a thread.
     ThreadSetMode { thread_id: String, mode_id: String },
+    /// Plan first: the agent's roadmap (from the roadmap_propose tool). Moves the thread from researching to proposed.
+    RoadmapPropose { thread_id: String, steps: Vec<agent::thread::RoadmapStep> },
+    /// Plan first: approve the proposed roadmap. Starts the sub-thread steps and tells the thread to run the rest.
+    RoadmapApprove { thread_id: String },
+    /// Plan first: the roadmap as text for the composer (`text`), to edit and send back.
+    RoadmapEdit { thread_id: String },
     /// Success rate, time and fix rounds per provider and account, over the last `days`.
     Scorecard { days: u32 },
     /// Steps run one after another in `cwd`; each gets the previous step's last reply.

@@ -29,7 +29,7 @@ impl ChatList {
         let mut group = v_flex().w_full().gap_1().child(header);
         if open {
             let text = TextView::markdown(SharedString::from(format!("{thread_id}-folded-{index}")), summary.to_string()).selectable(true).text_size(ui::synara::ui_size(cx));
-            group = group.child(div().px_3().py_2().rounded(ui::kit::tokens::RADIUS_LG).border_1().border_color(theme.border).child(text));
+            group = group.child(div().px_3().py_2().rounded(ui::kit::tokens::radius_lg()).border_1().border_color(theme.border).child(text));
         }
         group.into_any_element()
     }

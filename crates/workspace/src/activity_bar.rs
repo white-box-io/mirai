@@ -21,8 +21,7 @@ use ui::kit::shell::activity_bar::{activity_bar_frame, strip_group};
 impl MiraiWindow {
     pub(crate) fn render_activity_bar(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let dark = self.hub.read().dark_theme;
-        let page = self.page;
-        let settings_open = matches!(page, Page::Settings(_));
+        let settings_open = self.settings_modal_open();
         let top = strip_group()
             .child(
                 strip_button("side-threads", ui::mirai_icon("threads"), self.side_view_shown(SideView::Threads), cx)
@@ -63,20 +62,20 @@ impl MiraiWindow {
             .child(
                 strip_button("settings", ui::mirai_icon("settings"), settings_open, cx)
                     .tooltip_with_action("Settings", &OpenSettings, Some(KEY_CONTEXT))
-                    .on_click(cx.listener(|this, _, _, cx| match this.page {
-                        Page::Settings(_) => this.show_page(Page::Thread, cx),
-                        _ => this.open_settings(SettingsTab::Look, cx),
-                    })),
+                    .on_click(cx.listener(|this, _, _, cx| this.toggle_settings_modal(cx))),
             );
         activity_bar_frame(::theme::sizes::ACTIVITY_BAR_WIDTH, top, bottom, cx).probe("activity-bar", "panel", "")
     }
 
     /// A page button opens its page, or goes back to the thread when the page is already shown.
     fn page_button(&self, id: &'static str, icon: Icon, tooltip: &'static str, action: &dyn Action, target: Page, cx: &mut Context<Self>) -> Button {
-        let shown = self.page == target;
+        let accounts_open = target == Page::Settings(SettingsTab::Accounts) && self.settings_modal.open == Some(SettingsTab::Accounts);
+        let shown = self.page == target || accounts_open;
         strip_button(id, icon, shown, cx).tooltip_with_action(tooltip, action, Some(KEY_CONTEXT)).on_click(cx.listener(move |this, _, window, cx| {
             agent::sounds::play(agent::sounds::Sound::TabSwitch);
-            if this.page == target {
+            if accounts_open {
+                this.close_settings_modal(cx);
+            } else if this.page == target {
                 this.show_page(Page::Thread, cx);
             } else {
                 match target {
@@ -92,6 +91,10 @@ impl MiraiWindow {
     }
 
     pub(crate) fn show_page(&mut self, page: Page, cx: &mut Context<Self>) {
+        if let Page::Settings(tab) = page {
+            self.open_settings(tab, cx);
+            return;
+        }
         self.page = page;
         cx.notify();
     }

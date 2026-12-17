@@ -16,6 +16,7 @@ pub const ALWAYS_ON: &[&str] = &[
     "browser_open", "browser_read", "browser_click", "browser_drag", "browser_type", "browser_paste_image", "browser_wait", "browser_ask_ai","browser_press", "browser_scroll", "browser_select", "browser_hover", "browser_navigate", "browser_inspect",
     "browser_eval", "browser_screenshot", "browser_console", "browser_tabs", "browser_snapshot", "browser_network", "browser_guide", "browser_guide_watch", "browser_say", "browser_tour", "browser_scan","browser_guide_clear", "browser_device", "browser_record_start", "browser_record_stop", "window_record_start", "window_record_stop",
     "browser_save_page", "browser_crawl", "browser_design_tokens", "browser_components", "browser_responsive_shots", "browser_tech_stack", "browser_compare",
+    "roadmap_propose",
 ];
 
 pub struct ToolGroup {

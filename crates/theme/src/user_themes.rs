@@ -1,4 +1,4 @@
-//! Loads Zed-format theme files the user keeps in `~/.mirai/themes/` and `~/.mirai/extensions/<name>/themes/`.
+//! Loads Zed-format theme files the user keeps in `~/.mirai/themes/`.
 
 use gpui_kit::component::theme::ThemeRegistry;
 use gpui_kit::App;
@@ -8,9 +8,7 @@ use std::path::{Path, PathBuf};
 
 /// Every `*.json` theme file under the user's Mirai folder, in a stable order.
 pub fn theme_files(home: &Path) -> Vec<PathBuf> {
-    let mirai_folder = home.join(".mirai");
-    let mut files = json_files_in(&mirai_folder.join("themes"));
-    files.extend(extension_theme_files(&mirai_folder.join("extensions")));
+    let mut files = json_files_in(&home.join(".mirai").join("themes"));
     files.sort();
     files
 }
@@ -41,14 +39,6 @@ fn load_theme_file(path: &Path, cx: &mut App) {
     }
 }
 
-fn extension_theme_files(extensions_folder: &Path) -> Vec<PathBuf> {
-    let Ok(entries) = fs::read_dir(extensions_folder) else { return Vec::new() };
-    entries
-        .filter_map(|entry| entry.ok())
-        .flat_map(|entry| json_files_in(&entry.path().join("themes")))
-        .collect()
-}
-
 fn json_files_in(folder: &Path) -> Vec<PathBuf> {
     let Ok(entries) = fs::read_dir(folder) else { return Vec::new() };
     entries
@@ -68,19 +58,15 @@ mod tests {
     }
 
     #[::core::prelude::v1::test]
-    fn theme_files_lists_json_from_themes_and_extensions() {
+    fn theme_files_lists_json_from_themes_folder() {
         let home = unique_test_home();
         let themes = home.join(".mirai").join("themes");
-        let extension_themes = home.join(".mirai").join("extensions").join("sample").join("themes");
         fs::create_dir_all(&themes).expect("create themes folder");
-        fs::create_dir_all(&extension_themes).expect("create extension themes folder");
         fs::write(themes.join("b.json"), "{}").expect("write b");
         fs::write(themes.join("a.json"), "{}").expect("write a");
         fs::write(themes.join("notes.txt"), "x").expect("write txt");
-        fs::write(extension_themes.join("c.json"), "{}").expect("write c");
 
-        let mut expected = vec![themes.join("a.json"), themes.join("b.json"), extension_themes.join("c.json")];
-        expected.sort();
+        let expected = vec![themes.join("a.json"), themes.join("b.json")];
         let found = theme_files(&home);
         fs::remove_dir_all(&home).ok();
 

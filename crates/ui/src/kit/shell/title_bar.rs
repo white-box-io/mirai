@@ -18,7 +18,7 @@ pub fn title_bar_row() -> Div {
 }
 
 pub fn menu_toggle_button(cx: &App) -> Button {
-    Button::new("app-menu-toggle").ghost().with_size(px(32.)).icon(crate::mirai_icon("menu").text_color(cx.theme().muted_foreground)).rounded(tokens::BUTTON_RADIUS).tooltip("Menu")
+    Button::new("app-menu-toggle").ghost().with_size(px(32.)).icon(crate::mirai_icon("menu").text_color(cx.theme().muted_foreground)).rounded(tokens::button_radius()).tooltip("Menu")
 }
 
 /// The menu button centred in the activity strip's width, when the brand block is hidden.
@@ -62,7 +62,7 @@ pub fn dock_toggle_button(open: bool, on_left: bool, cx: &App) -> Button {
         .ghost()
         .w(px(40.))
         .h(TITLE_BAR_HEIGHT)
-        .rounded(tokens::BUTTON_RADIUS)
+        .rounded(tokens::button_radius())
         .icon(crate::mirai_icon(if on_left { "panel-left" } else { "panel-right" }).text_color(color))
         .tooltip("Toggle the right dock")
 }
@@ -87,7 +87,7 @@ pub fn layout_toggle_button(panel: LayoutPanel, open: bool, cx: &App) -> Button 
         (LayoutPanel::Right, false) => ("layout-toggle-right", "layout-right", "Show the chat panel"),
     };
     let color = if open { tokens::foreground(cx) } else { cx.theme().muted_foreground };
-    Button::new(id).ghost().w(px(28.)).h(px(28.)).rounded(tokens::BUTTON_RADIUS).icon(crate::mirai_icon(icon).text_color(color)).tooltip(tooltip)
+    Button::new(id).ghost().w(px(28.)).h(px(28.)).rounded(tokens::button_radius()).icon(crate::mirai_icon(icon).text_color(color)).tooltip(tooltip)
 }
 
 /// Work in progress at the right, like Zed's update and indexing status.

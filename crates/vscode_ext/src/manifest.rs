@@ -21,6 +21,7 @@ pub struct InstalledExtension {
 #[derive(Debug, Clone, Default)]
 pub struct Contributions {
     pub themes: Vec<ThemeContribution>,
+    pub icon_themes: Vec<IconThemeContribution>,
     pub snippets: Vec<SnippetContribution>,
     pub languages: Vec<LanguageContribution>,
     pub grammars: Vec<GrammarContribution>,
@@ -31,6 +32,13 @@ pub struct ThemeContribution {
     pub label: String,
     /// `vs`, `vs-dark`, `hc-black` or `hc-light`.
     pub ui_theme: String,
+    pub path: PathBuf,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct IconThemeContribution {
+    pub id: String,
+    pub label: String,
     pub path: PathBuf,
 }
 
@@ -62,12 +70,12 @@ pub struct GrammarContribution {
 
 impl Contributions {
     pub fn is_empty(&self) -> bool {
-        self.themes.is_empty() && self.snippets.is_empty() && self.languages.is_empty() && self.grammars.is_empty()
+        self.themes.is_empty() && self.icon_themes.is_empty() && self.snippets.is_empty() && self.languages.is_empty() && self.grammars.is_empty()
     }
 
     /// Short labels of what is contributed, such as "themes" or "grammars", for the extensions list.
     pub fn kinds(&self) -> Vec<String> {
-        let kinds = [("themes", !self.themes.is_empty()), ("snippets", !self.snippets.is_empty()), ("languages", !self.languages.is_empty()), ("grammars", !self.grammars.is_empty())];
+        let kinds = [("themes", !self.themes.is_empty()), ("icon themes", !self.icon_themes.is_empty()), ("snippets", !self.snippets.is_empty()), ("languages", !self.languages.is_empty()), ("grammars", !self.grammars.is_empty())];
         kinds.into_iter().filter(|(_, present)| *present).map(|(kind, _)| kind.to_string()).collect()
     }
 }
@@ -90,6 +98,7 @@ fn read_contributions(folder: &Path, contributes: &Map<String, Value>) -> Contri
     let list = |key: &str| contributes.get(key).and_then(Value::as_array).cloned().unwrap_or_default();
     Contributions {
         themes: list("themes").iter().filter_map(|theme| read_theme(folder, theme)).collect(),
+        icon_themes: list("iconThemes").iter().filter_map(|theme| read_icon_theme(folder, theme)).collect(),
         snippets: list("snippets").iter().filter_map(|snippet| read_snippet(folder, snippet)).collect(),
         languages: list("languages").iter().filter_map(|language| read_language(folder, language)).collect(),
         grammars: list("grammars").iter().filter_map(|grammar| read_grammar(folder, grammar)).collect(),
@@ -100,6 +109,13 @@ fn read_theme(folder: &Path, theme: &Value) -> Option<ThemeContribution> {
     let path = inside(folder, theme.get("path")?.as_str()?)?;
     let label = string(theme, "label").or_else(|| string(theme, "id")).unwrap_or_else(|| path.file_stem().map(|stem| stem.to_string_lossy().into_owned()).unwrap_or_default());
     Some(ThemeContribution { label, ui_theme: string(theme, "uiTheme").unwrap_or_else(|| "vs-dark".to_string()), path })
+}
+
+fn read_icon_theme(folder: &Path, theme: &Value) -> Option<IconThemeContribution> {
+    let path = inside(folder, theme.get("path")?.as_str()?)?;
+    let id = string(theme, "id").unwrap_or_default();
+    let label = string(theme, "label").unwrap_or_else(|| id.clone());
+    Some(IconThemeContribution { id, label, path })
 }
 
 fn read_snippet(folder: &Path, snippet: &Value) -> Option<SnippetContribution> {
@@ -187,6 +203,7 @@ mod tests {
             "name": "nim-lang", "displayName": "%display%", "version": "1.2.3", "description": "Nim support",
             "contributes": {
                 "themes": [{"label": "Nim Dark", "uiTheme": "vs-dark", "path": "./themes/dark.json"}],
+                "iconThemes": [{"id": "nim-icons", "label": "Nim Icons", "path": "./icons/theme.json"}],
                 "snippets": [{"language": "nim", "path": "./snippets/nim.json"}],
                 "languages": [
                     {"id": "nim", "aliases": ["Nim"], "extensions": [".nim", ".nims"], "configuration": "./language-configuration.json"},
@@ -206,13 +223,15 @@ mod tests {
         assert_eq!(extension.version, "1.2.3");
         let contributes = extension.contributes;
         assert_eq!(contributes.themes[0].path, folder.join("themes").join("dark.json"));
+        assert_eq!(contributes.icon_themes[0].label, "Nim Icons");
+        assert_eq!(contributes.icon_themes[0].path, folder.join("icons").join("theme.json"));
         assert_eq!(contributes.snippets[0].language, "nim");
         assert_eq!(contributes.languages.len(), 2);
         assert_eq!(contributes.languages[0].extensions, vec![".nim", ".nims"]);
         assert_eq!(contributes.languages[1].filenames, vec!["nim.cfg"]);
         assert_eq!(contributes.grammars[0].scope_name, "source.nim");
         assert_eq!(contributes.grammars[0].embedded_languages, vec![("meta.embedded.c".to_string(), "c".to_string())]);
-        assert_eq!(contributes.kinds(), vec!["themes", "snippets", "languages", "grammars"]);
+        assert_eq!(contributes.kinds(), vec!["themes", "icon themes", "snippets", "languages", "grammars"]);
     }
 
     #[test]

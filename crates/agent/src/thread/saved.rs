@@ -43,6 +43,8 @@ pub struct SavedThread {
     pub follow_ups: Vec<String>,
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub sent_at: std::collections::BTreeMap<usize, u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub plan_mode: Option<PlanModeState>,
 }
 
 pub fn unix_seconds(time: std::time::SystemTime) -> u64 {

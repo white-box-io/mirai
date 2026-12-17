@@ -14,7 +14,7 @@ pub fn skeleton(id: impl Into<SharedString>, width: Pixels, height: Pixels, cx: 
         .w(width)
         .h(height)
         .flex_none()
-        .rounded(RADIUS_SM)
+        .rounded(radius_sm())
         .bg(cx.theme().foreground.opacity(0.08))
         .with_animation(ElementId::Name(id.into()), Animation::new(CYCLE).repeat(), |bar, delta| bar.opacity(0.6 + 0.4 * (1. - (delta * std::f32::consts::TAU).cos()) / 2.))
         .into_any_element()

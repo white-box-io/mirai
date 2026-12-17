@@ -37,12 +37,24 @@ pub struct ReplaceReport {
 }
 
 /// Comma separated globs like `*.rs, src/**`. A folder name matches everything inside it.
+/// Settings → Files: patterns every project search skips, besides the ones typed in the search box.
+static SETTINGS_EXCLUDE: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+pub fn set_settings_exclude(patterns: Vec<String>) {
+    *SETTINGS_EXCLUDE.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = patterns;
+}
+
+fn settings_exclude() -> Vec<String> {
+    SETTINGS_EXCLUDE.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).clone()
+}
+
 pub fn build_globs(root: &Path, include: &str, exclude: &str) -> Result<Override, String> {
     let mut builder = OverrideBuilder::new(root);
     for pattern in split_patterns(include) {
         add_pattern(&mut builder, &pattern, "")?;
     }
-    for pattern in split_patterns(exclude) {
+    let from_settings = settings_exclude().into_iter().map(|pattern| pattern.trim().trim_end_matches('/').to_string()).filter(|pattern| !pattern.is_empty());
+    for pattern in split_patterns(exclude).into_iter().chain(from_settings) {
         add_pattern(&mut builder, &pattern, "!")?;
     }
     builder.build().map_err(|error| error.to_string())

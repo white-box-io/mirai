@@ -6,6 +6,8 @@ use crate::provider::CancelSignal;
 pub struct ToolContext {
     pub cwd: PathBuf,
     pub cancel: CancelSignal,
+    /// Plan-first research: tools that change things are refused.
+    pub read_only: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]

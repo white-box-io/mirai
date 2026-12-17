@@ -70,7 +70,7 @@ impl MiraiWindow {
         Button::new(("browser-tab-close", id))
             .ghost()
             .with_size(px(20.))
-            .rounded(tokens::BUTTON_RADIUS)
+            .rounded(tokens::button_radius())
             .icon(ui::mirai_icon("browser-close-tab").size(px(13.)).text_color(dim))
             .tooltip("Close tab (Ctrl+W)")
             .on_click(cx.listener(move |this, _, _, cx| {
@@ -87,7 +87,7 @@ impl MiraiWindow {
             Button::new(("browser-tab-sound", id))
                 .ghost()
                 .with_size(px(20.))
-                .rounded(tokens::BUTTON_RADIUS)
+                .rounded(tokens::button_radius())
                 .icon(ui::mirai_icon(if tab.muted { "browser-muted" } else { "browser-sound" }).size(px(13.)).text_color(color))
                 .tooltip(if tab.muted { "Unmute this tab" } else { "Mute this tab" })
                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -150,7 +150,7 @@ impl MiraiWindow {
         let new_tab = Button::new("browser-new-tab")
             .ghost()
             .with_size(ui::ICON_BUTTON)
-            .rounded(tokens::BUTTON_RADIUS)
+            .rounded(tokens::button_radius())
             .icon(ui::mirai_icon("browser-new-tab").size(px(17.)).text_color(cx.theme().muted_foreground))
             .tooltip("New tab (Ctrl+T)")
             .on_click(cx.listener(|this, _, window, cx| this.new_browser_tab(None, window, cx)));

@@ -80,7 +80,7 @@ pub(super) fn working_animation_picker(cx: &App) -> impl IntoElement {
             .px_2p5()
             .gap_2()
             .items_center()
-            .rounded(ui::kit::tokens::BUTTON_RADIUS)
+            .rounded(ui::kit::tokens::button_radius())
             .border_1()
             .border_color(ui::kit::tokens::border(cx))
             .text_size(text_ui(cx))

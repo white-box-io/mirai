@@ -12,21 +12,76 @@ pub fn space(units: f32) -> Pixels {
 
 pub const ONE_PX: Pixels = px(1.);
 
-/// `--radius: 0.625rem`; the other radii are multiples of it in `@theme`.
-/// Mirai is sharp like Zed: Synara's spacing, type and colour, but small corners.
-pub const RADIUS_SM: Pixels = px(0.);
-pub const RADIUS_MD: Pixels = px(3.);
-pub const RADIUS_LG: Pixels = px(0.);
-pub const RADIUS_XL: Pixels = px(0.);
-pub const RADIUS_2XL: Pixels = px(6.);
-pub const RADIUS_3XL: Pixels = px(6.);
+/// Corner radii grow from one base set in Settings → Appearance (Corners and `ui.radius`).
+/// At base 0 (Sharp) they are today's look: Synara's spacing, type and colour, but small corners.
+/// Each radius is `base * multiplier`, never below the value it has at Sharp.
+static CORNER_BASE_BITS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// Base radius in px for a Corners choice ("sharp", "soft", "round"), unless `radius_override` (px, above 0) is set.
+pub fn corner_base_px(corners: &str, radius_override: Option<f32>) -> f32 {
+    if let Some(radius) = radius_override.filter(|radius| *radius > 0.) {
+        return radius.min(MAX_CORNER_BASE);
+    }
+    match corners {
+        "soft" => 4.,
+        "round" => 8.,
+        _ => 0.,
+    }
+}
+
+const MAX_CORNER_BASE: f32 = 24.;
+
+pub fn set_corner_base(base_px: f32) {
+    CORNER_BASE_BITS.store(base_px.clamp(0., MAX_CORNER_BASE).to_bits(), std::sync::atomic::Ordering::Relaxed);
+}
+
+pub fn corner_base() -> f32 {
+    f32::from_bits(CORNER_BASE_BITS.load(std::sync::atomic::Ordering::Relaxed))
+}
+
+/// `base * multiplier` in px, at least `at_sharp`.
+pub fn scaled_radius(base_px: f32, multiplier: f32, at_sharp: f32) -> f32 {
+    (base_px * multiplier).max(at_sharp)
+}
+
+fn radius(multiplier: f32, at_sharp: f32) -> Pixels {
+    px(scaled_radius(corner_base(), multiplier, at_sharp))
+}
+
+pub fn radius_sm() -> Pixels {
+    radius(1., 0.)
+}
+pub fn radius_md() -> Pixels {
+    radius(1., 3.)
+}
+pub fn radius_lg() -> Pixels {
+    radius(1.5, 0.)
+}
+pub fn radius_xl() -> Pixels {
+    radius(2., 0.)
+}
+/// Modal, composer and the larger cards: 6 px at Sharp.
+pub fn radius_2xl() -> Pixels {
+    radius(1.5, 6.)
+}
+pub fn radius_3xl() -> Pixels {
+    radius(1.5, 6.)
+}
 /// Tailwind `rounded-[.25rem]`: checkbox and small badge.
-pub const RADIUS_XS: Pixels = px(0.);
-/// Buttons are square-cornered everywhere (user, 2026-12-05).
-pub const BUTTON_RADIUS: Pixels = px(0.);
-/// Picker panel and its options, kept sharp.
-pub const RADIUS_PICKER_PANEL: Pixels = px(0.);
-pub const RADIUS_PICKER_OPTION: Pixels = px(3.);
+pub fn radius_xs() -> Pixels {
+    radius(0.5, 0.)
+}
+/// Buttons are square-cornered at Sharp (user, 2026-12-05).
+pub fn button_radius() -> Pixels {
+    radius(1., 0.)
+}
+/// Picker panel and its options.
+pub fn radius_picker_panel() -> Pixels {
+    radius(1., 0.)
+}
+pub fn radius_picker_option() -> Pixels {
+    radius(1., 3.)
+}
 
 pub const DISABLED_OPACITY: f32 = 0.64;
 
@@ -268,3 +323,31 @@ pub const DIALOG_MAX_WIDTH: Pixels = px(512.);
 pub const CHIP_HEIGHT: Pixels = px(28.);
 pub const CHIP_PADDING_X: Pixels = px(10.);
 pub const CHIP_GAP: Pixels = px(6.);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[::core::prelude::v1::test]
+    fn sharp_keeps_todays_radii() {
+        assert_eq!(scaled_radius(corner_base_px("sharp", None), 1., 3.), 3.);
+        assert_eq!(scaled_radius(0., 1.5, 6.), 6.);
+        assert_eq!(scaled_radius(0., 2., 0.), 0.);
+    }
+
+    #[::core::prelude::v1::test]
+    fn soft_and_round_scale_from_one_base() {
+        assert_eq!(corner_base_px("soft", None), 4.);
+        assert_eq!(corner_base_px("round", None), 8.);
+        assert_eq!(scaled_radius(8., 2., 0.), 16.);
+        assert_eq!(scaled_radius(4., 1.5, 6.), 6.);
+        assert_eq!(scaled_radius(8., 1.5, 6.), 12.);
+    }
+
+    #[::core::prelude::v1::test]
+    fn radius_override_wins_and_zero_follows_corners() {
+        assert_eq!(corner_base_px("soft", Some(10.)), 10.);
+        assert_eq!(corner_base_px("soft", Some(0.)), 4.);
+        assert_eq!(corner_base_px("round", Some(500.)), MAX_CORNER_BASE);
+    }
+}

@@ -38,7 +38,6 @@ mod markdown_view;
 mod minimap;
 mod nav_history;
 mod diagnostic_jump;
-mod extension_servers;
 mod pdf_view;
 mod prettier;
 pub mod recovery;
@@ -91,7 +90,6 @@ pub const VERY_LARGE_FILE_BYTES: u64 = 20 * 1024 * 1024;
 const IDLE_CHECK: Duration = Duration::from_secs(60);
 const SYNC_DELAY: Duration = Duration::from_millis(150);
 const DIAGNOSTICS_POLL: Duration = Duration::from_millis(300);
-const EXTENSION_POLL: Duration = Duration::from_millis(500);
 const MARKDOWN_WATCH: Duration = Duration::from_secs(2);
 const FILE_WATCH: Duration = Duration::from_secs(5);
 /// After a save stopped by a change on disk, this long a second save overwrites the file.
@@ -259,7 +257,6 @@ pub struct EditorPane {
     project_root: PathBuf,
     notice: Option<String>,
     diagnostics_task: Option<Task<()>>,
-    extension_task: Option<Task<()>>,
     idle_task: Option<Task<()>>,
     soft_wrap: bool,
     tab_size: usize,
@@ -311,6 +308,9 @@ pub struct EditorPane {
     change_peek: Option<quick_diff::ChangePeek>,
     /// VS Code's extension host, started the first time a file it can format opens.
     host: host_link::HostLink,
+    options: editor_options::EditorOptions,
+    /// A font size a Ctrl + wheel zoom chose; the window saves it as the setting.
+    requested_font_size: Option<f32>,
 }
 
 fn modified_time(path: &Path) -> Option<std::time::SystemTime> {
@@ -322,7 +322,7 @@ impl EditorPane {
         Self {
             files: Vec::new(),
             active: 0,
-            servers: extension_servers::lsp_manager_with_extensions(),
+            servers: LspManager::new(),
             project_root: PathBuf::new(),
             crumb_symbols: None,
             syntax_selection: Default::default(),
@@ -330,6 +330,8 @@ impl EditorPane {
             navigating: false,
             change_peek: None,
             host: Default::default(),
+            options: Default::default(),
+            requested_font_size: None,
             signature: None,
             inline_blame: true,
             text_area: Rc::new(std::cell::Cell::new(Bounds::default())),
@@ -343,7 +345,6 @@ impl EditorPane {
             markdown_text: Default::default(),
             notice: None,
             diagnostics_task: None,
-            extension_task: None,
             idle_task: None,
             soft_wrap: true,
             tab_size: 4,
@@ -427,8 +428,9 @@ impl EditorPane {
 
     pub fn set_tab_size(&mut self, tab_size: usize, cx: &mut Context<Self>) {
         self.tab_size = tab_size;
+        let tab = self.tab_size_setting();
         for file in &self.files {
-            file.editor.update(cx, |editor, cx| editor.set_tab_size(TabSize { tab_size, hard_tabs: false }, cx));
+            file.editor.update(cx, |editor, cx| editor.set_tab_size(tab, cx));
         }
         cx.notify();
     }
@@ -498,6 +500,8 @@ impl EditorPane {
     }
 }
 
+pub mod editor_options;
+mod save_cleanup;
 mod pane_encoding;
 mod pane_opening;
 mod pane_watchers;

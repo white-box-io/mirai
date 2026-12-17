@@ -77,6 +77,7 @@ impl<B: ChatBackend + 'static> Server<B> {
             "session/load" => self.load_session(params),
             "session/list" => Ok(self.list_sessions(params)),
             "session/set_model" => self.set_model(params),
+            "session/set_mode" => self.set_mode(params),
             "session/set_config_option" => self.set_config_option(params),
             other => Err(format!("method not found: {other}")),
         }

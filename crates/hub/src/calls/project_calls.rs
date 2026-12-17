@@ -124,6 +124,9 @@ impl Hub {
         if thread.started_by_task {
             summary["startedByTask"] = json!(true);
         }
+        if let Some(plan_mode) = crate::plan_mode::plan_mode_json(thread) {
+            summary["planMode"] = plan_mode;
+        }
         let fallbacks: Vec<&String> = thread
             .items
             .iter()

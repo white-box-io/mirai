@@ -1,17 +1,18 @@
-//! The VS Code side of the Extensions page: search Open VSX, install and uninstall into
-//! `~/.mirai/vscode-extensions`. Mirai runs no extension code, so only what an extension declares
-//! is used: colour themes, snippets, language settings and TextMate grammars.
-//! Separate from the Zed side so either can be removed on its own.
+//! Search Open VSX, install and uninstall into `~/.mirai/vscode-extensions`.
+//! What an extension declares is used: colour themes, icon themes, snippets, language settings and grammars.
 
 use anyhow::Result;
 use gpui_kit::*;
 use std::time::Duration;
 use vscode_ext::{InstalledExtension, Listing};
 
-use super::{ExtensionsView, Source};
+use super::ExtensionsView;
 
 /// How many search results to fetch; the page shows them `PAGE_SIZE` at a time.
 const RESULT_LIMIT: usize = 100;
+
+/// Key in `busy` while a picked VSIX file installs.
+const VSIX_FILE_JOB: &str = "vsix-file";
 
 #[derive(Default)]
 pub(super) struct VsCodeState {
@@ -37,13 +38,8 @@ enum Outcome {
     Removed,
 }
 
-/// The key a busy row is stored under, so a Zed and a VS Code id never clash.
-pub(super) fn busy_key(id: &str) -> String {
-    format!("vscode:{id}")
-}
-
 impl ExtensionsView {
-    pub(super) fn start_vscode_search(&mut self, delay: Duration, cx: &mut Context<Self>) {
+    pub(super) fn start_search(&mut self, delay: Duration, cx: &mut Context<Self>) {
         self.vscode.request += 1;
         self.vscode.started = true;
         self.page = 0;
@@ -99,8 +95,44 @@ impl ExtensionsView {
         self.run_vscode_change(id, false, cx);
     }
 
+    pub(super) fn pick_vsix_file(&mut self, cx: &mut Context<Self>) {
+        let picked = cx.prompt_for_paths(PathPromptOptions { files: true, directories: false, multiple: false, prompt: Some("Install from VSIX".into()) });
+        cx.spawn(async move |this, cx| {
+            let Ok(Ok(Some(files))) = picked.await else { return };
+            let Some(file) = files.into_iter().next() else { return };
+            this.update(cx, |this, cx| this.install_vsix_file(file, cx)).ok();
+        })
+        .detach();
+    }
+
+    fn install_vsix_file(&mut self, file: std::path::PathBuf, cx: &mut Context<Self>) {
+        if !file.extension().is_some_and(|extension| extension.eq_ignore_ascii_case("vsix")) {
+            self.notice = Some("Pick a .vsix file.".to_string());
+            cx.notify();
+            return;
+        }
+        self.busy.insert(VSIX_FILE_JOB.to_string());
+        self.notice = None;
+        cx.notify();
+        cx.spawn(async move |this, cx| {
+            let outcome = cx
+                .background_executor()
+                .spawn(async move {
+                    let outcome = keep_if_usable(vscode_ext::install_vsix_file(&file)?)?;
+                    Ok((outcome, vscode_ext::installed()))
+                })
+                .await;
+            this.update(cx, |this, cx| this.finish_vscode_change(VSIX_FILE_JOB.to_string(), outcome, cx)).ok();
+        })
+        .detach();
+    }
+
+    pub(super) fn is_installing_vsix_file(&self) -> bool {
+        self.busy.contains(VSIX_FILE_JOB)
+    }
+
     fn run_vscode_change(&mut self, id: String, install: bool, cx: &mut Context<Self>) {
-        self.busy.insert(busy_key(&id));
+        self.busy.insert(id.clone());
         self.notice = None;
         cx.notify();
         cx.spawn(async move |this, cx| {
@@ -118,7 +150,7 @@ impl ExtensionsView {
     }
 
     fn finish_vscode_change(&mut self, id: String, outcome: Result<(Outcome, Vec<InstalledExtension>)>, cx: &mut Context<Self>) {
-        self.busy.remove(&busy_key(&id));
+        self.busy.remove(&id);
         match outcome {
             Ok((outcome, installed)) => {
                 self.vscode.installed = installed;
@@ -128,28 +160,26 @@ impl ExtensionsView {
                         installed_notice(&extension)
                     }
                     Outcome::NothingUsable(name) => format!(
-                        "{name} has no themes, snippets, languages or grammars, only code, which Mirai can't run yet. It was not kept."
+                        "{name} has no themes, icon themes, snippets, languages or grammars, so it was not kept."
                     ),
                     Outcome::Removed => format!("Removed {id}. Restart Mirai to drop its themes, snippets and languages."),
                 });
+                crate::settings_view::refresh_icon_theme_names();
                 cx.refresh_windows();
             }
+            Err(error) if id == VSIX_FILE_JOB => self.notice = Some(format!("Could not install the VSIX: {error:#}")),
             Err(error) => self.notice = Some(format!("Could not change {id}: {error:#}")),
         }
         cx.notify();
-    }
-
-    /// Switches registry and searches it for what the search box holds now.
-    pub(super) fn set_source(&mut self, source: Source, cx: &mut Context<Self>) {
-        self.source = source;
-        self.started |= source == Source::Zed;
-        self.start_search(Duration::ZERO, cx);
     }
 }
 
 /// Installs, then removes the extension again if it declares nothing Mirai can use.
 fn install_keeping_usable(id: &str) -> Result<Outcome> {
-    let extension = vscode_ext::install(id)?;
+    keep_if_usable(vscode_ext::install(id)?)
+}
+
+fn keep_if_usable(extension: InstalledExtension) -> Result<Outcome> {
     if extension.contributes.is_empty() {
         let name = if extension.display_name.is_empty() { extension.id.clone() } else { extension.display_name.clone() };
         vscode_ext::uninstall(&extension.id)?;

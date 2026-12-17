@@ -9,16 +9,36 @@ pub struct ActiveIconTheme(pub Option<Arc<icon_theme::IconTheme>>);
 
 impl Global for ActiveIconTheme {}
 
-fn extensions_root() -> Option<PathBuf> {
-    let home = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME"))?;
-    Some(PathBuf::from(home).join(".mirai").join("extensions"))
+fn language_suffixes(extensions: &[vscode_ext::InstalledExtension]) -> icon_theme::LanguageSuffixes {
+    let mut suffixes = icon_theme::LanguageSuffixes::new();
+    for language in extensions.iter().flat_map(|extension| &extension.contributes.languages) {
+        let language_suffixes = language.extensions.iter().map(|suffix| suffix.trim_start_matches('.').to_string());
+        suffixes.entry(language.id.clone()).or_default().extend(language_suffixes);
+    }
+    suffixes
+}
+
+fn load_contribution(contribution: &vscode_ext::IconThemeContribution, suffixes: &icon_theme::LanguageSuffixes) -> Vec<icon_theme::IconTheme> {
+    let Ok(text) = std::fs::read_to_string(&contribution.path) else {
+        return Vec::new();
+    };
+    match vscode_ext::jsonc::parse_jsonc(&text) {
+        Ok(json) => icon_theme::load_vscode_icon_theme(&json, &contribution.path, &contribution.label, suffixes),
+        Err(error) => {
+            eprintln!("icon theme: skipped {}: {error}", contribution.path.display());
+            Vec::new()
+        }
+    }
 }
 
 fn scan_icon_themes() -> Vec<icon_theme::IconTheme> {
-    match extensions_root() {
-        Some(root) => icon_theme::load_icon_themes(&root),
-        None => Vec::new(),
-    }
+    let extensions = vscode_ext::installed();
+    let suffixes = language_suffixes(&extensions);
+    extensions
+        .iter()
+        .flat_map(|extension| &extension.contributes.icon_themes)
+        .flat_map(|contribution| load_contribution(contribution, &suffixes))
+        .collect()
 }
 
 pub fn available_icon_themes() -> Vec<String> {

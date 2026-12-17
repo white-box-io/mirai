@@ -180,7 +180,8 @@ impl EditorPane {
     /// `stamp` is the file's size and modified time, taken by whoever read the file.
     pub(super) fn push_stamped_file(&mut self, path: PathBuf, text: String, language: &'static str, read_only: bool, stamp: (u64, Option<std::time::SystemTime>), window: &mut Window, cx: &mut Context<Self>) {
         let (file_size, seen_modified) = stamp;
-        let (soft_wrap, tab_size, show_whitespace) = (self.soft_wrap, self.tab_size, self.show_whitespace);
+        let (soft_wrap, tab, show_whitespace) = (self.soft_wrap, self.tab_size_setting(), self.show_whitespace);
+        let indent_guides = self.options.indent_guides;
         let large = !read_only && text.len() as u64 > MAX_FILE_BYTES;
         let very_large = large && (text.len() as u64).max(file_size) > VERY_LARGE_FILE_BYTES;
         let language = if large { "text" } else { language };
@@ -192,12 +193,12 @@ impl EditorPane {
             crate::textmate_highlighter::new_editor_state(window, cx)
                 .language(language)
                 .line_number(true)
-                .indent_guides(true)
+                .indent_guides(indent_guides)
                 .folding(true)
                 .searchable(true)
                 .replaceable(true)
                 .soft_wrap(soft_wrap)
-                .tab_size(TabSize { tab_size, hard_tabs: false })
+                .tab_size(tab)
                 .show_whitespaces(show_whitespace)
                 .context_menu(false)
                 .default_value(editor_text)
@@ -288,53 +289,12 @@ impl EditorPane {
                 self.start_idle_check(cx);
                 Some(ServerLink { client: attached.client, language_id: attached.language_id })
             }
-            Ok(None) => {
-                self.watch_extension_preparation(cx);
-                None
-            }
+            Ok(None) => None,
             Err(note) => {
                 self.notice = Some(note);
-                self.watch_extension_preparation(cx);
                 None
             }
         }
-    }
-
-    fn watch_extension_preparation(&mut self, cx: &mut Context<Self>) {
-        if self.extension_task.is_some() || !self.servers.is_preparing_extension_server() {
-            return;
-        }
-        self.extension_task = Some(cx.spawn(async move |this, cx| {
-            loop {
-                cx.background_executor().timer(EXTENSION_POLL).await;
-                let still_preparing = this.update(cx, |pane, cx| pane.attach_prepared_servers(cx));
-                if !still_preparing.unwrap_or(false) {
-                    this.update(cx, |pane, _| pane.extension_task = None).ok();
-                    break;
-                }
-            }
-        }));
-    }
-
-    /// Attaches finished extension servers to the files already open. True while one is still preparing.
-    fn attach_prepared_servers(&mut self, cx: &mut Context<Self>) -> bool {
-        let waiting: Vec<(EntityId, PathBuf, Entity<EditorState>, SharedPath)> = self
-            .files
-            .iter()
-            .filter(|file| file.server.is_none() && !file.read_only && !file.large_readonly)
-            .map(|file| (file.editor.entity_id(), file.path.clone(), file.editor.clone(), file.server_path.clone()))
-            .collect();
-        for (editor_id, path, editor, server_path) in waiting {
-            let text = editor.read(cx).value().to_string();
-            let Some(link) = self.attach_server(&path, &text, &editor, &server_path, cx) else { continue };
-            self.notice = Some(format!("{} is ready", link.client.name()));
-            if let Some(file) = self.files.iter_mut().find(|file| file.editor.entity_id() == editor_id) {
-                file.server = Some(link);
-            }
-            cx.notify();
-        }
-        cx.notify();
-        self.servers.is_preparing_extension_server()
     }
 
     /// Sends the new text to the server once typing pauses.

@@ -53,14 +53,14 @@ impl MiraiWindow {
             .child(
                 Button::new("select-all-threads")
                     .ghost()
-                    .rounded(ui::kit::tokens::BUTTON_RADIUS)
+                    .rounded(ui::kit::tokens::button_radius())
                     .label("Select all")
                     .on_click(cx.listener(|this, _, _, cx| this.select_all_threads(cx))),
             )
             .child(
                 Button::new("cancel-select-mode")
                     .ghost()
-                    .rounded(ui::kit::tokens::BUTTON_RADIUS)
+                    .rounded(ui::kit::tokens::button_radius())
                     .label("Cancel")
                     .on_click(cx.listener(|this, _, _, cx| this.exit_select_mode(cx))),
             )

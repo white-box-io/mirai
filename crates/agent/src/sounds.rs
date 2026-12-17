@@ -97,6 +97,12 @@ fn load_once() {
     }
 }
 
+/// Takes the saved sound choices again (settings.json or Settings changed them); saves nothing.
+pub fn reload_from_preferences() {
+    LOADED.store(false, Ordering::Relaxed);
+    load_once();
+}
+
 pub fn is_enabled() -> bool {
     load_once();
     ENABLED.load(Ordering::Relaxed)

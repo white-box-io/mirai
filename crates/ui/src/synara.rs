@@ -8,13 +8,15 @@ use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use crate::kit::tokens::{RADIUS_2XL, RADIUS_LG, RADIUS_SM};
+use crate::kit::tokens::{radius_2xl, radius_lg, radius_sm};
 
 /// Synara's option row height (`--picker-option-min-h: 1.75rem`).
 pub const ROW_HEIGHT: Pixels = px(28.);
 /// Two-line rows (account name + email).
 pub const ROW_HEIGHT_TALL: Pixels = px(40.);
-const ROW_RADIUS: Pixels = RADIUS_LG;
+fn row_radius() -> Pixels {
+    radius_lg()
+}
 const ACTION_BUTTON: Pixels = px(24.);
 
 /// Synara text-ui: the theme font size (13 px with the Synara theme).
@@ -45,7 +47,9 @@ pub fn ui_sm_size(cx: &App) -> Pixels {
 /// Widest the transcript and the composer grow (`46rem`).
 pub const CHAT_MAX_WIDTH: Pixels = px(736.);
 /// Composer surface corner radius (`1.2rem`).
-pub const COMPOSER_RADIUS: Pixels = RADIUS_2XL;
+pub fn composer_radius() -> Pixels {
+    radius_2xl()
+}
 /// Corner radius of the inset block that holds the panels: square, like the rest of the layout.
 pub const INSET_RADIUS: Pixels = px(0.);
 /// Gap between the inset block and the window's right and bottom edges.
@@ -71,7 +75,7 @@ pub fn inset_border(cx: &App) -> Hsla {
 /// A composer chip: capsule, 28 px high, muted 12 px text, quiet hover fill, no border.
 pub fn composer_chip(id: impl Into<SharedString>, label: impl Into<SharedString>, icon: Option<gpui_kit::component::Icon>, window: &mut Window, cx: &mut App) -> Stateful<Div> {
     let id = id.into();
-    let hover_layer = hover_fade(id.clone(), cx.theme().secondary, RADIUS_LG, window, cx);
+    let hover_layer = hover_fade(id.clone(), cx.theme().secondary, radius_lg(), window, cx);
     let (muted, foreground) = (cx.theme().muted_foreground, cx.theme().foreground);
     h_flex()
         .id(id)
@@ -81,7 +85,7 @@ pub fn composer_chip(id: impl Into<SharedString>, label: impl Into<SharedString>
         .px(px(10.))
         .gap(px(6.))
         .items_center()
-        .rounded(RADIUS_LG)
+        .rounded(radius_lg())
         .text_size(ui_sm_size(cx))
         .text_color(muted)
         .cursor_pointer()
@@ -101,7 +105,7 @@ pub const SIDEBAR_GROUP_GAP: Pixels = px(12.);
 /// A 28 px sidebar row (project header, thread, nav item): radius 6, hover fade, quiet selected fill.
 pub fn sidebar_row(id: impl Into<SharedString>, selected: bool, window: &mut Window, cx: &mut App) -> Stateful<Div> {
     let id = id.into();
-    let hover_layer = (!selected).then(|| hover_fade(id.clone(), cx.theme().list_hover, ROW_RADIUS, window, cx));
+    let hover_layer = (!selected).then(|| hover_fade(id.clone(), cx.theme().list_hover, row_radius(), window, cx));
     let theme = cx.theme();
     h_flex()
         .id(id)
@@ -112,7 +116,7 @@ pub fn sidebar_row(id: impl Into<SharedString>, selected: bool, window: &mut Win
         .px_2()
         .gap_2()
         .items_center()
-        .rounded(ROW_RADIUS)
+        .rounded(row_radius())
         .text_size(ui_size(cx))
         .cursor_pointer()
         .when(selected, |row| row.bg(theme.sidebar_accent))
@@ -183,7 +187,7 @@ impl PickerRow {
 
     /// The row, ready for `.on_click(...)`.
     pub fn render(self, window: &mut Window, cx: &mut App) -> Stateful<Div> {
-        let hover_layer = (!self.selected).then(|| hover_fade(self.id.clone(), cx.theme().list_hover, ROW_RADIUS, window, cx));
+        let hover_layer = (!self.selected).then(|| hover_fade(self.id.clone(), cx.theme().list_hover, row_radius(), window, cx));
         let theme = cx.theme();
         let height = if self.subtitle.is_some() { ROW_HEIGHT_TALL } else { ROW_HEIGHT };
         let title_color = if self.dimmed { theme.muted_foreground } else { theme.foreground };
@@ -200,7 +204,7 @@ impl PickerRow {
             .px_2()
             .gap_2()
             .items_center()
-            .rounded(ROW_RADIUS)
+            .rounded(row_radius())
             .text_size(ui_size(cx))
             .cursor_pointer()
             .relative()
@@ -268,7 +272,7 @@ fn status_text(status: Status) -> Option<&'static str> {
 pub fn skeleton_row(index: usize, cx: &App) -> Div {
     let width = if index % 3 == 0 { px(112.) } else { px(160.) };
     h_flex().h(ROW_HEIGHT).flex_none().px_2().items_center().child(crate::animation_gate::animate_while_active(
-        div().h(px(10.)).w(width).rounded(RADIUS_SM).bg(cx.theme().muted_foreground.opacity(0.14)),
+        div().h(px(10.)).w(width).rounded(radius_sm()).bg(cx.theme().muted_foreground.opacity(0.14)),
         SharedString::from(format!("skeleton-{index}")),
         1400,
         |bar, delta| bar.opacity(0.55 + 0.45 * (1. - (delta * std::f32::consts::TAU).cos()) / 2.),
@@ -289,7 +293,7 @@ pub fn popover_surface(cx: &App) -> Div {
         .text_color(theme.popover_foreground)
         .border_1()
         .border_color(theme.border)
-        .rounded(RADIUS_LG)
+        .rounded(radius_lg())
         .overflow_hidden()
         .shadow(vec![
             BoxShadow { color: black().opacity(if dark { 0.3 } else { 0.04 }), offset: point(px(0.), px(1.)), blur_radius: px(2.), spread_radius: px(0.), inset: false },

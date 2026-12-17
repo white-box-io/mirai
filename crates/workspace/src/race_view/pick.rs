@@ -110,7 +110,7 @@ impl RaceView {
         };
         let failed = matches!(candidate.phase, Phase::Failed(_));
         let detail_line = |text: String| div().min_w_0().truncate().text_xs().text_color(theme.muted_foreground).child(text);
-        let mut card = v_flex().gap_1p5().p_3().rounded(tokens::RADIUS_SM).border_1().border_color(theme.border).child(
+        let mut card = v_flex().gap_1p5().p_3().rounded(tokens::radius_sm()).border_1().border_color(theme.border).child(
             h_flex()
                 .gap_2()
                 .items_center()

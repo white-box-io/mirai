@@ -151,6 +151,7 @@ impl MiraiWindow {
                 cx.notify();
             }
         }));
+        subscriptions.extend(settings_inputs.text_fields.subscribe(window, cx));
         let api_keys = api_keys_view::ApiKeysPage::new(window, cx);
         subscriptions.push(cx.subscribe(&api_keys.search_input, |_, _, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Change) {
@@ -169,6 +170,7 @@ impl MiraiWindow {
             extra_terminals: Default::default(),
             terminal_projects: Default::default(),
             settings_inputs,
+            settings_modal: settings_modal::SettingsModal::new(cx),
             api_keys,
             expanded_mcp_servers: Default::default(),
             accounts_ui: accounts_view::AccountsUi::default(),
@@ -270,6 +272,7 @@ impl MiraiWindow {
             _hub_watch: hub_watch,
         };
         this.restore_thread_tabs();
+        this.start_settings_watch(window, cx);
         this.start_terminal_thread_watch(cx);
         this.restore_dock_instances(cx);
         this.sync_dock(cx);

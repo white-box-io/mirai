@@ -101,6 +101,7 @@ fn finish_turn_clears_pending_permission() {
     thread.pending_permission = Some(crate::acp::PermissionRequest {
         request_id: 42,
         tool_call_id: None,
+        tool_kind: None,
         title: "allow?".into(),
         description: None,
         options: Vec::new(),

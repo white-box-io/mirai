@@ -78,7 +78,7 @@ impl MiraiWindow {
         Button::new("browser-tools")
             .ghost()
             .with_size(ui::ICON_BUTTON)
-            .rounded(tokens::BUTTON_RADIUS)
+            .rounded(tokens::button_radius())
             .icon(ui::mirai_icon("browser-tools").size(TOOLS_ICON).text_color(cx.theme().muted_foreground))
             .tooltip("Tools")
             .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {

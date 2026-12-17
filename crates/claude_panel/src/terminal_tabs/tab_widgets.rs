@@ -28,7 +28,7 @@ pub(super) fn close_slot(index: usize, active: bool, group: SharedString, cx: &m
             Button::new(("close-claude-tab", index))
                 .ghost()
                 .with_size(CLOSE_BUTTON)
-                .rounded(ui::kit::tokens::BUTTON_RADIUS)
+                .rounded(ui::kit::tokens::button_radius())
                 .icon(ui::mirai_icon("close").text_color(cx.theme().muted_foreground))
                 .tooltip("Close session (Ctrl+Shift+W)")
                 .on_click(cx.listener(move |this, _, window, cx| {

@@ -16,6 +16,8 @@ pub struct Session {
     pub provider: RefCell<ProviderChoice>,
     pub cancel: watch::Sender<bool>,
     pub running: Cell<bool>,
+    /// Plan-first research: write, edit and shell are refused. Set by `session/set_mode`.
+    pub read_only: Cell<bool>,
     pub store: SessionStore,
     /// MCP servers Mirai sent with `session/new` or `session/load`.
     pub mcp_servers: Vec<McpServerConfig>,
@@ -33,6 +35,7 @@ impl Session {
             provider: RefCell::new(provider),
             cancel,
             running: Cell::new(false),
+            read_only: Cell::new(false),
             store,
             mcp_servers: Vec::new(),
             mcp_tools: RefCell::new(None),

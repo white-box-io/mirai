@@ -1,7 +1,6 @@
 //! One server per (language, project root), started the first time a matching file opens.
 
 use crate::client::LspClient;
-use crate::extension_servers::{ExtensionServerSource, Preparations};
 use crate::servers::{language_for_extension, language_id_for_extension, pick_server};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -18,8 +17,6 @@ pub struct LspManager {
     pub(crate) clients: HashMap<(&'static str, PathBuf), Arc<LspClient>>,
     pub(crate) unavailable: HashSet<&'static str>,
     pub(crate) disabled: Vec<String>,
-    pub(crate) extension_source: Option<Arc<dyn ExtensionServerSource>>,
-    pub(crate) preparations: Preparations,
 }
 
 impl LspManager {
@@ -94,7 +91,7 @@ impl LspManager {
     /// `Ok(None)`: no server for this file. `Err(note)`: a server is missing or failed; said once per language.
     pub fn attach(&mut self, path: &Path, project_root: &Path) -> Result<Option<Attached>, String> {
         let Some(extension) = path.extension().map(|extension| extension.to_string_lossy().into_owned()) else { return Ok(None) };
-        let Some(language) = language_for_extension(&extension) else { return self.attach_extension_server(path, project_root) };
+        let Some(language) = language_for_extension(&extension) else { return Ok(None) };
         if self.disabled.iter().any(|name| name == language.name) || self.unavailable.contains(language.name) {
             return Ok(None);
         }

@@ -6,6 +6,7 @@ use alacritty_terminal::vte::ansi::{Color, NamedColor, Rgb};
 use gpui_kit::{Hsla, Rgba};
 
 /// 16 ANSI colors, then foreground, background, bright foreground, dim foreground.
+#[derive(Clone, Copy)]
 pub(crate) struct Palette {
     ansi: [u32; 16],
     dim: [u32; 8],
@@ -38,6 +39,18 @@ pub(crate) const ONE_LIGHT: Palette = Palette {
     bright_foreground: 0x2a2c33,
     dim_foreground: 0xbbbbbb,
 };
+
+fn to_hex(color: Hsla) -> u32 {
+    let rgba = Rgba::from(color);
+    let channel = |value: f32| (value.clamp(0., 1.) * 255.).round() as u32;
+    (channel(rgba.r) << 16) | (channel(rgba.g) << 8) | channel(rgba.b)
+}
+
+/// The ANSI palette for the theme's light or dark mode, with the theme's own background and text colour.
+pub(crate) fn palette_for_theme(is_dark: bool, background: Hsla, foreground: Hsla) -> Palette {
+    let base = if is_dark { ONE_DARK } else { ONE_LIGHT };
+    Palette { background: to_hex(background), foreground: to_hex(foreground), bright_foreground: to_hex(foreground), ..base }
+}
 
 fn hex(value: u32) -> Hsla {
     Rgba { r: ((value >> 16) & 0xff) as f32 / 255., g: ((value >> 8) & 0xff) as f32 / 255., b: (value & 0xff) as f32 / 255., a: 1. }.into()

@@ -94,6 +94,7 @@ impl Thread {
             continue_from_file: self.continue_from_file.clone(),
             follow_ups: self.follow_ups.clone(),
             sent_at: self.sent_at.clone(),
+            plan_mode: self.plan_mode.clone(),
             last_active_unix: unix_seconds(self.last_active_at),
         }
     }
@@ -120,6 +121,7 @@ impl Thread {
         thread.continue_from_file = saved.continue_from_file;
         thread.follow_ups = saved.follow_ups;
         thread.sent_at = saved.sent_at;
+        thread.plan_mode = saved.plan_mode;
         if saved.last_active_unix > 0 {
             thread.last_active_at = std::time::UNIX_EPOCH + Duration::from_secs(saved.last_active_unix);
         }

@@ -16,7 +16,7 @@ pub fn strip_button(id: &'static str, icon: Icon, on: bool, cx: &App) -> Button 
     Button::new(id)
         .ghost()
         .with_size(STRIP_BUTTON_SIZE)
-        .rounded(tokens::BUTTON_RADIUS)
+        .rounded(tokens::button_radius())
         .icon(icon.size(tokens::ICON).text_color(color))
         .when(on, |button| button.bg(primary.opacity(0.12)))
 }

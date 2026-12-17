@@ -148,7 +148,7 @@ pub(crate) fn due_color(due: &str, cx: &App) -> Hsla {
 
 pub(crate) fn label_chip(label: &str, cx: &App) -> Div {
     let theme = cx.theme();
-    div().flex_none().px_1p5().h(px(18.)).flex().items_center().text_size(tokens::text_ui_2xs(cx)).rounded(tokens::RADIUS_SM).border_1().border_color(tokens::border(cx)).text_color(theme.muted_foreground).child(label.to_string())
+    div().flex_none().px_1p5().h(px(18.)).flex().items_center().text_size(tokens::text_ui_2xs(cx)).rounded(tokens::radius_sm()).border_1().border_color(tokens::border(cx)).text_color(theme.muted_foreground).child(label.to_string())
 }
 
 pub(crate) fn detail_width() -> f32 {

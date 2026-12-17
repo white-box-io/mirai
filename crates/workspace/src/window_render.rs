@@ -3,6 +3,7 @@ use super::*;
 impl Render for MiraiWindow {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.remember_view();
+        self.apply_settings_if_changed(window, cx);
         self.claude_panel.read(cx).page_thread.replace(None);
         let window_view = cx.entity();
         cx.defer(move |cx| window_view.update(cx, |this, cx| this.sync_page_thread(cx)));
@@ -127,6 +128,7 @@ impl Render for MiraiWindow {
             .children(super::agent_cursor::render_agent_cursor())
             .when(self.notice_center.is_open(), |root| root.child(self.render_notification_panel(cx)))
             .children(self.render_drawer(window, cx))
+            .children(self.render_settings_modal(window, cx))
             .children(self.render_onboarding(window, cx))
             .children(self.render_splash(cx))
             .child(browser_overlay::sentinel(cx.entity().downgrade()))

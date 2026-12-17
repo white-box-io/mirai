@@ -26,6 +26,7 @@ pub(super) fn task_properties() -> Value {
 pub fn tool_list() -> Value {
     let mut tools = mirai_tools();
     if let Value::Array(list) = &mut tools {
+        list.push(super::roadmap::schema());
         list.extend(crate::office_tools::tool_list());
         list.extend(crate::browser::tool_list());
         list.extend(crate::context_tools::tool_list());

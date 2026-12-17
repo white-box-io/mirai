@@ -340,7 +340,7 @@ impl MiraiWindow {
                 v_flex()
                     .border_1()
                     .border_color(theme.border)
-                    .rounded(ui::kit::tokens::RADIUS_LG)
+                    .rounded(ui::kit::tokens::radius_lg())
                     .overflow_hidden()
                     .child(
                         h_flex()
@@ -458,7 +458,7 @@ fn header_icon(id: &'static str, icon: Icon, tooltip: &'static str, selected: bo
     Button::new(id)
         .ghost()
         .with_size(px(28.))
-        .rounded(ui::kit::tokens::BUTTON_RADIUS)
+        .rounded(ui::kit::tokens::button_radius())
         .icon(icon.size(ui::kit::tokens::ICON).text_color(cx.theme().muted_foreground))
         .tooltip(tooltip)
         .selected(selected)

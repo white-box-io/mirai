@@ -37,13 +37,15 @@ impl Render for EditorPane {
             }
             Some(file) => {
                 let lines = if file.heavy { Default::default() } else { self.minimap.lines_for(file.editor.entity_id().as_u64(), file.revision, file.editor.read(cx)) };
+                let font_size = self.options.effective_font_size();
                 let editor = Editor::new(&file.editor)
                     .disabled(file.read_only || file.large_readonly)
                     .bordered(false)
                     .p_0()
                     .h(relative(1.))
-                    .font_family(theme::CODE_FONT)
-                    .text_size(px(theme::CODE_FONT_SIZE));
+                    .font_family(self.options.effective_font_family())
+                    .text_size(px(font_size))
+                    .when(self.options.line_height > 0., |editor| editor.line_height(px(font_size * self.options.line_height)));
                 let focus_handle = file.editor.read(cx).focus_handle(cx);
                 let read_only = file.read_only;
                 div()
@@ -54,6 +56,12 @@ impl Render for EditorPane {
                     .min_h_0()
                     .w_full()
                     .min_w_0()
+                    .on_scroll(cx.listener(|this, event: &ScrollEvent, window, cx| {
+                        if event.modifiers.control && this.options.mouse_wheel_zoom {
+                            this.zoom_with_wheel(f32::from(event.delta.pixel_delta(window.line_height()).y), cx);
+                            cx.stop_propagation();
+                        }
+                    }))
                     .on_action(cx.listener(|this, _: &DuplicateSelection, window, cx| this.duplicate_selection(window, cx)))
                     .on_action(cx.listener(|this, _: &AddNextOccurrence, window, cx| this.add_next_occurrence(window, cx)))
                     .on_action(cx.listener(|this, _: &SelectAllOccurrences, _, cx| this.select_all_occurrences(cx)))

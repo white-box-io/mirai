@@ -1,4 +1,4 @@
-//! SVG icons read from the user's extensions folder (`~/.mirai/extensions`) through `disk:<path>`.
+//! SVG icons read from the user's extensions folder (`~/.mirai/vscode-extensions`) through `disk:<path>`.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -30,7 +30,7 @@ pub(crate) fn load_disk_svg(raw: &str) -> Option<Vec<u8>> {
 
 fn extensions_root() -> Option<PathBuf> {
     let home = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME"))?;
-    Some(PathBuf::from(home).join(".mirai").join("extensions"))
+    Some(PathBuf::from(home).join(".mirai").join("vscode-extensions"))
 }
 
 fn has_svg_extension(raw_path: &str) -> bool {

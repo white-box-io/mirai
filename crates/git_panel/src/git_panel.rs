@@ -35,6 +35,8 @@ use git_cli::{Commit, LineCounts};
 use git_ops::RepoSnapshot;
 
 pub use git_graph::GitGraph;
+/// `git fetch --prune` in the repository holding the folder, for automatic fetching.
+pub use git_ops::fetch as fetch_repository;
 pub use quick_commit::{ChangedEntry, add_worktree, status_badge_for};
 
 const POLL_INTERVAL: Duration = Duration::from_secs(3);

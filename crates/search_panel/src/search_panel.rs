@@ -2,6 +2,7 @@
 
 mod atomic_write;
 mod folder_search;
+pub use folder_search::set_settings_exclude;
 mod results_view;
 mod text_search;
 

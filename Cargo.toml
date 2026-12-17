@@ -19,7 +19,6 @@ compress = { path = "crates/compress" }
 context = { path = "crates/context" }
 anyhow = "1"
 editor_pane = { path = "crates/editor_pane" }
-extensions = { path = "crates/extensions" }
 live_edits = { path = "crates/live_edits" }
 icon_theme = { path = "crates/icon_theme" }
 git_panel = { path = "crates/git_panel" }

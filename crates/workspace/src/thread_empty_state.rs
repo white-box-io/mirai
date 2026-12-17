@@ -22,7 +22,7 @@ impl MiraiWindow {
             let prompt = *prompt;
             Button::new(SharedString::from(format!("starter-chip-{index}")))
                 .ghost()
-                .rounded(tokens::BUTTON_RADIUS)
+                .rounded(tokens::button_radius())
                 .border_1()
                 .border_color(hairline)
                 .label(*label)

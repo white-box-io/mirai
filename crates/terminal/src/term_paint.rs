@@ -16,8 +16,13 @@ pub(super) fn window_size_of(layout: &Layout) -> WindowSize {
     }
 }
 
-pub(super) fn current_palette(cx: &mut AsyncApp) -> &'static Palette {
-    if cx.update(|cx| theme::is_dark(cx)) { &colors::ONE_DARK } else { &colors::ONE_LIGHT }
+pub(super) fn current_palette(cx: &mut AsyncApp) -> Palette {
+    cx.update(|cx| theme_palette(cx))
+}
+
+pub(super) fn theme_palette(cx: &App) -> Palette {
+    use gpui_kit::component::ActiveTheme as _;
+    colors::palette_for_theme(theme::is_dark(cx), cx.theme().background, cx.theme().foreground)
 }
 
 impl Focusable for TerminalView {
@@ -38,7 +43,7 @@ impl Render for TerminalView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.start_when_measured();
         let waiting_for_size = self.pending.is_some();
-        let palette: &'static Palette = if theme::is_dark(cx) { &colors::ONE_DARK } else { &colors::ONE_LIGHT };
+        let palette = theme_palette(cx);
         let focused = self.focus_handle.is_focused(window);
         let term = self.term.clone();
         let notifier = self.notifier.clone();
@@ -97,8 +102,8 @@ impl Render for TerminalView {
             .child(
                 canvas(
                     move |bounds, window, _| {
-                        let font = font(theme::CODE_FONT);
-                        let font_size = px(FONT_SIZE);
+                        let font = font(font_family());
+                        let font_size = px(font_size());
                         let font_id = window.text_system().resolve_font(&font);
                         let cell_width = window.text_system().advance(font_id, font_size, 'm').map(|size| size.width).unwrap_or(px(8.));
                         let line_height = (font_size * LINE_HEIGHT_RATIO).round();
@@ -122,7 +127,7 @@ impl Render for TerminalView {
                     },
                     move |_, (layout, font, term, has_area, overlay, dots), window, cx| {
                         if has_area {
-                            paint_grid(&term, &layout, font, palette, focused && !exited, &overlay, &dots, window, cx);
+                            paint_grid(&term, &layout, font, &palette, focused && !exited, &overlay, &dots, window, cx);
                         }
                         if waiting_for_size && has_area {
                             // The size is known now; draw again so render() can start the program.
@@ -210,7 +215,7 @@ pub(super) fn paint_grid(term: &FairMutex<Term<Listener>>, layout: &Layout, font
         }
         let runs = trim_runs(&row.runs, trimmed_end);
         let text = row.text[..trimmed_end].to_string();
-        let shaped = window.text_system().shape_line(text.into(), px(FONT_SIZE), &runs, Some(layout.cell_width));
+        let shaped = window.text_system().shape_line(text.into(), px(font_size()), &runs, Some(layout.cell_width));
         let _ = shaped.paint(point(layout.origin.x, top), layout.line_height, TextAlign::Left, None, window, cx);
     }
 

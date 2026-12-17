@@ -28,6 +28,7 @@ impl Hub {
         }
         let spec = &self.pool.agent(agent_index).spec;
         thread.agent_label = spec.display_name.clone();
+        crate::plan_mode::with_plan_first_mode(&mut thread);
         if !reopens_stored_session {
             let project_model = office::connection::link_holding(&thread.cwd).and_then(|link| link.default_model).filter(|model| !model.is_empty());
             thread.wanted_model = project_model.or_else(|| spec.default_model.clone());

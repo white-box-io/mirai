@@ -220,14 +220,14 @@ impl Render for ImproverView {
                     .flex_none()
                     .gap_1()
                     .child(div().text_xs().text_color(theme.muted_foreground).child("Your draft"))
-                    .child(div().p_3().rounded(tokens::BUTTON_RADIUS).border_1().border_color(ui::synara::hairline(&theme)).text_sm().text_color(theme.muted_foreground).child(self.original.clone())),
+                    .child(div().p_3().rounded(tokens::button_radius()).border_1().border_color(ui::synara::hairline(&theme)).text_sm().text_color(theme.muted_foreground).child(self.original.clone())),
             )
             .child(
                 v_flex()
                     .flex_none()
                     .gap_1()
                     .child(div().text_xs().text_color(theme.muted_foreground).child("Improved"))
-                    .child(div().p_3().rounded(tokens::BUTTON_RADIUS).border_1().border_color(ui::synara::hairline(&theme)).text_sm().text_color(answer_color).child(answer)),
+                    .child(div().p_3().rounded(tokens::button_radius()).border_1().border_color(ui::synara::hairline(&theme)).text_sm().text_color(answer_color).child(answer)),
             );
         v_flex().size_full().min_h_0().child(scrolling_texts).child(div().flex_none().p_4().pt_0().child(actions))
     }

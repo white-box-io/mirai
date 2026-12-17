@@ -40,7 +40,7 @@ impl ProjectPanel {
                     Button::new("project-panel-leave-upload")
                         .ghost()
                         .with_size(super::panel_widgets::HEADER_BUTTON)
-                        .rounded(ui::kit::tokens::BUTTON_RADIUS)
+                        .rounded(ui::kit::tokens::button_radius())
                         .icon(ui::mirai_icon("close"))
                         .tooltip("Back to all files")
                         .on_click(cx.listener(|this, _, _, cx| this.close_upload_list(cx))),
@@ -56,7 +56,7 @@ impl ProjectPanel {
         let view = cx.entity();
         let linked = self.root.as_deref().is_some_and(|root| self.is_office_linked(root));
         let mode = self.upload_view.mode();
-        Button::new("project-panel-more").ghost().with_size(super::panel_widgets::HEADER_BUTTON).rounded(ui::kit::tokens::BUTTON_RADIUS).icon(ui::mirai_icon("more")).tooltip("More").dropdown_menu(move |mut menu, _, _| {
+        Button::new("project-panel-more").ghost().with_size(super::panel_widgets::HEADER_BUTTON).rounded(ui::kit::tokens::button_radius()).icon(ui::mirai_icon("more")).tooltip("More").dropdown_menu(move |mut menu, _, _| {
             let item = |label: &'static str, checked: bool, action: fn(&mut ProjectPanel, &mut Context<ProjectPanel>)| {
                 let view = view.clone();
                 PopupMenuItem::new(label).checked(checked).on_click(move |_, _, cx| view.update(cx, |panel, cx| action(panel, cx)))

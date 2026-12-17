@@ -35,14 +35,6 @@ impl MiraiWindow {
         self.open_settings(SettingsTab::Accounts, cx);
     }
 
-    pub fn open_settings(&mut self, tab: SettingsTab, cx: &mut Context<Self>) {
-        self.page = Page::Settings(tab);
-        if tab == SettingsTab::ApiKeys {
-            self.api_keys.reload();
-        }
-        cx.notify();
-    }
-
     /// New thread in the working folder (or `folder`), on the default agent.
     pub fn new_thread(&mut self, folder: Option<String>, cx: &mut Context<Self>) {
         agent::sounds::play(agent::sounds::Sound::NewThread);

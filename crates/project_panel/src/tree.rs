@@ -15,18 +15,21 @@ pub struct Entry {
 
 pub fn visible_entries(root: &Path, expanded: &HashSet<PathBuf>) -> Vec<Entry> {
     let mut entries = Vec::new();
-    push_children(root, 0, false, expanded, &mut entries);
+    push_children(root, root, 0, false, expanded, &mut entries);
     entries
 }
 
-fn push_children(folder: &Path, depth: usize, folder_ignored: bool, expanded: &HashSet<PathBuf>, entries: &mut Vec<Entry>) {
+fn push_children(root: &Path, folder: &Path, depth: usize, folder_ignored: bool, expanded: &HashSet<PathBuf>, entries: &mut Vec<Entry>) {
     for child in read_children(folder, depth, folder_ignored) {
+        if crate::files_exclude::is_excluded(root, &child.path, child.is_dir) {
+            continue;
+        }
         let open = child.is_dir && expanded.contains(&child.path);
         let path = child.path.clone();
         let child_ignored = child.ignored;
         entries.push(child);
         if open {
-            push_children(&path, depth + 1, child_ignored, expanded, entries);
+            push_children(root, &path, depth + 1, child_ignored, expanded, entries);
         }
     }
 }

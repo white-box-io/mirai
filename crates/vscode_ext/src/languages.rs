@@ -113,7 +113,7 @@ mod tests {
     use crate::{Contributions, LanguageContribution, SnippetContribution};
 
     fn extension(languages: Vec<LanguageContribution>, grammars: Vec<GrammarContribution>, snippets: Vec<SnippetContribution>) -> InstalledExtension {
-        InstalledExtension { id: "pub.lang".into(), contributes: Contributions { languages, grammars, snippets, themes: Vec::new() }, ..Default::default() }
+        InstalledExtension { id: "pub.lang".into(), contributes: Contributions { languages, grammars, snippets, themes: Vec::new(), icon_themes: Vec::new() }, ..Default::default() }
     }
 
     #[test]

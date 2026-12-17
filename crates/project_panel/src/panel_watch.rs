@@ -23,6 +23,12 @@ impl ProjectPanel {
         self.sync_watcher(&root);
     }
 
+    /// Reads the tree again (the file exclude list changed).
+    pub fn reload_tree(&mut self, cx: &mut Context<Self>) {
+        self.reload();
+        cx.notify();
+    }
+
     pub(super) fn sync_watcher(&mut self, root: &Path) {
         self.watcher.set_root(root);
     }

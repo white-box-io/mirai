@@ -12,6 +12,7 @@ mod live_diff;
 mod memory;
 mod owns_guard;
 mod output_trim;
+mod plan_mode;
 mod project_checks;
 mod repo_outline;
 mod reviewer;
@@ -23,6 +24,7 @@ mod workspaces;
 
 pub use calls::{HubCall, ProjectCall, scorecard_json, windows_folder};
 pub use chains::{ChainStep, WaitingStep};
+pub use plan_mode::{may_run_tool, plan_mode_json, steps_json};
 pub use project_checks::checks_json as project_checks_json;
 pub use runner::{HubHandle, start};
 pub use turns::relative_path;
@@ -209,7 +211,7 @@ impl Hub {
     }
 
     pub fn new(pool: Arc<Pool>, messages: mpsc::UnboundedSender<HubMessage>, working_folder: String) -> Self {
-        let threads: Vec<Thread> = store::load()
+        let mut threads: Vec<Thread> = store::load()
             .into_iter()
             .filter_map(|saved| {
                 let agent_index = pool.all_agents().iter().position(|slot| slot.spec.id == saved.agent_id)?;
@@ -218,6 +220,7 @@ impl Hub {
                 Some(thread)
             })
             .collect();
+        plan_mode::prepare_loaded_threads(&mut threads);
         let carry_pending = vec![true; threads.len()];
         let preferences = store::load_preferences();
         let default_agent = pool.index_of(&preferences.default_agent).unwrap_or_else(|| first_choice_agent(&pool));

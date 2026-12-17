@@ -8,7 +8,6 @@ use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::*;
 
 use crate::MiraiWindow;
-use crate::settings_view::setting_row;
 
 const OFF: u8 = 0;
 const AFTER_DELAY: u8 = 1;
@@ -104,6 +103,6 @@ impl MiraiWindow {
             }
             menu
         });
-        setting_row("Auto save", "Saves open files by itself: after 1 s without typing, or when focus leaves the file or window.", picker, cx)
+        crate::settings_modal::keyed_row("files.autoSave", "Auto save", "Saves open files by itself: after 1 s without typing, or when focus leaves the file or window.", picker, cx)
     }
 }

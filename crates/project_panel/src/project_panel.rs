@@ -5,6 +5,8 @@ mod drag_move;
 mod edit;
 mod file_actions;
 mod file_icons;
+mod files_exclude;
+pub use files_exclude::{files_exclude, is_excluded, set_files_exclude};
 mod icon_theme_choice;
 pub use icon_theme_choice::{ActiveIconTheme, BUILT_IN_ICON_THEME, available_icon_themes, set_icon_theme};
 mod file_ops;

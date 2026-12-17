@@ -21,7 +21,7 @@ pub(crate) fn banner(hub: HubHandle, thread_id: String, theme: &Theme) -> impl I
         .px_3()
         .py_1p5()
         .items_center()
-        .rounded(ui::kit::tokens::RADIUS_LG)
+        .rounded(ui::kit::tokens::radius_lg())
         .border_1()
         .border_color(theme.border)
         .bg(theme.secondary)

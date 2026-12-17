@@ -178,7 +178,7 @@ impl MiraiWindow {
             Page::Todo => self.todo.clone().into_any_element(),
             Page::Extensions => self.extensions.clone().into_any_element(),
             Page::Git => self.git_graph.clone().into_any_element(),
-            Page::Settings(tab) => self.render_settings(tab, window, cx).into_any_element(),
+            Page::Settings(_) => div().into_any_element(),
         };
         // The strip with Editor, + and maximize always shows, even with only files open.
         gpui_kit::component::v_flex()

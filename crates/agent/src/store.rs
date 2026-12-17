@@ -297,6 +297,73 @@ pub struct Preferences {
     /// The animation shown while a thread works.
     #[serde(default)]
     pub working_animation: WorkingAnimation,
+    /// Editor font size in px; 0 = the built-in size.
+    #[serde(default)]
+    pub editor_font_size: f32,
+    /// Editor font family; empty = the built-in code font.
+    #[serde(default)]
+    pub editor_font_family: String,
+    /// Editor line height as a multiple of the font size; 0 = the editor's own.
+    #[serde(default)]
+    pub editor_line_height: f32,
+    /// Glob patterns hidden from the file tree and the file finder.
+    #[serde(default)]
+    pub files_exclude: Vec<String>,
+    /// Glob patterns skipped by project search.
+    #[serde(default)]
+    pub search_exclude: Vec<String>,
+    /// Save removes spaces at the end of lines.
+    #[serde(default)]
+    pub trim_trailing_whitespace: bool,
+    /// Save adds one newline at the end of the file.
+    #[serde(default)]
+    pub insert_final_newline: bool,
+    /// Terminal font size in px; 0 = the built-in size.
+    #[serde(default)]
+    pub terminal_font_size: f32,
+    /// Terminal font family; empty = the built-in code font.
+    #[serde(default)]
+    pub terminal_font_family: String,
+    /// Key of the shell new terminals start (pwsh, powershell, cmd, gitbash, wsl); empty = first installed.
+    #[serde(default)]
+    pub terminal_shell: String,
+    /// Tab key inserts a tab character (default inserts spaces).
+    #[serde(default)]
+    pub editor_use_tabs: bool,
+    /// "line" (default, empty too), "block" or "underline".
+    #[serde(default)]
+    pub editor_cursor_style: String,
+    /// Cursor does not blink (default blinks).
+    #[serde(default)]
+    pub editor_cursor_blink_off: bool,
+    /// No indent guides (default on).
+    #[serde(default)]
+    pub editor_indent_guides_off: bool,
+    /// No bracket pair guide (default on).
+    #[serde(default)]
+    pub editor_bracket_guides_off: bool,
+    /// "auto" (default, empty too), "lf" or "crlf" for new files.
+    #[serde(default)]
+    pub default_line_ending: String,
+    /// "utf8" (default, empty too), "utf16le", "windows1252" and so on, for new files.
+    #[serde(default)]
+    pub default_encoding: String,
+    #[serde(default)]
+    pub format_on_paste: bool,
+    /// Ctrl + mouse wheel changes the editor font size.
+    #[serde(default)]
+    pub mouse_wheel_zoom: bool,
+    #[serde(default)]
+    pub git_autofetch: bool,
+    /// Seconds between automatic fetches; 0 = 180.
+    #[serde(default)]
+    pub git_autofetch_seconds: u32,
+    /// "sharp" (default, empty too), "soft" or "round".
+    #[serde(default)]
+    pub ui_corners: String,
+    /// Corner radius in px that overrides `ui_corners`; None = follow the corner choice.
+    #[serde(default)]
+    pub ui_radius: Option<f32>,
 }
 
 /// The loader drawn under a running thread.
@@ -398,7 +465,15 @@ fn migrate_keep_ready(preferences: &mut Preferences) {
     }
 }
 
+static PREFERENCES_REVISION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Goes up on every save of the preferences, so a window can tell cheaply that something changed.
+pub fn preferences_revision() -> u64 {
+    PREFERENCES_REVISION.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 pub fn save_preferences(preferences: &Preferences) {
+    PREFERENCES_REVISION.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     WORKING_ANIMATION_CACHE.store(working_animation_code(preferences.working_animation), std::sync::atomic::Ordering::Relaxed);
     let folder = home_folder();
     if std::fs::create_dir_all(&folder).is_ok() {
@@ -409,6 +484,8 @@ pub fn save_preferences(preferences: &Preferences) {
         }
         let mut cache = PREFERENCES_CACHE.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         *cache = Some((path.clone(), file_time(&path), preferences.clone()));
+        drop(cache);
+        crate::user_settings::json_file::write_for(preferences);
     }
 }
 

@@ -116,6 +116,7 @@ impl Thread {
         self.tool_calls += 1;
         let text_of = |key: &str| update.get(key).and_then(Value::as_str).unwrap_or_default().to_string();
         self.remember_files(update);
+        self.note_research_line(&text_of("kind"), &text_of("title"));
         self.items.push(ChatItem::Tool {
             id: text_of("toolCallId"),
             title: text_of("title"),
@@ -159,7 +160,8 @@ impl Thread {
 
     /// A `current_mode_update` session update: the adapter changed modes.
     pub(super) fn read_current_mode(&mut self, update: &Value) {
-        if let Some(mode_id) = update.get("currentModeId").and_then(Value::as_str) {
+        let keeps_plan_first = self.current_mode.as_deref() == Some(PLAN_FIRST_MODE_ID);
+        if let Some(mode_id) = update.get("currentModeId").and_then(Value::as_str).filter(|_| !keeps_plan_first) {
             self.current_mode = Some(mode_id.to_string());
         }
     }

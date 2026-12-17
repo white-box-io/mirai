@@ -2,7 +2,7 @@ use super::*;
 use ui::kit::accounts::{card, figure_card, mono, spread_row};
 
 impl MiraiWindow {
-    pub(super) fn render_workspaces(&mut self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    pub(crate) fn render_workspaces(&mut self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let (workspaces, shown, projects_per_workspace) = {
             let hub = self.hub.read();
             let count = |name: &str| hub.project_workspaces.values().filter(|workspace| workspace.as_str() == name).count();
@@ -69,7 +69,7 @@ impl MiraiWindow {
             .child(table)
     }
 
-    pub(super) fn render_look(&mut self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    pub(crate) fn render_look(&mut self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         // Read the hub once: a second lock inside the element chain below would wait on the first forever.
         let dark = self.hub.read().dark_theme;
         let preferences = agent::store::load_preferences();
@@ -107,24 +107,27 @@ impl MiraiWindow {
         let blur_slider = div().w(px(160.)).min_w(px(100.)).child(Slider::new(&self.settings_inputs.backdrop_blur));
         let restore_defaults = Button::new("restore-look-defaults").outline().disabled(!self.look_differs_from_defaults()).label("Restore defaults")
             .on_click(cx.listener(|this, _, window, cx| this.restore_look_defaults(window, cx)));
+        let animation_picker = working_animation_picker(cx).into_any_element();
         let appearance_rows = vec![
             setting_row("Dark mode", "Uses the dark theme below when on, the light theme when off.", dark_switch, cx),
             setting_row("Dark theme", "Quite, Mirai, One, GitHub and more. Type to search.", theme_picker(true, &preferences, cx), cx),
             setting_row("Light theme", "Quite, Mirai, One, GitHub and more. Type to search.", theme_picker(false, &preferences, cx), cx),
-            setting_row("File icon theme", "Icons in the file tree: Seti or a Zed-format icon theme from ~/.mirai/extensions.", icon_theme_picker(&preferences), cx),
-            setting_row("Chat on left", "Show the chat panel left of the editor. Off keeps it on the right, like Cursor.", dock_left_switch, cx),
-            setting_row("Empty chat backdrop", "A dotted classical scene behind the start-a-thread page, tinted by the theme.", backdrop_switch, cx),
-            setting_row("Blur backdrop in threads", "Keep the scene behind a running thread, blurred like glass. Off shows no scene.", thread_blur_switch, cx),
+            setting_row("File icon theme", "Icons in the file tree: Seti or an icon theme from an installed VS Code extension.", icon_theme_picker(&preferences), cx),
+            crate::settings_modal::keyed_row("workbench.chatOnLeft", "Chat on left", "Show the chat panel left of the editor. Off keeps it on the right, like Cursor.", dock_left_switch, cx),
+            crate::settings_modal::keyed_row("workbench.emptyChatBackdrop", "Empty chat backdrop", "A dotted classical scene behind the start-a-thread page, tinted by the theme.", backdrop_switch, cx),
+            crate::settings_modal::keyed_row("workbench.threadBackdrop", "Blur backdrop in threads", "Keep the scene behind a running thread, blurred like glass. Off shows no scene.", thread_blur_switch, cx),
             setting_row("Blur amount", "How soft the scene behind a thread looks.", blur_slider, cx),
-            setting_row("Working animation", "The loader shown while a thread runs.", working_animation_picker(cx), cx),
+            crate::settings_modal::keyed_row("workbench.workingAnimation", "Working animation", "The loader shown while a thread runs.", animation_picker, cx),
         ];
+        let corners = self.corners_section(cx);
         v_flex()
             .gap_4()
             .child(settings_page_header("Appearance", "Themes and where the panels sit.", restore_defaults, cx))
             .child(settings_section("Theme", "Colours for the dark and light modes.", settings_card(appearance_rows, cx), cx))
+            .child(corners)
     }
 
-    pub(super) fn render_advanced(&mut self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    pub(crate) fn render_advanced(&mut self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let dev_mcp_on = agent::store::load_preferences().dev_mcp;
 
         let dev_mcp_switch = Switch::new("dev-mcp").checked(dev_mcp_on).on_click(cx.listener(|_, on: &bool, _, cx| {

@@ -25,12 +25,13 @@ impl EditorPane {
     /// Shows the guide for the innermost pair around the cursor. Runs on every cursor move, so it does nothing
     /// unless the pair changed.
     pub(crate) fn update_bracket_guide(&mut self, editor_id: EntityId, cx: &mut Context<Self>) {
+        let guides_on = self.options.bracket_guides;
         let Some(file) = self.files.iter_mut().find(|file| file.editor.entity_id() == editor_id) else { return };
         if file.large_readonly || file.heavy {
             return;
         }
         let state = file.editor.read(cx);
-        let pair = if state.selected_range().is_empty() {
+        let pair = if guides_on && state.selected_range().is_empty() {
             bracket_colors::innermost_pair(&file.bracket_guide.pairs, state.cursor())
         } else {
             None

@@ -154,8 +154,9 @@ impl Hub {
                 }
             }
             AgentEvent::PermissionRequest { session_id, request } => {
-                match self.session_to_thread.get(&session_id) {
-                    Some(&thread_index) => {
+                match self.session_to_thread.get(&session_id).copied() {
+                    Some(thread_index) if self.reject_if_plan_blocks(thread_index, &session_id, &request) => {}
+                    Some(thread_index) => {
                         self.threads[thread_index].pending_permission = Some(request);
                         agent::sounds::play(agent::sounds::Sound::ApprovalNeeded);
                     }
@@ -170,6 +171,7 @@ impl Hub {
             AgentEvent::PlanUpdate { session_id, entries } => {
                 if let Some(&thread_index) = self.session_to_thread.get(&session_id) {
                     self.threads[thread_index].plan = entries.into_iter().map(|e| (e.content, e.status)).collect();
+                    self.sync_plan_steps(thread_index);
                 }
             }
             AgentEvent::CommandsUpdate { session_id, commands } => {

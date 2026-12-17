@@ -10,7 +10,7 @@ use gpui_kit::*;
 pub const INSET_RADIUS: Pixels = px(0.);
 
 pub fn card_surface(cx: &App) -> Div {
-    let card = v_flex().bg(surface(cx)).text_color(cx.theme().popover_foreground).rounded(RADIUS_XL).shadow(composer_surface_shadow(cx));
+    let card = v_flex().bg(surface(cx)).text_color(cx.theme().popover_foreground).rounded(radius_xl()).shadow(composer_surface_shadow(cx));
     if is_dark(cx) { card } else { card.border_1().border_color(hairline(cx)) }
 }
 

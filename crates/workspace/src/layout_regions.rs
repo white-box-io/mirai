@@ -277,7 +277,7 @@ impl MiraiWindow {
                         Button::new(ElementId::Name(format!("bottom-terminal-close-{id}").into()))
                             .ghost()
                             .with_size(px(20.))
-                            .rounded(ui::kit::tokens::BUTTON_RADIUS)
+                            .rounded(ui::kit::tokens::button_radius())
                             .icon(ui::mirai_icon("close").text_color(muted))
                             .tooltip("Close terminal")
                             .on_click(cx.listener(move |this, _, _, cx| {
@@ -310,7 +310,7 @@ impl MiraiWindow {
                 Button::new("bottom-new-terminal")
                     .ghost()
                     .with_size(px(28.))
-                    .rounded(ui::kit::tokens::BUTTON_RADIUS)
+                    .rounded(ui::kit::tokens::button_radius())
                     .icon(ui::mirai_icon("plus").text_color(muted))
                     .tooltip("New terminal")
                     .on_click(cx.listener(|this, _, _, cx| this.add_dock_pane(DockPane::Terminal, cx))),
@@ -319,7 +319,7 @@ impl MiraiWindow {
                 Button::new("bottom-shells")
                     .ghost()
                     .with_size(px(28.))
-                    .rounded(ui::kit::tokens::BUTTON_RADIUS)
+                    .rounded(ui::kit::tokens::button_radius())
                     .icon(ui::mirai_icon("chevron-down").text_color(muted))
                     .tooltip("New terminal with a shell")
                     .dropdown_menu(move |menu, _, _| {
@@ -335,7 +335,7 @@ impl MiraiWindow {
                 Button::new("bottom-close")
                     .ghost()
                     .with_size(px(28.))
-                    .rounded(ui::kit::tokens::BUTTON_RADIUS)
+                    .rounded(ui::kit::tokens::button_radius())
                     .icon(ui::mirai_icon("close").text_color(muted))
                     .tooltip_with_action("Hide panel", &ToggleClaudePanel, Some(KEY_CONTEXT))
                     .on_click(cx.listener(|this, _, _, cx| this.toggle_bottom_panel(cx))),

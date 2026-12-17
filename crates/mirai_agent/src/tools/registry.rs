@@ -3,6 +3,7 @@ use std::rc::Rc;
 use serde_json::Value;
 
 use super::context::{ToolContext, ToolOutput};
+use super::read_only_gate::refusal;
 use super::{edit, glob, grep, read, shell, write};
 use crate::mcp::McpToolSet;
 use crate::provider::ToolSpec;
@@ -31,6 +32,9 @@ impl ToolRegistry {
     }
 
     pub async fn run(&self, name: &str, args: Value, ctx: &ToolContext) -> ToolOutput {
+        if let Some(refusal) = refusal(name, ctx.read_only) {
+            return refusal;
+        }
         match name {
             "read" => read::run(args, ctx).await,
             "write" => write::run(args, ctx).await,

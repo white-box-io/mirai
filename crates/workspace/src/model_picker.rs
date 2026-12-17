@@ -10,7 +10,7 @@ use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use hub::{HubCall, HubHandle};
-use ui::kit::tokens::{ICON_12, RADIUS_PICKER_PANEL};
+use ui::kit::tokens::{ICON_12, radius_picker_panel};
 use ui::synara::{self, PickerRow, Status};
 
 use crate::chat_pickers::capitalized;
@@ -421,7 +421,7 @@ impl Render for ModelPicker {
             .child(self.render_agent_column(&groups, &active_provider, window, cx))
             .child(self.render_account_column(active_group, &active_account, move_on_click, window, cx))
             .child(self.render_model_column(&data, account_is_current, window, cx));
-        v_flex().rounded(RADIUS_PICKER_PANEL).overflow_hidden().on_key_down(cx.listener(Self::on_key_down)).child(columns).children(effort_row).into_any_element()
+        v_flex().rounded(radius_picker_panel()).overflow_hidden().on_key_down(cx.listener(Self::on_key_down)).child(columns).children(effort_row).into_any_element()
     }
 }
 

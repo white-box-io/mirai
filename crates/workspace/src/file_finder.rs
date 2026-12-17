@@ -58,11 +58,22 @@ fn store_files(root: &Path, files: Arc<Vec<String>>) {
     }
 }
 
+/// Forgets the cached file lists, so the next Ctrl+P reads the folders again (the exclude list changed).
+pub(crate) fn forget_cached_file_lists() {
+    if let Ok(mut lists) = FILE_LISTS.lock() {
+        lists.clear();
+    }
+}
+
 fn walk_files(root: &Path) -> Vec<String> {
+    let walk_root = root.to_path_buf();
     let walker = ignore::WalkBuilder::new(root)
         .hidden(false)
         .require_git(false)
-        .filter_entry(|entry| !SKIPPED_FOLDERS.iter().any(|skipped| entry.file_name() == *skipped))
+        .filter_entry(move |entry| {
+            let skipped = SKIPPED_FOLDERS.iter().any(|skipped| entry.file_name() == *skipped);
+            !skipped && !project_panel::is_excluded(&walk_root, entry.path(), entry.file_type().is_some_and(|kind| kind.is_dir()))
+        })
         .build();
     let mut files: Vec<String> = walker
         .flatten()

@@ -200,7 +200,6 @@ fn run_app() -> Result<()> {
     let app_hub = hub.clone();
     gpui_kit::application().with_assets(ui::app_assets::MiraiAssets).run(move |cx| {
         ui::app_setup::init_look(dark, cx);
-        extension_languages::load_installed_languages();
         editor_pane::register_vscode_language_settings(cx);
         workspace::open_main_window(app_hub, cx);
         cx.on_window_closed(|cx, _| {

@@ -18,7 +18,7 @@ fn chevron(theme: &Theme) -> Icon {
 pub fn pill(id: impl Into<ElementId>, tinted: bool, theme: &Theme) -> Button {
     Button::new(id)
         .ghost()
-        .rounded(tokens::BUTTON_RADIUS)
+        .rounded(tokens::button_radius())
         .h(CONTROL)
         .pl(PILL_SIDE)
         .pr(PILL_SIDE)

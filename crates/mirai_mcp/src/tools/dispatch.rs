@@ -193,6 +193,7 @@ pub async fn run_tool_as(hub: &HubHandle, name: &str, arguments: &Value, caller_
         "thread_new" => hub.call(HubCall::NewThread { agent_id: text_argument("agent_id").filter(|id| !id.is_empty()), cwd: text_argument("cwd") }).await,
         "threads_list" => hub.call(HubCall::ListThreads).await,
         "templates_list" => hub.call(HubCall::TemplatesList).await,
+        "roadmap_propose" => super::roadmap::propose(hub, arguments, caller_thread).await,
         "thread_send" => match (thread_id, text_argument("prompt")) {
             (Some(thread_id), Some(prompt)) => hub.call(HubCall::SendMessage { thread_id, prompt }).await,
             _ => missing("thread_id and prompt"),

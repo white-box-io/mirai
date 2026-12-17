@@ -92,6 +92,7 @@ mod todo_list;
 mod todo_view;
 mod settings_list;
 mod settings_view;
+mod settings_modal;
 mod settings_pages;
 mod voice_devices;
 mod voice_page;
@@ -221,6 +222,8 @@ pub struct MiraiWindow {
     composer: Entity<TextareaState>,
     /// Settings fields (global rules, project rules, Kaggle paste, new workspace name).
     settings_inputs: settings_view::SettingsInputs,
+    /// Settings shown as a modal over the window, and what the app last applied from them.
+    settings_modal: settings_modal::SettingsModal,
     api_keys: api_keys_view::ApiKeysPage,
     /// Settings → MCP servers rows opened to show their tools.
     expanded_mcp_servers: std::collections::HashSet<String>,

@@ -8,7 +8,7 @@ use gpui_kit::*;
 
 /// Send: 28 px. Empty: soft gray fill with a muted arrow. With text: bright fill with a dark arrow.
 pub fn send_button(id: impl Into<ElementId>, running: bool, has_text: bool, theme: &Theme) -> Button {
-    let button = Button::new(id).ghost().with_size(Size::Size(ACTION)).rounded(tokens::BUTTON_RADIUS);
+    let button = Button::new(id).ghost().with_size(Size::Size(ACTION)).rounded(tokens::button_radius());
     if running {
         button
             .bg(theme.foreground)
@@ -36,7 +36,7 @@ pub fn add_button(id: impl Into<ElementId>, theme: &Theme) -> Button {
         .ghost()
         .with_size(Size::Size(ACTION))
         .icon(crate::mirai_icon("new-thread").size(tokens::ICON).text_color(theme.muted_foreground))
-        .rounded(tokens::BUTTON_RADIUS)
+        .rounded(tokens::button_radius())
         .text_color(theme.muted_foreground)
         .tooltip("Add")
 }

@@ -5,6 +5,7 @@
 
 mod http;
 mod install;
+mod install_file;
 pub mod jsonc;
 mod language_config;
 mod language_ids;
@@ -15,10 +16,11 @@ mod theme_convert;
 mod vsix;
 
 pub use install::{install, install_vsix, installed, installed_in, uninstall, vscode_extensions_root};
+pub use install_file::install_vsix_file;
 pub use language_config::{AutoClosePair, LanguageSettings, parse_language_settings};
 pub use language_ids::{mirai_language_name, vscode_ids_for};
 pub use languages::{LanguageIndex, installed_languages};
-pub use manifest::{Contributions, GrammarContribution, InstalledExtension, LanguageContribution, SnippetContribution, ThemeContribution, read_extension};
+pub use manifest::{Contributions, GrammarContribution, IconThemeContribution, InstalledExtension, LanguageContribution, SnippetContribution, ThemeContribution, read_extension};
 pub use openvsx::{Listing, latest, search, split_id};
 pub use theme_convert::convert_theme;
 

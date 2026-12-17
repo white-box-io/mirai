@@ -4,7 +4,7 @@ use super::*;
 pub(super) const HEADER_BUTTON: Pixels = px(27.);
 
 pub(super) fn header_icon(id: &'static str, icon: gpui_kit::component::Icon, tooltip: &'static str, on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Button {
-    Button::new(id).ghost().with_size(HEADER_BUTTON).rounded(ui::kit::tokens::BUTTON_RADIUS).icon(icon).tooltip(tooltip).on_click(on_click)
+    Button::new(id).ghost().with_size(HEADER_BUTTON).rounded(ui::kit::tokens::button_radius()).icon(icon).tooltip(tooltip).on_click(on_click)
 }
 
 /// The placeholder row that carries the "new file / new folder" name box, first inside its folder.

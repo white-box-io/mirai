@@ -75,6 +75,14 @@ impl<B: ChatBackend + 'static> Server<B> {
         Ok(json!({}))
     }
 
+    /// Mode "read-only" refuses write, edit and shell (plan-first research); any other mode allows them again.
+    pub(super) fn set_mode(&self, params: &Value) -> MethodResult {
+        let session = self.find_session(params)?;
+        let mode = params.get("modeId").and_then(Value::as_str).ok_or("missing modeId")?;
+        session.read_only.set(mode == "read-only");
+        Ok(json!({}))
+    }
+
     pub(super) fn set_config_option(&self, params: &Value) -> MethodResult {
         let session = self.find_session(params)?;
         if params.get("configId").and_then(Value::as_str) == Some("model") {
@@ -107,7 +115,7 @@ impl<B: ChatBackend + 'static> Server<B> {
         let mut history = session.history.borrow_mut();
         let pushed_before = history.pushed_count();
         history.push(ChatMessage::User { content: text.to_string() });
-        let ctx = ToolContext { cwd: session.cwd.clone(), cancel: session.cancel.subscribe() };
+        let ctx = ToolContext { cwd: session.cwd.clone(), cancel: session.cancel.subscribe(), read_only: session.read_only.get() };
         let settings = TurnSettings { context_window: choice.context_window, ..TurnSettings::default() };
         let mut rotator = SingleKeyRotator;
         let mut backend = (self.deps.new_backend)(&choice);

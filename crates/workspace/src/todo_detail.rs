@@ -200,7 +200,7 @@ impl TodoView {
                 .px_1p5()
                 .h(px(22.))
                 .items_center()
-                .rounded(tokens::RADIUS_SM)
+                .rounded(tokens::radius_sm())
                 .border_1()
                 .border_color(tokens::border(cx))
                 .text_size(tokens::text_ui_sm(cx))

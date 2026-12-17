@@ -22,6 +22,8 @@ pub struct PermissionRequest {
     pub request_id: u64,
     /// The tool call this asks about, so the UI can show the prompt on its row.
     pub tool_call_id: Option<String>,
+    /// The tool's ACP kind (read, edit, delete, move, search, execute, think, fetch, other) when the agent says it.
+    pub tool_kind: Option<String>,
     pub title: String,
     pub description: Option<String>,
     pub options: Vec<PermissionOption>,
@@ -53,6 +55,7 @@ pub(super) fn parse_permission_request(params: &Value, request_id: u64) -> Permi
         .unwrap_or_default()
         .to_string();
     let tool_call_id = params.pointer("/toolCall/toolCallId").and_then(Value::as_str).map(String::from);
+    let tool_kind = params.pointer("/toolCall/kind").and_then(Value::as_str).map(String::from);
     let description = params
         .get("description")
         .and_then(Value::as_str)
@@ -77,6 +80,7 @@ pub(super) fn parse_permission_request(params: &Value, request_id: u64) -> Permi
     PermissionRequest {
         request_id,
         tool_call_id,
+        tool_kind,
         title,
         description,
         options,

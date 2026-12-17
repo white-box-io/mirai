@@ -26,12 +26,17 @@ pub fn install(id: &str) -> Result<InstalledExtension> {
 
 /// Unpacks a VSIX into `<root>/<id>`. Nothing is left half-written when it fails.
 pub fn install_vsix(root: &Path, id: &str, version: &str, vsix: &[u8]) -> Result<InstalledExtension> {
+    install_vsix_from(root, id, version, vsix, "open-vsx")
+}
+
+/// Same as `install_vsix`, recording where the VSIX came from in `.mirai-source.json`.
+pub(crate) fn install_vsix_from(root: &Path, id: &str, version: &str, vsix: &[u8], source_name: &str) -> Result<InstalledExtension> {
     split_id(id)?;
     let partial = root.join(format!("{id}.partial"));
     let target = root.join(id);
     remove_if_present(&partial)?;
     let unpacked = extract_extension_folder(vsix, &partial).and_then(|()| {
-        let source = serde_json::json!({"id": id, "version": version, "source": "open-vsx"});
+        let source = serde_json::json!({"id": id, "version": version, "source": source_name});
         std::fs::write(partial.join(".mirai-source.json"), serde_json::to_vec_pretty(&source)?)?;
         read_extension(&partial).context("the extension has no readable package.json")
     });

@@ -56,7 +56,7 @@ pub(crate) fn chip(index: usize, path: &str, theme: &Theme, on_remove: impl Fn(&
         .h(px(24.))
         .px_1()
         .max_w_full()
-        .rounded(tokens::BUTTON_RADIUS)
+        .rounded(tokens::button_radius())
         .bg(theme.secondary)
         .child(leading)
         .child(div().max_w(px(NAME_MAX_WIDTH)).min_w_0().truncate().text_xs().text_color(theme.foreground).child(file_name(path)))
@@ -64,7 +64,7 @@ pub(crate) fn chip(index: usize, path: &str, theme: &Theme, on_remove: impl Fn(&
             div()
                 .id(SharedString::from(format!("attachment-remove-{index}")))
                 .flex_none()
-                .rounded(tokens::BUTTON_RADIUS)
+                .rounded(tokens::button_radius())
                 .cursor_pointer()
                 .hover({
                     let fill = theme.list_hover;

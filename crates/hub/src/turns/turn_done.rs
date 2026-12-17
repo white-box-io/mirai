@@ -36,6 +36,9 @@ impl Hub {
         if ok {
             agent::todos::finish_for_thread(&thread.cwd, &thread.id);
         }
+        if !hit_limit {
+            self.after_turn_plan_mode(thread_index, ok);
+        }
         self.log_turn(thread_index, ok, hit_limit);
         self.refresh_disk_diffs(thread_index, true);
         if !hit_limit {
@@ -69,7 +72,7 @@ impl Hub {
         }
         let Some(parent_id) = crate::family::parent_is_live(&self.threads, thread).map(|parent| parent.id.clone()) else { return };
         let note = format!("Worker \"{}\" (thread {}) finished and waits for your review. Read it with thread_read or thread_diff; send problems back with review_fix.", thread.title, thread.id);
-        self.send_message(parent_id, note);
+        self.send_internal_message(parent_id, note);
     }
 
     /// The messages queued while the turn ran go as one, when nothing else has started on the thread.

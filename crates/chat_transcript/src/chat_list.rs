@@ -17,6 +17,7 @@ mod compacted_item;
 mod tool_details_view;
 
 use crate::chat_rows::{ChatRows, RowsChange};
+use crate::follow_policy::{FollowAction, follow_action};
 use crate::step_groups::{self, Block};
 
 /// Notes in a row as one quiet wrapped line, each text once: "moved to OpenCode 09 · model → glm-4.7".
@@ -122,6 +123,8 @@ pub struct ChatList {
     thread_id: Option<String>,
     rows: ChatRows,
     state: ListState,
+    /// You scrolled up: the list stays in normal mode until you come back (see `follow_policy`).
+    held: bool,
     /// First block in the list; older ones wait behind "Show earlier".
     shown_from: usize,
     /// Open step groups: (thread, reply key).
@@ -140,7 +143,7 @@ impl ChatList {
                 let _ = view.update(cx, |_, cx| cx.notify());
             }
         });
-        Self { hub, open_path, id_prefix, reading_width, thread_id: None, rows: ChatRows::default(), state, shown_from: 0, open_groups: HashSet::new() }
+        Self { hub, open_path, id_prefix, reading_width, thread_id: None, rows: ChatRows::default(), state, held: false, shown_from: 0, open_groups: HashSet::new() }
     }
 
     /// Shows another thread (or none). The same thread again keeps its scroll place.
@@ -163,8 +166,28 @@ impl ChatList {
         let running = thread.state == ThreadState::Running || thread.queued_prompt.is_some();
         let change = self.rows.update(&thread_id, &thread.items, running);
         crate::voice_speaker::auto_read(&thread_id, &thread.items, running);
+        let user_sent = matches!(change, RowsChange::Splice { .. }) && matches!(thread.items.last(), Some(ChatItem::User(_)));
         drop(hub);
         self.apply_change(change);
+        self.apply_follow_policy(user_sent);
+    }
+
+    /// Holds the list in normal mode once you scroll up, so the list's own tail logic never pulls you back.
+    fn apply_follow_policy(&mut self, user_sent: bool) {
+        match follow_action(self.held, self.state.is_following_tail(), self.state.is_scrolled_to_end(), user_sent) {
+            FollowAction::None => {}
+            FollowAction::Hold => {
+                self.held = true;
+                self.state.set_follow_mode(FollowMode::Normal);
+            }
+            FollowAction::Resume => self.follow_latest(),
+        }
+    }
+
+    /// Jumps to the newest text and follows it again.
+    pub fn follow_latest(&mut self) {
+        self.held = false;
+        self.state.set_follow_mode(FollowMode::Tail);
     }
 
     fn apply_change(&mut self, change: RowsChange) {
@@ -173,7 +196,7 @@ impl ChatList {
             RowsChange::Reset => {
                 self.shown_from = self.rows.blocks().len().saturating_sub(BLOCKS_PER_PAGE);
                 self.state.reset(self.row_count());
-                self.state.set_follow_mode(FollowMode::Tail);
+                self.follow_latest();
             }
             RowsChange::Splice { old_range, new_count } => {
                 let start = old_range.start.max(self.shown_from);
@@ -229,7 +252,7 @@ impl ChatList {
         let jump_to_latest = (!self.is_following()).then(|| {
             div().absolute().bottom_2().right_4().child(
                 Button::new(SharedString::from(format!("{}-jump-to-latest", self.id_prefix))).icon(ui::mirai_icon("arrow-down")).label("Latest").on_click(cx.listener(move |view, _, _, cx| {
-                    of(view).state.set_follow_mode(FollowMode::Tail);
+                    of(view).follow_latest();
                     cx.notify();
                 })),
             )

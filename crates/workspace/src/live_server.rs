@@ -31,6 +31,11 @@ fn set_note(path: &Path, note: LiveNote) {
     }
 }
 
+/// A download or upload made local and live match, so the "Live copy is newer" bar goes.
+pub(crate) fn forget_live_note(path: &Path) {
+    clear_note(path);
+}
+
 fn clear_note(path: &Path) {
     if let Ok(mut notes) = NOTES.lock() {
         notes.remove(path);

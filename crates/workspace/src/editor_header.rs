@@ -210,7 +210,7 @@ impl MiraiWindow {
         }
         Button::new("editor-save")
             .ghost()
-            .rounded(ui::kit::tokens::BUTTON_RADIUS)
+            .rounded(ui::kit::tokens::button_radius())
             .label("Save")
             .tooltip("Save the file")
             .on_click(cx.listener(|this, _, window, cx| this.on_save_file(&SaveFile, window, cx)))
@@ -302,7 +302,7 @@ impl MiraiWindow {
             None => ui::mirai_icon(icon),
         };
         div()
-            .rounded(ui::kit::tokens::BUTTON_RADIUS)
+            .rounded(ui::kit::tokens::button_radius())
             .when_some(highlight, |wrapper, color| wrapper.bg(color.opacity(0.12)))
             .child(
                 Button::new(id)

@@ -11,6 +11,15 @@ impl Hub {
 
     /// Sends now, or queues as a follow-up when the thread is running.
     pub(crate) fn send_message(&mut self, thread_id: String, prompt: String) -> Value {
+        self.send_message_as(thread_id, prompt, true)
+    }
+
+    /// A note from Mirai itself (a worker finished, the roadmap was approved): never starts plan-first research.
+    pub(crate) fn send_internal_message(&mut self, thread_id: String, prompt: String) -> Value {
+        self.send_message_as(thread_id, prompt, false)
+    }
+
+    fn send_message_as(&mut self, thread_id: String, prompt: String, from_user: bool) -> Value {
         let Some(thread_index) = self.thread_index_of(&thread_id) else { return error("no such thread") };
         let thread = &mut self.threads[thread_index];
         if thread.is_busy() {
@@ -20,6 +29,12 @@ impl Hub {
             return json!({ "threadId": thread_id, "sent": false, "queued": true, "waiting": waiting, "note": "thread is running; the message is queued and sent when the turn ends" });
         }
         let original_prompt = prompt.clone();
+        let researching_prompt = if from_user { self.plan_first_prompt(thread_index, prompt.clone()) } else { prompt.clone() };
+        if researching_prompt != original_prompt {
+            self.submit(thread_index, researching_prompt);
+            crate::compact::relabel_last_user_message(&mut self.threads[thread_index], &original_prompt);
+            return json!({ "threadId": thread_id, "sent": true, "planFirst": "researching" });
+        }
         let (prompt, is_plan_request) = self.apply_routing(thread_index, prompt);
         self.submit(thread_index, prompt);
         if is_plan_request {

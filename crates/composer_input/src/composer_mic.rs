@@ -39,7 +39,7 @@ pub fn mic_button(composer: &Entity<TextareaState>, theme: &Theme) -> Option<Any
             .gap(px(6.))
             .border_1()
             .border_color(border)
-            .rounded(tokens::BUTTON_RADIUS)
+            .rounded(tokens::button_radius())
             .cursor_pointer()
             .hover(|style| style.bg(theme.secondary_hover))
             .child(mic_content(&state, theme))

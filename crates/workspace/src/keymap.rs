@@ -285,7 +285,8 @@ impl MiraiWindow {
     }
 
     pub(crate) fn on_open_settings(&mut self, _: &OpenSettings, _: &mut Window, cx: &mut Context<Self>) {
-        self.open_settings(SettingsTab::Look, cx);
+        let tab = self.settings_modal.open.unwrap_or(SettingsTab::Look);
+        self.open_settings(tab, cx);
     }
 
     pub(crate) fn on_open_database(&mut self, _: &OpenDatabase, _: &mut Window, cx: &mut Context<Self>) {

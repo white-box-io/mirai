@@ -83,7 +83,7 @@ impl MiraiWindow {
                     .px_2()
                     .gap_2()
                     .items_center()
-                    .rounded(tokens::BUTTON_RADIUS)
+                    .rounded(tokens::button_radius())
                     .cursor_pointer()
                     .hover(|row| row.bg(theme.secondary_hover))
                     .child(ui::mirai_icon(if suggestion.bookmarked { "star" } else { "clock" }).text_color(theme.muted_foreground))
@@ -107,7 +107,7 @@ impl MiraiWindow {
             .bg(theme.popover)
             .border_1()
             .border_color(theme.border)
-            .rounded(tokens::BUTTON_RADIUS)
+            .rounded(tokens::button_radius())
             .shadow_lg()
             .child(overlay_probe())
             .children(rows);

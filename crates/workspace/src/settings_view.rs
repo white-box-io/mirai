@@ -1,24 +1,22 @@
 //! Settings, one page per area: General, AI, Projects, Integrations and System groups in a left nav.
-
-use gpui_kit::component::scroll::ScrollableElement as _;
-use std::sync::atomic::{AtomicU32, Ordering};
+//! The modal that shows them (frame, nav, search, rows) is in `settings_modal`.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::slider::{Slider, SliderEvent, SliderState};
 use gpui_kit::component::switch::Switch;
-use gpui_kit::component::{ActiveTheme as _, Disableable as _, Icon, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Disableable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use agent::store::WorkingAnimation;
 use hub::{HubCall, ProjectCall};
 use serde_json::Value;
-use ui::kit::settings::{SETTINGS_CONTENT_WIDTH_WIDE, settings_card, settings_empty_state, settings_page_header, settings_row, settings_section};
-use ui::kit::sidebar::{SidebarRowSize, sidebar_row};
-use ui::kit::tokens::{ICON_12, ICON_16, space, text_ui};
+use ui::kit::settings::{settings_card, settings_empty_state, settings_page_header, settings_row, settings_section};
+use ui::kit::tokens::text_ui;
 
-use crate::{MiraiWindow, Page, muted_row};
+use crate::{MiraiWindow, muted_row};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum SettingsTab {
@@ -51,9 +49,9 @@ impl SettingsTab {
 }
 
 /// One nav row: the page, its label and its icon.
-type NavEntry = (SettingsTab, &'static str, &'static str);
+pub(crate) type NavEntry = (SettingsTab, &'static str, &'static str);
 
-const NAV: [(&str, &[NavEntry]); 5] = [
+pub(crate) const NAV: [(&str, &[NavEntry]); 5] = [
     (
         "General",
         &[
@@ -84,12 +82,6 @@ const NAV: [(&str, &[NavEntry]); 5] = [
     ),
 ];
 
-const NAV_WIDTH: Pixels = px(220.);
-const NAV_WIDTH_NARROW: Pixels = px(52.);
-/// Below this window width the nav shows icons only.
-const NARROW_BELOW: f32 = 760.;
-static SETTINGS_WIDTH: AtomicU32 = AtomicU32::new(0);
-
 /// Text fields the settings page keeps between draws.
 pub(crate) struct SettingsInputs {
     pub(crate) search: Entity<InputState>,
@@ -104,6 +96,7 @@ pub(crate) struct SettingsInputs {
     pub(crate) trim_limit: Entity<SliderState>,
     pub(crate) compact_threshold: Entity<SliderState>,
     pub(crate) check_rounds: Entity<SliderState>,
+    pub(crate) text_fields: crate::settings_modal::text_fields::TextFields,
 }
 
 impl SettingsInputs {
@@ -121,6 +114,7 @@ impl SettingsInputs {
         })
         .detach();
         Self {
+            text_fields: crate::settings_modal::text_fields::TextFields::new(window, cx),
             backdrop_blur,
             repo_map_budget: crate::context_settings::budget_slider_state(cx),
             trim_limit: crate::context_settings::trim_limit_slider_state(cx),
@@ -143,10 +137,10 @@ pub(crate) fn setting_row(label: &str, description: &str, control: impl IntoElem
 }
 
 /// Words a search for this page also matches, besides its name (the setting titles inside it).
-fn tab_keywords(tab: SettingsTab) -> &'static str {
+pub(crate) fn tab_keywords(tab: SettingsTab) -> &'static str {
     match tab {
-        SettingsTab::Look => "theme dark light mode dock side panel colour color",
-        SettingsTab::Editor => "word wrap format on save prettier upload on save inline blame sticky scroll minimap language",
+        SettingsTab::Look => "theme dark light mode dock side panel colour color corners radius sharp soft round",
+        SettingsTab::Editor => "word wrap format on save prettier upload on save inline blame sticky scroll minimap language font size family line height tab size spaces cursor blink indent bracket guides trim whitespace final newline line endings encoding paste zoom wheel files exclude hide search exclude terminal shell git fetch",
         SettingsTab::Notifications => "windows notifications voice replies start with windows startup sounds volume test",
         SettingsTab::Voice => "voice speech speak read aloud dictate microphone mic piper whisper elevenlabs text to speech",
         SettingsTab::Keyboard => "keyboard shortcuts keys bindings hotkeys commands",
@@ -166,31 +160,7 @@ fn tab_keywords(tab: SettingsTab) -> &'static str {
     }
 }
 
-fn is_narrow() -> bool {
-    let width = SETTINGS_WIDTH.load(Ordering::Relaxed) as f32;
-    width > 0. && width < NARROW_BELOW
-}
-
-/// Measures the settings window and repaints once when it crosses the narrow threshold.
-fn width_probe() -> impl IntoElement {
-    canvas(
-        move |bounds, window, _| {
-            let width = f32::from(bounds.size.width) as u32;
-            let old = SETTINGS_WIDTH.swap(width, Ordering::Relaxed);
-            let was_narrow = (old as f32) < NARROW_BELOW;
-            let now_narrow = (width as f32) < NARROW_BELOW;
-            if was_narrow != now_narrow || old == 0 {
-                window.refresh();
-            }
-        },
-        |_, _, _, _| {},
-    )
-    .absolute()
-    .size_full()
-}
-
 mod logs_page;
-mod nav;
 mod pages;
 mod save_import;
 mod pickers;

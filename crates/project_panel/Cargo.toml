@@ -19,3 +19,4 @@ serde_json.workspace = true
 theme.workspace = true
 ui.workspace = true
 ui_probe.workspace = true
+vscode_ext = { path = "../vscode_ext" }

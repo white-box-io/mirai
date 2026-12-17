@@ -77,7 +77,7 @@ pub fn file_tab_close_slot(index: usize, dirty: bool, pinned: bool, active: bool
         Button::new(("close-file", index))
             .ghost()
             .with_size(CLOSE_BUTTON)
-            .rounded(tokens::BUTTON_RADIUS)
+            .rounded(tokens::button_radius())
             .icon(crate::mirai_icon("close").text_color(theme.muted_foreground))
             .tooltip("Close")
             .on_click(move |_, window, cx| {
@@ -94,7 +94,7 @@ pub fn thread_tab_close_slot(index: usize, active: bool, group: SharedString, th
         Button::new(("close-thread-tab", index))
             .ghost()
             .with_size(CLOSE_BUTTON)
-            .rounded(tokens::BUTTON_RADIUS)
+            .rounded(tokens::button_radius())
             .icon(crate::mirai_icon("close").text_color(theme.muted_foreground))
             .tooltip("Close tab")
             .on_click(move |_, window, cx| {

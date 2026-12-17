@@ -33,6 +33,7 @@ pub mod runas;
 pub mod settings;
 pub use settings::AgentSpec;
 pub mod settings_bundle;
+pub mod user_settings;
 pub mod vscode_import;
 pub mod shared_opencode;
 pub mod shell_writes;

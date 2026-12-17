@@ -17,7 +17,7 @@ pub(crate) const TOOLBAR_HEIGHT: f32 = 44.;
 const BROWSER_ICON: Pixels = px(18.);
 
 fn tool_button(id: &'static str, icon: Icon, tooltip: &'static str, cx: &App) -> Button {
-    Button::new(id).ghost().with_size(ui::ICON_BUTTON).rounded(tokens::BUTTON_RADIUS).icon(icon.size(BROWSER_ICON).text_color(cx.theme().muted_foreground)).tooltip(tooltip)
+    Button::new(id).ghost().with_size(ui::ICON_BUTTON).rounded(tokens::button_radius()).icon(icon.size(BROWSER_ICON).text_color(cx.theme().muted_foreground)).tooltip(tooltip)
 }
 
 impl MiraiWindow {
@@ -74,7 +74,7 @@ impl MiraiWindow {
             .xsmall()
             .h(ui::ICON_BUTTON)
             .px_1p5()
-            .rounded(tokens::BUTTON_RADIUS)
+            .rounded(tokens::button_radius())
             .label(label)
             .tooltip("Zoom for this site. Click to reset (Ctrl+0)")
             .on_click(cx.listener(move |this, _, _, cx| this.browser_zoom(id, None, cx)));
@@ -87,7 +87,7 @@ impl MiraiWindow {
         Button::new("browser-device")
             .ghost()
             .map(|button| if device == Device::Responsive { button.with_size(ui::ICON_BUTTON) } else { button.xsmall().h(ui::ICON_BUTTON).px_1p5() })
-            .rounded(tokens::BUTTON_RADIUS)
+            .rounded(tokens::button_radius())
             .icon(ui::mirai_icon("browser-devices").size(BROWSER_ICON).text_color(cx.theme().muted_foreground))
             .when(device != Device::Responsive, |button| button.label(device.label()))
             .tooltip("Page width")
@@ -117,7 +117,7 @@ impl MiraiWindow {
             .ghost()
             // With a count it grows wider, but keeps the other icons' height.
             .map(|button| if error_count > 0 { button.h(ui::ICON_BUTTON).px_1p5().label(error_count.to_string()) } else { button.with_size(ui::ICON_BUTTON) })
-            .rounded(tokens::BUTTON_RADIUS)
+            .rounded(tokens::button_radius())
             .icon(ui::mirai_icon("browser-errors").size(BROWSER_ICON).text_color(color))
             .tooltip("Console and network errors")
             .selected(errors_open)
@@ -142,7 +142,7 @@ impl MiraiWindow {
         let button = Button::new("browser-downloads")
             .ghost()
             .with_size(ui::ICON_BUTTON)
-            .rounded(tokens::BUTTON_RADIUS)
+            .rounded(tokens::button_radius())
             .icon(ui::mirai_icon("browser-download").size(BROWSER_ICON).text_color(color))
             .tooltip("Downloads")
             .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {
@@ -180,7 +180,7 @@ impl MiraiWindow {
         Button::new("browser-more")
             .ghost()
             .with_size(ui::ICON_BUTTON)
-            .rounded(tokens::BUTTON_RADIUS)
+            .rounded(tokens::button_radius())
             .icon(ui::mirai_icon("browser-more").size(BROWSER_ICON).text_color(cx.theme().muted_foreground))
             .tooltip("More")
             .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, window, cx| {

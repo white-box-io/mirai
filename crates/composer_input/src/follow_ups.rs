@@ -40,7 +40,7 @@ pub fn render_follow_ups(id_prefix: &'static str, thread_id: &str, follow_ups: &
         .px_2()
         .py_1()
         .gap_0p5()
-        .rounded(ui::kit::tokens::RADIUS_LG)
+        .rounded(ui::kit::tokens::radius_lg())
         .border_1()
         .border_color(theme.border)
         .bg(theme.muted)

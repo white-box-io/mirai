@@ -4,6 +4,7 @@ pub mod glob;
 pub mod grep;
 pub mod paths;
 pub mod read;
+pub mod read_only_gate;
 pub mod registry;
 pub mod shell;
 pub mod walk;

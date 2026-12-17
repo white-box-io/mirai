@@ -59,6 +59,12 @@ pub(crate) fn extract_extension_folder(zip_bytes: &[u8], dest: &Path) -> Result<
 }
 
 /// The entry name as a relative path of plain components, or an error for anything that could leave the folder.
+/// The bytes of one entry, or `None` when the archive has no entry with that name.
+pub(crate) fn read_entry(zip_bytes: &[u8], name: &str) -> Result<Option<Vec<u8>>> {
+    let archive = Archive::open(zip_bytes)?;
+    archive.entries.iter().find(|entry| entry.name == name).map(|entry| archive.read(entry)).transpose()
+}
+
 fn safe_relative_path(name: &str) -> Result<&Path> {
     let suspicious = name.contains('\\') || name.contains(':') || name.starts_with('/');
     let path = Path::new(name);

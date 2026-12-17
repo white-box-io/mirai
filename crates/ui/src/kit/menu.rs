@@ -12,11 +12,11 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 pub fn popover_surface(cx: &App) -> Div {
-    v_flex().bg(surface(cx)).text_color(cx.theme().popover_foreground).border_1().border_color(border(cx)).rounded(RADIUS_2XL).overflow_hidden().shadow(shadow_xl())
+    v_flex().bg(surface(cx)).text_color(cx.theme().popover_foreground).border_1().border_color(border(cx)).rounded(radius_2xl()).overflow_hidden().shadow(shadow_xl())
 }
 
 pub fn picker_surface(cx: &App) -> Div {
-    v_flex().bg(surface(cx)).text_color(cx.theme().popover_foreground).border_1().border_color(border(cx)).rounded(RADIUS_PICKER_PANEL).overflow_hidden().shadow(composer_surface_shadow(cx))
+    v_flex().bg(surface(cx)).text_color(cx.theme().popover_foreground).border_1().border_color(border(cx)).rounded(radius_picker_panel()).overflow_hidden().shadow(composer_surface_shadow(cx))
 }
 
 /// The padded body inside a picker surface.
@@ -91,7 +91,7 @@ impl MenuItem {
             .py(metrics.option_padding_y)
             .gap(metrics.option_gap)
             .items_center()
-            .rounded(RADIUS_PICKER_OPTION)
+            .rounded(radius_picker_option())
             .text_size(text_ui(cx))
             .text_color(text_color)
             .when(self.highlighted, |item| item.bg(hover_fill))

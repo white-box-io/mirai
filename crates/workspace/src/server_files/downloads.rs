@@ -11,6 +11,7 @@ impl MiraiWindow {
             path,
             move |this, _, window, cx| {
                 crate::editor_header::invalidate_server_state();
+                crate::live_server::forget_live_note(&opened);
                 this.editor_pane.update(cx, |pane, cx| pane.reload_path(&opened, window, cx));
                 this.open_file(opened.clone(), window, cx);
                 this.project_panel.update(cx, |panel, cx| panel.refresh(cx));
@@ -42,6 +43,7 @@ impl MiraiWindow {
                 let Some(connection) = office::connection_for(&target) else { return };
                 for result in results.iter().filter(|result| result.downloaded) {
                     let full = connection.local_path(&result.file);
+                    crate::live_server::forget_live_note(&full);
                     this.editor_pane.update(cx, |pane, cx| pane.reload_path(&full, window, cx));
                 }
                 this.project_panel.update(cx, |panel, cx| panel.refresh(cx));

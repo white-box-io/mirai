@@ -46,8 +46,20 @@ impl EditorPane {
             return Err("this tab is read-only".to_string());
         }
         self.check_disk_unchanged(index, may_confirm)?;
+        let (trim, final_newline) = (self.options.trim_trailing_whitespace, self.options.insert_final_newline);
         let Some(file) = self.files.get_mut(index) else { return Ok(None) };
-        let text = file.editor.read(cx).value();
+        let current = file.editor.read(cx).value().to_string();
+        let text = match crate::save_cleanup::cleaned_for_save(&current, trim, final_newline) {
+            Some(cleaned) => {
+                file.editor.update(cx, |editor, cx| {
+                    let cursor = editor.cursor_position();
+                    editor.set_value(cleaned.clone(), window, cx);
+                    editor.set_cursor_position(cursor, window, cx);
+                });
+                cleaned
+            }
+            None => current,
+        };
         crate::atomic_write::write_atomic(&file.path, &text_encoding::encode(&text, file.encoding)).map_err(|error| format!("could not save {}: {error}", file.path.display()))?;
         file.seen_modified = modified_time(&file.path);
         file.saved_text = text.to_string();

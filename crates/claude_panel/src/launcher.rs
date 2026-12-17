@@ -59,7 +59,7 @@ fn trigger_button(id: &'static str, icon: AnyElement, text: String, theme: &Them
         .child(icon)
         .child(div().min_w_0().truncate().text_sm().child(text))
         .child(ui::mirai_icon("chevron-down").size(px(14.)).text_color(theme.muted_foreground));
-    Button::new(id).outline().rounded(ui::kit::tokens::BUTTON_RADIUS).max_w(TRIGGER_MAX_WIDTH).child(content)
+    Button::new(id).outline().rounded(ui::kit::tokens::button_radius()).max_w(TRIGGER_MAX_WIDTH).child(content)
 }
 
 fn setting_row(icon_name: &'static str, label: &'static str, trigger: impl IntoElement, last: bool, theme: &Theme) -> Div {
@@ -228,7 +228,7 @@ impl ClaudePanel {
             .w_full()
             .border_1()
             .border_color(theme.border)
-            .rounded(ui::kit::tokens::RADIUS_LG)
+            .rounded(ui::kit::tokens::radius_lg())
             .child(setting_row("folder", "Project", project_trigger, false, &theme))
             .child(setting_row("terminal", "Run", run_trigger, false, &theme))
             .children(account_row)
@@ -236,7 +236,7 @@ impl ClaudePanel {
 
         let open_button = Button::new("launcher-open")
             .primary()
-            .rounded(ui::kit::tokens::BUTTON_RADIUS)
+            .rounded(ui::kit::tokens::button_radius())
             .w_full()
             .label("Open terminal")
             .on_click(cx.listener(|this, _, window, cx| this.open_launcher_choice(window, cx)));
@@ -301,7 +301,7 @@ impl ClaudePanel {
                 .gap_3()
                 .items_center()
                 .cursor_pointer()
-                .rounded(ui::kit::tokens::RADIUS_LG)
+                .rounded(ui::kit::tokens::radius_lg())
                 .hover(move |style| style.bg(hover_background))
                 .child(run.icon(theme))
                 .child(div().text_sm().flex_none().child(run.label(None)))

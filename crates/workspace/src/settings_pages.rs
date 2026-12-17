@@ -14,6 +14,7 @@ use serde_json::Value;
 use ui::kit::settings::{settings_card, settings_empty_state, settings_page_header, settings_section};
 use ui::kit::tokens::{space, text_ui_sm};
 
+use crate::settings_modal::keyed_row;
 use crate::settings_view::{mirai_tool, setting_row};
 use crate::MiraiWindow;
 
@@ -107,22 +108,26 @@ impl MiraiWindow {
         let restore = Button::new("restore-editor-defaults").outline().disabled(!self.look_differs_from_defaults()).label("Restore defaults")
             .on_click(cx.listener(|this, _, window, cx| this.restore_look_defaults(window, cx)));
         let mut behaviour_rows = vec![
-            setting_row("Word wrap", "Long lines wrap at the edge of the editor.", wrap_switch, cx),
-            setting_row("Format on save", "Runs Prettier on Ctrl+S (project node_modules, else global npm).", format_switch, cx),
-            setting_row("Upload on save", "After saving a server-linked file, upload it. Skips files whose server copy changed.", upload_on_save_switch, cx),
-            setting_row("Pull and back up server files when opened", "Opening a server-linked file pulls the live copy and backs up the old one. Files with your edits are never overwritten.", pull_on_open_switch, cx),
+            keyed_row("editor.wordWrap", "Word wrap", "Long lines wrap at the edge of the editor.", wrap_switch, cx),
+            keyed_row("editor.formatOnSave", "Format on save", "Runs Prettier on Ctrl+S (project node_modules, else global npm).", format_switch, cx),
+            keyed_row("files.uploadOnSave", "Upload on save", "After saving a server-linked file, upload it. Skips files whose server copy changed.", upload_on_save_switch, cx),
+            keyed_row("files.pullOnOpen", "Pull and back up server files when opened", "Opening a server-linked file pulls the live copy and backs up the old one. Files with your edits are never overwritten.", pull_on_open_switch, cx),
         ];
         behaviour_rows.push(self.auto_save_setting_row(cx));
-        behaviour_rows.push(setting_row("Keep unsaved changes on close", "Closing Mirai, or a crash, keeps unsaved edits and brings them back next time. Off: closing asks to save.", hot_exit_switch, cx));
-        behaviour_rows.push(setting_row("Keep local history", "Keeps a copy on every save for 7 days (50 per file). Editor menu, Local history.", local_history_switch, cx));
+        behaviour_rows.push(keyed_row("files.hotExit", "Keep unsaved changes on close", "Closing Mirai, or a crash, keeps unsaved edits and brings them back next time. Off: closing asks to save.", hot_exit_switch, cx));
+        behaviour_rows.push(keyed_row("files.localHistory", "Keep local history", "Keeps a copy on every save for 7 days (50 per file). Editor menu, Local history.", local_history_switch, cx));
         behaviour_rows.extend(self.editor_git_setting_rows(cx));
-        behaviour_rows.push(setting_row("Minimap", "A small overview of the file on the right edge.", minimap_switch, cx));
+        behaviour_rows.push(keyed_row("editor.minimap", "Minimap", "A small overview of the file on the right edge.", minimap_switch, cx));
         let format_language_rows = self.format_language_rows(cx);
+        let key_sections = self.editor_key_sections(cx);
+        let terminal_and_git = self.terminal_and_git_sections(cx);
         v_flex()
             .gap_4()
             .child(settings_page_header("Editor", "How files are shown and saved.", restore, cx))
             .child(settings_section("Behaviour", "Applies to every file you open.", settings_card(behaviour_rows, cx), cx))
+            .children(key_sections)
             .child(settings_section("Format on save per language", "Each language follows Format on save until you change it.", settings_card(format_language_rows, cx), cx))
+            .children(terminal_and_git)
     }
 
     pub(crate) fn render_notifications_page(&mut self, cx: &mut Context<Self>) -> impl IntoElement + use<> {

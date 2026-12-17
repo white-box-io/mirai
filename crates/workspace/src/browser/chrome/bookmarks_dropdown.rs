@@ -89,7 +89,7 @@ impl MiraiWindow {
         Button::new("browser-bookmarks")
             .ghost()
             .with_size(ui::ICON_BUTTON)
-            .rounded(tokens::BUTTON_RADIUS)
+            .rounded(tokens::button_radius())
             .icon(ui::mirai_icon("browser-bookmarks").size(BOOKMARKS_ICON).text_color(cx.theme().muted_foreground))
             .tooltip("Bookmarks")
             .tooltip_placement(Placement::Bottom)

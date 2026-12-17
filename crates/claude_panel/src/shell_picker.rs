@@ -20,8 +20,12 @@ fn default_key_cache() -> &'static std::sync::Mutex<Option<Option<String>>> {
     &CACHE
 }
 
-/// Read from disk once, then served from memory.
+/// The shell chosen in Settings → Terminal, else the one in `terminal_shell.json`, read from disk once.
 pub(crate) fn load_default_key() -> Option<String> {
+    let from_settings = agent::store::load_preferences().terminal_shell;
+    if !from_settings.is_empty() {
+        return Some(from_settings);
+    }
     let mut cache = default_key_cache().lock().ok()?;
     cache.get_or_insert_with(read_default_key_from_disk).clone()
 }

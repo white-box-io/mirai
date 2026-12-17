@@ -39,7 +39,7 @@ pub fn name_for(path: &Path) -> &'static str {
         "svelte" => "svelte",
         "xml" | "svg" => "html", // Use HTML highlighting for XML/SVG (similar structure)
         "dockerfile" => "bash",
-        _ => extension_language(path).or_else(|| crate::vscode_languages::language_for_path(path)).unwrap_or("text"),
+        _ => crate::vscode_languages::language_for_path(path).unwrap_or("text"),
     }
 }
 
@@ -51,19 +51,4 @@ const BUILT_IN: &[&str] = &[
 
 pub(crate) fn is_built_in(language: &str) -> bool {
     BUILT_IN.contains(&language)
-}
-
-/// A language from an installed Zed extension. Names are interned once, so they live as long as the app.
-fn extension_language(path: &Path) -> Option<&'static str> {
-    use std::collections::HashSet;
-    use std::sync::{Mutex, OnceLock};
-    static NAMES: OnceLock<Mutex<HashSet<&'static str>>> = OnceLock::new();
-    let name = extension_languages::language_name_for_path(path)?;
-    let mut names = NAMES.get_or_init(Default::default).lock().unwrap();
-    if let Some(known) = names.get(name.as_str()) {
-        return Some(known);
-    }
-    let interned: &'static str = Box::leak(name.into_boxed_str());
-    names.insert(interned);
-    Some(interned)
 }

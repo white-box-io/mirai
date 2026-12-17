@@ -139,7 +139,7 @@ impl MiraiWindow {
                         Button::new(("dock-tab-close", index))
                             .ghost()
                             .with_size(px(24.))
-                            .rounded(ui::kit::tokens::BUTTON_RADIUS)
+                            .rounded(ui::kit::tokens::button_radius())
                             .icon(ui::mirai_icon("close").text_color(theme.muted_foreground))
                             .tooltip("Close all browser tabs")
                             .on_click(cx.listener(move |this, _, _, cx| {
@@ -158,7 +158,7 @@ impl MiraiWindow {
         let add_menu = Button::new("dock-add")
             .ghost()
             .with_size(END_BUTTON)
-            .rounded(ui::kit::tokens::BUTTON_RADIUS)
+            .rounded(ui::kit::tokens::button_radius())
             .icon(ui::mirai_icon("new-thread").text_color(cx.theme().muted_foreground))
             .tooltip("New browser tab or terminal")
             .dropdown_menu(move |menu, _, _| {
@@ -184,7 +184,7 @@ impl MiraiWindow {
                 Button::new("dock-maximize")
                     .ghost()
                     .with_size(END_BUTTON)
-                    .rounded(ui::kit::tokens::BUTTON_RADIUS)
+                    .rounded(ui::kit::tokens::button_radius())
                     .icon(if maximized { ui::mirai_icon("minimize").size(ui::kit::tokens::ICON) } else { ui::mirai_icon("expand") }.text_color(cx.theme().muted_foreground))
                     .tooltip(if maximized { "Show side bar and chat" } else { "Maximize the editor area" })
                     .on_click(cx.listener(|this, _, _, cx| this.toggle_dock_maximized(cx))),

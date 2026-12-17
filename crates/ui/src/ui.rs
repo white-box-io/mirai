@@ -5,6 +5,7 @@ pub mod animation_gate;
 pub mod app_assets;
 pub mod app_setup;
 pub mod brand;
+mod code_copy;
 pub mod kit;
 pub mod motion;
 pub mod synara;
@@ -96,6 +97,7 @@ pub fn chat_item(index: usize, item: &ChatItem, sent: Option<String>, key: &str,
                     TextView::markdown(SharedString::from(format!("{key}-{index}")), text.clone())
                         .selectable(true)
                         .text_size(synara::ui_size(cx))
+                        .code_block_actions(|block, window, cx| code_copy::code_copy_button(block.code().to_string(), window, cx))
                         .on_link_click(move |url, _, window, cx| open_path(url, window, cx)),
                 )
                 .child(h_flex().h(ICON_BUTTON).opacity(0.).group_hover(group, |style| style.opacity(1.)).child(copy_button(format!("{key}-copy-{index}"), "Copy reply", text)).children(extra_actions))
@@ -329,7 +331,7 @@ pub fn spinner(color: Hsla) -> impl IntoElement {
 
 /// Joined group frame for `segment` buttons: hairline border, square corners.
 pub fn segmented(cx: &App) -> Div {
-    h_flex().flex_none().rounded(kit::tokens::BUTTON_RADIUS).border_1().border_color(kit::tokens::border(cx)).overflow_hidden()
+    h_flex().flex_none().rounded(kit::tokens::button_radius()).border_1().border_color(kit::tokens::border(cx)).overflow_hidden()
 }
 
 /// One option of a `segmented` group: selected is a quiet secondary fill, the rest are muted with a hover row.

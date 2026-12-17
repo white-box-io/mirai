@@ -183,6 +183,7 @@ impl Hub {
         thread.session_id = Some(info.session_id.clone());
         self.fresh_session[thread_index] = true;
         thread.apply_session_info(&info);
+        crate::plan_mode::with_plan_first_mode(thread);
         if let Some(fallback) = info.resume_fallback.clone() {
             thread.items.push(ChatItem::Note(fallback));
         }
@@ -209,6 +210,9 @@ impl Hub {
             .filter(|effort| thread.effort_config_id.is_some() && thread.efforts.contains(effort) && Some(effort) != info.current_effort.as_ref());
         agent::model_cache::remember(&self.pool.agent(agent_index).spec.id, &info.models, &info.model_notes, &info.efforts);
         self.session_to_thread.insert(info.session_id, thread_index);
+        if self.threads[thread_index].plan_phase().is_read_only() {
+            self.switch_agent_mode(thread_index, true);
+        }
         // A pick made while the session was opening must win over the list's default.
         if let Some(model) = model_to_set {
             self.set_model(thread_index, model);

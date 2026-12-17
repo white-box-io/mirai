@@ -14,7 +14,7 @@ pub const SETTINGS_CONTENT_WIDTH: Pixels = px(672.);
 pub const SETTINGS_CONTENT_WIDTH_WIDE: Pixels = px(896.);
 /// Tailwind `text-xl`.
 const PAGE_TITLE_SIZE: Pixels = px(24.);
-const SECTION_TITLE_SIZE: Pixels = px(19.);
+const SECTION_HEADER_SIZE: Pixels = px(11.);
 /// Cards across Settings: small corners, like Accounts.
 const CARD_RADIUS: Pixels = px(0.);
 /// Row height of the page pattern.
@@ -56,10 +56,15 @@ pub mod search {
         PAGE_MATCHES.with(|cell| cell.replace(0))
     }
 
-    pub(super) fn row_matches(title: &str, description: &str) -> bool {
+    /// True while the query is `@modified` (alone or with words after it).
+    pub fn modified_only() -> bool {
+        QUERY.with(|cell| cell.borrow().as_deref().is_some_and(is_modified_query))
+    }
+
+    pub(super) fn row_matches(title: &str, description: &str, key: &str, changed: bool) -> bool {
         let matched = QUERY.with(|cell| match cell.borrow().as_deref() {
             None => true,
-            Some(query) => matches(query, title, description),
+            Some(query) => matches_row(query, title, description, key, changed),
         });
         if matched && active() {
             PAGE_MATCHES.with(|cell| cell.set(cell.get() + 1));
@@ -67,10 +72,27 @@ pub mod search {
         matched
     }
 
-    /// Every word of the query must appear in the title or the description.
+    fn is_modified_query(query: &str) -> bool {
+        query.split_whitespace().next() == Some(MODIFIED_FILTER)
+    }
+
+    /// Typed alone or before other words, it shows only the settings that differ from their default.
+    pub const MODIFIED_FILTER: &str = "@modified";
+
+    /// Every word of the query must appear in the title, the description or the key.
     pub fn matches(query: &str, title: &str, description: &str) -> bool {
-        let haystack = format!("{} {}", title.to_lowercase(), description.to_lowercase());
-        query.split_whitespace().all(|word| haystack.contains(word))
+        matches_row(query, title, description, "", false) && !is_modified_query(query)
+    }
+
+    /// `@modified` keeps only changed settings; the other words must each appear in title, description or key.
+    pub fn matches_row(query: &str, title: &str, description: &str, key: &str, changed: bool) -> bool {
+        let query = query.trim().to_lowercase();
+        let mut words = query.split_whitespace().peekable();
+        if words.next_if_eq(&MODIFIED_FILTER).is_some() && !changed {
+            return false;
+        }
+        let haystack = format!("{} {} {}", title.to_lowercase(), description.to_lowercase(), key.to_lowercase());
+        words.all(|word| haystack.contains(word))
     }
 
     #[cfg(test)]
@@ -80,6 +102,27 @@ pub mod search {
             assert!(super::matches("word wrap", "Word wrap", "Long lines wrap"));
             assert!(super::matches("save prettier", "Format on save", "Runs Prettier on Ctrl+S"));
             assert!(!super::matches("save minimap", "Format on save", "Runs Prettier"));
+        }
+
+        #[test]
+        fn the_key_is_searched_too() {
+            assert!(super::matches_row("editor.fontsize", "Font size", "Size of the code text.", "editor.fontSize", false));
+            assert!(!super::matches_row("terminal.fontsize", "Font size", "Size of the code text.", "editor.fontSize", false));
+        }
+
+        #[test]
+        fn modified_shows_only_changed_settings() {
+            assert!(super::matches_row("@modified", "Word wrap", "", "editor.wordWrap", true));
+            assert!(!super::matches_row("@modified", "Word wrap", "", "editor.wordWrap", false));
+            assert!(super::matches_row("@modified wrap", "Word wrap", "", "editor.wordWrap", true));
+            assert!(!super::matches_row("@modified minimap", "Word wrap", "", "editor.wordWrap", true));
+            assert!(!super::matches("@modified", "Word wrap", ""));
+        }
+
+        #[test]
+        fn a_plain_query_ignores_the_changed_flag() {
+            assert!(super::matches_row("wrap", "Word wrap", "", "editor.wordWrap", false));
+            assert!(super::matches_row("wrap", "Word wrap", "", "editor.wordWrap", true));
         }
     }
 }
@@ -125,44 +168,63 @@ pub fn mono_hint(text: impl Into<SharedString>, cx: &App) -> Div {
     div().font_family(theme.mono_font_family.clone()).text_size(text_ui_sm(cx)).text_color(foreground_secondary(cx)).child(text.into())
 }
 
-/// A card whose rows are separated by hairlines.
+/// The rows of one section, a hairline under each. No frame: the modal's content area is the surface.
 pub fn settings_card(rows: Vec<AnyElement>, cx: &App) -> Div {
     let divider = border(cx);
-    let mut card = settings_card_frame(cx);
     if search::active() {
-        // Each matching row draws its own edges, overlapping the one above by a pixel.
-        return v_flex().w_full().pt(px(1.)).children(rows);
+        // Each matching row draws its own line.
+        return v_flex().w_full().children(rows);
     }
-    for (position, row) in rows.into_iter().enumerate() {
-        card = card.child(div().w_full().when(position > 0, |wrapper| wrapper.border_t_1().border_color(divider)).child(row));
-    }
-    card
+    v_flex().w_full().children(rows.into_iter().map(|row| div().w_full().border_b_1().border_color(divider).child(row)))
 }
 
 fn row_title(title: impl Into<SharedString>, cx: &App) -> Div {
-    div().text_size(text_ui(cx)).font_weight(FontWeight::MEDIUM).text_color(foreground(cx)).child(title.into())
+    div().text_size(text_ui_lg(cx)).font_weight(FontWeight::MEDIUM).text_color(foreground(cx)).child(title.into())
 }
 
 fn row_description(description: SharedString, cx: &App) -> Div {
-    mono_hint(description, cx)
+    div().text_size(text_ui_sm(cx)).text_color(cx.theme().muted_foreground).child(description)
+}
+
+/// Mono "changed" in the accent colour, shown next to the label of a setting that differs from its default.
+fn changed_tag(cx: &App) -> Div {
+    div().flex_none().font_family(cx.theme().mono_font_family.clone()).text_size(text_ui_xs(cx)).text_color(accent(cx)).child("changed")
+}
+
+/// What a row knows about its setting: the dotted key (searched), whether it differs from the default, and its reset button.
+pub struct RowMeta {
+    pub key: SharedString,
+    pub changed: bool,
+    pub reset: Option<AnyElement>,
+}
+
+impl RowMeta {
+    pub fn none() -> Self {
+        Self { key: SharedString::default(), changed: false, reset: None }
+    }
 }
 
 /// One setting (`SettingsRow`): title and muted description left, the control right. Wraps on narrow panes.
 pub fn settings_row(title: impl Into<SharedString>, description: impl Into<SharedString>, control: impl IntoElement, cx: &App) -> Div {
+    settings_row_with(RowMeta::none(), title, description, control, cx)
+}
+
+/// Like `settings_row`, for a setting with a key: it can be found by key or `@modified`, and shows "changed" and a reset button.
+pub fn settings_row_with(meta: RowMeta, title: impl Into<SharedString>, description: impl Into<SharedString>, control: impl IntoElement, cx: &App) -> Div {
     let description: SharedString = description.into();
     let title: SharedString = title.into();
-    if !search::row_matches(&title, &description) {
+    if !search::row_matches(&title, &description, &meta.key, meta.changed) {
         return div();
     }
-    let (surface, edge) = card_colors(cx);
+    let divider = border(cx);
     let searching = search::active();
+    let changed = meta.changed;
     h_flex()
-        .when(searching, |row| row.mt(px(-1.)).bg(surface).border_1().border_color(edge))
+        .when(searching, |row| row.border_b_1().border_color(divider))
         .w_full()
         .flex_wrap()
         .min_h(ROW_MIN_HEIGHT)
-        .px(px(18.))
-        .py(px(12.))
+        .py(px(14.))
         .gap_x(space(2.5))
         .gap_y(space(2.))
         .items_center()
@@ -171,10 +233,10 @@ pub fn settings_row(title: impl Into<SharedString>, description: impl Into<Share
                 .flex_1()
                 .min_w(TEXT_BLOCK_MIN_WIDTH)
                 .gap(space(0.5))
-                .child(row_title(title, cx))
+                .child(h_flex().gap(space(2.)).items_center().child(row_title(title, cx)).when(changed, |line| line.child(changed_tag(cx))))
                 .when(!description.is_empty(), |column| column.child(row_description(description, cx))),
         )
-        .child(div().flex_none().max_w_full().flex().items_center().gap(space(2.)).child(control))
+        .child(div().flex_none().max_w_full().flex().items_center().gap(space(2.)).children(meta.reset).child(control))
 }
 
 /// How a line of quiet state text is coloured.
@@ -209,7 +271,7 @@ pub fn settings_leading_tile(icon_name: &'static str, cx: &App) -> Div {
         .flex()
         .items_center()
         .justify_center()
-        .rounded(RADIUS_MD)
+        .rounded(radius_md())
         .bg(foreground(cx).opacity(0.04))
         .border_1()
         .border_color(border(cx))
@@ -266,8 +328,20 @@ pub fn settings_section_shell(title: impl Into<SharedString>, description: impl 
         let _ = (title, description, action);
         return div().w_full().child(content);
     }
-    let heading = div().flex_1().min_w(TEXT_BLOCK_MIN_WIDTH).child(two_tone_heading(title, description, SECTION_TITLE_SIZE, cx));
-    v_flex().w_full().gap(px(14.)).child(h_flex().w_full().flex_wrap().items_center().gap_x(space(2.)).gap_y(space(1.)).child(heading).children(action.map(|action| div().flex_none().child(action)))).child(content)
+    let _ = description;
+    let heading = div().flex_1().min_w(TEXT_BLOCK_MIN_WIDTH).child(section_header(title, cx));
+    v_flex().w_full().gap(px(6.)).child(h_flex().w_full().flex_wrap().items_center().gap_x(space(2.)).gap_y(space(1.)).child(heading).children(action.map(|action| div().flex_none().child(action)))).child(content)
+}
+
+/// Mono uppercase 11 px muted label above a group of rows.
+fn section_header(title: impl Into<SharedString>, cx: &App) -> Div {
+    let title: SharedString = title.into();
+    div()
+        .pt(space(2.))
+        .font_family(cx.theme().mono_font_family.clone())
+        .text_size(SECTION_HEADER_SIZE)
+        .text_color(cx.theme().muted_foreground)
+        .child(title.to_uppercase())
 }
 
 /// A labelled group: label, one-line muted description, then the card.
@@ -294,7 +368,7 @@ pub fn list_header(columns: &[&str], cx: &App) -> AnyElement {
 pub fn source_chip(is_project: bool, cx: &App) -> Div {
     let theme = cx.theme();
     let (label, text_color, fill) = if is_project { ("This project", theme.foreground, theme.primary.opacity(0.18)) } else { ("Global default", theme.muted_foreground, theme.muted_foreground.opacity(0.12)) };
-    div().flex_none().px(space(1.5)).h(px(20.)).flex().items_center().rounded(RADIUS_SM).bg(fill).text_size(text_ui_sm(cx)).text_color(text_color).child(label)
+    div().flex_none().px(space(1.5)).h(px(20.)).flex().items_center().rounded(radius_sm()).bg(fill).text_size(text_ui_sm(cx)).text_color(text_color).child(label)
 }
 
 /// Project chips for a "Used by" column, or a muted "Not used".
@@ -305,7 +379,7 @@ pub fn used_by_chips(names: &[String], cx: &App) -> Div {
     }
     let mut chips = h_flex().flex_wrap().gap(space(1.));
     for name in names {
-        chips = chips.child(div().px(space(1.5)).h(px(20.)).flex().items_center().rounded(RADIUS_SM).border_1().border_color(border(cx)).text_size(text_ui_sm(cx)).text_color(foreground(cx)).child(name.clone()));
+        chips = chips.child(div().px(space(1.5)).h(px(20.)).flex().items_center().rounded(radius_sm()).border_1().border_color(border(cx)).text_size(text_ui_sm(cx)).text_color(foreground(cx)).child(name.clone()));
     }
     chips
 }
@@ -313,14 +387,12 @@ pub fn used_by_chips(names: &[String], cx: &App) -> Div {
 /// Page title (`text-xl`) and one-line description on the first row; the page's own actions on a
 /// second row, left-aligned under the title.
 pub fn settings_page_header(title: impl Into<SharedString>, description: impl Into<SharedString>, action: impl IntoElement, cx: &App) -> Div {
+    let _ = description;
+    let title: SharedString = title.into();
+    let title_line = div().text_size(PAGE_TITLE_SIZE).line_height(PAGE_TITLE_SIZE * 1.18).font_weight(FontWeight::MEDIUM).text_color(foreground(cx)).child(title);
     if search::active() {
-        let _ = (description, action);
-        return v_flex().w_full().child(two_tone_heading(title, "", PAGE_TITLE_SIZE, cx));
+        let _ = action;
+        return v_flex().w_full().child(title_line);
     }
-    v_flex()
-        .w_full()
-        .gap(space(3.))
-        .items_start()
-        .child(div().w_full().max_w(px(640.)).child(two_tone_heading(title, description, PAGE_TITLE_SIZE, cx)))
-        .child(div().min_w_0().max_w_full().child(action))
+    h_flex().w_full().flex_wrap().items_center().gap_x(space(3.)).gap_y(space(2.)).child(div().flex_1().min_w(TEXT_BLOCK_MIN_WIDTH).child(title_line)).child(div().min_w_0().max_w_full().child(action))
 }

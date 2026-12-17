@@ -357,8 +357,13 @@ impl Hub {
                 });
                 json!({ "threadId": thread_id, "answered": true })
             }
+            HubCall::RoadmapPropose { thread_id, steps } => self.propose_roadmap(&thread_id, steps),
+            HubCall::RoadmapApprove { thread_id } => self.roadmap_approve(thread_id),
+            HubCall::RoadmapEdit { thread_id } => self.roadmap_edit(&thread_id),
+            HubCall::ThreadSetMode { thread_id, mode_id } if Hub::is_plan_first_mode(&mode_id) => self.select_plan_first(&thread_id),
             HubCall::ThreadSetMode { thread_id, mode_id } => {
                 let Some(thread_index) = self.thread_index_of(&thread_id) else { return error("no such thread") };
+                self.leave_plan_first(&thread_id);
                 let thread = &mut self.threads[thread_index];
                 let Some(session_id) = thread.session_id.clone() else { return error("no session") };
                 let mode_config_id = thread.mode_config_id.clone();

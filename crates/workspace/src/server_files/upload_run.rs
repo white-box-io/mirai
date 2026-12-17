@@ -49,7 +49,12 @@ impl MiraiWindow {
                     match event {
                         UploadEvent::File(result) => {
                             let progress = if result.uploaded { UploadProgress::Done } else { UploadProgress::Failed(result.note.clone()) };
-                            if result.uploaded { uploaded += 1 } else { problems += 1 }
+                            if result.uploaded {
+                                uploaded += 1;
+                                crate::live_server::forget_live_note(Path::new(&result.file));
+                            } else {
+                                problems += 1;
+                            }
                             this.thread_uploads.progress.insert(PathBuf::from(&result.file), progress.clone());
                             this.project_panel.update(cx, |panel, cx| panel.set_upload_progress(PathBuf::from(&result.file), progress, cx));
                             if let Some(observer) = &observer {

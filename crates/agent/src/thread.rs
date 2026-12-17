@@ -167,6 +167,8 @@ pub struct Thread {
     pub pending_permission: Option<crate::acp::PermissionRequest>,
     /// Token usage snapshot from the agent.
     pub usage: Option<crate::acp::UsageState>,
+    /// Plan-first mode: research, roadmap and its steps. None until the mode is used.
+    pub plan_mode: Option<PlanModeState>,
 }
 
 impl Thread {
@@ -228,6 +230,7 @@ impl Thread {
             mode_config_id: None,
             pending_permission: None,
             usage: None,
+            plan_mode: None,
         }
     }
 
@@ -242,6 +245,8 @@ mod turn_updates;
 pub mod tool_details;
 pub use tool_details::ToolDetails;
 mod saved_context;
+pub mod plan_mode;
+pub use plan_mode::{PLAN_FIRST_MODE_ID, PlanModeState, PlanPhase, RoadmapStep, StepRunsIn, StepStatus};
 mod text_paths;
 use text_paths::*;
 #[cfg(test)]
