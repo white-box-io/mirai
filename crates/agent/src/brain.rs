@@ -158,9 +158,30 @@ pub fn project_rules(projects: &[Project], project_folder: Option<&str>, cwd: &s
     std::fs::read_to_string(std::path::Path::new(folder).join("_Memory").join("worker-rules.md")).map(|text| text.trim().to_string()).unwrap_or_default()
 }
 
-/// Global rules first, then the project's, for a session's first turn.
+/// Mirai's own rules for every agent, every provider, every project. Built in, so an edit of
+/// `rules.md` can't lose them; Settings → Rules shows them under "Mirai".
+pub const MIRAI_RULES: &str = "\
+# Project brain (mirai-brain tools)
+Mirai keeps a live map of this project: every file's purpose, symbols, links, notes and recent activity.
+- Start a task with brain_overview, unless you already have it in this session.
+- Ask brain_find before you search or list folders. It knows where things are defined and used.
+- Ask brain_file before you open a file; read the file only for the lines you need. For one function or type, use brain_code.
+- Before you change a file, check brain_related for the files that use it, and update them too.
+- Don't read a file again in the same session unless it changed. brain_history shows what changed and who changed it.
+- When you learn something the next agent will need (what a file is for, a trap, why it is built this way), save it with brain_note.
+- If the brain tools are missing, work as usual.";
+
+/// Mirai's rules, then the global rules, then the project's, for a session's first turn.
 pub fn session_rules(projects: &[Project], project_folder: Option<&str>, cwd: &str) -> String {
-    [global_rules(), project_rules(projects, project_folder, cwd)].into_iter().filter(|rules| !rules.is_empty()).collect::<Vec<_>>().join("\n\n")
+    [MIRAI_RULES.to_string(), global_rules(), project_rules(projects, project_folder, cwd)].into_iter().filter(|rules| !rules.is_empty()).collect::<Vec<_>>().join("\n\n")
+}
+
+/// The same rules for a leader terminal (Claude, Codex, OpenCode and the rest) started in `folder`.
+pub fn leader_rules(folder: Option<&str>) -> String {
+    match folder.filter(|folder| !folder.is_empty()) {
+        Some(folder) => session_rules(&saved_projects(), Some(folder), folder),
+        None => [MIRAI_RULES.to_string(), global_rules()].into_iter().filter(|rules| !rules.is_empty()).collect::<Vec<_>>().join("\n\n"),
+    }
 }
 
 pub fn normalize(path: &str) -> String {
@@ -243,6 +264,18 @@ mod tests {
         assert!(upgraded.contains("# Project memory") && upgraded.contains("handoff.md"));
         assert!(!upgraded.contains("lesson_add") && !upgraded.contains("the leader"));
         assert_eq!(upgraded_default_rules("- only mine"), "- only mine");
+    }
+
+    #[test]
+    fn every_session_and_leader_starts_with_mirai_rules() {
+        let projects = vec![Project { title: "a".into(), folder: "F:\\work".into(), worker_rules: "project rule".into(), ..Default::default() }];
+        let rules = session_rules(&projects, Some("F:\\work"), "F:\\work");
+        assert!(rules.starts_with(MIRAI_RULES));
+        assert!(rules.ends_with("project rule"));
+        assert!(leader_rules(None).starts_with(MIRAI_RULES));
+        for tool in ["brain_overview", "brain_find", "brain_file", "brain_code", "brain_related", "brain_history", "brain_note"] {
+            assert!(MIRAI_RULES.contains(tool), "{tool} missing from the rules");
+        }
     }
 
     #[test]

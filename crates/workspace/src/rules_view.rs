@@ -1,5 +1,6 @@
 //! Right drawer that edits the rules every session receives: Project (saved worker rules of the
 //! open project) and Global (`~/.mirai/rules.md`). Each tab has a multi-line editor and a Save button.
+//! A third tab, Mirai, shows the built-in rules that come first in every session (read only).
 
 use gpui_kit::component::scroll::ScrollableElement as _;
 use agent::brain;
@@ -17,6 +18,7 @@ use crate::{MiraiWindow, short_folder_name};
 enum RulesTab {
     Project,
     Global,
+    Mirai,
 }
 
 struct RulesView {
@@ -69,7 +71,7 @@ impl RulesView {
     }
 
     fn is_dirty(&self, cx: &App) -> bool {
-        self.editor().read(cx).value().as_ref() != self.saved_text()
+        self.tab != RulesTab::Mirai && self.editor().read(cx).value().as_ref() != self.saved_text()
     }
 
     fn save(&mut self, cx: &mut Context<Self>) {
@@ -85,6 +87,7 @@ impl RulesView {
                     Err(error) => eprintln!("could not save global rules: {error}"),
                 }
             }
+            RulesTab::Mirai => {}
         }
         cx.notify();
     }
@@ -106,7 +109,23 @@ impl Render for RulesView {
         let project_missing = self.tab == RulesTab::Project && self.folder.is_empty();
         let note = match self.tab {
             RulesTab::Project => "Saved with the project. Sent in the first message of each new session.",
-            RulesTab::Global => "~/.mirai/rules.md. Sent in the first message of every new session.",
+            RulesTab::Global => "~/.mirai/rules.md. Sent in the first message of every new session and to every leader terminal.",
+            RulesTab::Mirai => "Built into Mirai and sent first to every agent, in every project. Your global and project rules come after these.",
+        };
+        let is_mirai = self.tab == RulesTab::Mirai;
+        let body = if is_mirai {
+            div()
+                .id("rules-mirai")
+                .flex_1()
+                .min_h_0()
+                .overflow_y_scrollbar()
+                .p_3()
+                .rounded_md()
+                .bg(theme.muted)
+                .text_sm()
+                .children(brain::MIRAI_RULES.lines().map(|line| div().min_h(px(8.)).child(line.to_string())))
+        } else {
+            div().id("rules-editor").flex_1().min_h_0().overflow_y_scrollbar().child(Textarea::new(self.editor()))
         };
         v_flex()
             .size_full()
@@ -118,11 +137,12 @@ impl Render for RulesView {
                     .items_center()
                     .child(self.render_tab(RulesTab::Project, "Project", cx))
                     .child(self.render_tab(RulesTab::Global, "Global", cx))
+                    .child(self.render_tab(RulesTab::Mirai, "Mirai", cx))
                     .child(div().flex_1())
                     .when(dirty, |row| row.child(div().size(px(8.)).rounded_full().bg(accent)))
-                    .child(Button::new("rules-save").label("Save").primary().disabled(!dirty || project_missing).on_click(cx.listener(|this, _, _, cx| this.save(cx)))),
+                    .when(!is_mirai, |row| row.child(Button::new("rules-save").label("Save").primary().disabled(!dirty || project_missing).on_click(cx.listener(|this, _, _, cx| this.save(cx))))),
             )
             .child(div().text_xs().text_color(muted).child(if project_missing { "Open a project to edit its rules." } else { note }))
-            .child(div().id("rules-editor").flex_1().min_h_0().overflow_y_scrollbar().child(Textarea::new(self.editor())))
+            .child(body)
     }
 }

@@ -86,11 +86,14 @@ struct CustomCommand {
     command: terminal::TerminalCommand,
 }
 
+/// The leader note, then the same rules every Mirai thread gets (Mirai's own, global, project).
 fn leader_note_for(project: Option<&SessionProject>) -> String {
-    match project {
+    let note = match project {
         Some((folder, name)) => format!("{LEADER_NOTE}You lead workers for project {name} ({folder}). Only work in this folder."),
         None => LEADER_NOTE.to_string(),
-    }
+    };
+    let rules = agent::brain::leader_rules(project.map(|(folder, _)| folder.as_str()));
+    format!("{}\n\nFollow these rules:\n<rules>\n{rules}\n</rules>", note.trim_end())
 }
 
 fn new_claude_session(cli: LeaderCli) -> Option<String> {
