@@ -120,6 +120,7 @@ dependencies = [
  "live_edits",
  "office",
  "paths",
+ "project_brain",
  "rodio",
  "rusqlite",
  "serde",

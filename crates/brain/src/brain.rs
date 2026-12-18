@@ -3,6 +3,7 @@
 //! learned about it and what they did with it this week. Agents ask it before reading files, so they read
 //! only the lines they need. It stays live: a file is re-read when its size or time changes, nothing else is.
 
+pub mod feed;
 mod index;
 mod query;
 mod resolve;

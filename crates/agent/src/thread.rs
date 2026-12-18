@@ -194,6 +194,8 @@ pub(crate) struct ReadStats {
     files: HashSet<String>,
     rereads: usize,
     read_bytes: u64,
+    /// (tool call id, path) of edits already sent to the brain: a call's locations come on every update.
+    fed_edits: HashSet<(String, String)>,
 }
 
 impl ReadStats {
@@ -213,14 +215,21 @@ impl ReadStats {
         self.stamped.insert(tool_call_id.to_string())
     }
 
-    /// One file a read named; `stamp` is None when the file could not be read.
-    pub(crate) fn note_file(&mut self, path: String, line: u64, stamp: Option<(u64, u64)>) {
+    /// One file a read named; `stamp` is None when the file could not be read. True for an unchanged re-read.
+    pub(crate) fn note_file(&mut self, path: String, line: u64, stamp: Option<(u64, u64)>) -> bool {
         self.files.insert(path.clone());
-        let Some((stamp, bytes)) = stamp else { return };
+        let Some((stamp, bytes)) = stamp else { return false };
         self.read_bytes += bytes;
-        if self.ranges.insert((path, line), stamp) == Some(stamp) {
+        let reread = self.ranges.insert((path, line), stamp) == Some(stamp);
+        if reread {
             self.rereads += 1;
         }
+        reread
+    }
+
+    /// True the first time a tool call names this path as an edit.
+    pub(crate) fn first_edit(&mut self, tool_call_id: &str, path: &str) -> bool {
+        self.fed_edits.insert((tool_call_id.to_string(), path.to_string()))
     }
 }
 

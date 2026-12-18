@@ -198,3 +198,27 @@ fn purpose_lines_come_from_each_language() {
     assert_eq!(scan::purpose("js", "// Copyright 2020 Someone\nexport const a = 1;\n"), "");
     assert_eq!(scan::name_words("readCounts_total"), "read Counts total");
 }
+
+#[test]
+fn the_feed_only_reaches_a_project_with_git() {
+    let folder = sample();
+    let inner = folder.path().join("crates").join("store");
+    assert_eq!(feed::project_root(&inner), None);
+    std::fs::create_dir_all(folder.path().join(".git")).unwrap();
+    assert_eq!(feed::project_root(&inner).as_deref(), Some(folder.path()));
+}
+
+#[test]
+fn reads_and_edits_show_in_history_and_rereads_are_marked() {
+    let folder = sample();
+    let mut brain = brain_for(&folder);
+    let disk = folder.path().join("crates/store/src/disk.rs");
+    assert!(brain.record("t1", "codex", "read", &disk.to_string_lossy()).unwrap());
+    assert!(brain.record("t1", "codex", "reread", &disk.to_string_lossy()).unwrap());
+    assert!(brain.record("t2", "opencode", "edit", "crates/store/src/lib.rs").unwrap());
+    assert!(!brain.record("t2", "opencode", "read", "not/there.rs").unwrap());
+    let history = brain.history(None, 10).unwrap();
+    assert!(history.contains("crates/store/src/disk.rs") && history.contains("crates/store/src/lib.rs"), "{history}");
+    assert!(history.contains("codex") && history.contains("opencode"), "{history}");
+}
+

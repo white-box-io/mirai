@@ -17,6 +17,7 @@ futures = "0.3"
 live_edits.workspace = true
 office.workspace = true
 paths.workspace = true
+project_brain.workspace = true
 rusqlite = { version = "0.32", features = ["bundled"] }
 serde.workspace = true
 serde_json.workspace = true

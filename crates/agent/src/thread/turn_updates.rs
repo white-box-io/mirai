@@ -46,6 +46,7 @@ impl Thread {
             })
             .collect();
         for path in crate::shell_writes::files_written_by_commands(&self.cwd, since, &commands) {
+            self.feed_brain(project_brain::feed::Action::Edit, &path);
             self.files_touched.insert(normalize_path(&path));
         }
     }
@@ -173,6 +174,7 @@ impl Thread {
         let found = update.get("content").map(crate::changes::changes_in_tool_content).unwrap_or_default();
         if !found.is_empty() && self.diffed_tool_calls.insert(tool_call_id.clone()) {
             for mut change in found {
+                self.feed_brain(project_brain::feed::Action::Edit, &change.path);
                 change.path = normalize_path(&change.path);
                 self.files_touched.insert(change.path.clone());
                 crate::changes::record(&mut self.changes, change);
@@ -189,6 +191,9 @@ impl Thread {
         }
         for location in locations {
             if let Some(path) = location.get("path").and_then(Value::as_str) {
+                if self.turn_reads.first_edit(&tool_call_id, path) {
+                    self.feed_brain(project_brain::feed::Action::Edit, path);
+                }
                 self.files_touched.insert(normalize_path(path));
                 live_edits::record(std::path::Path::new(path), &self.agent_label);
             }
@@ -205,8 +210,16 @@ impl Thread {
             let Some(path) = location.get("path").and_then(Value::as_str) else { continue };
             let line = location.get("line").and_then(Value::as_u64).unwrap_or(0);
             let stamp = super::file_stamp(std::path::Path::new(path));
-            self.turn_reads.note_file(normalize_path(path), line, stamp);
+            let reread = self.turn_reads.note_file(normalize_path(path), line, stamp);
+            let action = if reread { project_brain::feed::Action::Reread } else { project_brain::feed::Action::Read };
+            self.feed_brain(action, path);
         }
+    }
+
+    /// Tells the project's brain what this thread's agent just did with a file. Never blocks.
+    fn feed_brain(&self, action: project_brain::feed::Action, path: &str) {
+        let agent = if self.agent_label.is_empty() { "agent" } else { self.agent_label.as_str() };
+        project_brain::feed::send(&self.cwd, &self.id, agent, action, path);
     }
 
     /// The kind of an earlier tool call, for updates that only carry its id.
