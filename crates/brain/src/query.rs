@@ -14,7 +14,10 @@ const SYMBOLS_ON_CARD: usize = 30;
 const LINKS_ON_CARD: usize = 12;
 const NOTE_LINES_KEPT: usize = 6;
 
-pub const HOW_TO_USE: &str = "Ask the brain before reading: brain_find \"words or a name\" finds files and definitions, brain_file <path> tells what a file is, what it defines (with line ranges) and what uses it, brain_related <path> lists its neighbours. Read only the lines you need. After you learn something another agent would want, save it with brain_note.";
+pub const HOW_TO_USE: &str = "Ask the brain before reading: brain_find \"words or a name\" finds files and definitions, brain_file <path> tells what a file is, what it defines (with line ranges) and what uses it, brain_code <name> shows just one function or type, brain_related <path> lists its neighbours. Read only the lines you need. After you learn something another agent would want, save it with brain_note.";
+
+/// Lines of one definition shown at most; the rest is named so the agent can read on.
+const CODE_LINES: usize = 160;
 
 /// The key of the node an agent means: an exact path, the same path in another case, a folder, or a package folder.
 pub fn lookup(connection: &Connection, relative: &str) -> rusqlite::Result<Option<(i64, String, String)>> {
@@ -337,6 +340,60 @@ pub fn record(connection: &Connection, thread: &str, agent: &str, kind: &str, re
         )?;
     }
     Ok(true)
+}
+
+/// The source of a definition by name, optionally inside one file: its doc comment and body with line
+/// numbers, so an agent reads one function instead of the whole file. At most three matches.
+pub fn code(connection: &Connection, root: &std::path::Path, relative: Option<&str>, name: &str) -> rusqlite::Result<String> {
+    let name = name.trim().rsplit("::").next().unwrap_or_default().trim_end_matches("()").trim();
+    if name.is_empty() {
+        return Ok("Give the name of a function, method, type or constant.".into());
+    }
+    let file = match relative.filter(|path| !path.is_empty()) {
+        Some(path) => match lookup(connection, path)? {
+            Some((_, key, kind)) if kind == "file" => Some(key),
+            _ => return Ok(format!("Not a file in the brain: {path}")),
+        },
+        None => None,
+    };
+    let mut statement = connection.prepare_cached(
+        "select n.key, s.kind, s.name, s.line, s.end_line from symbols s join nodes n on n.id = s.node
+         where (s.name = ?1 collate nocase or (?2 is not null and s.name like '%' || ?1 || '%')) and (?2 is null or n.key = ?2)
+         order by s.name = ?1 collate nocase desc, n.key, s.line limit 4",
+    )?;
+    let matches: Vec<(String, String, String, i64, i64)> = statement.query_map(params![name, file], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?)))?.collect::<rusqlite::Result<_>>()?;
+    if matches.is_empty() {
+        return Ok(format!("No definition named {name}{}. brain_find \"{name}\" searches by words.", file.map(|file| format!(" in {file}")).unwrap_or_default()));
+    }
+    let mut out = Vec::new();
+    if matches.len() > 3 {
+        out.push(format!("More than three definitions match {name}; the first three are shown. Pass path to pick one."));
+    }
+    for (key, kind, found, line, end) in matches.into_iter().take(3) {
+        let Ok(text) = std::fs::read_to_string(root.join(&key)) else {
+            out.push(format!("{kind} {found} in {key} :{line}-{end}, but the file could not be read."));
+            continue;
+        };
+        let lines: Vec<&str> = text.lines().collect();
+        let body_start = (line.max(1) as usize).min(lines.len().max(1));
+        let mut start = body_start;
+        while start > 1 && body_start - start < 15 && is_leading_comment(lines[start - 2]) {
+            start -= 1;
+        }
+        let last = (end.max(line) as usize).min(lines.len());
+        let shown_last = last.min(start + CODE_LINES - 1);
+        out.push(format!("{kind} {found} · {key}:{start}-{last}"));
+        out.extend((start..=shown_last).map(|number| format!("{number:>5}| {}", lines[number - 1])));
+        if shown_last < last {
+            out.push(format!("… {} more lines, read {key} lines {}-{last}", last - shown_last, shown_last + 1));
+        }
+    }
+    Ok(out.join("\n"))
+}
+
+fn is_leading_comment(line: &str) -> bool {
+    let line = line.trim_start();
+    ["///", "//", "#[", "/**", "* ", "*/", "#", "@", "--"].iter().any(|start| line.starts_with(start)) || line == "*"
 }
 
 #[derive(Default)]

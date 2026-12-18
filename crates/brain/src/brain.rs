@@ -7,7 +7,9 @@ mod index;
 mod query;
 mod resolve;
 mod scan;
+mod shared;
 mod store;
+pub mod tools;
 
 use std::path::{Path, PathBuf};
 
@@ -15,6 +17,7 @@ use rusqlite::Connection;
 
 pub use index::RefreshStats;
 pub use query::HOW_TO_USE;
+pub use shared::{forget, shared};
 
 /// Tokens the overview may use unless the caller asks for another size.
 pub const OVERVIEW_TOKENS: usize = 2500;
@@ -87,6 +90,23 @@ impl Brain {
             index::refresh_file(&mut self.connection, &self.root, &relative)?;
         }
         query::file_card(&self.connection, &relative)
+    }
+
+    /// The source of one definition (with its doc comment), anywhere or inside `path`.
+    pub fn code(&mut self, path: Option<&str>, name: &str) -> rusqlite::Result<String> {
+        let relative = path.map(|path| self.relative(path)).filter(|relative| !relative.is_empty());
+        let files: Vec<String> = match &relative {
+            Some(relative) => vec![relative.clone()],
+            None => {
+                let mut statement = self.connection.prepare_cached("select distinct n.key from symbols s join nodes n on n.id = s.node where s.name = ?1 collate nocase limit 4")?;
+                let keys = statement.query_map([name.trim().rsplit("::").next().unwrap_or_default().trim_end_matches("()")], |row| row.get(0))?.collect::<rusqlite::Result<_>>()?;
+                keys
+            }
+        };
+        for file in files.iter().filter(|file| self.root.join(file).is_file()) {
+            index::refresh_file(&mut self.connection, &self.root, file)?;
+        }
+        query::code(&self.connection, &self.root, relative.as_deref(), name)
     }
 
     pub fn related(&self, path: &str, limit: usize) -> rusqlite::Result<Option<String>> {

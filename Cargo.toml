@@ -31,6 +31,7 @@ ui_probe = { path = "crates/ui_probe" }
 lsp_client = { path = "crates/lsp_client" }
 office = { path = "crates/office" }
 paths = { path = "crates/paths" }
+project_brain = { path = "crates/brain" }
 suggest = { path = "crates/suggest" }
 project_panel = { path = "crates/project_panel" }
 remote_wsl = { path = "crates/remote_wsl" }

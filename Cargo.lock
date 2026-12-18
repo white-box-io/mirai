@@ -4861,6 +4861,7 @@ dependencies = [
  "mcp_http",
  "office",
  "paths",
+ "project_brain",
  "serde_json",
  "tokio",
 ]

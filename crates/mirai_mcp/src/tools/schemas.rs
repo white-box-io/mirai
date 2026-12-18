@@ -30,6 +30,7 @@ pub fn tool_list() -> Value {
         list.extend(crate::office_tools::tool_list());
         list.extend(crate::browser::tool_list());
         list.extend(crate::context_tools::tool_list());
+        list.extend(project_brain::tools::schemas());
     }
     tools
 }

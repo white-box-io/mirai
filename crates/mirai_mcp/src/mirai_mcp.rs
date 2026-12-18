@@ -3,6 +3,7 @@
 //! `/router/<name>` forwards workers to shared stdio MCP servers (see `agent::mcp_router`).
 //! Tiny on purpose: one POST endpoint, no framework.
 
+mod brain_tools;
 mod browser;
 mod context_tools;
 mod memory_tools;
@@ -183,6 +184,9 @@ fn is_local_origin(origin: &str) -> bool {
 fn instructions(server: &mirai_servers::MiraiServer, started_by_a_thread: bool) -> String {
     if server.path.is_empty() {
         return if started_by_a_thread { CHILD_INSTRUCTIONS } else { INSTRUCTIONS }.to_string();
+    }
+    if server.path == "brain" {
+        return project_brain::tools::INSTRUCTIONS.to_string();
     }
     if started_by_a_thread {
         return format!("Mirai's {} tools.", server.detail);

@@ -21,5 +21,6 @@ image = { version = "0.25", default-features = false, features = ["png", "jpeg"]
 mcp_http.workspace = true
 office.workspace = true
 paths.workspace = true
+project_brain.workspace = true
 serde_json.workspace = true
 tokio = { version = "1", features = ["full"] }

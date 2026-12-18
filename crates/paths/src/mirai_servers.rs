@@ -1,6 +1,7 @@
-//! Mirai's own tools come as six MCP servers on one port, so an agent loads only the lists it needs:
+//! Mirai's own tools come as seven MCP servers on one port, so an agent loads only the lists it needs:
 //! `mirai` (`/mcp`), `mirai-browser` (`/mcp/browser`), `mirai-mysql` (`/mcp/mysql`), `mirai-office`,
-//! `mirai-memory`, `mirai-admin` (only threads you started yourself: those without a parent thread).
+//! `mirai-memory`, `mirai-brain` (the project brain, every agent in every project), `mirai-admin` (only
+//! threads you started yourself: those without a parent thread).
 //! Every name starts with `mirai-`, so agents never mix them up with other servers (e.g. a real-browser MCP).
 
 pub struct MiraiServer {
@@ -17,6 +18,7 @@ pub const SERVERS: &[MiraiServer] = &[
     MiraiServer { name: "mirai-mysql", path: "mysql", detail: "MySQL live read-only and local copy", admin_only: false },
     MiraiServer { name: "mirai-office", path: "office", detail: "server pull, backup, diff, upload queue, connectors", admin_only: false },
     MiraiServer { name: "mirai-memory", path: "memory", detail: "global and project rules, todos, project outline", admin_only: false },
+    MiraiServer { name: "mirai-brain", path: "brain", detail: "project brain: overview, find, file cards, one definition's code, related files, notes", admin_only: false },
     MiraiServer { name: "mirai-admin", path: "admin", detail: "settings, usage, Kaggle, project setup", admin_only: true },
 ];
 
@@ -46,6 +48,8 @@ pub fn server_of(tool: &str) -> &'static str {
         "office"
     } else if starts(&["rules_", "todo_", "repo_map", "lesson"]) {
         "memory"
+    } else if starts(&["brain_"]) {
+        "brain"
     } else if starts(&["agent", "task_", "chain_", "thread", "review_", "templates_"]) || MAIN_TOOLS.contains(&tool) {
         ""
     } else {
@@ -130,6 +134,8 @@ mod tests {
         assert_eq!(server_of("rules_set"), "memory");
         assert_eq!(server_of("todo_update"), "memory");
         assert_eq!(server_of("repo_map"), "memory");
+        assert_eq!(server_of("brain_find"), "brain");
+        assert_eq!(server_of("brain_note"), "brain");
         assert_eq!(server_of("thread_wait"), "");
         assert_eq!(server_of("agents_list"), "");
         assert_eq!(server_of("settings_set"), "admin");

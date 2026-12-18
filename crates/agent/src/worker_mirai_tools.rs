@@ -11,8 +11,10 @@ const SECTION: &str = "worker_mirai_tools";
 /// Tools outside the groups that only a thread without a parent thread may call.
 pub const PARENTLESS_ONLY: &[&str] = &["rules_set", "browser_cdp"];
 
-/// Mirai's built-in Browser pane (the `mirai-browser` server): every agent in every project gets it.
+/// Mirai's built-in Browser pane (the `mirai-browser` server) and the project brain (`mirai-brain`, the same
+/// names as `project_brain::tools::NAMES`): every agent in every project gets them.
 pub const ALWAYS_ON: &[&str] = &[
+    "brain_overview", "brain_find", "brain_file", "brain_code", "brain_related", "brain_history", "brain_note",
     "browser_open", "browser_read", "browser_click", "browser_drag", "browser_type", "browser_paste_image", "browser_wait", "browser_ask_ai","browser_press", "browser_scroll", "browser_select", "browser_hover", "browser_navigate", "browser_inspect",
     "browser_eval", "browser_screenshot", "browser_console", "browser_tabs", "browser_snapshot", "browser_network", "browser_guide", "browser_guide_watch", "browser_say", "browser_tour", "browser_scan","browser_guide_clear", "browser_device", "browser_record_start", "browser_record_stop", "window_record_start", "window_record_stop",
     "browser_save_page", "browser_crawl", "browser_design_tokens", "browser_components", "browser_responsive_shots", "browser_tech_stack", "browser_compare",
@@ -133,6 +135,7 @@ mod tests {
     fn browser_tools_are_on_even_for_projects_with_saved_groups() {
         let tools = allowed_tools_for("F:/no-such-project-saved-groups", false);
         assert!(tools.contains(&"browser_open") && tools.contains(&"browser_guide"));
+        assert!(tools.contains(&"brain_find") && tools.contains(&"brain_note"));
     }
 
     #[test]

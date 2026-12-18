@@ -78,6 +78,8 @@ pub async fn prepare(hub: &HubHandle, name: &str, arguments: &Value, scope: &str
                 }
             }
         }
+        // The brain is the session's project, whatever folder the agent names (a subfolder would start a second brain).
+        _ if name.starts_with("brain_") => arguments["folder"] = json!(scope),
         _ if is_scoped_office_tool(name) => match text_of(&arguments, "folder") {
             Some(folder) if is_inside(folder, scope) => {}
             Some(folder) => return Err(refusal(folder, scope)),

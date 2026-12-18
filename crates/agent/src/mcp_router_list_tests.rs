@@ -19,7 +19,7 @@ fn mirai_urls() -> Vec<(&'static str, String)> {
 fn acp_list_has_library_and_every_mirai_server() {
     let servers = acp_entries(&[stdio("files"), http("web", "http://localhost:9/mcp")], &mirai_urls());
     let names = server_names(&servers);
-    assert_eq!(names, ["files", "web", "mirai", "mirai-browser", "mirai-mysql", "mirai-office", "mirai-memory"]);
+    assert_eq!(names, ["files", "web", "mirai", "mirai-browser", "mirai-mysql", "mirai-office", "mirai-memory", "mirai-brain"]);
     let list = servers.as_array().unwrap();
     assert!(list.iter().all(|server| server["type"] == "http"));
     assert_eq!(list[0]["url"], format!("http://127.0.0.1:{}/router/files", paths::mcp_port()));

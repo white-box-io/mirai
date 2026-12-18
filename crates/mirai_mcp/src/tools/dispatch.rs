@@ -20,7 +20,12 @@ pub async fn call_tool(hub: &HubHandle, params: &Value, scope: Option<&str>, cal
         }
         Err(error) => (json!({ "error": error.to_string() }), true),
     };
-    json!({ "content": [{ "type": "text", "text": serde_json::to_string(&body).unwrap_or_default() }], "isError": is_error })
+    // Plain-text answers (the brain's) go out as they are, not as a JSON string full of \n escapes.
+    let text = match body {
+        Value::String(text) => text,
+        other => serde_json::to_string(&other).unwrap_or_default(),
+    };
+    json!({ "content": [{ "type": "text", "text": text }], "isError": is_error })
 }
 
 pub(super) async fn run_scoped_tool(hub: &HubHandle, name: &str, arguments: &Value, scope: &str, caller_thread: Option<&str>) -> Result<Value> {
@@ -281,6 +286,10 @@ pub async fn run_tool_as(hub: &HubHandle, name: &str, arguments: &Value, caller_
             agent::mcp_router::set_disabled(&server_name, !on)?;
             Ok(json!({ "name": server_name, "on": on, "note": "new worker sessions pick this up" }))
         }
+        _ if name.starts_with("brain_") => Ok(match crate::brain_tools::run(hub, name, arguments, caller_thread).await {
+            Ok(text) => Value::String(text),
+            Err(error) => json!({ "error": error }),
+        }),
         "rules_get" => crate::memory_tools::run(hub, name, arguments).await,
         "full_output" => Ok(crate::context_tools::run_full_output(arguments)),
         "repo_map" => Ok(crate::context_tools::run_repo_map(hub, arguments, caller_thread).await),
