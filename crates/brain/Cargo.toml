@@ -1,0 +1,22 @@
+[package]
+name = "project_brain"
+version = "0.1.0"
+description = "Project brain: a per-project SQLite graph of folders, packages, files, symbols, links, agent notes and activity that agents ask before reading files. No UI."
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lib]
+path = "src/brain.rs"
+
+[dependencies]
+context.workspace = true
+ignore = "0.4"
+paths.workspace = true
+regex = "1"
+rusqlite = { version = "0.32", features = ["bundled"] }
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+tempfile = "3"

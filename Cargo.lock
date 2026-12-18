@@ -6189,6 +6189,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "project_brain"
+version = "0.1.0"
+dependencies = [
+ "context",
+ "ignore",
+ "paths",
+ "regex",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "project_panel"
 version = "0.1.0"
 dependencies = [
