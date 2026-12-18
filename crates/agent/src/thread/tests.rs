@@ -109,3 +109,54 @@ fn finish_turn_clears_pending_permission() {
     thread.finish_turn(None);
     assert!(thread.pending_permission.is_none());
 }
+
+fn read_call(id: &str, kind: &str, path: &std::path::Path) -> serde_json::Value {
+    let update_kind = if kind == "start" { "tool_call" } else { "tool_call_update" };
+    serde_json::json!({ "sessionUpdate": update_kind, "toolCallId": id, "kind": "read", "title": "Read", "locations": [{ "path": path.to_string_lossy() }] })
+}
+
+fn read_test_file(name: &str, text: &str) -> std::path::PathBuf {
+    let folder = std::env::temp_dir().join(format!("mirai-read-counts-{}-{name}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let path = folder.join("file.rs");
+    std::fs::write(&path, text).unwrap();
+    path
+}
+
+#[test]
+fn reading_an_unchanged_file_twice_counts_one_reread() {
+    let path = read_test_file("same", "fn main() {}");
+    let mut thread = Thread::new(0, "C:\\work".into());
+    thread.start_turn("look");
+    thread.apply_update(&read_call("a", "start", &path));
+    thread.apply_update(&read_call("b", "start", &path));
+    let counts = thread.read_counts();
+    assert_eq!((counts.reads, counts.unique_files, counts.rereads, counts.tool_calls), (2, 1, 1, 2));
+    assert_eq!(counts.read_bytes, 24);
+    assert!(thread.files_touched.is_empty(), "reads never count as touched files");
+}
+
+#[test]
+fn reading_a_changed_file_again_is_not_a_reread() {
+    let path = read_test_file("changed", "one");
+    let mut thread = Thread::new(0, "C:\\work".into());
+    thread.start_turn("look");
+    thread.apply_update(&read_call("a", "start", &path));
+    std::fs::write(&path, "two, longer").unwrap();
+    thread.apply_update(&read_call("b", "start", &path));
+    assert_eq!(thread.read_counts().rereads, 0);
+}
+
+#[test]
+fn a_read_reported_twice_counts_once_and_a_new_turn_starts_at_zero() {
+    let path = read_test_file("twice", "text");
+    let mut thread = Thread::new(0, "C:\\work".into());
+    thread.start_turn("look");
+    thread.apply_update(&read_call("a", "start", &path));
+    thread.apply_update(&read_call("a", "update", &path));
+    let counts = thread.read_counts();
+    assert_eq!((counts.reads, counts.rereads), (1, 0));
+    thread.finish_turn(None);
+    thread.start_turn("again");
+    assert_eq!(thread.read_counts(), super::ReadCounts::default());
+}

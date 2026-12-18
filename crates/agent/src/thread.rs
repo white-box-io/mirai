@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::time::{Duration, Instant};
 
 pub mod pr_link;
@@ -78,6 +78,8 @@ pub struct ContextUsage {
 }
 
 pub struct Thread {
+    /// Files the agent read in the current turn; runtime only, never saved.
+    pub(crate) turn_reads: ReadStats,
     /// Pull request opened from this thread's branch, watched for checks and reviews.
     pub pr: Option<PrLink>,
     pub review_notes: Vec<crate::review_notes::ReviewNote>,
@@ -177,9 +179,79 @@ pub struct Thread {
     pub plan_mode: Option<PlanModeState>,
 }
 
+/// Reads in one turn: how many, which files, and how many re-read a file that had not changed.
+#[derive(Default)]
+pub(crate) struct ReadStats {
+    /// Thread-wide tool call count when the turn started, so the turn log gets the turn's own count.
+    tool_calls_at_start: usize,
+    reads: usize,
+    /// Tool call ids already counted: a read can be reported on both `tool_call` and `tool_call_update`.
+    counted: HashSet<String>,
+    /// Tool call ids whose files are already stamped; the paths may arrive only on the update.
+    stamped: HashSet<String>,
+    /// (normalized path, start line) -> content stamp of the last read; reading another range is not a re-read.
+    ranges: HashMap<(String, u64), u64>,
+    files: HashSet<String>,
+    rereads: usize,
+    read_bytes: u64,
+}
+
+impl ReadStats {
+    pub(crate) fn starting_at(tool_calls: usize) -> Self {
+        Self { tool_calls_at_start: tool_calls, ..Self::default() }
+    }
+
+    /// One read tool call, counted once per id.
+    pub(crate) fn count_call(&mut self, tool_call_id: &str) {
+        if self.counted.insert(tool_call_id.to_string()) {
+            self.reads += 1;
+        }
+    }
+
+    /// True the first time a call's files are seen, so they are stamped once.
+    pub(crate) fn first_files(&mut self, tool_call_id: &str) -> bool {
+        self.stamped.insert(tool_call_id.to_string())
+    }
+
+    /// One file a read named; `stamp` is None when the file could not be read.
+    pub(crate) fn note_file(&mut self, path: String, line: u64, stamp: Option<(u64, u64)>) {
+        self.files.insert(path.clone());
+        let Some((stamp, bytes)) = stamp else { return };
+        self.read_bytes += bytes;
+        if self.ranges.insert((path, line), stamp) == Some(stamp) {
+            self.rereads += 1;
+        }
+    }
+}
+
+/// A turn's read counts for the turn log.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct ReadCounts {
+    pub tool_calls: usize,
+    pub reads: usize,
+    pub unique_files: usize,
+    pub rereads: usize,
+    pub read_bytes: u64,
+}
+
+/// Content stamp and size of a file: FNV-1a of the bytes, or size and change time above 2 MB to stay cheap.
+pub(crate) fn file_stamp(path: &std::path::Path) -> Option<(u64, u64)> {
+    const HASH_LIMIT: u64 = 2 * 1024 * 1024;
+    let metadata = std::fs::metadata(path).ok()?;
+    let len = metadata.len();
+    if len > HASH_LIMIT {
+        let changed = metadata.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_nanos() as u64;
+        return Some((len.rotate_left(32) ^ changed, len));
+    }
+    let bytes = std::fs::read(path).ok()?;
+    let hash = bytes.iter().fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| (hash ^ u64::from(*byte)).wrapping_mul(0x0100_0000_01b3));
+    Some((hash ^ len, bytes.len() as u64))
+}
+
 impl Thread {
     pub fn new(agent_index: usize, cwd: String) -> Self {
         Self {
+            turn_reads: ReadStats::default(),
             pr: None,
             review_notes: Vec::new(),
             id: new_thread_id(),
@@ -246,6 +318,18 @@ impl Thread {
     /// Workers (started by another thread or by `task_start`) never do.
     pub fn started_by_you(&self) -> bool {
         self.parent_thread_id.is_none() && !self.started_by_task
+    }
+
+    /// Read counts for the current or most recently finished turn.
+    pub fn read_counts(&self) -> ReadCounts {
+        let reads = &self.turn_reads;
+        ReadCounts {
+            tool_calls: self.tool_calls.saturating_sub(reads.tool_calls_at_start),
+            reads: reads.reads,
+            unique_files: reads.files.len(),
+            rereads: reads.rereads,
+            read_bytes: reads.read_bytes,
+        }
     }
 }
 

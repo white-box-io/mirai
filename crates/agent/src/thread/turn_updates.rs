@@ -11,6 +11,7 @@ impl Thread {
         self.items.push(ChatItem::User(prompt.to_string()));
         self.state = ThreadState::Running;
         self.turn_generation += 1;
+        self.turn_reads = ReadStats::starting_at(self.tool_calls);
         self.turn_started = Some(Instant::now());
         self.last_activity = Instant::now();
         self.last_active_at = std::time::SystemTime::now();
@@ -170,7 +171,7 @@ impl Thread {
         // A tool call may send its diff both when it starts and when it ends: count it once.
         let tool_call_id = update.get("toolCallId").and_then(Value::as_str).unwrap_or_default().to_string();
         let found = update.get("content").map(crate::changes::changes_in_tool_content).unwrap_or_default();
-        if !found.is_empty() && self.diffed_tool_calls.insert(tool_call_id) {
+        if !found.is_empty() && self.diffed_tool_calls.insert(tool_call_id.clone()) {
             for mut change in found {
                 change.path = normalize_path(&change.path);
                 self.files_touched.insert(change.path.clone());
@@ -181,6 +182,9 @@ impl Thread {
         // A read or search names files too; only tools that can change files count them as touched.
         let tool_kind = update.get("kind").and_then(Value::as_str).map(String::from).or_else(|| self.tool_kind_of(update));
         if tool_kind.as_deref().is_some_and(|kind| matches!(kind, "read" | "search" | "fetch" | "think")) {
+            if tool_kind.as_deref() == Some("read") {
+                self.count_read(&tool_call_id, locations);
+            }
             return;
         }
         for location in locations {
@@ -188,6 +192,20 @@ impl Thread {
                 self.files_touched.insert(normalize_path(path));
                 live_edits::record(std::path::Path::new(path), &self.agent_label);
             }
+        }
+    }
+
+    /// A read tool call: counted once per id, each file stamped so an unchanged re-read shows in the turn log.
+    fn count_read(&mut self, tool_call_id: &str, locations: &[Value]) {
+        self.turn_reads.count_call(tool_call_id);
+        if locations.is_empty() || !self.turn_reads.first_files(tool_call_id) {
+            return;
+        }
+        for location in locations {
+            let Some(path) = location.get("path").and_then(Value::as_str) else { continue };
+            let line = location.get("line").and_then(Value::as_u64).unwrap_or(0);
+            let stamp = super::file_stamp(std::path::Path::new(path));
+            self.turn_reads.note_file(normalize_path(path), line, stamp);
         }
     }
 

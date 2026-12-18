@@ -18,6 +18,19 @@ pub struct TurnRecord {
     /// Turn number in its thread (1 = the task, 2+ = fixes / follow-ups).
     pub turn: usize,
     pub files_changed: usize,
+    /// Tool calls in this turn. The read fields below are 0 in lines written before they existed.
+    #[serde(default)]
+    pub tool_calls: usize,
+    /// Read tool calls that named a file.
+    #[serde(default)]
+    pub reads: usize,
+    #[serde(default)]
+    pub unique_reads: usize,
+    /// Reads of the same file range whose content had not changed since the last read in this turn.
+    #[serde(default)]
+    pub rereads: usize,
+    #[serde(default)]
+    pub read_bytes: u64,
     /// Ended by a usage limit.
     #[serde(default)]
     pub limited: bool,
@@ -103,6 +116,8 @@ pub struct Score {
     pub ok_turns: usize,
     pub limited_turns: usize,
     pub total_seconds: f32,
+    pub total_reads: usize,
+    pub total_rereads: usize,
     /// Turns after the first in a thread.
     pub follow_ups: usize,
 }
@@ -121,6 +136,11 @@ impl Score {
         if self.tasks == 0 { 0.0 } else { self.follow_ups as f32 / self.tasks as f32 }
     }
 
+    /// Share of reads that re-read an unchanged file: the waste a project brain should remove.
+    pub fn reread_rate(&self) -> f32 {
+        if self.total_reads == 0 { 0.0 } else { self.total_rereads as f32 / self.total_reads as f32 }
+    }
+
     fn add(&mut self, record: &TurnRecord) {
         self.turns += 1;
         if record.turn <= 1 {
@@ -135,6 +155,8 @@ impl Score {
             self.limited_turns += 1;
         }
         self.total_seconds += record.seconds;
+        self.total_reads += record.reads;
+        self.total_rereads += record.rereads;
     }
 }
 
@@ -162,5 +184,20 @@ mod tests {
         assert_eq!(codex.fixes_per_task(), 1.0);
         assert_eq!(scores["kiro"].success_rate(), 0.0);
         assert!(scorecard(&records, 200, |record| record.provider.clone()).is_empty());
+    }
+
+    #[test]
+    fn old_lines_without_read_counts_still_parse() {
+        let line = r#"{"ended_at":1,"thread_id":"t","agent_id":"a","provider":"p","model":"m","seconds":1.0,"ok":true,"turn":1,"files_changed":0}"#;
+        let record: TurnRecord = serde_json::from_str(line).unwrap();
+        assert_eq!((record.reads, record.rereads, record.tool_calls), (0, 0, 0));
+    }
+
+    #[test]
+    fn scores_sum_reads_and_rereads() {
+        let record = |reads: usize, rereads: usize| TurnRecord { provider: "codex".into(), reads, rereads, ended_at: 100, ..Default::default() };
+        let scores = scorecard(&[record(10, 4), record(10, 1)], 0, |record| record.provider.clone());
+        assert_eq!((scores["codex"].total_reads, scores["codex"].total_rereads), (20, 5));
+        assert_eq!(scores["codex"].reread_rate(), 0.25);
     }
 }

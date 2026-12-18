@@ -88,6 +88,7 @@ impl Hub {
     pub(super) fn log_turn(&self, thread_index: usize, ok: bool, limited: bool) {
         let thread = &self.threads[thread_index];
         let spec = &self.pool.agent(thread.agent_index).spec;
+        let reads = thread.read_counts();
         agent::turn_log::append(&agent::turn_log::TurnRecord {
             ended_at: std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|elapsed| elapsed.as_secs()).unwrap_or(0),
             thread_id: thread.id.clone(),
@@ -98,6 +99,11 @@ impl Hub {
             ok,
             turn: thread.turns,
             files_changed: thread.changes.len().max(thread.files_touched.len()),
+            tool_calls: reads.tool_calls,
+            reads: reads.reads,
+            unique_reads: reads.unique_files,
+            rereads: reads.rereads,
+            read_bytes: reads.read_bytes,
             limited,
         });
     }
