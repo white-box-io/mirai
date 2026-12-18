@@ -10,6 +10,7 @@ publish = false
 license = "GPL-3.0-or-later"
 
 [workspace.dependencies]
+debug_service = { path = "crates/debug_service" }
 agent = { path = "crates/agent" }
 browser_bridge = { path = "crates/browser_bridge" }
 chat_transcript = { path = "crates/chat_transcript" }

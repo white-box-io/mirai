@@ -93,6 +93,9 @@ impl MiraiWindow {
             this.reveal_active_file(cx);
             cx.notify();
         }));
+        subscriptions.push(cx.subscribe(&editor_pane, |this, _, event: &editor_pane::EditorPaneEvent, cx| match event {
+            editor_pane::EditorPaneEvent::ToggleBreakpoint { path, line } => this.on_toggle_breakpoint(path.clone(), *line, cx),
+        }));
         let todo = cx.new(|cx| todo_view::TodoView::new(hub.clone(), window, cx));
         subscriptions.push(cx.subscribe_in(&todo, window, |this, _, event: &todo_view::TodoEvent, window, cx| match event {
             todo_view::TodoEvent::OpenThread(thread_id) => this.open_thread(thread_id.clone(), cx),
@@ -237,6 +240,7 @@ impl MiraiWindow {
             collapsed_problem_files: Default::default(),
             task_runs: Default::default(),
             testing: Default::default(),
+            debugger: debugger::DebuggerState { window: Some(window.window_handle()), ..Default::default() },
             git_branch: editor_status::read_git_branch(std::path::Path::new(&project_root)),
             project_root,
             sidebar_width: preferences.sidebar_width,

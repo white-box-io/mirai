@@ -27,6 +27,7 @@ pub(crate) enum SideView {
     Git,
     Problems,
     Testing,
+    Debug,
 }
 
 impl SideView {
@@ -38,11 +39,12 @@ impl SideView {
             SideView::Git => "git",
             SideView::Problems => "problems",
             SideView::Testing => "testing",
+            SideView::Debug => "debug",
         }
     }
 
     pub(crate) fn from_key(key: &str) -> SideView {
-        [SideView::Threads, SideView::Explorer, SideView::Search, SideView::Git, SideView::Problems, SideView::Testing].into_iter().find(|view| view.key() == key).unwrap_or_default()
+        [SideView::Threads, SideView::Explorer, SideView::Search, SideView::Git, SideView::Problems, SideView::Testing, SideView::Debug].into_iter().find(|view| view.key() == key).unwrap_or_default()
     }
 }
 
@@ -103,6 +105,10 @@ impl MiraiWindow {
             SideView::Testing => {
                 self.ensure_testing_discovered(cx);
                 self.render_testing_list(cx)
+            }
+            SideView::Debug => {
+                let state = window.use_keyed_state("debug-view-state", cx, |window, cx| crate::debugger::view::DebugViewState::new(window, cx));
+                self.render_debug_view(&state, cx)
             }
         }
     }

@@ -22,6 +22,7 @@ mod api_keys_mirai_agent;
 mod api_keys_usage;
 mod api_keys_view;
 mod activity_bar;
+mod debugger;
 mod accounts_cards;
 mod agy_ssh;
 mod command_palette;
@@ -291,6 +292,7 @@ pub struct MiraiWindow {
     pub(crate) task_runs: task_runs::TaskRuns,
     /// The Testing side bar view: discovered tests, runs and output.
     pub(crate) testing: testing::TestingState,
+    pub(crate) debugger: debugger::DebuggerState,
     /// Branch (or short hash) of the project's git HEAD; None outside a git folder.
     git_branch: Option<String>,
     /// Folder the project panel shows now.

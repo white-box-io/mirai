@@ -20,6 +20,7 @@ chrono = { version = "0.4", default-features = false, features = ["clock"] }
 chat_transcript.workspace = true
 claude_panel.workspace = true
 composer_input.workspace = true
+debug_service.workspace = true
 compress.workspace = true
 context.workspace = true
 editor_pane.workspace = true
@@ -45,6 +46,7 @@ serde_json.workspace = true
 test_runner.workspace = true
 terminal.workspace = true
 theme.workspace = true
+vscode_debug.workspace = true
 vscode_ext = { path = "../vscode_ext" }
 tokio = { version = "1", features = ["rt"] }
 qrcode = { version = "0.14", default-features = false }

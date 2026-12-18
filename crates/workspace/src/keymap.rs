@@ -254,6 +254,7 @@ pub fn bind_keys(cx: &mut App) {
     crate::diff_view::bind_keys(cx);
     crate::drawer::bind_keys(cx);
     crate::database::bind_keys(cx);
+    crate::debugger::toolbar::bind_keys(cx);
     let (bindings, loaded) = mirai_bindings(cx);
     MIRAI_START.store(cx.key_bindings().borrow().bindings().len(), Ordering::SeqCst);
     MIRAI_COUNT.store(bindings.len(), Ordering::SeqCst);
