@@ -1,6 +1,12 @@
+use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
 
 use crate::provider::CancelSignal;
+
+/// What this session already read: (file, first line, line limit) -> content hash. Lets `read`
+/// answer "unchanged" instead of sending the same lines again.
+pub type ReadMemory = Arc<Mutex<HashMap<(PathBuf, usize, usize), u64>>>;
 
 #[derive(Debug, Clone)]
 pub struct ToolContext {
@@ -8,6 +14,7 @@ pub struct ToolContext {
     pub cancel: CancelSignal,
     /// Plan-first research: tools that change things are refused.
     pub read_only: bool,
+    pub reads: ReadMemory,
 }
 
 #[derive(Debug, Clone, PartialEq)]

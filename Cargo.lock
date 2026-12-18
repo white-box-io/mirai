@@ -3698,6 +3698,7 @@ dependencies = [
  "context",
  "office",
  "paths",
+ "project_brain",
  "serde",
  "serde_json",
  "tokio",

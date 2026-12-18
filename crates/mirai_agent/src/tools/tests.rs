@@ -35,6 +35,23 @@ async fn read_caps_long_files_with_a_note() {
 }
 
 #[tokio::test(flavor = "current_thread")]
+async fn an_unchanged_reread_answers_unchanged_until_the_file_changes() {
+    let dir = TestDir::new();
+    dir.write_file("a.txt", "one\ntwo\n");
+    let first = read::run(json!({"path": "a.txt"}), &dir.ctx).await;
+    assert!(first.text.contains("     1\tone"));
+    let again = read::run(json!({"path": "a.txt"}), &dir.ctx).await;
+    assert!(again.text.starts_with("Unchanged since you read"), "{}", again.text);
+    let forced = read::run(json!({"path": "a.txt", "force": true}), &dir.ctx).await;
+    assert!(forced.text.contains("     2\ttwo"));
+    let other_lines = read::run(json!({"path": "a.txt", "offset": 2}), &dir.ctx).await;
+    assert!(other_lines.text.contains("     2\ttwo"));
+    dir.write_file("a.txt", "one\nTWO\n");
+    let changed = read::run(json!({"path": "a.txt"}), &dir.ctx).await;
+    assert!(changed.text.contains("     2\tTWO"));
+}
+
+#[tokio::test(flavor = "current_thread")]
 async fn read_missing_file_is_an_error() {
     let dir = TestDir::new();
     let output = read::run(json!({"path": "nope.txt"}), &dir.ctx).await;

@@ -23,6 +23,8 @@ pub struct Session {
     pub mcp_servers: Vec<McpServerConfig>,
     /// Their tools, connected on the first prompt and kept for the session.
     pub mcp_tools: RefCell<Option<Rc<McpToolSet>>>,
+    /// Files this session already read, so an unchanged re-read costs a line instead of the file.
+    pub reads: crate::tools::context::ReadMemory,
 }
 
 impl Session {
@@ -39,6 +41,7 @@ impl Session {
             store,
             mcp_servers: Vec::new(),
             mcp_tools: RefCell::new(None),
+            reads: Default::default(),
         }
     }
 

@@ -16,6 +16,7 @@ context.workspace = true
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 office.workspace = true
 paths.workspace = true
+project_brain.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tokio = { version = "1", features = ["full"] }
