@@ -38,11 +38,13 @@ impl ClaudePanel {
 
     /// A tab that runs `program args` in `folder` (an ssh session). Shown right away.
     pub(crate) fn open_command_tab(&mut self, title: String, program: String, args: Vec<String>, folder: String, window: &mut Window, cx: &mut Context<Self>) {
+        let command = terminal::TerminalCommand { program, args, cwd: crate::shell_picker::terminal_cwd(&folder), env: crate::shell_picker::terminal_env() };
+        self.open_terminal_command_tab(title, command, window, cx);
+    }
+
+    /// A tab that runs an already built command. Shown right away.
+    pub(crate) fn open_terminal_command_tab(&mut self, title: String, command: terminal::TerminalCommand, window: &mut Window, cx: &mut Context<Self>) {
         self.terminal_counter += 1;
-        let mut env: std::collections::HashMap<String, String> = std::env::vars().collect();
-        env.insert("TERM".into(), "xterm-256color".into());
-        env.insert("COLORTERM".into(), "truecolor".into());
-        let command = terminal::TerminalCommand { program, args, cwd: std::path::PathBuf::from(folder), env };
         let tab = TerminalTab {
             view: None,
             number: self.terminal_counter,

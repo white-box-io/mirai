@@ -67,6 +67,9 @@ impl RunKind {
 
     /// The program and arguments of a shell; None for agents and ssh, which start another way.
     pub(crate) fn shell_command(&self, folder: &str) -> Option<(String, Vec<String>)> {
+        if let Some(command) = crate::shell_picker::wsl_terminal_command(folder) {
+            return Some((command.program, command.args));
+        }
         match self {
             RunKind::PowerShell => Some(("powershell.exe".into(), vec!["-NoLogo".into()])),
             RunKind::CommandPrompt => Some(("cmd.exe".into(), Vec::new())),

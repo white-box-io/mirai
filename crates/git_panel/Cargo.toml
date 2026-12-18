@@ -13,6 +13,7 @@ path = "src/git_panel.rs"
 agent.workspace = true
 gpui-kit.workspace = true
 office.workspace = true
+remote_wsl.workspace = true
 vscode_merge.workspace = true
 theme.workspace = true
 ui.workspace = true

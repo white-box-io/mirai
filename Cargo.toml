@@ -32,11 +32,15 @@ office = { path = "crates/office" }
 paths = { path = "crates/paths" }
 suggest = { path = "crates/suggest" }
 project_panel = { path = "crates/project_panel" }
+remote_wsl = { path = "crates/remote_wsl" }
 search_panel = { path = "crates/search_panel" }
+test_runner = { path = "crates/test_runner" }
 terminal = { path = "crates/terminal" }
 theme = { path = "crates/theme" }
 ui = { path = "crates/ui" }
+updater = { path = "crates/updater" }
 usage = { path = "crates/usage" }
+velopack = "=1.2.161" # keep the same version as the `vpk` tool that packs releases
 video_dl = { path = "crates/video_dl" }
 voice = { path = "crates/voice" }
 workspace = { path = "crates/workspace" }

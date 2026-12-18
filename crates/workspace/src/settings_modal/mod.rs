@@ -14,6 +14,7 @@ use crate::MiraiWindow;
 mod autofetch;
 mod change;
 mod controls;
+pub(crate) use controls::dropdown_control;
 mod frame;
 mod json_sync;
 mod nav;

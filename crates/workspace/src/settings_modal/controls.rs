@@ -75,7 +75,7 @@ pub(super) fn segmented_control(key: &'static str, options: &'static [&'static s
     h_flex().gap_1().items_center().children(tiles)
 }
 
-pub(super) fn dropdown_control(key: &'static str, options: &'static [&'static str], current: &str) -> impl IntoElement {
+pub(crate) fn dropdown_control(key: &'static str, options: &'static [&'static str], current: &str) -> impl IntoElement {
     Button::new(element_id("dropdown", key)).outline().label(option_label(current)).dropdown_caret(true).dropdown_menu(move |menu, _, _| {
         let mut menu = ui::picker_menu(menu);
         for &option in options {

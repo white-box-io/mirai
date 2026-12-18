@@ -79,6 +79,7 @@ impl Render for EditorPane {
                     .on_action(cx.listener(|this, _: &crate::ShowPreviousChange, window, cx| this.go_to_change(false, true, window, cx)))
                     .on_action(cx.listener(|this, _: &crate::ShowChange, window, cx| this.show_change_at_cursor(window, cx)))
                     .on_action(cx.listener(|this, _: &crate::RevertChange, window, cx| this.revert_change_at_cursor(window, cx)))
+                    .on_action(cx.listener(|this, _: &ToggleBreakpointAtCursor, _, cx| this.toggle_breakpoint_at_cursor(cx)))
                     .capture_action(cx.listener(|this, _: &IndentInline, window, cx| {
                         if this.next_snippet_stop(cx) || this.expand_emmet(window, cx) {
                             cx.stop_propagation();
@@ -92,6 +93,9 @@ impl Render for EditorPane {
                             .h_full()
                             .capture_any_mouse_down(cx.listener(|this, event: &MouseDownEvent, _, cx| this.on_gutter_mouse_down(event, cx)))
                             .child(editor)
+                            .children(self.render_paused_line(cx))
+                            .children(self.render_breakpoint_dots(cx))
+                            .children(self.render_breakpoint_gutter_input(cx))
                             .children(self.render_sticky_scroll(cx))
                             .child(self.text_area_probe())
                             .children(self.render_inline_blame(cx))

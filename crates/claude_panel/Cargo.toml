@@ -17,6 +17,7 @@ gpui-kit.workspace = true
 hub.workspace = true
 office.workspace = true
 paths.workspace = true
+remote_wsl.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 uuid = { version = "1", features = ["v4"] }

@@ -2,6 +2,23 @@ use super::*;
 use ui::kit::accounts::{card, figure_card, mono, spread_row};
 
 impl MiraiWindow {
+    pub(crate) fn render_updates_page(&mut self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let (status, mode) = {
+            let update = self.update_status.read(cx);
+            (update.event.clone(), update.mode)
+        };
+        let mode_text = crate::update_status::mode_name(mode);
+        let mut description = crate::update_status::event_label(&status).to_string();
+        if let Some(updater::UpdateEvent::Failed { reason }) = status { description = reason; }
+        let rows = vec![
+            setting_row("Current version", env!("CARGO_PKG_VERSION"), div().text_color(cx.theme().muted_foreground).child(env!("CARGO_PKG_VERSION")), cx),
+            setting_row("Update mode", "Choose how Mirai checks for updates.", crate::settings_modal::dropdown_control("update.mode", &["auto", "notify", "off"], mode_text), cx),
+            setting_row("Check now", "Look for an update immediately.", Button::new("updates-check-now").outline().label("Check now").on_click(|_, _, _| updater::check_now()), cx),
+            setting_row("Status", &description, div().text_color(cx.theme().muted_foreground).child(" "), cx),
+        ];
+        v_flex().gap_4().child(settings_page_header("Updates", "Mirai app updates.", div(), cx)).child(settings_section("Updates", "", settings_card(rows, cx), cx))
+    }
+
     pub(crate) fn render_workspaces(&mut self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let (workspaces, shown, projects_per_workspace) = {
             let hub = self.hub.read();

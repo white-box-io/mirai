@@ -292,6 +292,9 @@ pub struct Preferences {
     /// The animation shown while a thread works.
     #[serde(default)]
     pub working_animation: WorkingAnimation,
+    /// App updates: "auto", "notify" or "off". Empty means auto.
+    #[serde(default)]
+    pub update_mode: String,
     /// Editor font size in px; 0 = the built-in size.
     #[serde(default)]
     pub editor_font_size: f32,

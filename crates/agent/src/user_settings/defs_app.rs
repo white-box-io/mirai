@@ -5,6 +5,7 @@ use crate::store::WorkingAnimation;
 
 pub const CORNER_CHOICES: [&str; 3] = ["sharp", "soft", "round"];
 pub const WORKING_ANIMATIONS: [&str; 2] = ["drive", "bloom"];
+pub const UPDATE_MODES: [&str; 3] = ["auto", "notify", "off"];
 pub const DEFAULT_SOUND_VOLUME: f64 = 60.;
 
 const RADIUS_RANGE: NumberRange = NumberRange { min: 0., max: 24., step: 1. };
@@ -33,6 +34,7 @@ pub fn app_defs() -> Vec<SettingDef> {
         switch_def("workbench.emptyChatBackdrop", |p| !p.hide_empty_chat_backdrop, |p, on| p.hide_empty_chat_backdrop = !on),
         switch_def("workbench.threadBackdrop", |p| !p.hide_thread_backdrop, |p, on| p.hide_thread_backdrop = !on),
         choice_def("workbench.workingAnimation", &WORKING_ANIMATIONS, |p| animation_name(p.working_animation), |p, value| p.working_animation = animation_from_name(&value)),
+        choice_def("update.mode", &UPDATE_MODES, |p| if p.update_mode.is_empty() { "auto".to_string() } else { p.update_mode.clone() }, |p, value| p.update_mode = value),
         switch_def("sounds.enabled", |p| p.ui_sounds, |p, on| p.ui_sounds = on),
         number_def("sounds.volume", VOLUME_RANGE, |p| p.ui_volume.map_or(DEFAULT_SOUND_VOLUME, |volume| volume as f64), |p, value| p.ui_volume = Some(value as u8)),
     ]

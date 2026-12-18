@@ -1,0 +1,13 @@
+[package]
+name = "updater"
+version = "0.1.0"
+description = "Velopack checks, background download and restart-to-apply for Mirai."
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lib]
+path = "src/updater.rs"
+
+[dependencies]
+velopack.workspace = true

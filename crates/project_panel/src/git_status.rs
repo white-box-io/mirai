@@ -23,6 +23,17 @@ pub fn read(root: &Path) -> GitStatus {
 }
 
 fn run_git(folder: &Path, args: &[&str]) -> Option<String> {
+    if let Some(wsl) = remote_wsl::WslPath::parse(&folder.to_string_lossy()) {
+        let args: Vec<String> = args.iter().map(|arg| remote_wsl::windows_paths_to_linux(arg, &wsl.distro)).collect();
+        let mut command = remote_wsl::WslCommand::new(wsl.distro.clone(), wsl.linux_str(), "git", args).into_command();
+        command.stdin(std::process::Stdio::null());
+        let output = command.output().ok()?;
+        if !output.status.success() {
+            return None;
+        }
+        let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
+        return Some(remote_wsl::linux_paths_to_windows(&stdout, &wsl.distro, remote_wsl::WslPathStyle::Localhost));
+    }
     let output = hidden_command("git").arg("-C").arg(folder).args(args).output().ok()?;
     output.status.success().then(|| String::from_utf8_lossy(&output.stdout).into_owned())
 }

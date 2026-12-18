@@ -31,6 +31,15 @@ impl MiraiWindow {
         let lsp_label = self.showing_file(cx).then(|| self.editor_pane.read(cx).lsp_label());
         let editor_status = self.showing_file(cx).then(|| self.render_editor_status(cx)).flatten();
         let transfer_status = self.render_transfer_status(cx);
+        // Notify mode downloads only when asked, so both pills finish through restart_to_update.
+        let update_label = {
+            let update = self.update_status.read(cx);
+            match update.event {
+                Some(updater::UpdateEvent::Downloaded { .. }) => Some("Restart to update"),
+                Some(updater::UpdateEvent::UpdateAvailable { .. }) if update.mode == updater::UpdateMode::Notify => Some("Update and restart"),
+                _ => None,
+            }
+        };
         let own_ram_mb = agent::winproc::own_ram_bytes() / 1_048_576;
         let agents_ram_mb = totals.ram_bytes / 1_048_576;
         // A small round light and its words: the bar reads as calm text, the colour lives in the dot.
@@ -82,6 +91,7 @@ impl MiraiWindow {
             })
             .child(div().flex_1())
             .children(transfer_status)
+            .when_some(update_label, |row, label| row.child(status_segment("status-update", cx).child(label).on_click(|_, _, _| updater::restart_to_update())))
             .when_some(lsp_label, |row, label| row.child(status_segment("status-lsp", cx).cursor_default().child(label)))
             .child(self.render_problem_counts(cx))
             .children(editor_status)

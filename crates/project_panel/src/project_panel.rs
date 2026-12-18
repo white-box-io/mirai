@@ -17,6 +17,7 @@ mod type_to_find;
 mod upload_view;
 mod watch_filter;
 mod watcher;
+mod wsl_poll;
 
 pub use upload_view::{UploadGroup, UploadMode, UploadProgress};
 

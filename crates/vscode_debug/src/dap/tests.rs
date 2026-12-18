@@ -95,7 +95,7 @@ fn a_whole_session_from_initialize_to_exit() {
 
     let (configure, _) = driver.handle(&event("initialized", json!({})), &mut model);
     assert_eq!(commands(&configure), ["setBreakpoints", "setExceptionBreakpoints"]);
-    assert_eq!(configure[0]["arguments"]["source"]["path"], "/work/src/main.rs");
+    assert_eq!(configure[0]["arguments"]["source"]["path"], if cfg!(windows) { "\\work\\src\\main.rs" } else { "/work/src/main.rs" });
     assert_eq!(configure[0]["arguments"]["breakpoints"], json!([{ "line": 5 }, { "line": 12 }]));
     assert_eq!(configure[1]["arguments"]["filters"], json!(["rust_panic"]));
 

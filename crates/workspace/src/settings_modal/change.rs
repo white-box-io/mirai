@@ -10,6 +10,9 @@ pub(crate) fn set_setting(key: &str, value: Value, cx: &mut App) {
     let mut preferences = agent::store::load_preferences();
     if definition.write(&mut preferences, &value) {
         agent::store::save_preferences(&preferences);
+        if key == "update.mode" {
+            crate::update_status::apply_saved_mode(cx);
+        }
     }
     cx.refresh_windows();
 }

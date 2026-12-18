@@ -5,6 +5,10 @@ use std::process::Command;
 
 /// GET through curl.exe (ships with Windows 10). `query` pairs are URL-encoded by curl.
 pub(crate) fn get_bytes(url: &str, query: &[(&str, &str)]) -> Result<Vec<u8>> {
+    get_bytes_with_headers(url, query, &[])
+}
+
+pub(crate) fn get_bytes_with_headers(url: &str, query: &[(&str, &str)], headers: &[(&str, &str)]) -> Result<Vec<u8>> {
     let mut command = Command::new(if cfg!(windows) { "curl.exe" } else { "curl" });
     command.args(["-sS", "-f", "-L", "--max-time", "120"]);
     if !query.is_empty() {
@@ -13,6 +17,7 @@ pub(crate) fn get_bytes(url: &str, query: &[(&str, &str)]) -> Result<Vec<u8>> {
             command.arg("--data-urlencode").arg(format!("{key}={value}"));
         }
     }
+    for (name, value) in headers { command.arg("-H").arg(format!("{name}: {value}")); }
     command.arg(url);
     hide_window(&mut command);
     let output = command.output().context("could not start curl.exe")?;

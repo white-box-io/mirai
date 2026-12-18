@@ -1,0 +1,11 @@
+[package]
+name = "remote_wsl"
+version = "0.1.0"
+description = "WSL folder paths, distro list and wsl.exe commands for Mirai."
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lib]
+path = "src/remote_wsl.rs"
+

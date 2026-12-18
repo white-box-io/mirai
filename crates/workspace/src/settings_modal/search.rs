@@ -5,7 +5,7 @@ use super::*;
 use ui::kit::settings::{search, settings_empty_state};
 
 /// Pages built from setting rows: a search shows their matching rows on one page, like VS Code.
-const SEARCHABLE_PAGES: [SettingsTab; 7] = [SettingsTab::Look, SettingsTab::Editor, SettingsTab::Notifications, SettingsTab::Voice, SettingsTab::Models, SettingsTab::RulesPrompts, SettingsTab::Advanced];
+const SEARCHABLE_PAGES: [SettingsTab; 8] = [SettingsTab::Look, SettingsTab::Editor, SettingsTab::Notifications, SettingsTab::Voice, SettingsTab::Models, SettingsTab::RulesPrompts, SettingsTab::Advanced, SettingsTab::Updates];
 
 /// What to say when no setting matches.
 pub(super) fn no_results_text(query: &str) -> (&'static str, &'static str) {

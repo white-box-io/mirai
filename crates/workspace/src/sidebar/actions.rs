@@ -121,11 +121,19 @@ impl MiraiWindow {
 
     pub(crate) fn pick_project_folder(&mut self, cx: &mut Context<Self>) {
         let picked = cx.prompt_for_paths(PathPromptOptions { files: false, directories: true, multiple: false, prompt: Some("Add project".into()) });
-        let hub = self.hub.clone();
         cx.spawn(async move |this, cx| {
             let Ok(Ok(Some(paths))) = picked.await else { return };
             let Some(folder) = paths.first() else { return };
             let folder = folder.to_string_lossy().into_owned();
+            let _ = this.update(cx, |this, cx| this.add_project_folder(folder, cx));
+        })
+        .detach();
+    }
+
+    /// Adds the folder as a project when new, selects it, and offers templates. Off the UI thread.
+    pub(crate) fn add_project_folder(&mut self, folder: String, cx: &mut Context<Self>) {
+        let hub = self.hub.clone();
+        cx.spawn(async move |this, cx| {
             let created = hub.call(HubCall::Project(ProjectCall::Create { folder: folder.clone() })).await;
             let failure = match created {
                 Ok(answer) => answer.get("error").and_then(serde_json::Value::as_str).map(String::from),

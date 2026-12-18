@@ -2,6 +2,7 @@
 
 use notify::{EventKind, RecommendedWatcher, RecursiveMode, Watcher as _};
 use crate::watch_filter::EventFilter;
+use crate::wsl_poll::WslPoll;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -27,6 +28,7 @@ pub struct FolderWatcher {
     polling: bool,
     notice_due: bool,
     last_poll: Instant,
+    wsl_poll: Option<WslPoll>,
 }
 
 impl FolderWatcher {
@@ -46,20 +48,27 @@ impl FolderWatcher {
             }
         })
         .ok();
-        Self { watcher, watched_root: None, changed, filter, polling: false, notice_due: false, last_poll: Instant::now() }
+        Self { watcher, watched_root: None, changed, filter, polling: false, notice_due: false, last_poll: Instant::now(), wsl_poll: None }
     }
 
     /// Watches the whole root recursively and reads its ignore rules so events in ignored folders are dropped.
-    /// If the OS cannot watch it (network drive, UNC path), the folder is polled instead.
+    /// If the OS cannot watch it (network drive, UNC path), the folder is polled instead. WSL folders always
+    /// poll, skipping build output and `.git`.
     pub fn set_root(&mut self, root: &Path) {
         if self.watched_root.as_deref() == Some(root) {
             return;
         }
         *self.filter.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = EventFilter::for_root(root);
         self.stop_watching_old_root();
-        let started = self.watcher.as_mut().is_some_and(|watcher| watcher.watch(root, RecursiveMode::Recursive).is_ok());
+        self.wsl_poll = None;
+        let root_text = root.to_string_lossy();
+        let is_wsl = remote_wsl::is_wsl_path(root_text.as_ref());
+        let started = !is_wsl && self.watcher.as_mut().is_some_and(|watcher| watcher.watch(root, RecursiveMode::Recursive).is_ok());
         self.watched_root = Some(root.to_path_buf());
         if !started {
+            if is_wsl {
+                self.wsl_poll = Some(WslPoll::new(root.to_path_buf()));
+            }
             self.start_polling();
         } else {
             self.polling = false;
@@ -85,6 +94,9 @@ impl FolderWatcher {
     }
 
     pub fn take_changed(&mut self) -> bool {
+        if let Some(wsl_poll) = self.wsl_poll.as_mut() {
+            return wsl_poll.take_changed(Instant::now());
+        }
         if self.polling && poll_due(self.last_poll, Instant::now()) {
             self.last_poll = Instant::now();
             return true;

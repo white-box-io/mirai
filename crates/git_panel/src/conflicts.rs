@@ -172,7 +172,7 @@ fn read_stages(top: &Path, path: &str) -> Option<[String; 3]> {
 }
 
 /// `git merge-file -p` over the three stages, written to a private temp folder; the merged text with markers.
-fn merge_stages(top: &Path, stages: &[String; 3], style: &str) -> Option<String> {
+fn merge_stages(_top: &Path, stages: &[String; 3], style: &str) -> Option<String> {
     use std::sync::atomic::{AtomicU64, Ordering};
     static NEXT: AtomicU64 = AtomicU64::new(0);
     let folder = std::env::temp_dir().join(format!("mirai-merge-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
@@ -181,7 +181,7 @@ fn merge_stages(top: &Path, stages: &[String; 3], style: &str) -> Option<String>
     let written = files.iter().zip([&stages[0], &stages[1], &stages[2]]).all(|(file, text)| std::fs::write(file, text).is_ok());
     let output = written
         .then(|| {
-            crate::git_cli::command(top)
+            crate::git_cli::local_command()
                 .args(["merge-file", "-p", style, "-L", "ours", "-L", "base", "-L", "theirs"])
                 .arg(&files[1])
                 .arg(&files[0])

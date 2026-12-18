@@ -38,6 +38,7 @@ fn application_menus() -> Vec<(&'static str, Vec<MenuEntry>)> {
             vec![
                 Item("New thread", |this, _, cx| this.new_thread(None, cx)),
                 Item("Open folder…", |this, _, cx| this.pick_project_folder(cx)),
+                Item("Open WSL folder…", |this, window, cx| this.pick_wsl_project_folder(window, cx)),
                 Item("Open recent project", |this, window, cx| this.on_open_recent_projects(&OpenRecentProjects, window, cx)),
                 Separator,
                 Item("Save file", |this, window, cx| this.on_save_file(&SaveFile, window, cx)),

@@ -29,6 +29,7 @@ impl MiraiWindow {
             SettingsTab::ImportExport => self.render_import_export_page(cx).into_any_element(),
             SettingsTab::Advanced => self.render_advanced(cx).into_any_element(),
             SettingsTab::Logs => self.render_logs_page(cx).into_any_element(),
+            SettingsTab::Updates => self.render_updates_page(cx).into_any_element(),
         }
     }
 }

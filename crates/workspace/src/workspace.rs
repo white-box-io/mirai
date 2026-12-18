@@ -32,6 +32,7 @@ mod dialogs;
 mod editor_status;
 mod layout_state;
 mod problems_panel;
+mod testing;
 mod task_runs;
 mod encoding_picker;
 mod recent_projects;
@@ -103,6 +104,7 @@ mod settings_editor_git;
 mod sidebar;
 mod splash;
 mod status_bar;
+mod update_status;
 mod agent_cursor;
 mod transfers;
 mod thread_extras;
@@ -136,6 +138,7 @@ mod ui_state;
 mod upload_approvals;
 mod usage_view;
 mod video_downloader;
+mod wsl_folder;
 
 use composer_input::{chat_pickers, composer_kit, composer_mic, composer_paste, file_picker, follow_ups, mention_expand, symbol_mentions, table_mentions, token_counter};
 use chat_transcript::{chat_list, empty_chat_backdrop};
@@ -227,6 +230,7 @@ pub struct MiraiWindow {
     settings_inputs: settings_view::SettingsInputs,
     /// Settings shown as a modal over the window, and what the app last applied from them.
     settings_modal: settings_modal::SettingsModal,
+    update_status: Entity<update_status::UpdateStatus>,
     api_keys: api_keys_view::ApiKeysPage,
     /// Settings → MCP servers rows opened to show their tools.
     expanded_mcp_servers: std::collections::HashSet<String>,
@@ -285,6 +289,8 @@ pub struct MiraiWindow {
     pub(crate) collapsed_problem_files: std::collections::HashSet<std::path::PathBuf>,
     /// tasks.json runs: their output and the problems they found.
     pub(crate) task_runs: task_runs::TaskRuns,
+    /// The Testing side bar view: discovered tests, runs and output.
+    pub(crate) testing: testing::TestingState,
     /// Branch (or short hash) of the project's git HEAD; None outside a git folder.
     git_branch: Option<String>,
     /// Folder the project panel shows now.

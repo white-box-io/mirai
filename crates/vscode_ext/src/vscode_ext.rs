@@ -3,6 +3,7 @@
 //!
 //! This crate stands on its own and does not touch the Zed extension crates, so those can be retired later.
 
+pub mod debug_adapters;
 mod http;
 mod install;
 mod install_file;
@@ -12,6 +13,8 @@ mod language_ids;
 mod languages;
 mod manifest;
 mod openvsx;
+mod js_debug_dap;
+mod tar_reader;
 mod theme_convert;
 mod vsix;
 

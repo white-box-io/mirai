@@ -68,8 +68,7 @@ impl ClaudePanel {
     pub(crate) fn open_shell(&mut self, shell: &ShellSpec, window: &mut Window, cx: &mut Context<Self>) {
         let folder = self.shell_folder();
         let command = shell_command(shell, &folder);
-        let args = command.args.clone();
-        self.open_command_tab(shell.label.to_string(), shell.program.clone(), args, folder, window, cx);
+        self.open_terminal_command_tab(shell.label.to_string(), command, window, cx);
     }
 
     /// The saved default shell (else the first installed) in `folder`, for a split pane.
@@ -101,14 +100,37 @@ impl ClaudePanel {
 }
 
 fn shell_command(shell: &ShellSpec, folder: &str) -> terminal::TerminalCommand {
+    if let Some(command) = wsl_terminal_command(folder) {
+        return command;
+    }
     let mut args = shell.args.clone();
     if shell.key == "wsl" {
         args.extend(["--cd".to_string(), folder.to_string()]);
     }
+    terminal::TerminalCommand { program: shell.program.clone(), args, cwd: terminal_cwd(folder), env: terminal_env() }
+}
+
+pub(crate) fn wsl_terminal_command(folder: &str) -> Option<terminal::TerminalCommand> {
+    let wsl = remote_wsl::WslPath::parse(folder)?;
+    let command = remote_wsl::build_terminal_command(&wsl.distro, &wsl.linux_str());
+    let program = command.get_program().to_string_lossy().into_owned();
+    let args = command.get_args().map(|arg| arg.to_string_lossy().into_owned()).collect();
+    Some(terminal::TerminalCommand { program, args, cwd: terminal_cwd(folder), env: terminal_env() })
+}
+
+pub(crate) fn terminal_env() -> std::collections::HashMap<String, String> {
     let mut env: std::collections::HashMap<String, String> = std::env::vars().collect();
     env.insert("TERM".into(), "xterm-256color".into());
     env.insert("COLORTERM".into(), "truecolor".into());
-    terminal::TerminalCommand { program: shell.program.clone(), args, cwd: std::path::PathBuf::from(folder), env }
+    env
+}
+
+pub(crate) fn terminal_cwd(folder: &str) -> std::path::PathBuf {
+    if remote_wsl::is_wsl_path(folder) {
+        std::env::temp_dir()
+    } else {
+        std::path::PathBuf::from(folder)
+    }
 }
 
 /// Shell detection checks the disk, so it runs once per app start, not on every frame.

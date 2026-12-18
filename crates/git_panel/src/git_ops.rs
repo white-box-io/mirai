@@ -159,7 +159,7 @@ pub fn continue_operation(top: &Path, kind: InProgress) -> OperationResult {
     if output.status.success() {
         return Ok("Merge finished".to_string());
     }
-    Err(String::from_utf8_lossy(&output.stderr).trim().to_string())
+    Err(git_cli::map_output(top, String::from_utf8_lossy(&output.stderr).trim().to_string()))
 }
 
 pub fn push(top: &Path, branch: &str, has_upstream: bool) -> OperationResult {

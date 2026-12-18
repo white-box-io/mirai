@@ -68,15 +68,58 @@ pub struct LineCounts {
 pub type CountsByPath = HashMap<String, LineCounts>;
 
 pub fn command(folder: &Path) -> Command {
+    let mut command = match wsl_for(folder) {
+        Some(wsl) => {
+            let linux_cwd = wsl.linux_str();
+            remote_wsl::WslCommand::new(wsl.distro, linux_cwd, "git", Vec::<String>::new()).into_command()
+        }
+        None => {
+            let mut command = Command::new("git");
+            command.arg("-C").arg(folder);
+            command
+        }
+    };
+    command.env("GIT_TERMINAL_PROMPT", "0").stdin(Stdio::null());
+    hide_window(&mut command);
+    command
+}
+
+/// Plain `git` for work outside any repo, like merging temp files.
+pub(crate) fn local_command() -> Command {
     let mut command = Command::new("git");
-    command.arg("-C").arg(folder).env("GIT_TERMINAL_PROMPT", "0").stdin(Stdio::null());
+    command.env("GIT_TERMINAL_PROMPT", "0").stdin(Stdio::null());
+    hide_window(&mut command);
+    command
+}
+
+fn hide_window(command: &mut Command) {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt as _;
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
         command.creation_flags(CREATE_NO_WINDOW);
     }
-    command
+    #[cfg(not(windows))]
+    let _ = command;
+}
+
+fn wsl_for(folder: &Path) -> Option<remote_wsl::WslPath> {
+    remote_wsl::WslPath::parse(&folder.to_string_lossy())
+}
+
+/// Maps Linux paths in git's output back to `\\wsl.localhost\<distro>\...` for a WSL repo.
+pub(crate) fn map_output(folder: &Path, text: String) -> String {
+    match wsl_for(folder) {
+        Some(wsl) => remote_wsl::linux_paths_to_windows(&text, &wsl.distro, remote_wsl::WslPathStyle::Localhost),
+        None => text,
+    }
+}
+
+fn map_argument(arg: OsString, wsl: Option<&remote_wsl::WslPath>) -> OsString {
+    let Some(wsl) = wsl else { return arg };
+    let Some(text) = arg.to_str() else { return arg };
+    let mapped = remote_wsl::windows_paths_to_linux(text, &wsl.distro);
+    if mapped == text { arg } else { OsString::from(mapped) }
 }
 
 /// Standard output on success; the error text (stderr, else stdout) on failure.
@@ -85,16 +128,17 @@ where
     I: IntoIterator<Item = S>,
     S: AsRef<OsStr>,
 {
-    let args: Vec<OsString> = args.into_iter().map(|arg| arg.as_ref().to_os_string()).collect();
+    let wsl = wsl_for(folder);
+    let args: Vec<OsString> = args.into_iter().map(|arg| map_argument(arg.as_ref().to_os_string(), wsl.as_ref())).collect();
     let limit = crate::git_timeout::limit_for(&args);
     let mut git = command(folder);
     git.args(&args);
     let output = crate::git_timeout::output_within(git, limit)?;
-    let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
+    let stdout = map_output(folder, String::from_utf8_lossy(&output.stdout).into_owned());
     if output.status.success() {
         return Ok(stdout);
     }
-    let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+    let stderr = map_output(folder, String::from_utf8_lossy(&output.stderr).trim().to_string());
     Err(if stderr.is_empty() { stdout.trim().to_string() } else { stderr })
 }
 

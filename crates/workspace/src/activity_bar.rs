@@ -48,6 +48,11 @@ impl MiraiWindow {
                     .tooltip_with_action("Problems", &ToggleProblems, Some(KEY_CONTEXT))
                     .on_click(cx.listener(|this, _, _, cx| this.toggle_side_view(SideView::Problems, cx))),
             )
+            .child(
+                strip_button("side-testing", ui::mirai_icon("check"), self.side_view_shown(SideView::Testing), cx)
+                    .tooltip("Testing")
+                    .on_click(cx.listener(|this, _, _, cx| this.toggle_side_view(SideView::Testing, cx))),
+            )
             .child(self.page_button("accounts-page", ui::mirai_icon("workers"), "Accounts, quotas and limits", &OpenAccounts, Page::Settings(SettingsTab::Accounts), cx))
             .child(self.page_button("usage-page", ui::mirai_icon("usage"), "Usage: tokens and cost", &OpenUsage, Page::Usage, cx))
             .child(self.page_button("todo-page", ui::mirai_icon("checklist"), "Todo and notes", &OpenTodo, Page::Todo, cx))

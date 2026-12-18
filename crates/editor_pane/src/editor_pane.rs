@@ -4,6 +4,7 @@ mod ai_actions;
 mod agent_flash;
 mod atomic_write;
 mod audio_view;
+mod breakpoint_gutter;
 mod open_external;
 mod process_limit;
 mod text_encoding;
@@ -59,6 +60,7 @@ mod text_edits;
 pub mod workspace_symbols;
 
 pub use ai_actions::{FORMAT_GROUPS, format_group};
+pub use breakpoint_gutter::EditorPaneEvent;
 pub use inline_ai::AiEditRequest;
 pub use split_view::SplitDirection;
 pub use pane_encoding::{EncodingChoice, encoding_choices};
@@ -97,7 +99,7 @@ const FILE_WATCH: Duration = Duration::from_secs(5);
 const OVERWRITE_CONFIRM_WINDOW: Duration = Duration::from_secs(10);
 const EDITOR_KEY_CONTEXT: &str = "Input && mode == editor";
 
-actions!(editor_pane, [DuplicateSelection, AddNextOccurrence, SelectAllOccurrences, AddCursorAbove, AddCursorBelow, AskAiAboutSelection, FindAllReferences, ShowCallers, ShowTypeHierarchy, InlineAiEdit, ExpandSelection, ShrinkSelection, GoBack, GoForward, NextProblem, PreviousProblem, NextChange, PreviousChange, ShowNextChange, ShowPreviousChange, ShowChange, RevertChange]);
+actions!(editor_pane, [DuplicateSelection, AddNextOccurrence, SelectAllOccurrences, AddCursorAbove, AddCursorBelow, AskAiAboutSelection, FindAllReferences, ShowCallers, ShowTypeHierarchy, InlineAiEdit, ExpandSelection, ShrinkSelection, GoBack, GoForward, NextProblem, PreviousProblem, NextChange, PreviousChange, ShowNextChange, ShowPreviousChange, ShowChange, RevertChange, ToggleBreakpointAtCursor]);
 
 pub fn bind_keys(cx: &mut App) {
     cx.bind_keys(default_bindings());
@@ -122,6 +124,8 @@ pub fn default_bindings() -> Vec<KeyBinding> {
         KeyBinding::new("alt-right", GoForward, Some(EDITOR_KEY_CONTEXT)),
         KeyBinding::new("f8", NextProblem, Some(EDITOR_KEY_CONTEXT)),
         KeyBinding::new("shift-f8", PreviousProblem, Some(EDITOR_KEY_CONTEXT)),
+        // F9 toggles a breakpoint on the cursor line, as in VS Code.
+        KeyBinding::new("f9", ToggleBreakpointAtCursor, Some(EDITOR_KEY_CONTEXT)),
         // Git changes, as in VS Code: Alt+F5 moves to a change, Alt+F3 also shows what HEAD had there.
         KeyBinding::new("alt-f5", NextChange, Some(EDITOR_KEY_CONTEXT)),
         KeyBinding::new("shift-alt-f5", PreviousChange, Some(EDITOR_KEY_CONTEXT)),
@@ -310,6 +314,8 @@ pub struct EditorPane {
     /// VS Code's extension host, started the first time a file it can format opens.
     host: host_link::HostLink,
     options: editor_options::EditorOptions,
+    /// Breakpoint lines per file and the debugger's paused line, drawn in the gutter.
+    breakpoints: breakpoint_gutter::BreakpointGutter,
     /// A font size a Ctrl + wheel zoom chose; the window saves it as the setting.
     requested_font_size: Option<f32>,
 }
@@ -332,6 +338,7 @@ impl EditorPane {
             change_peek: None,
             host: Default::default(),
             options: Default::default(),
+            breakpoints: Default::default(),
             requested_font_size: None,
             signature: None,
             inline_blame: true,

@@ -26,6 +26,7 @@ pub(crate) enum SideView {
     Search,
     Git,
     Problems,
+    Testing,
 }
 
 impl SideView {
@@ -36,11 +37,12 @@ impl SideView {
             SideView::Search => "search",
             SideView::Git => "git",
             SideView::Problems => "problems",
+            SideView::Testing => "testing",
         }
     }
 
     pub(crate) fn from_key(key: &str) -> SideView {
-        [SideView::Threads, SideView::Explorer, SideView::Search, SideView::Git, SideView::Problems].into_iter().find(|view| view.key() == key).unwrap_or_default()
+        [SideView::Threads, SideView::Explorer, SideView::Search, SideView::Git, SideView::Problems, SideView::Testing].into_iter().find(|view| view.key() == key).unwrap_or_default()
     }
 }
 
@@ -98,6 +100,10 @@ impl MiraiWindow {
             SideView::Search => div().size_full().child(self.search_panel.clone()).into_any_element(),
             SideView::Git => div().size_full().child(self.git_panel.clone()).into_any_element(),
             SideView::Problems => self.render_problems_list(cx),
+            SideView::Testing => {
+                self.ensure_testing_discovered(cx);
+                self.render_testing_list(cx)
+            }
         }
     }
 

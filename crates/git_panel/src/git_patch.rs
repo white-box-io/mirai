@@ -53,7 +53,7 @@ fn run_git_apply(top: &Path, patch: &str, args: &[&str]) -> Result<(), String> {
     if output.status.success() {
         return Ok(());
     }
-    let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+    let stderr = git_cli::map_output(top, String::from_utf8_lossy(&output.stderr).trim().to_string());
     Err(if stderr.is_empty() { "git apply failed".to_string() } else { stderr })
 }
 

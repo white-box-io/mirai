@@ -39,6 +39,7 @@ pub enum SettingsTab {
     ImportExport,
     Advanced,
     Logs,
+    Updates,
 }
 
 /// Names the pages had before the nav was regrouped.
@@ -78,7 +79,7 @@ pub(crate) const NAV: [(&str, &[NavEntry]); 5] = [
     ),
     (
         "System",
-        &[(SettingsTab::LanguageServers, "Language servers", "code"), (SettingsTab::ImportExport, "Import & export", "refresh"), (SettingsTab::Advanced, "Advanced", "settings"), (SettingsTab::Logs, "Logs", "file-text")],
+        &[(SettingsTab::LanguageServers, "Language servers", "code"), (SettingsTab::ImportExport, "Import & export", "refresh"), (SettingsTab::Advanced, "Advanced", "settings"), (SettingsTab::Logs, "Logs", "file-text"), (SettingsTab::Updates, "Updates", "refresh")],
     ),
 ];
 
@@ -157,6 +158,7 @@ pub(crate) fn tab_keywords(tab: SettingsTab) -> &'static str {
         SettingsTab::ImportExport => "export import share settings backup vs code vscode cursor vscodium windsurf snippets",
         SettingsTab::Advanced => "port mysql.exe developer dev mcp mirai-mcp data folder",
         SettingsTab::Logs => "log logs crash error debug mirai.log crash.log",
+        SettingsTab::Updates => "updates update mode automatic notify off version",
     }
 }
 
