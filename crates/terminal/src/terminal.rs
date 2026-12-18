@@ -49,21 +49,22 @@ const DEFAULT_FONT_SIZE: f32 = 14.;
 const LINE_HEIGHT_RATIO: f32 = 1.35;
 static FONT_SIZE_BITS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(DEFAULT_FONT_SIZE.to_bits());
 static FONT_FAMILY: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+static FONT_GENERATION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 /// Settings → Terminal: size in px (0 = 14) and font family (empty = the built-in code font). Every terminal repaints with it.
 pub fn set_font(size: f32, family: &str) {
     let size = if size > 0. { size.clamp(8., 40.) } else { DEFAULT_FONT_SIZE };
     FONT_SIZE_BITS.store(size.to_bits(), std::sync::atomic::Ordering::Relaxed);
     *FONT_FAMILY.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = family.trim().to_string();
+    FONT_GENERATION.fetch_add(1, std::sync::atomic::Ordering::Release);
 }
 
-fn font_size() -> f32 {
-    f32::from_bits(FONT_SIZE_BITS.load(std::sync::atomic::Ordering::Relaxed))
-}
-
-fn font_family() -> SharedString {
+fn current_font() -> (u64, f32, SharedString) {
+    let generation = FONT_GENERATION.load(std::sync::atomic::Ordering::Acquire);
+    let size = f32::from_bits(FONT_SIZE_BITS.load(std::sync::atomic::Ordering::Relaxed));
     let family = FONT_FAMILY.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).clone();
-    if family.is_empty() { theme::CODE_FONT.into() } else { family.into() }
+    let family = if family.is_empty() { theme::CODE_FONT.into() } else { family.into() };
+    (generation, size, family)
 }
 pub const DEFAULT_SCROLLBACK_LINES: usize = 10_000;
 static SCROLLBACK_LINES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(DEFAULT_SCROLLBACK_LINES);
@@ -219,6 +220,9 @@ pub struct TerminalView {
     notice: Option<SharedString>,
     _notice_timer: Option<Task<()>>,
     _events: Task<()>,
+    font_generation: u64,
+    font_size: f32,
+    font_family: SharedString,
 }
 
 impl TerminalView {
@@ -297,6 +301,7 @@ impl TerminalView {
             }
         });
 
+        let (font_generation, font_size, font_family) = current_font();
         Self {
             term,
             notifier,
@@ -318,6 +323,9 @@ impl TerminalView {
             notice: None,
             _notice_timer: None,
             _events: events_task,
+            font_generation,
+            font_size,
+            font_family,
         }
     }
 

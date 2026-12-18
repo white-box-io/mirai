@@ -11,7 +11,7 @@ impl MiraiWindow {
             project_root: self.project_root.to_string(),
             pinned_threads: self.pinned_threads.clone(),
             expanded_thread_lists: self.expanded_thread_lists.clone(),
-            hub_changes: self.hub_changes,
+            hub_revision: self.hub.revision(),
         };
         if let Some((cached_key, built_at, layout)) = &self.sidebar_cache
             && *cached_key == key
@@ -34,9 +34,10 @@ impl MiraiWindow {
         if self.sort_projects_by_name {
             rows.sort_by_key(|project| project.title.to_lowercase());
         }
-        let pinned: Vec<ThreadRow> = rows.iter().flat_map(|project| project.threads.iter()).filter(|thread| self.pinned_threads.contains(&thread.id)).cloned().collect();
+        let pinned_ids: std::collections::HashSet<&str> = self.pinned_threads.iter().map(String::as_str).collect();
+        let pinned: Vec<ThreadRow> = rows.iter().flat_map(|project| project.threads.iter()).filter(|thread| pinned_ids.contains(thread.id.as_str())).cloned().collect();
         for project in rows.iter_mut() {
-            project.threads.retain(|thread| !self.pinned_threads.contains(&thread.id));
+            project.threads.retain(|thread| !pinned_ids.contains(thread.id.as_str()));
         }
         let focus = self.is_focus_mode(search);
         if focus {

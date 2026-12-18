@@ -7,7 +7,10 @@
 use std::cell::{OnceCell, RefCell};
 use std::collections::HashMap;
 use std::ops::Range;
+use std::path::PathBuf;
 use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
 use gpui_component::input::{
@@ -30,6 +33,7 @@ pub(crate) fn highlighter_factory() -> InputHighlighterFactory {
     FACTORY.with(|factory| {
         factory
             .get_or_init(|| {
+                start_registry_scan();
                 let tree_sitter = gpui_component::highlighter::tree_sitter_highlighter_factory();
                 Rc::new(move |language: &str| {
                     tree_sitter(language).or_else(|| {
@@ -48,16 +52,24 @@ pub(crate) fn new_editor_state(window: &mut Window, cx: &mut Context<EditorState
     state
 }
 
-/// The grammars of every installed VS Code extension, read once on first use.
-fn registry() -> Rc<Registry> {
-    thread_local! {
-        static REGISTRY: OnceCell<Rc<Registry>> = const { OnceCell::new() };
+/// Scanned grammar manifests of installed VS Code extensions; filled by a background thread at startup.
+static MANIFESTS: OnceLock<Vec<(PathBuf, Value)>> = OnceLock::new();
+static SCAN_STARTED: AtomicBool = AtomicBool::new(false);
+
+/// Starts the extension scan on a background thread once; the UI thread never reads extension folders.
+pub(crate) fn start_registry_scan() {
+    if SCAN_STARTED.swap(true, Ordering::SeqCst) {
+        return;
     }
-    REGISTRY.with(|registry| registry.get_or_init(|| Rc::new(build_registry())).clone())
+    std::thread::spawn(|| {
+        let manifests = scan_manifests();
+        let _ = vscode_ext::installed_languages();
+        let _ = MANIFESTS.set(manifests);
+    });
 }
 
-fn build_registry() -> Registry {
-    let manifests: Vec<(std::path::PathBuf, Value)> = vscode_ext::installed()
+fn scan_manifests() -> Vec<(PathBuf, Value)> {
+    vscode_ext::installed()
         .into_iter()
         .filter(|extension| !extension.contributes.grammars.is_empty())
         .filter_map(|extension| {
@@ -65,7 +77,18 @@ fn build_registry() -> Registry {
             let manifest = vscode_ext::jsonc::parse_jsonc(&text).ok()?;
             Some((extension.folder.clone(), checked_grammars(&manifest, &extension.contributes.grammars)))
         })
-        .collect();
+        .collect()
+}
+
+/// The compiled grammars, built once per thread from the scanned manifests.
+fn registry(manifests: &[(PathBuf, Value)]) -> Rc<Registry> {
+    thread_local! {
+        static REGISTRY: OnceCell<Rc<Registry>> = const { OnceCell::new() };
+    }
+    REGISTRY.with(|registry| registry.get_or_init(|| Rc::new(build_registry(manifests))).clone())
+}
+
+fn build_registry(manifests: &[(PathBuf, Value)]) -> Registry {
     Registry::new(manifests.iter().map(|(folder, manifest)| (folder.as_path(), manifest)))
 }
 
@@ -89,8 +112,9 @@ struct TextMateHighlighter {
 
 impl TextMateHighlighter {
     fn for_language(language: &str) -> Option<Self> {
+        let manifests = MANIFESTS.get()?;
         let grammar = vscode_ext::installed_languages().grammar_for(language)?;
-        let grammar = registry().grammar(grammar.language.as_deref()?)?;
+        let grammar = registry(manifests).grammar(grammar.language.as_deref()?)?;
         Some(Self { language: language.to_string().into(), lines: Rc::new(RefCell::new(Lines::new(grammar))), step_task: None })
     }
 

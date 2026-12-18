@@ -74,12 +74,13 @@ impl EditorPane {
             Some(trigger) => {
                 let Some(server) = file.server.as_ref() else { return };
                 let (client, path) = (server.client.clone(), file.server_path.borrow().clone());
-                let text = state.value().to_string();
-                let position = offset_to_position(&text, cursor);
+                let text = state.text().clone();
                 cx.spawn(async move |this, cx| {
                     let help = cx
                         .background_executor()
                         .spawn(async move {
+                            let text = text.to_string();
+                            let position = offset_to_position(&text, cursor);
                             client.sync_document(&path, &text);
                             client.signature_help(&path, position, Some(trigger))
                         })

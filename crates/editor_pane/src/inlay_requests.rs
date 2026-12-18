@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::text_edits::{offset_to_position, position_to_offset};
-use gpui_component::input::InlayHint;
+use gpui_component::input::{InlayHint, Rope};
 use lsp_types::{InlayHintKind, Range};
 use std::sync::Arc;
 
@@ -22,22 +22,23 @@ fn should_retry(attempt: usize, got_hints: bool) -> bool {
 pub struct InlayRequest {
     client: Arc<LspClient>,
     server_path: PathBuf,
-    text: String,
+    text: Rope,
 }
 
 impl InlayRequest {
     /// The hints and code lenses as editor offsets, with the text length they were asked for.
     fn run(self) -> (usize, Vec<InlayHint>, Vec<InlayHint>) {
-        let length = self.text.len();
-        self.client.sync_document(&self.server_path, &self.text);
+        let text = self.text.to_string();
+        let length = text.len();
+        self.client.sync_document(&self.server_path, &text);
         let hints = if self.client.has_inlay_hints() {
-            let range = hint_range(&self.text);
+            let range = hint_range(&text);
             self.client.inlay_hints(&self.server_path, range).unwrap_or_default()
         } else {
             Vec::new()
         };
         let lenses = if self.client.has_code_lens() { self.code_lenses() } else { Vec::new() };
-        (length, editor_hints(&self.text, &hints), lens_hints(&self.text, &lenses))
+        (length, editor_hints(&text, &hints), lens_hints(&text, &lenses))
     }
 
     /// The file's code lenses, with titles filled in for the ones the server sent without.
@@ -154,7 +155,7 @@ impl EditorPane {
     fn inlay_request(&self, editor_id: EntityId, cx: &gpui_kit::App) -> Option<InlayRequest> {
         let file = self.files.iter().find(|file| file.editor.entity_id() == editor_id)?;
         let server = file.server.as_ref().filter(|server| server.client.is_alive() && (server.client.has_inlay_hints() || server.client.has_code_lens()))?;
-        Some(InlayRequest { client: server.client.clone(), server_path: file.server_path.borrow().clone(), text: file.editor.read(cx).value().to_string() })
+        Some(InlayRequest { client: server.client.clone(), server_path: file.server_path.borrow().clone(), text: file.editor.read(cx).text().clone() })
     }
 
     /// Shows the hints only when the text still has the length they were asked for.

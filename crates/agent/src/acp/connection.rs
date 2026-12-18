@@ -386,22 +386,26 @@ impl AcpConnection {
             Protocol::Codex => {
                 let (done_sender, done) = oneshot::channel();
                 self.turn_waiters.lock().await.insert(session_id.to_string(), done_sender);
-                let mut input = vec![json!({ "type": "text", "text": turn.text, "text_elements": [] })];
-                input.extend(attachments::codex_inputs(turn.attachments));
-                let mut params = json!({ "threadId": session_id, "input": input });
-                if let Some(model) = turn.model {
-                    params["model"] = json!(model);
+                let outcome = async {
+                    let mut input = vec![json!({ "type": "text", "text": turn.text, "text_elements": [] })];
+                    input.extend(attachments::codex_inputs(turn.attachments));
+                    let mut params = json!({ "threadId": session_id, "input": input });
+                    if let Some(model) = turn.model {
+                        params["model"] = json!(model);
+                    }
+                    if let Some(effort) = turn.effort {
+                        params["effort"] = json!(effort);
+                    }
+                    let reply = self.request("turn/start", params).await?;
+                    if let Some(turn_id) = reply.pointer("/turn/id").and_then(Value::as_str) {
+                        self.running_turns.lock().await.insert(session_id.to_string(), turn_id.to_string());
+                    }
+                    done.await.map_err(|_| anyhow!("codex closed during the turn")).map_err(anyhow::Error::from)
                 }
-                if let Some(effort) = turn.effort {
-                    params["effort"] = json!(effort);
-                }
-                let reply = self.request("turn/start", params).await?;
-                if let Some(turn_id) = reply.pointer("/turn/id").and_then(Value::as_str) {
-                    self.running_turns.lock().await.insert(session_id.to_string(), turn_id.to_string());
-                }
-                let stop_reason = done.await.map_err(|_| anyhow!("codex closed during the turn"))?;
+                .await;
                 self.running_turns.lock().await.remove(session_id);
-                Ok(stop_reason)
+                self.turn_waiters.lock().await.remove(session_id);
+                outcome
             }
         }
     }
@@ -481,6 +485,14 @@ impl AcpConnection {
             .await?;
             Ok(())
         }
+    }
+
+    /// Drops everything kept for a closed or replaced session.
+    pub async fn forget_session(&self, session_id: &str) {
+        self.permission_policies.lock().await.remove(session_id);
+        self.cancel_pending_permissions(session_id).await;
+        self.running_turns.lock().await.remove(session_id);
+        self.turn_waiters.lock().await.remove(session_id);
     }
 
     /// Set the permission policy for a session. Threads started by another thread use AutoAllow (default).

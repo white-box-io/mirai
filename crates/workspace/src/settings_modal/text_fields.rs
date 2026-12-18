@@ -51,14 +51,15 @@ impl TextFields {
 
     /// Puts the saved value into every field that is not being edited.
     pub(crate) fn show_saved_values(&self, window: &mut Window, cx: &mut App) {
-        let preferences = agent::store::load_preferences();
-        for (key, field) in &self.fields {
-            let saved = text_of_setting(key, &preferences);
-            let being_edited = field.read(cx).focus_handle(cx).is_focused(window);
-            if !being_edited && field.read(cx).value().to_string() != saved {
-                field.update(cx, |input, cx| input.set_value(saved, window, cx));
+        super::preferences::with_preferences(|preferences| {
+            for (key, field) in &self.fields {
+                let saved = text_of_setting(key, preferences);
+                let being_edited = field.read(cx).focus_handle(cx).is_focused(window);
+                if !being_edited && field.read(cx).value().to_string() != saved {
+                    field.update(cx, |input, cx| input.set_value(saved, window, cx));
+                }
             }
-        }
+        });
     }
 }
 

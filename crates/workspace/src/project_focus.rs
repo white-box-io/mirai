@@ -9,12 +9,16 @@ use gpui_kit::*;
 use crate::MiraiWindow;
 use crate::new_terminal_tab::is_new_terminal_tab;
 
-/// The project list is read again after a hub change, at most this often.
-const PROJECT_LIST_REFRESH: std::time::Duration = std::time::Duration::from_secs(2);
-
 /// Lower case with forward slashes and no trailing slash, so Windows paths compare as the same folder.
 pub(crate) fn normalize_folder(folder: &str) -> String {
     folder.replace('\\', "/").trim_end_matches('/').to_lowercase()
+}
+
+/// True when the thread folder is the project folder or inside it (a worktree under the project counts).
+fn folder_holds(project_folder: &str, thread_folder: &str) -> bool {
+    let project = normalize_folder(project_folder);
+    let thread = normalize_folder(thread_folder);
+    thread == project || thread.starts_with(&format!("{project}/"))
 }
 
 /// True when `path` is `folder` or inside it.
@@ -33,7 +37,8 @@ pub(crate) struct ProjectFocus {
     /// Every project folder of every workspace, normalized. Not just the shown workspace's: a file of a
     /// project in another workspace would otherwise count as the open project's after a workspace switch.
     folders: Vec<String>,
-    refreshed_at: Option<(u64, std::time::Instant)>,
+    /// Hub revision the folder list was read at.
+    refreshed_revision: Option<u64>,
     /// Normalized project folder → the thread open there last.
     last_thread: std::collections::HashMap<String, String>,
     /// Normalized project folder → the file in front there last.
@@ -42,22 +47,21 @@ pub(crate) struct ProjectFocus {
     pub last_terminal: std::collections::HashMap<String, u32>,
     /// Workspace name → the project folder open there last, so switching back to a workspace returns to it.
     pub last_project_in_workspace: std::collections::HashMap<String, String>,
+    /// The project folder a deferred root switch is waiting to apply.
+    pub root_switch_pending: Option<String>,
     /// The open project has no file tab yet: the editor shows its empty state, not another project's file.
     pub editor_blank: bool,
 }
 
 impl MiraiWindow {
     fn refresh_project_folders(&mut self, force: bool) {
-        let stale = match self.project_focus.refreshed_at {
-            None => true,
-            Some((changes, at)) => force || (changes != self.hub_changes && at.elapsed() >= PROJECT_LIST_REFRESH),
-        };
-        if !stale {
+        let revision = self.hub.revision();
+        if !force && self.project_focus.refreshed_revision == Some(revision) {
             return;
         }
         let folders: Vec<String> = self.hub.read().all_project_groups().into_iter().map(|group| normalize_folder(&group.folder)).collect();
         self.project_focus.folders = folders;
-        self.project_focus.refreshed_at = Some((self.hub_changes, std::time::Instant::now()));
+        self.project_focus.refreshed_revision = Some(revision);
     }
 
     /// A file belongs to the open project when the open project is the deepest project folder holding it,
@@ -88,18 +92,32 @@ impl MiraiWindow {
         self.thread_tabs.iter().filter(|id| self.thread_in_open_project(id)).cloned().collect()
     }
 
-    /// The thread to open when switching to `folder`: the one open there last, if it still exists.
-    pub(crate) fn remembered_thread(&self, folder: &str) -> Option<String> {
+    pub(crate) fn remembered_thread_in(&self, hub: &hub::Hub, folder: &str) -> Option<String> {
         let id = self.project_focus.last_thread.get(&normalize_folder(folder))?;
-        let hub = self.hub.read();
-        let alive = self.terminal_threads.find(id).is_some() || hub.thread(id).is_some_and(|thread| !thread.archived);
-        alive.then(|| id.clone())
+        let alive_here = self.thread_folder(hub, id).is_some_and(|thread_folder| folder_holds(folder, &thread_folder));
+        alive_here.then(|| id.clone())
+    }
+
+    /// The folder of a live chat or terminal thread.
+    fn thread_folder(&self, hub: &hub::Hub, thread_id: &str) -> Option<String> {
+        if let Some(terminal) = self.terminal_threads.find(thread_id) {
+            return Some(terminal.folder.clone());
+        }
+        hub.thread(thread_id).filter(|thread| !thread.archived).map(|thread| thread.cwd.clone())
     }
 
     /// Keeps the open thread as the project's last one. Called every frame; writes only on change.
+    /// While a root switch is pending the open thread already belongs to the next project, so nothing is kept.
     pub(crate) fn remember_project_thread(&mut self) {
         let Some(thread_id) = self.selected_thread.clone() else { return };
-        if is_new_terminal_tab(&thread_id) {
+        if is_new_terminal_tab(&thread_id) || self.project_focus.root_switch_pending.is_some() {
+            return;
+        }
+        let belongs_here = {
+            let hub = self.hub.read();
+            self.thread_folder(&hub, &thread_id).is_some_and(|thread_folder| folder_holds(&self.project_root, &thread_folder))
+        };
+        if !belongs_here {
             return;
         }
         let key = normalize_folder(&self.project_root);

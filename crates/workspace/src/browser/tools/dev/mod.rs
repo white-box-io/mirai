@@ -18,6 +18,12 @@ use gpui_kit::*;
 use crate::MiraiWindow;
 use crate::browser_engine::BrowserEngine;
 
+/// Drops per-tab state when a tab closes.
+pub(crate) fn forget_tab(id: u32) {
+    user_agent::forget(id);
+    script_switches::forget(id);
+}
+
 /// A dialog footer with one Close button.
 pub(crate) fn close_footer() -> DialogFooter {
     DialogFooter::new().child(DialogClose::new().child(Button::new("tool-dialog-close").label("Close").outline()))

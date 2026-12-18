@@ -24,6 +24,12 @@ fn original_of(id: u32) -> Option<String> {
     ORIGINALS.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).as_ref().and_then(|originals| originals.get(&id).cloned())
 }
 
+pub(super) fn forget(id: u32) {
+    if let Some(originals) = ORIGINALS.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).as_mut() {
+        originals.remove(&id);
+    }
+}
+
 impl MiraiWindow {
     pub(crate) fn browser_tool_user_agent(&mut self, id: u32, window: &mut Window, cx: &mut Context<Self>) {
         let Some(engine) = self.tool_engine(id) else { return };

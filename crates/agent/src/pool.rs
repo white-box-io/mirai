@@ -183,9 +183,17 @@ impl Pool {
         })
     }
 
-    /// Drops the route of a deleted thread's session.
-    pub fn forget_session(&self, session_id: &str) {
-        self.routes.lock_recovering().remove(session_id);
+    /// Drops the route of a deleted thread's session and its connection state.
+    pub fn forget_session(self: &Arc<Self>, session_id: &str) {
+        let Some(agent_index) = self.routes.lock_recovering().remove(session_id) else { return };
+        let Ok(handle) = tokio::runtime::Handle::try_current() else { return };
+        let pool = self.clone();
+        let session_id = session_id.to_string();
+        handle.spawn(async move {
+            if let Some(connection) = pool.connection(agent_index).await {
+                connection.forget_session(&session_id).await;
+            }
+        });
     }
 
     fn shared_group_of(&self, agent_index: usize) -> Option<Arc<SharedGroup>> {

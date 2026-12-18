@@ -24,7 +24,7 @@ impl Render for EditorPane {
                     *self.markdown_text.borrow_mut() = Some((file.editor.entity_id(), text.clone()));
                     text
                 });
-                self.render_markdown_view(&text)
+                self.render_markdown_view("markdown-view", &text)
             }
             Some(file) if file.image_view => {
                 image_view::render_image(&file.path, file.image_info.as_ref(), cx).into_any_element()
@@ -36,7 +36,7 @@ impl Render for EditorPane {
                 audio_view::render_audio(&file.path, file.file_size, cx).into_any_element()
             }
             Some(file) => {
-                let lines = if file.heavy { Default::default() } else { self.minimap.lines_for(file.editor.entity_id().as_u64(), file.revision, file.editor.read(cx)) };
+                let lines = if file.heavy || !self.minimap_on { Default::default() } else { self.minimap.lines_for(file.editor.entity_id().as_u64(), file.revision, file.editor.read(cx)) };
                 let font_size = self.options.effective_font_size();
                 let editor = Editor::new(&file.editor)
                     .disabled(file.read_only || file.large_readonly)

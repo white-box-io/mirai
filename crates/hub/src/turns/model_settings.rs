@@ -102,6 +102,11 @@ impl Hub {
     }
 
     /// True when the session is a hidden one-shot: its message text is kept for the asker, nothing else.
+    /// Drops old updates for sessions still not matched to a thread.
+    pub(crate) fn prune_early_updates(&mut self) {
+        self.early_updates.retain(|_, (arrived, _)| arrived.elapsed() < EARLY_UPDATES_KEPT_FOR);
+    }
+
     pub(super) fn collect_quiet_text(&self, session_id: &str, update: &serde_json::Value) -> bool {
         let mut quiet = self.quiet_text.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let Some(collected) = quiet.get_mut(session_id) else { return false };
@@ -122,7 +127,7 @@ impl Hub {
                     self.refresh_disk_diffs(thread_index, false);
                 }
                 None => {
-                    self.early_updates.retain(|_, (arrived, _)| arrived.elapsed() < EARLY_UPDATES_KEPT_FOR);
+                    self.prune_early_updates();
                     let (_, waiting) = self.early_updates.entry(session_id).or_insert_with(|| (std::time::Instant::now(), Vec::new()));
                     if waiting.len() < MAX_EARLY_UPDATES_PER_SESSION {
                         waiting.push(update);

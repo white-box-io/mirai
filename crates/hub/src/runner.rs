@@ -43,6 +43,11 @@ impl HubHandle {
         let _ = self.messages.send(HubMessage::Call { call, reply: None });
     }
 
+    /// The UI revision: moves only when something the window shows changed.
+    pub fn revision(&self) -> u64 {
+        self.read().revision()
+    }
+
     /// Resolves after the hub changed (any event, call or tick).
     pub async fn changed(&mut self) -> bool {
         self.changes.changed().await.is_ok()
@@ -71,8 +76,16 @@ pub fn start(working_folder: String) -> HubHandle {
         let mut ticks = 0u64;
         loop {
             tokio::select! {
-                Some(pool_event) = pool_event_stream.recv() => lock(&loop_hub).on_pool_event(pool_event),
-                Some(message) = message_stream.recv() => lock(&loop_hub).on_message(message),
+                Some(pool_event) = pool_event_stream.recv() => {
+                    let mut hub = lock(&loop_hub);
+                    hub.on_pool_event(pool_event);
+                    hub.refresh_revision();
+                }
+                Some(message) = message_stream.recv() => {
+                    let mut hub = lock(&loop_hub);
+                    hub.on_message(message);
+                    hub.refresh_revision();
+                }
                 _ = ticker.tick() => {
                     ticks += 1;
                     let mut hub = lock(&loop_hub);

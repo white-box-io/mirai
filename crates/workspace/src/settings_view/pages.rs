@@ -74,6 +74,7 @@ impl MiraiWindow {
         let dark = self.hub.read().dark_theme;
         let preferences = agent::store::load_preferences();
         ensure_icon_theme_scan(cx);
+        let backdrop_settings = crate::empty_chat_backdrop::BackdropSettings::load();
         let dark_switch = Switch::new("dark-theme").checked(dark).on_click(cx.listener(|this, on: &bool, _, cx| {
             agent::sounds::play(agent::sounds::Sound::Toggle);
             this.hub.send(HubCall::SetTheme { dark: *on });
@@ -88,7 +89,7 @@ impl MiraiWindow {
             window.refresh();
             cx.notify();
         }));
-        let backdrop_switch = Switch::new("empty-chat-backdrop").checked(crate::empty_chat_backdrop::enabled()).on_click(cx.listener(|_, on: &bool, window, cx| {
+        let backdrop_switch = Switch::new("empty-chat-backdrop").checked(backdrop_settings.empty_enabled).on_click(cx.listener(|_, on: &bool, window, cx| {
             agent::sounds::play(agent::sounds::Sound::Toggle);
             let mut preferences = agent::store::load_preferences();
             preferences.hide_empty_chat_backdrop = !*on;
@@ -96,7 +97,7 @@ impl MiraiWindow {
             window.refresh();
             cx.notify();
         }));
-        let thread_blur_switch = Switch::new("thread-backdrop-blur").checked(crate::empty_chat_backdrop::thread_enabled()).on_click(cx.listener(|_, on: &bool, window, cx| {
+        let thread_blur_switch = Switch::new("thread-backdrop-blur").checked(backdrop_settings.thread_enabled).on_click(cx.listener(|_, on: &bool, window, cx| {
             agent::sounds::play(agent::sounds::Sound::Toggle);
             let mut preferences = agent::store::load_preferences();
             preferences.hide_thread_backdrop = !*on;

@@ -7,7 +7,7 @@ impl ProjectPanel {
             if !self.expanded.remove(&entry.path) {
                 self.expanded.insert(entry.path);
             }
-            self.reload();
+            self.reload(cx);
         } else {
             cx.emit(ProjectPanelEvent::OpenFile(entry.path));
         }
@@ -41,7 +41,7 @@ impl ProjectPanel {
         let Some(index) = self.selected_index() else { return };
         let entry = self.entries[index].clone();
         if entry.is_dir && self.expanded.remove(&entry.path) {
-            self.reload();
+            self.reload(cx);
             cx.notify();
             return;
         }
@@ -58,7 +58,7 @@ impl ProjectPanel {
             return;
         }
         if self.expanded.insert(entry.path) {
-            self.reload();
+            self.reload(cx);
             cx.notify();
         } else {
             self.select_index(index + 1, cx);

@@ -319,8 +319,10 @@ pub struct MiraiWindow {
     pub(crate) select_mode: bool,
     /// The sidebar's thread order as last drawn, for Shift+click ranges.
     visible_thread_order: Vec<String>,
-    /// Counts hub change signals; the sidebar layout is rebuilt when it moves.
+    /// Hub revision last seen by the window watcher; caches compare against it.
     hub_changes: u64,
+    /// Hub revision the thread tabs were last pruned at.
+    tabs_pruned_revision: Option<u64>,
     sidebar_cache: Option<(sidebar::SidebarKey, std::time::Instant, std::rc::Rc<sidebar::SidebarLayout>)>,
     pick_anchor: Option<String>,
     /// Turns each thread had when last looked at; more turns since then = unread.

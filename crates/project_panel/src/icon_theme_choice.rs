@@ -60,10 +60,26 @@ fn pick_by_name(themes: Vec<icon_theme::IconTheme>, name: &str, dark: bool) -> O
     (!matching.is_empty()).then(|| matching.swap_remove(position))
 }
 
+use std::sync::atomic::Ordering;
+
+static ICON_THEME_GENERATION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
 pub fn set_icon_theme(name: &str, cx: &mut App) {
-    let chosen = pick_by_name(scan_icon_themes(), name, theme::is_dark(cx));
-    cx.set_global(ActiveIconTheme(chosen.map(Arc::new)));
-    cx.refresh_windows();
+    let generation = ICON_THEME_GENERATION.fetch_add(1, Ordering::Relaxed) + 1;
+    let name = name.to_string();
+    let dark = theme::is_dark(cx);
+    cx.spawn(async move |cx| {
+        let scanned = cx.background_executor().spawn(async move { scan_icon_themes() }).await;
+        let _ = cx.update(|cx| {
+            if ICON_THEME_GENERATION.load(Ordering::Relaxed) != generation {
+                return;
+            }
+            let chosen = pick_by_name(scanned, &name, dark);
+            cx.set_global(ActiveIconTheme(chosen.map(Arc::new)));
+            cx.refresh_windows();
+        });
+    })
+    .detach();
 }
 
 fn active_theme(cx: &App) -> Option<Arc<icon_theme::IconTheme>> {

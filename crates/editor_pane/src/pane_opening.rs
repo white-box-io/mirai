@@ -135,7 +135,7 @@ impl EditorPane {
     pub(super) fn place_cursor(&mut self, index: usize, position: Position, window: &mut Window, cx: &mut Context<Self>) {
         let Some(file) = self.files.get(index) else { return };
         file.editor.update(cx, |editor, cx| {
-            let position = text_edits::lsp_to_editor_position(&editor.value(), position);
+            let position = text_edits::lsp_to_editor_position_rope(editor.text(), position);
             editor.set_cursor_position(position, window, cx);
         });
     }
@@ -312,6 +312,11 @@ impl EditorPane {
     pub(super) fn sync_server_text(&mut self, editor_id: EntityId, cx: &mut Context<Self>) {
         let Some(file) = self.files.iter().find(|file| file.editor.entity_id() == editor_id) else { return };
         let Some(server) = &file.server else { return };
-        server.client.sync_document(&file.path, &file.editor.read(cx).value());
+        let text = file.editor.read(cx).text().clone();
+        let path = file.path.clone();
+        let client = server.client.clone();
+        cx.background_executor().spawn(async move {
+            client.sync_document(&path, &text.to_string());
+        }).detach();
     }
 }

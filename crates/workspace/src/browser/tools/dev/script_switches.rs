@@ -30,6 +30,12 @@ fn css_is_off(id: u32) -> bool {
     CSS_OFF_TABS.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).as_ref().is_some_and(|tabs| tabs.contains(&id))
 }
 
+pub(super) fn forget(id: u32) {
+    if let Some(tabs) = CSS_OFF_TABS.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).as_mut() {
+        tabs.remove(&id);
+    }
+}
+
 struct ScriptSwitches {
     id: u32,
     engine: Rc<BrowserEngine>,

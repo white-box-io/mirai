@@ -75,7 +75,8 @@ impl InputModeKind for EditorMode {
         cx: &mut gpui::Context<InputBaseState<Self>>,
     ) {
         let text = state.text().clone();
-        state.extras.lsp.update(&text, window, cx);
+        let revision = state.document_revision;
+        state.extras.lsp.update(&text, revision, window, cx);
     }
 
     fn accept_inline_completion(

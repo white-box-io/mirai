@@ -22,8 +22,20 @@ static EDITOR_WIDTH: AtomicU32 = AtomicU32::new(0);
 static LINK_CACHE: Mutex<Option<(PathBuf, Instant, bool)>> = Mutex::new(None);
 
 const SYNC_REFRESH_SECONDS: u64 = 60;
+const MAX_SYNC_ENTRIES: usize = 256;
 static SYNC_GENERATION: AtomicU32 = AtomicU32::new(0);
 static SYNC_CACHE: LazyLock<Mutex<HashMap<PathBuf, SyncEntry>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+
+fn store_sync_entry(cache: &mut HashMap<PathBuf, SyncEntry>, path: PathBuf, entry: SyncEntry) {
+    if !cache.contains_key(&path) {
+        while cache.len() >= MAX_SYNC_ENTRIES {
+            let oldest = cache.iter().min_by_key(|(_, known)| known.checked_at).map(|(known_path, _)| known_path.clone());
+            let Some(oldest) = oldest else { break };
+            cache.remove(&oldest);
+        }
+    }
+    cache.insert(path, entry);
+}
 
 /// Call after an upload or download: every file's server state is checked again.
 pub(crate) fn invalidate_server_state() {
@@ -236,6 +248,12 @@ impl MiraiWindow {
         let generation = SYNC_GENERATION.load(Ordering::Relaxed);
         let (state, needs_check) = {
             let mut cache = SYNC_CACHE.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+            if !cache.contains_key(path) && cache.len() >= MAX_SYNC_ENTRIES {
+                let oldest = cache.iter().min_by_key(|(_, known)| known.checked_at).map(|(known_path, _)| known_path.clone());
+                if let Some(oldest) = oldest {
+                    cache.remove(&oldest);
+                }
+            }
             let entry = cache.entry(path.to_path_buf()).or_insert_with(|| SyncEntry { state: SyncState::Unknown, stamp: None, generation, checked_at: None, in_flight: false });
             let stale = entry.stamp != stamp || entry.generation != generation || entry.checked_at.is_none_or(|at| at.elapsed() >= Duration::from_secs(SYNC_REFRESH_SECONDS));
             let needs_check = stale && !entry.in_flight;
@@ -253,7 +271,7 @@ impl MiraiWindow {
             cx.spawn(async move |this, cx| {
                 let result = work.await;
                 if let Ok(mut cache) = SYNC_CACHE.lock() {
-                    cache.insert(checked_path, SyncEntry { state: result, stamp, generation, checked_at: Some(Instant::now()), in_flight: false });
+                    store_sync_entry(&mut cache, checked_path, SyncEntry { state: result, stamp, generation, checked_at: Some(Instant::now()), in_flight: false });
                 }
                 this.update(cx, |_, cx| cx.notify()).ok();
             })

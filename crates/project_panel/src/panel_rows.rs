@@ -5,6 +5,7 @@ use super::icon_theme_choice::{themed_chevron, themed_file_icon, themed_folder_i
 use ui_probe::ProbeExt as _;
 
 const IGNORED_ROW_OPACITY: f32 = 0.5;
+const SKELETON_ROWS: usize = 7;
 
 impl ProjectPanel {
     /// VS Code style: the four everyday icons, everything else in the ⋯ menu.
@@ -92,7 +93,7 @@ impl ProjectPanel {
 
     pub fn collapse_all(&mut self, cx: &mut Context<Self>) {
         self.expanded.clear();
-        self.reload();
+        self.reload(cx);
         self.scroll_to_end(false, cx);
     }
 
@@ -189,15 +190,57 @@ impl ProjectPanel {
 
     pub(super) fn render_body(&self, root: PathBuf, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let view = cx.entity();
-        let target = MenuTarget { path: root, is_dir: true, is_root: true };
+        let target = MenuTarget { path: root.clone(), is_dir: true, is_root: true };
+        let loading = self.upload_view == UploadView::Off && self.entries.is_empty() && self.reload_task.is_some();
+        let content: AnyElement = if loading {
+            self.render_tree_skeleton(cx)
+        } else {
+            let list = div()
+                .size_full()
+                .child(uniform_list("project-rows", self.row_count(), cx.processor(|this, range, _, cx| this.render_rows(range, cx))).track_scroll(&self.scroll).size_full());
+            if self.upload_view == UploadView::Off {
+                let animation_id = ElementId::Name(format!("project-rows-enter:{}", root.display()).into());
+                ui::motion::pane_enter(list, animation_id)
+            } else {
+                list.into_any_element()
+            }
+        };
         div()
             .id("project-body")
             .relative()
             .flex_1()
             .min_h_0()
-            .child(uniform_list("project-rows", self.row_count(), cx.processor(|this, range, _, cx| this.render_rows(range, cx))).track_scroll(&self.scroll).size_full())
+            .child(content)
             .vertical_scrollbar(&self.scroll)
             .context_menu(move |popup, _, cx| menu::build(popup, &view, &target, cx))
+    }
+
+    fn render_tree_skeleton(&self, cx: &App) -> AnyElement {
+        v_flex()
+            .children((0..SKELETON_ROWS).map(|index| {
+                let depth = index % 3;
+                h_flex()
+                    .h(TREE_ROW_HEIGHT)
+                    .w_full()
+                    .pl(ROW_PADDING + INDENT * depth as f32)
+                    .pr_2()
+                    .gap_1()
+                    .items_center()
+                    .child(ui::kit::skeleton::skeleton(
+                        format!("project-row-skeleton-icon-{index}"),
+                        ui::kit::tokens::ICON_14,
+                        ui::kit::tokens::ICON_14,
+                        cx,
+                    ))
+                    .child(ui::kit::skeleton::skeleton(
+                        format!("project-row-skeleton-name-{index}"),
+                        px(140. + depth as f32 * 24.),
+                        ui::kit::tokens::ICON_12,
+                        cx,
+                    ))
+                    .into_any_element()
+            }))
+            .into_any_element()
     }
 }
 

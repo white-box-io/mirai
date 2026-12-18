@@ -18,6 +18,7 @@ mod frame;
 mod json_sync;
 mod nav;
 mod pages;
+mod preferences;
 mod rows;
 mod rows_appearance;
 mod rows_editor;

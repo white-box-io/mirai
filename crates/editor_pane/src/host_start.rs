@@ -18,7 +18,7 @@ use vscode_exthost::supervisor::{Config, StartedHook, Supervisor};
 use vscode_exthost::{Runtime, VSCODE_API_VERSION};
 
 use crate::host_edits::{doc_uri, host_language_id, is_host_language};
-use crate::host_link::{HostDoc, LinkState, RunningHost, Snapshots, trace_enabled};
+use crate::host_link::{HostDoc, LinkState, RunningHost, Snapshots, open_snapshot, trace_enabled};
 
 /// A real text file the user can edit, small enough to sync.
 pub(crate) fn is_host_eligible(file: &OpenFile) -> bool {
@@ -81,7 +81,7 @@ fn restart_hook(docs: Arc<OnceLock<DocumentSync>>) -> StartedHook {
 fn snapshot_text_provider(snapshots: Snapshots) -> vscode_exthost::docs::sync::TextProvider {
     Arc::new(move |key| {
         let all = snapshots.read().ok()?;
-        all.get(key).map(|snapshot| OpenText { text: snapshot.text.clone(), version_id: snapshot.version_id })
+        all.get(key).map(|snapshot| OpenText { text: snapshot.text.to_string(), version_id: snapshot.version_id })
     })
 }
 
@@ -93,8 +93,18 @@ impl EditorPane {
         let docs = running.docs.clone();
         let snapshots = self.host.snapshots.clone();
         for file in self.files.iter_mut().filter(|file| file.host_doc.is_none() && wants_host(file)) {
-            let text = file.editor.read(cx).value().to_string();
-            file.host_doc = Some(HostDoc::open(&docs, &snapshots, doc_uri(&file.path), &host_language_id(&file.path), text, file.dirty));
+            let uri = doc_uri(&file.path);
+            let language_id = host_language_id(&file.path);
+            let text = file.editor.read(cx).text().clone();
+            let is_dirty = file.dirty;
+            let key = uri.key();
+            let doc = HostDoc::prepare(&docs, &snapshots, key.clone());
+            let alive = doc.alive_flag();
+            let (docs_bg, snapshots_bg) = (docs.clone(), snapshots.clone());
+            cx.background_executor()
+                .spawn(async move { open_snapshot(&docs_bg, &snapshots_bg, uri, &language_id, text, is_dirty, key, alive) })
+                .detach();
+            file.host_doc = Some(doc);
         }
     }
 

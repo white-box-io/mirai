@@ -83,21 +83,26 @@ impl Lsp {
     pub(crate) fn update_document_colors(
         &mut self,
         text: &Rope,
+        revision: u64,
         window: &mut Window,
         cx: &mut Context<InputBaseState<EditorMode>>,
     ) {
         let Some(provider) = self.document_color_provider.as_ref() else {
             return;
         };
+        if !self.document_colors_request.should_schedule(revision) {
+            return;
+        }
 
         let provider = provider.clone();
         let text = text.clone();
         let input_state = cx.entity();
 
-        // debounce timer 100ms
+        // cancel the previous pending request, then debounce after the last edit
+        self._document_color_task = Task::ready(());
         self._document_color_task = cx.spawn_in(window, async move |_, cx| {
             cx.background_executor()
-                .timer(Duration::from_millis(100))
+                .timer(Duration::from_millis(300))
                 .await;
 
             let task_result = cx

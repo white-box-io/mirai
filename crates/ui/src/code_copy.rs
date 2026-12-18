@@ -23,8 +23,9 @@ pub fn code_copy_button(code: String, window: &mut Window, cx: &mut App) -> AnyE
     let button_id = SharedString::from(format!("{}-button", state_key(&code)));
     Button::new(button_id)
         .ghost()
-        .xsmall()
+        .small()
         .icon(crate::mirai_icon(if is_copied { "check" } else { "copy" }))
+        .label(if is_copied { "Copied" } else { "Copy" })
         .tooltip("Copy code")
         .on_click(move |_, _, cx| {
             agent::sounds::play(agent::sounds::Sound::Copied);
@@ -32,6 +33,14 @@ pub fn code_copy_button(code: String, window: &mut Window, cx: &mut App) -> AnyE
             show_check(&copied, cx);
         })
         .into_any_element()
+}
+
+/// The code block's corner: its language (when known) and the copy button.
+pub fn code_block_bar(language: Option<SharedString>, code: String, window: &mut Window, cx: &mut App) -> AnyElement {
+    use gpui_kit::component::ActiveTheme as _;
+    let muted = cx.theme().muted_foreground;
+    let label = language.filter(|name| !name.is_empty()).map(|name| div().text_xs().text_color(muted).child(name));
+    gpui_kit::component::h_flex().gap_1().items_center().children(label).child(code_copy_button(code, window, cx)).into_any_element()
 }
 
 fn show_check(copied: &Entity<bool>, cx: &mut App) {

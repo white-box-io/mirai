@@ -34,6 +34,8 @@ pub fn open_main_window(hub: HubHandle, cx: &mut App) {
                 this.save_layout_now();
                 this.editor_pane.update(cx, |editor_pane, _| editor_pane.stop_language_servers());
             });
+            agent::store::flush_preferences();
+            layout_state::LayoutState::flush();
             async {}
         })
         .detach();

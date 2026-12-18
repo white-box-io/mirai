@@ -1,5 +1,6 @@
 //! Language server text edits on plain text: LSP positions (UTF-16 columns) and workspace edits.
 
+use gpui_component::input::{Rope, RopeExt as _};
 use lsp_client::uri_to_path;
 use lsp_types::{DocumentChangeOperation, DocumentChanges, OneOf, Position, TextEdit, WorkspaceEdit};
 use std::path::PathBuf;
@@ -61,6 +62,7 @@ pub fn position_to_offset(text: &str, position: Position) -> usize {
 }
 
 /// An LSP position (UTF-16 column) as the editor's position, whose column counts characters.
+#[cfg(test)]
 pub fn lsp_to_editor_position(text: &str, position: Position) -> Position {
     let offset = position_to_offset(text, position);
     let line_start = text[..offset].rfind('\n').map_or(0, |newline| newline + 1);
@@ -74,6 +76,43 @@ pub fn offset_to_position(text: &str, offset: usize) -> Position {
     let line_start = before.rfind('\n').map_or(0, |newline| newline + 1);
     let column = before[line_start..].encode_utf16().count();
     Position::new(line as u32, column as u32)
+}
+
+/// The LSP position (UTF-16 column) of a byte offset, read from a rope without copying the whole text.
+pub fn offset_to_position_rope(text: &Rope, offset: usize) -> Position {
+    let point = text.offset_to_point(offset.min(text.len()));
+    let line = text.slice_line(point.row);
+    let byte_in_line = point.column.min(line.len());
+    let column: usize = line.slice(..byte_in_line).chars().map(char::len_utf16).sum();
+    Position::new(point.row as u32, column as u32)
+}
+
+/// An LSP position as the editor's character-column position, read from a rope.
+pub fn lsp_to_editor_position_rope(text: &Rope, position: Position) -> Position {
+    let offset = position_to_offset_rope(text, position);
+    let point = text.offset_to_point(offset);
+    let line = text.slice_line(point.row);
+    let column = line.slice(..point.column.min(line.len())).chars().count();
+    Position::new(point.row as u32, column as u32)
+}
+
+/// Byte offset of an LSP position in a rope; clamped like `position_to_offset`.
+pub fn position_to_offset_rope(text: &Rope, position: Position) -> usize {
+    let line = position.line as usize;
+    if line >= text.lines_len() {
+        return text.len();
+    }
+    let line_start = text.line_start_offset(line);
+    let line_text = text.slice_line(line).to_string();
+    let content = line_text.trim_end_matches('\r');
+    let mut units = 0;
+    for (index, character) in content.char_indices() {
+        if units >= position.character {
+            return line_start + index;
+        }
+        units += character.len_utf16() as u32;
+    }
+    line_start + content.len()
 }
 
 /// Applies the edits to `text`. Edits are positions in the original text, so they are applied from the end.
@@ -174,6 +213,20 @@ mod tests {
         assert_eq!(position_to_offset(text, Position::new(0, 99)), 2);
         assert_eq!(position_to_offset(text, Position::new(1, 99)), 6);
         assert_eq!(position_to_offset(text, Position::new(9, 0)), 6);
+    }
+
+    #[test]
+    fn rope_positions_match_string_positions() {
+        let text = "ab\nc😀d\r\nend\n";
+        let rope = Rope::from(text);
+        for offset in [0, 3, 4, 8, 11, 13, 17] {
+            assert_eq!(offset_to_position_rope(&rope, offset), offset_to_position(text, offset), "offset {offset}");
+        }
+        for (line, character) in [(0, 0), (0, 2), (0, 99), (1, 0), (1, 3), (1, 99), (2, 2), (9, 0)] {
+            let position = Position::new(line, character);
+            assert_eq!(position_to_offset_rope(&rope, position), position_to_offset(text, position), "{position:?}");
+            assert_eq!(lsp_to_editor_position_rope(&rope, position), lsp_to_editor_position(text, position), "{position:?}");
+        }
     }
 
     #[test]

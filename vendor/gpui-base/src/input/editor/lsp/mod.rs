@@ -80,6 +80,29 @@ pub struct Lsp {
     pub(crate) _definition_task: Task<Result<()>>,
     pub(crate) _document_color_task: Task<()>,
     pub(crate) _semantic_tokens_task: Task<()>,
+    pub(crate) document_colors_request: RequestGate,
+    pub(crate) semantic_tokens_request: RequestGate,
+}
+
+/// Decides whether a document change needs a new debounced request.
+/// A request is skipped when the text revision did not change since the last one.
+#[derive(Default)]
+pub(crate) struct RequestGate {
+    last_revision: Option<u64>,
+}
+
+impl RequestGate {
+    pub(crate) fn should_schedule(&mut self, revision: u64) -> bool {
+        if self.last_revision == Some(revision) {
+            return false;
+        }
+        self.last_revision = Some(revision);
+        true
+    }
+
+    pub(crate) fn reset(&mut self) {
+        self.last_revision = None;
+    }
 }
 
 impl Default for Lsp {
@@ -101,6 +124,8 @@ impl Default for Lsp {
             _definition_task: Task::ready(Ok(())),
             _document_color_task: Task::ready(()),
             _semantic_tokens_task: Task::ready(()),
+            document_colors_request: RequestGate::default(),
+            semantic_tokens_request: RequestGate::default(),
         }
     }
 }
@@ -128,11 +153,12 @@ impl Lsp {
     pub(crate) fn update(
         &mut self,
         text: &Rope,
+        revision: u64,
         window: &mut Window,
         cx: &mut Context<InputBaseState<EditorMode>>,
     ) {
-        self.update_document_colors(text, window, cx);
-        self.update_semantic_tokens(text, window, cx);
+        self.update_document_colors(text, revision, window, cx);
+        self.update_semantic_tokens(text, revision, window, cx);
     }
 
     /// Reset all LSP states.
@@ -143,6 +169,8 @@ impl Lsp {
         self._definition_task = Task::ready(Ok(()));
         self._document_color_task = Task::ready(());
         self._semantic_tokens_task = Task::ready(());
+        self.document_colors_request.reset();
+        self.semantic_tokens_request.reset();
     }
 }
 
@@ -177,5 +205,16 @@ mod tests {
         let replacement: Rc<CompletionHighlighter> = Rc::new(highlight_characters);
         lsp.set_completion_highlighter(replacement.clone());
         assert!(Rc::ptr_eq(lsp.completion_highlighter(), &replacement));
+    }
+
+    #[test]
+    fn test_request_gate_skips_unchanged_revision() {
+        let mut gate = RequestGate::default();
+        assert!(gate.should_schedule(1));
+        assert!(!gate.should_schedule(1));
+        assert!(gate.should_schedule(2));
+        assert!(!gate.should_schedule(2));
+        gate.reset();
+        assert!(gate.should_schedule(2));
     }
 }

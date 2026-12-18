@@ -1,7 +1,10 @@
 //! The window layout that survives a restart, in one small file (`layout.json` in the Mirai folder):
 //! window frame, side bar and its view, editor area tabs, bottom panel, chat panel and thread details.
 
+mod writer;
+
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 #[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct LayoutState {
@@ -48,21 +51,59 @@ fn state_path() -> PathBuf {
     paths::mirai_dir().join("layout.json")
 }
 
+/// The newest layout in memory; the file follows on a background thread.
+static LAYOUT_CACHE: Mutex<Option<LayoutState>> = Mutex::new(None);
+static LAYOUT_WRITER: Mutex<Option<std::sync::mpsc::Sender<writer::Request>>> = Mutex::new(None);
+
+fn layout_cache() -> std::sync::MutexGuard<'static, Option<LayoutState>> {
+    LAYOUT_CACHE.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+fn remember(state: &LayoutState) {
+    *layout_cache() = Some(state.clone());
+}
+
+fn writer_sender() -> Option<std::sync::mpsc::Sender<writer::Request>> {
+    let mut writer = LAYOUT_WRITER.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    if writer.is_none() {
+        *writer = writer::spawn(state_path());
+    }
+    writer.clone()
+}
+
 impl LayoutState {
-    /// The saved layout, or None before the first save.
+    /// The saved layout, or None before the first save. The in-memory state wins while a write is queued.
     pub(crate) fn load() -> Option<Self> {
-        Self::read_from(&state_path())
+        if let Some(state) = layout_cache().clone() {
+            return Some(state);
+        }
+        let state = Self::read_from(&state_path());
+        if let Some(state) = &state {
+            remember(state);
+        }
+        state
     }
 
     pub(crate) fn save(&self) {
-        self.write_to(&state_path());
+        remember(self);
+        let queued = writer_sender().is_some_and(|sender| sender.send(writer::Request::Save(self.clone())).is_ok());
+        if !queued {
+            writer::write_state(&state_path(), self);
+        }
     }
 
-    /// Loads, lets `change` edit, and saves. Starts from the old preferences when there is no file yet.
+    /// Loads, lets `change` edit, and queues a save. Starts from the old preferences when there is no file yet.
     pub(crate) fn update(change: impl FnOnce(&mut Self)) {
         let mut state = Self::load().unwrap_or_else(|| Self::from_preferences(&agent::store::load_preferences()));
         change(&mut state);
         state.save();
+    }
+
+    /// Blocks until the queued layout write has reached the disk.
+    pub(crate) fn flush() {
+        if let Some(sender) = writer_sender() {
+            writer::flush(&sender);
+        }
     }
 
     /// Puts the saved layout over the preferences the window starts from.
@@ -96,13 +137,6 @@ impl LayoutState {
     fn read_from(path: &Path) -> Option<Self> {
         paths::safe_file::read_or_quarantine(path, |text| serde_json::from_str(text).ok())
     }
-
-    fn write_to(&self, path: &Path) {
-        let Ok(bytes) = serde_json::to_vec_pretty(self) else { return };
-        if let Err(error) = paths::safe_file::atomic_write(path, &bytes) {
-            eprintln!("could not save {}: {error}", path.display());
-        }
-    }
 }
 
 #[cfg(test)]
@@ -132,7 +166,7 @@ mod tests {
             bottom_terminal: 3,
             chat_hidden: true,
         };
-        state.write_to(&path);
+        assert!(writer::write_state(&path, &state));
         assert_eq!(LayoutState::read_from(&path), Some(state));
     }
 

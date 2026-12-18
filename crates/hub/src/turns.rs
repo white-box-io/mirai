@@ -56,6 +56,7 @@ mod idle_watchdog;
 mod turn_done;
 mod model_settings;
 mod turn_helpers;
+pub(crate) use turn_helpers::today;
 pub use turn_helpers::*;
 #[cfg(test)]
 mod tests;

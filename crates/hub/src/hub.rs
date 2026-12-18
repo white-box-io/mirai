@@ -15,6 +15,7 @@ mod output_trim;
 mod plan_mode;
 mod project_checks;
 mod repo_outline;
+mod revision;
 mod reviewer;
 mod routing;
 mod runner;
@@ -133,6 +134,11 @@ pub struct Hub {
     check_states: HashMap<String, project_checks::CheckState>,
     /// Smart routing: where each routed large task stands (plan or build), by thread id. Memory only.
     routes: HashMap<String, routing::RoutePhase>,
+    /// Goes up only when something the window shows changed.
+    revision: u64,
+    revision_digest: u64,
+    /// Last saved copy of each thread, reused while its fingerprint stays the same.
+    saved_cache: std::cell::RefCell<HashMap<String, (u64, Arc<agent::thread::SavedThread>)>>,
     messages: mpsc::UnboundedSender<HubMessage>,
 }
 
@@ -224,7 +230,7 @@ impl Hub {
         let carry_pending = vec![true; threads.len()];
         let preferences = store::load_preferences();
         let default_agent = pool.index_of(&preferences.default_agent).unwrap_or_else(|| first_choice_agent(&pool));
-        Self {
+        let mut hub = Self {
             pool,
             threads,
             working_folder: preferences
@@ -275,7 +281,26 @@ impl Hub {
             skip_cache_once: Default::default(),
             check_states: HashMap::new(),
             routes: HashMap::new(),
+            revision: 0,
+            revision_digest: 0,
+            saved_cache: Default::default(),
             messages,
+        };
+        hub.revision_digest = revision::visible_digest(&hub);
+        hub
+    }
+
+    /// The UI revision: moves only when something the window shows changed.
+    pub fn revision(&self) -> u64 {
+        self.revision
+    }
+
+    /// Recomputes the visible digest and moves `revision` when it differs.
+    pub fn refresh_revision(&mut self) {
+        let digest = revision::visible_digest(self);
+        if digest != self.revision_digest {
+            self.revision_digest = digest;
+            self.revision = self.revision.wrapping_add(1);
         }
     }
 
@@ -312,15 +337,34 @@ impl Hub {
         if self.pool.agent_count() == 0 {
             return std::thread::spawn(|| {});
         }
-        let saved: Vec<_> = self.threads.iter().map(|thread| thread.to_saved(&self.pool.agent(thread.agent_index).spec.id)).collect();
+        let saved = self.shared_saved_threads();
         let snapshot = NEXT_SNAPSHOT.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         std::thread::spawn(move || {
             let mut last_written = LAST_WRITTEN.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
             if snapshot > *last_written {
-                let _ = store::save(&saved);
+                let _ = store::save_shared(&saved);
                 *last_written = snapshot;
             }
         })
+    }
+
+    /// Clones only the threads changed since the last save; the rest share the saved copy behind an `Arc`.
+    fn shared_saved_threads(&self) -> Vec<Arc<agent::thread::SavedThread>> {
+        let mut cache = self.saved_cache.borrow_mut();
+        let mut kept = HashMap::with_capacity(self.threads.len());
+        let mut saved = Vec::with_capacity(self.threads.len());
+        for thread in &self.threads {
+            let agent_id = &self.pool.agent(thread.agent_index).spec.id;
+            let fingerprint = revision::save_fingerprint(thread, agent_id);
+            let shared = match cache.remove(&thread.id) {
+                Some((known, copy)) if known == fingerprint => copy,
+                _ => Arc::new(thread.to_saved(agent_id)),
+            };
+            kept.insert(thread.id.clone(), (fingerprint, shared.clone()));
+            saved.push(shared);
+        }
+        *cache = kept;
+        saved
     }
 
     fn save_preferences(&self) {
@@ -360,6 +404,11 @@ impl Hub {
     /// No session is opened ahead of time: a session's Mirai links carry its thread id.
     pub fn on_tick(&mut self) {
         self.save_if_pending();
+        self.prune_early_updates();
+        let today = crate::turns::today();
+        self.turns_today.retain(|agent_id, (day, _)| *day == today && self.pool.index_of(agent_id).is_some());
+        let active_ids: std::collections::HashSet<&str> = self.threads.iter().map(|thread| thread.id.as_str()).collect();
+        agent::checkpoints::prune_absent_threads(&active_ids);
         for thread_index in 0..self.threads.len() {
             if self.threads[thread_index].queued_prompt.is_some() {
                 self.open_session(thread_index);
@@ -370,6 +419,7 @@ impl Hub {
         self.stop_silent_turns();
         self.ping_limited_accounts();
         self.load_new_accounts();
+        self.refresh_revision();
     }
 
     /// Tells the pool which accounts keep a spare session, for the folder of the last chat started. Cheap when nothing changed.
@@ -471,5 +521,98 @@ impl Hub {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod revision_tests {
+    use super::*;
+
+    fn quiet_hub() -> Hub {
+        let (pool_events, _pool_events_reader) = tokio::sync::mpsc::unbounded_channel();
+        let pool = agent::pool::Pool::new(Vec::new(), pool_events);
+        let (messages, _messages_reader) = tokio::sync::mpsc::unbounded_channel();
+        Hub::new(pool, messages, String::new())
+    }
+
+    #[test]
+    fn idle_tick_keeps_revision_and_thread_changes_move_it() {
+        let mut hub = quiet_hub();
+        let before = hub.revision();
+        hub.on_tick();
+        assert_eq!(hub.revision(), before);
+
+        hub.threads.push(agent::thread::Thread::new(0, String::new()));
+        hub.refresh_revision();
+        let after_add = hub.revision();
+        assert!(after_add > before);
+
+        hub.on_tick();
+        assert_eq!(hub.revision(), after_add);
+
+        hub.threads[0].title = "Renamed".into();
+        hub.refresh_revision();
+        let after_rename = hub.revision();
+        assert!(after_rename > after_add);
+
+        hub.threads[0].items.push(agent::thread::ChatItem::Agent("Hi".into()));
+        hub.refresh_revision();
+        let with_item = hub.revision();
+        assert!(with_item > after_rename);
+
+        if let agent::thread::ChatItem::Agent(text) = &mut hub.threads[0].items[0] {
+            text.push_str(" there");
+        }
+        hub.refresh_revision();
+        assert!(hub.revision() > with_item);
+    }
+
+    #[test]
+    fn remove_thread_at_clears_every_thread_map() {
+        let mut hub = quiet_hub();
+        let mut removed = agent::thread::Thread::new(0, String::new());
+        removed.id = "removed".into();
+        removed.session_id = Some("session-removed".into());
+        hub.threads.push(removed);
+        let mut kept = agent::thread::Thread::new(0, String::new());
+        kept.id = "kept".into();
+        kept.session_id = Some("session-kept".into());
+        hub.threads.push(kept);
+        hub.carry_pending = vec![true, true];
+        hub.fresh_session = vec![true, true];
+        hub.disk_diff_at.insert(0, std::time::Instant::now());
+        hub.disk_diff_at.insert(1, std::time::Instant::now());
+        hub.session_to_thread.insert("session-removed".into(), 0);
+        hub.session_to_thread.insert("session-kept".into(), 1);
+        hub.quiet_text.lock().unwrap().insert("session-removed".into(), "hidden".into());
+        hub.stop_signals.insert("removed".into(), Arc::new(tokio::sync::Notify::new()));
+        hub.delta_sessions.insert("removed".into(), "session-removed".into());
+        hub.pending_answer_keys.insert("removed".into(), "key".into());
+        hub.skip_cache_once.insert("removed".into());
+        hub.check_states.insert("removed".into(), Default::default());
+        hub.routes.insert("removed".into(), routing::RoutePhase::Building { reviewer_id: None });
+        let saved: Arc<agent::thread::SavedThread> = Arc::new(
+            serde_json::from_str(r#"{"title":"x","agent_id":"a","cwd":"c","items":[],"turns":0,"tool_calls":0,"files_touched":[]}"#).unwrap(),
+        );
+        hub.saved_cache.borrow_mut().insert("removed".into(), (0, saved));
+
+        hub.delete_thread(0).unwrap();
+
+        assert_eq!(hub.threads.len(), 1);
+        assert_eq!(hub.threads[0].id, "kept");
+        assert!(hub.carry_pending[0]);
+        assert!(hub.fresh_session[0]);
+        assert!(hub.disk_diff_at.contains_key(&0));
+        assert!(!hub.disk_diff_at.contains_key(&1));
+        assert_eq!(hub.session_to_thread.get("session-kept"), Some(&0));
+        assert!(!hub.session_to_thread.contains_key("session-removed"));
+        assert!(hub.quiet_text.lock().unwrap().is_empty());
+        assert!(!hub.stop_signals.contains_key("removed"));
+        assert!(!hub.delta_sessions.contains_key("removed"));
+        assert!(!hub.pending_answer_keys.contains_key("removed"));
+        assert!(!hub.skip_cache_once.contains("removed"));
+        assert!(!hub.check_states.contains_key("removed"));
+        assert!(!hub.routes.contains_key("removed"));
+        assert!(!hub.saved_cache.borrow().contains_key("removed"));
     }
 }

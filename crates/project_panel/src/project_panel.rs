@@ -6,7 +6,7 @@ mod edit;
 mod file_actions;
 mod file_icons;
 mod files_exclude;
-pub use files_exclude::{files_exclude, is_excluded, set_files_exclude};
+pub use files_exclude::{ExcludeSnapshot, files_exclude, is_excluded, set_files_exclude};
 mod icon_theme_choice;
 pub use icon_theme_choice::{ActiveIconTheme, BUILT_IN_ICON_THEME, available_icon_themes, set_icon_theme};
 mod file_ops;
@@ -122,6 +122,8 @@ pub struct ProjectPanel {
     git: GitStatus,
     git_task: Option<Task<()>>,
     reload_task: Option<Task<()>>,
+    reload_generation: u64,
+    scroll_after_reload: Option<PathBuf>,
     watcher: FolderWatcher,
     last_reload: Option<std::time::Instant>,
     last_revealed: Option<PathBuf>,
@@ -166,6 +168,8 @@ impl ProjectPanel {
             git: GitStatus::new(),
             git_task: None,
             reload_task: None,
+            reload_generation: 0,
+            scroll_after_reload: None,
             watcher: FolderWatcher::new(),
             last_reload: None,
             last_revealed: None,
@@ -175,7 +179,7 @@ impl ProjectPanel {
             type_to_find: TypeToFind::default(),
             _watch_task: watch_task,
         };
-        panel.reload();
+        panel.reload(cx);
         panel.refresh_git_status(cx);
         panel
     }

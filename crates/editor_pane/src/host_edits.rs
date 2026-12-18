@@ -4,7 +4,8 @@
 use std::ops::Range;
 use std::path::Path;
 
-use exthost_bridge::{ByteEdit, LineIndex, content_change};
+use exthost_bridge::{ByteEdit, LineIndex, content_change_rope};
+use ropey::Rope;
 use vscode_exthost::docs::model_changed::ModelChange;
 use vscode_exthost::docs::uri::DocUri;
 
@@ -51,9 +52,10 @@ pub(crate) fn doc_uri(path: &Path) -> DocUri {
     DocUri::file(&rooted)
 }
 
-/// The editor's copy of a document as the host should have it.
+/// The editor's copy of a document as the host should have it. Kept as a rope so a keystroke
+/// does not copy the whole document; `new` builds the line index off the UI thread.
 pub(crate) struct Snapshot {
-    pub text: String,
+    pub text: Rope,
     pub version_id: u64,
     line_index: LineIndex,
 }
@@ -61,23 +63,31 @@ pub(crate) struct Snapshot {
 impl Snapshot {
     pub(crate) fn new(text: String, version_id: u64) -> Self {
         let line_index = LineIndex::new(&text);
-        Self { text, version_id, line_index }
+        Self { text: Rope::from(text), version_id, line_index }
     }
 }
 
 /// Applies one editor edit to the snapshot and returns it as the host's change (1-based UTF-16 positions).
 /// None when the edit does not fit the snapshot: the copies have drifted apart.
 pub(crate) fn apply_edit(snapshot: &mut Snapshot, start: usize, old_end: usize, new_text: &str) -> Option<ModelChange> {
-    snapshot.text.get(start..old_end)?;
+    if start > old_end || old_end > snapshot.text.len() {
+        return None;
+    }
+    snapshot.text.try_slice(start..old_end).ok()?;
     let change = model_change(&snapshot.text, &snapshot.line_index, start, old_end, new_text);
-    snapshot.line_index.apply_edit(&snapshot.text, start, old_end, new_text);
-    snapshot.text.replace_range(start..old_end, new_text);
+    snapshot.line_index.apply_edit_rope(&snapshot.text, start, old_end, new_text);
+    if start < old_end {
+        snapshot.text.remove(start..old_end);
+    }
+    if !new_text.is_empty() {
+        snapshot.text.insert(start, new_text);
+    }
     snapshot.version_id += 1;
     Some(change)
 }
 
-fn model_change(old_text: &str, line_index: &LineIndex, start: usize, old_end: usize, new_text: &str) -> ModelChange {
-    let change = content_change(old_text, line_index, start, old_end, new_text);
+fn model_change(old_text: &Rope, line_index: &LineIndex, start: usize, old_end: usize, new_text: &str) -> ModelChange {
+    let change = content_change_rope(old_text, line_index, start, old_end, new_text);
     ModelChange {
         start_line: change.start_line + 1,
         start_column: change.start_character + 1,
@@ -155,8 +165,27 @@ mod tests {
         let change = apply_edit(&mut snapshot, 5, 5, "X").unwrap();
         assert_eq!((change.start_line, change.start_column), (1, 4));
         assert_eq!((change.range_offset, change.range_length), (3, 0));
-        assert_eq!(snapshot.text, "a😀Xb\nc");
+        assert_eq!(snapshot.text.to_string(), "a😀Xb\nc");
         assert_eq!(snapshot.version_id, 2);
+    }
+
+    fn apply_and_check(snapshot: &mut Snapshot, expected: &mut String, start: usize, end: usize, text: &str) {
+        assert!(apply_edit(snapshot, start, end, text).is_some());
+        expected.replace_range(start..end, text);
+        assert_eq!(snapshot.text.to_string(), *expected);
+        assert_eq!(snapshot.line_index.line_count(), LineIndex::new(expected).line_count());
+    }
+
+    #[test]
+    fn snapshot_after_edits_equals_the_editor_text() {
+        let mut snapshot = Snapshot::new("abc\ndef".to_string(), 1);
+        let mut expected = "abc\ndef".to_string();
+        apply_and_check(&mut snapshot, &mut expected, 4, 4, "😀");
+        apply_and_check(&mut snapshot, &mut expected, 8, 11, "xy");
+        apply_and_check(&mut snapshot, &mut expected, 10, 10, "?");
+        apply_and_check(&mut snapshot, &mut expected, 0, 4, ">");
+        assert_eq!(expected, ">😀xy?");
+        assert_eq!(snapshot.version_id, 5);
     }
 
     #[test]
@@ -165,7 +194,7 @@ mod tests {
         let change = apply_edit(&mut snapshot, 1, 4, "").unwrap();
         assert_eq!((change.start_line, change.start_column, change.end_line, change.end_column), (1, 2, 2, 2));
         assert_eq!(change.range_length, 3);
-        assert_eq!(snapshot.text, "ad");
+        assert_eq!(snapshot.text.to_string(), "ad");
     }
 
     #[test]
@@ -174,7 +203,7 @@ mod tests {
         assert!(apply_edit(&mut snapshot, 1, 9, "x").is_none());
         let mut emoji = Snapshot::new("😀".to_string(), 1);
         assert!(apply_edit(&mut emoji, 1, 2, "x").is_none());
-        assert_eq!((snapshot.text.as_str(), snapshot.version_id), ("ab", 1));
+        assert_eq!((snapshot.text.to_string(), snapshot.version_id), ("ab".to_string(), 1));
     }
 
     #[test]

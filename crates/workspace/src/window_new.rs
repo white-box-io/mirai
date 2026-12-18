@@ -42,7 +42,10 @@ impl MiraiWindow {
                 }
             }));
         }
-        let _ = claude_panel::LAUNCHER_BACKDROP.set(|cx| crate::empty_chat_backdrop::enabled().then(|| crate::empty_chat_backdrop::empty_chat_backdrop(cx)));
+        let _ = claude_panel::LAUNCHER_BACKDROP.set(|cx| {
+            let settings = crate::empty_chat_backdrop::BackdropSettings::load();
+            settings.empty_enabled.then(|| crate::empty_chat_backdrop::empty_chat_backdrop_with(settings, cx))
+        });
         let claude_panel = cx.new(|cx| ClaudePanel::new(hub.clone(), window, cx));
         let open_path: ui::OpenPath = {
             let window_handle = cx.entity().downgrade();
@@ -104,9 +107,15 @@ impl MiraiWindow {
         let hub_watch = cx.spawn_in(window, {
             let mut changes = hub.clone();
             async move |this, cx| {
+                let mut last_revision: Option<u64> = None;
                 while changes.changed().await {
+                    let revision = changes.revision();
+                    if last_revision == Some(revision) {
+                        continue;
+                    }
+                    last_revision = Some(revision);
                     let updated = this.update_in(cx, |this, window, cx| {
-                        this.hub_changes += 1;
+                        this.hub_changes = revision;
                         this.show_upload_approvals(window, cx);
                         this.refresh_thread_uploads(cx);
                         this.note_thread_changes(cx);
@@ -246,6 +255,7 @@ impl MiraiWindow {
             select_mode: false,
             visible_thread_order: Vec::new(),
             hub_changes: 0,
+            tabs_pruned_revision: None,
             sidebar_cache: None,
             pick_anchor: None,
             seen_turns: Default::default(),

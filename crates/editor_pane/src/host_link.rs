@@ -2,9 +2,12 @@
 //! when the host bundle, Node or the extensions are missing; the editor then keeps using its own formatters.
 
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, RwLock};
 
+use ropey::Rope;
 use vscode_exthost::docs::sync::DocumentSync;
+use vscode_exthost::docs::uri::DocUri;
 use vscode_exthost::features::formatting::Formatting;
 use vscode_exthost::features::registry::SharedRegistry;
 use vscode_exthost::supervisor::Supervisor;
@@ -72,21 +75,38 @@ pub(crate) struct HostDoc {
     docs: DocumentSync,
     snapshots: Snapshots,
     pub key: String,
+    alive: Arc<AtomicBool>,
 }
 
 impl HostDoc {
-    pub fn open(docs: &DocumentSync, snapshots: &Snapshots, uri: vscode_exthost::docs::uri::DocUri, language_id: &str, text: String, is_dirty: bool) -> HostDoc {
-        let key = uri.key();
-        docs.open(uri, language_id, &text, 1, is_dirty);
-        if let Ok(mut all) = snapshots.write() {
-            all.insert(key.clone(), Snapshot::new(text, 1));
-        }
-        HostDoc { docs: docs.clone(), snapshots: snapshots.clone(), key }
+    /// The handle for a document whose text and snapshot are still being built in the background.
+    pub fn prepare(docs: &DocumentSync, snapshots: &Snapshots, key: String) -> HostDoc {
+        HostDoc { docs: docs.clone(), snapshots: snapshots.clone(), key, alive: Arc::new(AtomicBool::new(true)) }
+    }
+
+    pub fn alive_flag(&self) -> Arc<AtomicBool> {
+        self.alive.clone()
+    }
+}
+
+/// Opens the host document and stores its snapshot; runs on a background task, never on the UI thread.
+pub(crate) fn open_snapshot(docs: &DocumentSync, snapshots: &Snapshots, uri: DocUri, language_id: &str, text: Rope, is_dirty: bool, key: String, alive: Arc<AtomicBool>) {
+    let text = text.to_string();
+    if !alive.load(Ordering::SeqCst) {
+        return;
+    }
+    docs.open(uri, language_id, &text, 1, is_dirty);
+    if !alive.load(Ordering::SeqCst) {
+        return;
+    }
+    if let Ok(mut all) = snapshots.write() {
+        all.insert(key, Snapshot::new(text, 1));
     }
 }
 
 impl Drop for HostDoc {
     fn drop(&mut self) {
+        self.alive.store(false, Ordering::SeqCst);
         self.docs.close(&self.key);
         if let Ok(mut all) = self.snapshots.write() {
             all.remove(&self.key);

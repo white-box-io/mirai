@@ -16,6 +16,11 @@ use ui::kit::tokens;
 
 use crate::MiraiWindow;
 
+/// Drops per-tab state when a tab closes.
+pub(crate) fn forget_tab(id: u32) {
+    dev::forget_tab(id);
+}
+
 const TOOLS_ICON: Pixels = px(18.);
 
 type ToolAction = fn(&mut MiraiWindow, u32, &mut Window, &mut Context<MiraiWindow>);

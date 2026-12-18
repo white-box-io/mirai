@@ -70,6 +70,23 @@ fn remember_turns(thread_id: &str, turns: &[usize]) {
     known.get_or_insert_with(HashMap::new).insert(thread_id.to_string(), turns.to_vec());
 }
 
+/// Drops the cached turn list and checkpoint folder of a deleted thread.
+pub fn forget_thread(thread_id: &str) {
+    let mut known = KNOWN_TURNS.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    if let Some(known) = known.as_mut() {
+        known.remove(thread_id);
+    }
+    let _ = std::fs::remove_dir_all(thread_dir(thread_id));
+}
+
+/// Drops cached turn lists of threads no longer in the hub.
+pub fn prune_absent_threads(active: &std::collections::HashSet<&str>) {
+    let mut known = KNOWN_TURNS.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    if let Some(known) = known.as_mut() {
+        known.retain(|thread_id, _| active.contains(thread_id.as_str()));
+    }
+}
+
 fn git(root: &Path, index_file: &Path) -> Command {
     let mut command = Command::new("git");
     command.arg("-C").arg(root).args(["-c", "user.name=Mirai", "-c", "user.email=mirai@localhost", "-c", "core.autocrlf=false", "-c", "core.safecrlf=false"]);

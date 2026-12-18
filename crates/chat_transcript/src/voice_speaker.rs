@@ -26,14 +26,29 @@ pub fn speak_button(thread_id: &str, index: usize, reply: &str) -> Option<AnyEle
     )
 }
 
-fn was_running() -> &'static Mutex<HashMap<String, bool>> {
-    static MAP: OnceLock<Mutex<HashMap<String, bool>>> = OnceLock::new();
+const MAX_REMEMBERED_THREADS: usize = 256;
+static NEXT_SEEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+
+fn was_running() -> &'static Mutex<HashMap<String, (bool, u64)>> {
+    static MAP: OnceLock<Mutex<HashMap<String, (bool, u64)>>> = OnceLock::new();
     MAP.get_or_init(Default::default)
+}
+
+fn remember_running(thread_id: &str, running: bool) -> Option<bool> {
+    let seen = NEXT_SEEN.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let mut map = was_running().lock().ok()?;
+    let before = map.insert(thread_id.to_string(), (running, seen)).map(|(was, _)| was);
+    while map.len() > MAX_REMEMBERED_THREADS {
+        let oldest = map.iter().min_by_key(|(_, (_, at))| *at).map(|(id, _)| id.clone());
+        let Some(oldest) = oldest else { break };
+        map.remove(&oldest);
+    }
+    Some(before?)
 }
 
 /// Call on every sync of a chat. When a toggled thread goes from running to idle, says its last reply.
 pub fn auto_read(thread_id: &str, items: &[ChatItem], running: bool) {
-    let before = was_running().lock().ok().and_then(|mut map| map.insert(thread_id.to_string(), running));
+    let before = remember_running(thread_id, running);
     if before != Some(true) || running || !voice::thread_reads(thread_id) {
         return;
     }

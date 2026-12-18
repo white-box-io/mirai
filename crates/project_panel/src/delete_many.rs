@@ -86,7 +86,7 @@ impl ProjectPanel {
                     panel.selected = None;
                 }
                 panel.extra_selected.clear();
-                panel.reload();
+                panel.reload(cx);
                 panel.refresh_git_status(cx);
                 if failed.is_empty() {
                     panel.notice(format!("Moved {} items to the Recycle Bin", removed.len()), cx);

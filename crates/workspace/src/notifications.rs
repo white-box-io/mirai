@@ -135,24 +135,35 @@ impl MiraiWindow {
 
     /// Learns from the hub which threads just finished, failed or started waiting for approval.
     pub(crate) fn note_thread_changes(&mut self, cx: &mut Context<Self>) {
-        let current: Vec<(String, String, agent::thread::ThreadState, bool)> = self
-            .hub
-            .read()
-            .threads
-            .iter()
-            .map(|thread| (thread.id.clone(), thread.title.clone(), thread.state, thread.pending_permission.is_some()))
-            .collect();
-        for (id, title, state, waiting) in &current {
-            let Some((was_state, was_waiting)) = self.seen_thread_states.get(id).copied() else { continue };
-            if *waiting && !was_waiting {
-                self.record_notice(NoticeTopic::ApprovalNeeded, format!("{title}: needs approval"), Some(NoticeTarget::Thread(id.clone())), cx);
-            } else if was_state == agent::thread::ThreadState::Running && *state == agent::thread::ThreadState::Failed {
-                self.record_notice(NoticeTopic::Error, format!("{title}: worker error"), Some(NoticeTarget::Thread(id.clone())), cx);
-            } else if was_state == agent::thread::ThreadState::Running && *state == agent::thread::ThreadState::Idle {
-                self.record_notice(NoticeTopic::ReplyDone, format!("{title}: reply done"), Some(NoticeTarget::Thread(id.clone())), cx);
+        let mut notices: Vec<(NoticeTopic, String, Option<NoticeTarget>)> = Vec::new();
+        {
+            let hub = self.hub.read();
+            for thread in &hub.threads {
+                let state = thread.state;
+                let waiting = thread.pending_permission.is_some();
+                let Some(seen) = self.seen_thread_states.get_mut(&thread.id) else {
+                    self.seen_thread_states.insert(thread.id.clone(), (state, waiting));
+                    continue;
+                };
+                let (was_state, was_waiting) = *seen;
+                let title = &thread.title;
+                if waiting && !was_waiting {
+                    notices.push((NoticeTopic::ApprovalNeeded, format!("{title}: needs approval"), Some(NoticeTarget::Thread(thread.id.clone()))));
+                } else if was_state == agent::thread::ThreadState::Running && state == agent::thread::ThreadState::Failed {
+                    notices.push((NoticeTopic::Error, format!("{title}: worker error"), Some(NoticeTarget::Thread(thread.id.clone()))));
+                } else if was_state == agent::thread::ThreadState::Running && state == agent::thread::ThreadState::Idle {
+                    notices.push((NoticeTopic::ReplyDone, format!("{title}: reply done"), Some(NoticeTarget::Thread(thread.id.clone()))));
+                }
+                *seen = (state, waiting);
+            }
+            if self.seen_thread_states.len() != hub.threads.len() {
+                let live: std::collections::HashSet<&str> = hub.threads.iter().map(|thread| thread.id.as_str()).collect();
+                self.seen_thread_states.retain(|id, _| live.contains(id.as_str()));
             }
         }
-        self.seen_thread_states = current.into_iter().map(|(id, _, state, waiting)| (id, (state, waiting))).collect();
+        for (topic, message, target) in notices {
+            self.record_notice(topic, message, target, cx);
+        }
     }
 
     fn clear_notifications(&mut self, cx: &mut Context<Self>) {

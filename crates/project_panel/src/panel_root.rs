@@ -26,7 +26,9 @@ impl ProjectPanel {
         self.last_revealed = None;
         self.upload_view = UploadView::Off;
         self.git.clear();
-        self.reload();
+        self.entries.clear();
+        self.scroll_after_reload = None;
+        self.reload(cx);
         self.refresh_git_status(cx);
         cx.notify();
     }
@@ -36,7 +38,7 @@ impl ProjectPanel {
             self.request_upload_list(mode, cx);
             return;
         }
-        self.reload();
+        self.reload(cx);
         self.refresh_git_status(cx);
         cx.notify();
     }
@@ -61,7 +63,7 @@ impl ProjectPanel {
             self.expanded.insert(parent.to_path_buf());
         }
         self.selected = Some(path.to_path_buf());
-        self.reload();
+        self.reload(cx);
         self.scroll_to_path(path);
         cx.notify();
     }
@@ -82,7 +84,7 @@ impl ProjectPanel {
     /// Back to the normal tree (also when the check failed).
     pub fn close_upload_list(&mut self, cx: &mut Context<Self>) {
         self.upload_view = UploadView::Off;
-        self.reload();
+        self.reload(cx);
         cx.notify();
     }
 

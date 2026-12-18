@@ -108,12 +108,16 @@ impl Lsp {
     pub(crate) fn update_semantic_tokens(
         &mut self,
         text: &Rope,
+        revision: u64,
         window: &mut Window,
         cx: &mut Context<InputBaseState<EditorMode>>,
     ) {
         let Some(provider) = self.semantic_tokens_provider.as_ref() else {
             return;
         };
+        if !self.semantic_tokens_request.should_schedule(revision) {
+            return;
+        }
 
         let provider = provider.clone();
         let legend = provider.legend();
@@ -124,7 +128,8 @@ impl Lsp {
         let range = 0..text.len();
         let input_state = cx.entity();
 
-        // debounce timer: a whole-file request, so wait for a pause in typing
+        // cancel the previous pending request, then wait for a pause in typing
+        self._semantic_tokens_task = Task::ready(());
         self._semantic_tokens_task = cx.spawn_in(window, async move |_, cx| {
             cx.background_executor()
                 .timer(Duration::from_millis(300))

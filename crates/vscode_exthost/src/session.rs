@@ -145,6 +145,8 @@ pub struct SessionLog {
 }
 
 const CONSOLE_LINES: usize = 200;
+const ACTIVATED_EXTENSIONS: usize = 200;
+const MAX_ORPHAN_REPLIES: usize = 1024;
 
 impl SessionLog {
     fn push_console(&mut self, line: String) {
@@ -152,6 +154,13 @@ impl SessionLog {
             self.console.remove(0);
         }
         self.console.push(line);
+    }
+
+    fn push_activated(&mut self, id: String) {
+        if self.activated.len() == ACTIVATED_EXTENSIONS {
+            self.activated.remove(0);
+        }
+        self.activated.push(id);
     }
 }
 
@@ -217,7 +226,7 @@ impl Session {
     pub fn notify(&mut self, proxy: &str, method: &str, args: Vec<Value>) {
         let req = self.send(proxy, method, args.into_iter().map(Arg::from_value).collect(), false);
         if self.results.remove(&req).is_none() {
-            self.unawaited.insert(req);
+            self.mark_unawaited(req);
         }
     }
 
@@ -241,13 +250,43 @@ impl Session {
                 return Ok(result);
             }
             let left = match deadline {
-                Some(deadline) => deadline.checked_duration_since(Instant::now()).ok_or_else(|| anyhow::anyhow!("{proxy}.{method} timed out"))?,
+                Some(deadline) => match deadline.checked_duration_since(Instant::now()) {
+                    Some(left) => left,
+                    None => {
+                        self.mark_unawaited(req);
+                        return Err(anyhow::anyhow!("{proxy}.{method} timed out"));
+                    }
+                },
                 None => Duration::from_secs(60),
             };
-            if !self.pump(left)? {
-                anyhow::bail!("extension host exited during {proxy}.{method}");
+            match self.pump(left) {
+                Ok(true) => {}
+                Ok(false) => {
+                    self.mark_unawaited(req);
+                    anyhow::bail!("extension host exited during {proxy}.{method}");
+                }
+                Err(error) => {
+                    self.mark_unawaited(req);
+                    return Err(error);
+                }
             }
         }
+    }
+
+    fn mark_unawaited(&mut self, req: u32) {
+        self.unawaited.insert(req);
+        while self.unawaited.len() > MAX_ORPHAN_REPLIES {
+            let Some(oldest) = self.unawaited.iter().min().copied() else { break };
+            self.unawaited.remove(&oldest);
+        }
+    }
+
+    fn keep_reply(&mut self, req: u32, result: CallResult) {
+        while self.results.len() >= MAX_ORPHAN_REPLIES {
+            let Some(oldest) = self.results.keys().min().copied() else { break };
+            self.results.remove(&oldest);
+        }
+        self.results.insert(req, result);
     }
 
     /// Handles one incoming message, waiting up to `timeout`. Returns false once the host is gone.
@@ -266,12 +305,12 @@ impl Session {
             }
             Message::ReplyOk { req, value } => {
                 if !self.unawaited.remove(&req) {
-                    self.results.insert(req, CallResult::Ok(value));
+                    self.keep_reply(req, CallResult::Ok(value));
                 }
             }
             Message::ReplyErr { req, error } => {
                 if !self.unawaited.remove(&req) {
-                    self.results.insert(req, CallResult::Err(error));
+                    self.keep_reply(req, CallResult::Err(error));
                 }
             }
             Message::Cancel { .. } | Message::Acknowledged { .. } => {}
@@ -333,7 +372,7 @@ impl Session {
                 self.log.activation_started.insert(arg(0)["value"].as_str().unwrap_or_default().to_lowercase());
             }
             ("MainThreadExtensionService", "$onDidActivateExtension") => {
-                self.log.activated.push(arg(0)["value"].as_str().unwrap_or_default().to_owned());
+                self.log.push_activated(arg(0)["value"].as_str().unwrap_or_default().to_owned());
             }
             ("MainThreadExtensionService", "$onExtensionRuntimeError") => {
                 let line = format!("[{}] {}", arg(0)["value"].as_str().unwrap_or_default(), error_text(&arg(1)));

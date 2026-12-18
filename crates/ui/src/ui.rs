@@ -12,6 +12,7 @@ pub mod synara;
 pub mod working_animation;
 
 pub use brand::brand_icon;
+pub use code_copy::code_block_bar;
 pub use working_animation::{drive_loader, working_loader};
 use working_animation::wave;
 

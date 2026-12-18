@@ -1,3 +1,5 @@
+use ropey::Rope;
+
 /// A VS Code `TextDocumentContentChangeEvent`: all columns and offsets in UTF-16 units.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ContentChange {
@@ -71,6 +73,48 @@ impl LineIndex {
         self.line_utf16_starts.splice(first_removed..first_kept, inserted_utf16);
     }
 
+    /// Updates the index for replacing `old_text[byte_start..byte_end]` with `new_text`, where the
+    /// old text is a rope so the edit does not copy the whole document.
+    pub fn apply_edit_rope(&mut self, old_text: &Rope, byte_start: usize, byte_end: usize, new_text: &str) {
+        let start_utf16 = self.utf16_position_rope(old_text, byte_start).2;
+        let old_utf16_length: i64 = old_text.slice(byte_start..byte_end).chars().map(|character| character.len_utf16() as i64).sum();
+        let new_utf16_length = new_text.encode_utf16().count() as i64;
+        let byte_delta = new_text.len() as i64 - (byte_end - byte_start) as i64;
+        let utf16_delta = new_utf16_length - old_utf16_length;
+
+        let first_removed = self.line_byte_starts.partition_point(|&start| start <= byte_start);
+        let first_kept = self.line_byte_starts.partition_point(|&start| start <= byte_end);
+
+        let mut inserted_bytes = Vec::new();
+        let mut inserted_utf16 = Vec::new();
+        let mut utf16_total = start_utf16;
+        for (offset, character) in new_text.char_indices() {
+            utf16_total += character.len_utf16() as u32;
+            if character == '\n' {
+                inserted_bytes.push(byte_start + offset + 1);
+                inserted_utf16.push(utf16_total);
+            }
+        }
+
+        for start in &mut self.line_byte_starts[first_kept..] {
+            *start = (*start as i64 + byte_delta) as usize;
+        }
+        for start in &mut self.line_utf16_starts[first_kept..] {
+            *start = (*start as i64 + utf16_delta) as u32;
+        }
+        self.line_byte_starts.splice(first_removed..first_kept, inserted_bytes);
+        self.line_utf16_starts.splice(first_removed..first_kept, inserted_utf16);
+    }
+
+    /// (line, utf16 column, utf16 offset from document start) for a byte offset in a rope.
+    pub fn utf16_position_rope(&self, text: &Rope, byte_offset: usize) -> (u32, u32, u32) {
+        let byte_offset = byte_offset.min(text.len());
+        let line = self.line_byte_starts.partition_point(|&start| start <= byte_offset) - 1;
+        let line_start = self.line_byte_starts[line];
+        let column: u32 = text.slice(line_start..byte_offset).chars().map(|character| character.len_utf16() as u32).sum();
+        (line as u32, column, self.line_utf16_starts[line] + column)
+    }
+
     /// (line, utf16 column, utf16 offset from document start) for a byte offset.
     pub fn utf16_position(&self, text: &str, byte_offset: usize) -> (u32, u32, u32) {
         let byte_offset = byte_offset.min(text.len());
@@ -98,6 +142,27 @@ impl LineIndex {
             remaining -= width;
         }
         line_end
+    }
+}
+
+/// Content change for replacing a range of a rope with `new_text`.
+pub fn content_change_rope(
+    old_text: &Rope,
+    line_index: &LineIndex,
+    byte_start: usize,
+    byte_end: usize,
+    new_text: &str,
+) -> ContentChange {
+    let (start_line, start_character, range_offset) = line_index.utf16_position_rope(old_text, byte_start);
+    let (end_line, end_character, end_offset) = line_index.utf16_position_rope(old_text, byte_end);
+    ContentChange {
+        start_line,
+        start_character,
+        end_line,
+        end_character,
+        range_offset,
+        range_length: end_offset - range_offset,
+        text: new_text.to_string(),
     }
 }
 

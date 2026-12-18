@@ -54,11 +54,30 @@ impl MiraiWindow {
         agent::store::save_preferences(&preferences);
     }
 
-    /// Archived or deleted threads lose their tab.
+    /// Archived or deleted threads lose their tab. Runs only after the hub changed.
     pub(crate) fn prune_thread_tabs(&mut self) {
+        let revision = self.hub.revision();
+        if self.tabs_pruned_revision == Some(revision) {
+            return;
+        }
+        self.tabs_pruned_revision = Some(revision);
         let hub = self.hub.read();
+        let live: std::collections::HashSet<&str> = hub.threads.iter().filter(|thread| !thread.archived).map(|thread| thread.id.as_str()).collect();
         let before = self.thread_tabs.len();
-        let alive: Vec<String> = self.thread_tabs.iter().filter(|id| self.tab_is_alive(&hub, id)).cloned().collect();
+        let alive: Vec<String> = self
+            .thread_tabs
+            .iter()
+            .filter(|id| {
+                if is_new_terminal_tab(id) {
+                    return true;
+                }
+                match crate::terminal_thread_rows::raw_id(id) {
+                    Some(_) => self.terminal_threads.is_alive(id),
+                    None => live.contains(id.as_str()),
+                }
+            })
+            .cloned()
+            .collect();
         drop(hub);
         if alive.len() != before {
             self.thread_tabs = alive;

@@ -103,10 +103,14 @@ pub fn servers_for_from_entries(folder: &str, all: &[ServerEntry], config: &Valu
 /// A project names a server the library (~/.mirai/mcp.json) no longer has: say it once, never drop it silently.
 fn log_missing_once(folder: &str, name: &str) {
     static LOGGED: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+    const MAX_LOGGED: usize = 256;
     let key = format!("{folder}|{name}");
     let mut logged = LOGGED.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     if !logged.contains(&key) {
         eprintln!("mirai: project {folder} uses MCP server {name}, which is not in ~/.mirai/mcp.json; its workers do not get it");
+        if logged.len() >= MAX_LOGGED {
+            logged.remove(0);
+        }
         logged.push(key);
     }
 }

@@ -1,4 +1,4 @@
-pub(super) fn today() -> String {
+pub(crate) fn today() -> String {
     agent::settings::now_iso_utc().chars().take(10).collect()
 }
 

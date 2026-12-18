@@ -28,6 +28,22 @@ fn first_character_picks_the_mode() {
 }
 
 #[::core::prelude::v1::test]
+fn file_lists_keep_only_the_three_most_recent_roots() {
+    forget_cached_file_lists();
+    let root = |name: &str| PathBuf::from(name);
+    for name in ["a", "b", "c"] {
+        store_files(&root(name), Arc::new(vec![name.to_string()]));
+    }
+    assert!(cached_files(&root("a")).is_some());
+    store_files(&root("d"), Arc::new(vec!["d".to_string()]));
+    assert!(cached_files(&root("b")).is_none());
+    assert!(cached_files(&root("a")).is_some());
+    assert!(cached_files(&root("c")).is_some());
+    assert!(cached_files(&root("d")).is_some());
+    forget_cached_file_lists();
+}
+
+#[::core::prelude::v1::test]
 fn tasks_rank_by_label_and_the_default_build_leads() {
     let row = |label: &str, default_build: bool| TaskRow { label: label.to_string(), detail: String::new(), default_build };
     let tasks = vec![row("test", false), row("watch", false), row("build", true)];

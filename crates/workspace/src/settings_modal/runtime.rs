@@ -73,10 +73,12 @@ pub(super) struct AppliedSettings {
 impl MiraiWindow {
     /// Saves a font size the editor's Ctrl + wheel zoom chose, then applies any saved change.
     pub(crate) fn apply_settings_if_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(size) = self.editor_pane.update(cx, |pane, _| pane.take_requested_font_size()) {
-            let mut preferences = agent::store::load_preferences();
-            preferences.editor_font_size = size;
-            agent::store::save_preferences(&preferences);
+        if self.editor_pane.read(cx).has_requested_font_size() {
+            if let Some(size) = self.editor_pane.update(cx, |pane, _| pane.take_requested_font_size()) {
+                let mut preferences = agent::store::load_preferences();
+                preferences.editor_font_size = size;
+                agent::store::save_preferences(&preferences);
+            }
         }
         let revision = agent::store::preferences_revision();
         let applied = &mut self.settings_modal.runtime;

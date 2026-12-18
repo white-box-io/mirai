@@ -23,6 +23,19 @@ struct WindowRecording {
     child: Child,
     output: PathBuf,
     started: Instant,
+    keep_output: bool,
+}
+
+impl Drop for WindowRecording {
+    fn drop(&mut self) {
+        if self.child.try_wait().ok().flatten().is_none() {
+            let _ = self.child.kill();
+            let _ = self.child.wait();
+        }
+        if !self.keep_output {
+            let _ = std::fs::remove_file(&self.output);
+        }
+    }
 }
 
 static RECORDING: Mutex<Option<WindowRecording>> = Mutex::new(None);
@@ -80,7 +93,7 @@ pub(crate) fn start(window_handle: isize) -> Result<Value, String> {
         .stdin(Stdio::piped());
     hide_window(&mut command);
     let child = command.spawn().map_err(|error| format!("ffmpeg could not start: {error}"))?;
-    *slot = Some(WindowRecording { child, output: output.clone(), started: Instant::now() });
+    *slot = Some(WindowRecording { child, output: output.clone(), started: Instant::now(), keep_output: false });
     Ok(json!({ "recording": true, "size": format!("{width}x{height}"), "path": output.display().to_string() }))
 }
 
@@ -128,6 +141,7 @@ pub(crate) fn stop(done: impl FnOnce(Result<Value, String>) + Send + 'static) {
         }
         let result = match recording.child.wait() {
             Ok(status) if status.success() && recording.output.is_file() => {
+                recording.keep_output = true;
                 Ok(json!({ "path": recording.output.display().to_string(), "seconds": recording.started.elapsed().as_secs() }))
             }
             Ok(status) => Err(format!("ffmpeg ended with {status}: the window video was not saved")),

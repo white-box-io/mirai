@@ -68,7 +68,7 @@ impl ProjectPanel {
         let focus_input = input.clone();
         window.defer(cx, move |window, cx| focus_input.update(cx, |input, cx| input.focus(window, cx)));
         self.pending = Some(PendingEdit { kind, input, _subscription: subscription });
-        self.reload();
+        self.reload(cx);
         if let Some(row) = self.pending.as_ref().map(PendingEdit::row_path) {
             self.scroll_to_path(&row);
         }
@@ -101,7 +101,7 @@ impl ProjectPanel {
         if self.pending.take().is_none() {
             return;
         }
-        self.reload();
+        self.reload(cx);
         self.focus_handle.focus(window, cx);
         cx.notify();
     }
@@ -120,7 +120,7 @@ impl ProjectPanel {
             }
             EditOutcome::Unchanged => {}
         }
-        self.reload();
+        self.reload(cx);
         self.refresh_git_status(cx);
         if let Some(path) = self.selected.clone() {
             self.scroll_to_path(&path);

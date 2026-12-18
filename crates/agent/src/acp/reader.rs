@@ -1,6 +1,7 @@
 use super::*;
 
 const MALFORMED_LINES_LOGGED: usize = 5;
+const PERMISSION_ANSWER_TIMEOUT: Duration = Duration::from_secs(600);
 
 pub(super) struct Reader {
     pub(super) exited: Arc<std::sync::atomic::AtomicBool>,
@@ -97,6 +98,9 @@ impl Reader {
             let _ = reply_sender.send(Err(anyhow!("agent exited")));
         }
         self.turn_waiters.lock().await.clear();
+        for (_, sender) in self.permission_answers.lock().await.drain() {
+            let _ = sender.send(PermissionAnswer::Cancelled);
+        }
         let _ = self.events.send(AgentEvent::Exited);
     }
 
@@ -139,21 +143,26 @@ impl Reader {
                     .await
                     .insert((session_id.clone(), request_id), answer_sender);
                 let _ = self.events.send(AgentEvent::PermissionRequest {
-                    session_id,
+                    session_id: session_id.clone(),
                     request,
                 });
                 // Wait for the UI's answer on its own task: the reader must keep reading updates meanwhile.
                 let stdin = self.stdin.clone();
+                let answers = self.permission_answers.clone();
+                let key = (session_id, request_id);
+                let request_id_value = id;
                 tokio::spawn(async move {
-                    let result = match answer_receiver.await {
-                        Ok(PermissionAnswer::Selected(option_id)) => {
+                    let answer = tokio::time::timeout(PERMISSION_ANSWER_TIMEOUT, answer_receiver).await.ok().and_then(Result::ok);
+                    answers.lock().await.remove(&key);
+                    let result = match answer {
+                        Some(PermissionAnswer::Selected(option_id)) => {
                             json!({ "outcome": { "outcome": "selected", "optionId": option_id } })
                         }
-                        Ok(PermissionAnswer::Cancelled) | Err(_) => {
+                        Some(PermissionAnswer::Cancelled) | None => {
                             json!({ "outcome": { "outcome": "cancelled" } })
                         }
                     };
-                    let reply = json!({ "jsonrpc": "2.0", "id": id, "result": result });
+                    let reply = json!({ "jsonrpc": "2.0", "id": request_id_value, "result": result });
                     let _ = write_line(&stdin, &reply).await;
                 });
                 return;

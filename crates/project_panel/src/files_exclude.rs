@@ -37,13 +37,27 @@ fn matcher_for(root: &Path, patterns: &[String]) -> Arc<Gitignore> {
     matcher
 }
 
+#[derive(Clone)]
+pub struct ExcludeSnapshot {
+    matcher: Option<Arc<Gitignore>>,
+}
+
+impl ExcludeSnapshot {
+    /// Reads the pattern list and builds (or reuses) its matcher once for a tree or file walk.
+    pub fn for_root(root: &Path) -> Self {
+        let patterns = files_exclude();
+        let matcher = (!patterns.is_empty()).then(|| matcher_for(root, &patterns));
+        Self { matcher }
+    }
+
+    pub fn is_excluded(&self, path: &Path, is_dir: bool) -> bool {
+        self.matcher.as_ref().is_some_and(|matcher| matcher.matched_path_or_any_parents(path, is_dir).is_ignore())
+    }
+}
+
 /// True when `path` (inside `root`) matches one of the exclude patterns, or sits inside a folder that does.
 pub fn is_excluded(root: &Path, path: &Path, is_dir: bool) -> bool {
-    let patterns = files_exclude();
-    if patterns.is_empty() {
-        return false;
-    }
-    matcher_for(root, &patterns).matched_path_or_any_parents(path, is_dir).is_ignore()
+    ExcludeSnapshot::for_root(root).is_excluded(path, is_dir)
 }
 
 #[cfg(test)]

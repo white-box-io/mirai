@@ -59,7 +59,7 @@ const THREADS_BEFORE_SHOW_MORE: usize = 3;
 
 /// Puts each child thread right after its parent, one level deeper. Threads whose parent is not listed stay at the top level.
 fn nest_under_parents(threads: Vec<ThreadRow>) -> Vec<ThreadRow> {
-    let listed_ids: Vec<String> = threads.iter().map(|thread| thread.id.clone()).collect();
+    let listed_ids: std::collections::HashSet<String> = threads.iter().map(|thread| thread.id.clone()).collect();
     let is_child = |thread: &ThreadRow| thread.parent_id.as_ref().is_some_and(|parent_id| *parent_id != thread.id && listed_ids.contains(parent_id));
     let (children, roots): (Vec<ThreadRow>, Vec<ThreadRow>) = threads.into_iter().partition(|thread| is_child(thread));
     let mut ordered = Vec::new();
@@ -91,6 +91,32 @@ mod tests {
         assert_eq!(relative_time(180), "3m");
         assert_eq!(relative_time(7200), "2h");
         assert_eq!(relative_time(3 * 86400), "3d");
+    }
+
+    fn row(id: &str, parent_id: Option<&str>) -> super::ThreadRow {
+        super::ThreadRow {
+            id: id.to_string(),
+            parent_id: parent_id.map(str::to_string),
+            depth: 0,
+            title: id.to_string(),
+            state: agent::thread::ThreadState::Idle,
+            idle_seconds: 0,
+            running_seconds: None,
+            turns: 0,
+            unread: false,
+            provider: String::new(),
+            needs_approval: false,
+            model: String::new(),
+            last_reply: String::new(),
+        }
+    }
+
+    #[test]
+    fn nesting_puts_children_under_their_parents_at_the_right_depth() {
+        let rows = vec![row("a", None), row("b", Some("a")), row("c", Some("b")), row("d", Some("missing")), row("e", Some("e"))];
+        let ordered = super::nest_under_parents(rows);
+        let shape: Vec<(&str, usize)> = ordered.iter().map(|row| (row.id.as_str(), row.depth)).collect();
+        assert_eq!(shape, vec![("a", 0), ("b", 1), ("c", 2), ("d", 0), ("e", 0)]);
     }
 }
 
@@ -131,7 +157,7 @@ pub(crate) struct SidebarKey {
     project_root: String,
     pinned_threads: Vec<String>,
     expanded_thread_lists: Vec<String>,
-    hub_changes: u64,
+    hub_revision: u64,
 }
 
 /// Times in the rows ("3m", "1:05") move on their own, so a layout is rebuilt at least this often.

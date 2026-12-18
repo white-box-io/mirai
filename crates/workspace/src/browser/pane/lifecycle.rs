@@ -111,6 +111,9 @@ impl MiraiWindow {
     }
 
     pub(super) fn close_browser_tab_of(&mut self, id: u32, cx: &mut Context<Self>) {
+        crate::browser::tools::forget_tab(id);
+        let active_threads: std::collections::HashSet<String> = self.hub.read().threads.iter().map(|thread| thread.id.clone()).collect();
+        self.browser_shared.agent_tabs.retain(|thread_id, tab_id| *tab_id != id && active_threads.contains(thread_id));
         let position = self.dock.tabs.iter().position(|tab| tab.pane == DockPane::Browser && tab.id == id);
         if let Some(index) = position {
             self.close_dock_tab(index, cx);

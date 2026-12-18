@@ -8,18 +8,30 @@ use ropey::LineType;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 pub const MINIMAP_WIDTH: Pixels = px(90.);
 /// Height of one line in the overview. Long files keep it and the strip scrolls with the editor (like VS Code).
 const LINE_PITCH: f32 = 2.;
 const CHAR_WIDTH: f32 = 0.9;
 const TAB_COLUMNS: usize = 4;
+/// While typing, the full line list is rebuilt at most this often.
+const REBUILD_INTERVAL: Duration = Duration::from_millis(200);
 
-/// Indent and length (in columns) of each line; rebuilt only when the text changes.
+/// True when the key changed and the last rebuild is at least `interval` old.
+fn due_for_rebuild(last: Option<Instant>, now: Instant, interval: Duration) -> bool {
+    match last {
+        None => true,
+        Some(last) => now.duration_since(last) >= interval,
+    }
+}
+
+/// Indent and length (in columns) of each line; rebuilt only when the text changes, throttled while typing.
 #[derive(Default)]
 pub struct MinimapCache {
     key: (u64, u64, usize, usize),
     lines: Arc<Vec<(u16, u16)>>,
+    built_at: Option<Instant>,
 }
 
 impl MinimapCache {
@@ -27,8 +39,10 @@ impl MinimapCache {
     pub fn lines_for(&mut self, editor_id: u64, revision: u64, editor: &EditorState) -> Arc<Vec<(u16, u16)>> {
         let rope = editor.text();
         let key = (editor_id, revision, rope.len(), rope.len_lines(LineType::LF));
-        if key != self.key {
+        let now = Instant::now();
+        if key != self.key && due_for_rebuild(self.built_at, now, REBUILD_INTERVAL) {
             self.key = key;
+            self.built_at = Some(now);
             self.lines = Arc::new(rope.lines(LineType::LF).map(|line| line_shape(&line.to_string())).collect());
         }
         self.lines.clone()
@@ -182,6 +196,15 @@ mod tests {
         assert_eq!(scroll_y_for(0.5, 10000., 1000.), -4500.);
         assert_eq!(scroll_y_for(0.0, 10000., 1000.), 0.);
         assert_eq!(scroll_y_for(1.0, 10000., 1000.), -9000.);
+    }
+
+    #[::core::prelude::v1::test]
+    fn rebuilds_are_throttled_to_one_per_interval() {
+        let start = Instant::now();
+        assert!(due_for_rebuild(None, start, REBUILD_INTERVAL));
+        assert!(!due_for_rebuild(Some(start), start + Duration::from_millis(100), REBUILD_INTERVAL));
+        assert!(!due_for_rebuild(Some(start), start + Duration::from_millis(199), REBUILD_INTERVAL));
+        assert!(due_for_rebuild(Some(start), start + Duration::from_millis(200), REBUILD_INTERVAL));
     }
 
     #[::core::prelude::v1::test]

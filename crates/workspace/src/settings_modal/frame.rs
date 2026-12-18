@@ -20,6 +20,7 @@ impl MiraiWindow {
     /// The scrim and the modal, or None while settings are closed.
     pub(crate) fn render_settings_modal(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let tab = self.settings_modal.open?;
+        let _preferences_snapshot = super::preferences::begin_preferences_snapshot();
         if self.settings_modal.focus_pending {
             self.settings_modal.focus_pending = false;
             let focus = self.settings_modal.focus.clone();

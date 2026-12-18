@@ -140,10 +140,24 @@ impl Hub {
             return Err("no such thread".into());
         }
         let removed = self.threads.remove(thread_index);
-        self.delta_tracker.forget_thread(&removed.id);
-        self.routes.remove(&removed.id);
+        let removed_id = removed.id.clone();
+        agent::checkpoints::forget_thread(&removed_id);
+        self.delta_tracker.forget_thread(&removed_id);
+        self.delta_sessions.remove(&removed_id);
+        self.routes.remove(&removed_id);
+        self.check_states.remove(&removed_id);
+        self.pending_answer_keys.remove(&removed_id);
+        self.skip_cache_once.remove(&removed_id);
+        self.saved_cache.borrow_mut().remove(&removed_id);
+        self.stop_signals.remove(&removed_id);
         if let Some(session_id) = removed.session_id.as_deref() {
             self.pool.forget_session(session_id);
+            self.quiet_text.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).remove(session_id);
+        }
+        self.disk_diff_at.remove(&thread_index);
+        if self.disk_diff_at.keys().any(|index| *index > thread_index) {
+            let shifted = self.disk_diff_at.drain().map(|(index, at)| (if index > thread_index { index - 1 } else { index }, at)).collect();
+            self.disk_diff_at = shifted;
         }
         self.carry_pending.remove(thread_index);
         self.fresh_session.remove(thread_index);
@@ -169,6 +183,7 @@ impl Hub {
         }
         if let Some(old_session) = thread.session_id.take() {
             self.session_to_thread.remove(&old_session);
+            self.pool.forget_session(&old_session);
         }
         self.delta_tracker.forget_thread(&thread.id);
         let new_agent = self.pool.agent(agent_index);
@@ -198,6 +213,7 @@ impl Hub {
         }
         if let Some(old_session) = thread.session_id.take() {
             self.session_to_thread.remove(&old_session);
+            self.pool.forget_session(&old_session);
         }
         self.delta_tracker.forget_thread(&thread.id);
         thread.cwd = cwd;

@@ -7,7 +7,7 @@ use gpui_kit::component::kbd::Kbd;
 use gpui_kit::component::{ActiveTheme as _, Sizable as _, WindowExt as _, h_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::{Arc, LazyLock, Mutex};
@@ -23,7 +23,14 @@ const MAX_FILES: usize = 50_000;
 const MAX_SHOWN: usize = 50;
 const SKIPPED_FOLDERS: [&str; 2] = [".git", "node_modules"];
 
-static FILE_LISTS: LazyLock<Mutex<HashMap<PathBuf, Arc<Vec<String>>>>> = LazyLock::new(Default::default);
+const MAX_CACHED_FILE_LISTS: usize = 3;
+static FILE_LISTS: LazyLock<Mutex<FileLists>> = LazyLock::new(Default::default);
+
+#[derive(Default)]
+struct FileLists {
+    entries: HashMap<PathBuf, Arc<Vec<String>>>,
+    order: VecDeque<PathBuf>,
+}
 
 type OpenFile = Rc<dyn Fn(PathBuf, &mut Window, &mut App)>;
 type GoToLineAt = Rc<dyn Fn(u32, u32, &mut Window, &mut App)>;
@@ -49,30 +56,46 @@ fn recent_relative(root: &Path) -> Vec<String> {
 }
 
 fn cached_files(root: &Path) -> Option<Arc<Vec<String>>> {
-    FILE_LISTS.lock().ok()?.get(root).cloned()
+    let mut lists = FILE_LISTS.lock().ok()?;
+    let files = lists.entries.get(root).cloned()?;
+    lists.touch(root);
+    Some(files)
 }
 
 fn store_files(root: &Path, files: Arc<Vec<String>>) {
     if let Ok(mut lists) = FILE_LISTS.lock() {
-        lists.insert(root.to_path_buf(), files);
+        lists.entries.insert(root.to_path_buf(), files);
+        lists.touch(root);
+        while lists.entries.len() > MAX_CACHED_FILE_LISTS {
+            let Some(oldest) = lists.order.pop_front() else { break };
+            lists.entries.remove(&oldest);
+        }
+    }
+}
+
+impl FileLists {
+    fn touch(&mut self, root: &Path) {
+        self.order.retain(|known| known != root);
+        self.order.push_back(root.to_path_buf());
     }
 }
 
 /// Forgets the cached file lists, so the next Ctrl+P reads the folders again (the exclude list changed).
 pub(crate) fn forget_cached_file_lists() {
     if let Ok(mut lists) = FILE_LISTS.lock() {
-        lists.clear();
+        lists.entries.clear();
+        lists.order.clear();
     }
 }
 
 fn walk_files(root: &Path) -> Vec<String> {
-    let walk_root = root.to_path_buf();
+    let exclude = project_panel::ExcludeSnapshot::for_root(root);
     let walker = ignore::WalkBuilder::new(root)
         .hidden(false)
         .require_git(false)
         .filter_entry(move |entry| {
             let skipped = SKIPPED_FOLDERS.iter().any(|skipped| entry.file_name() == *skipped);
-            !skipped && !project_panel::is_excluded(&walk_root, entry.path(), entry.file_type().is_some_and(|kind| kind.is_dir()))
+            !skipped && !exclude.is_excluded(entry.path(), entry.file_type().is_some_and(|kind| kind.is_dir()))
         })
         .build();
     let mut files: Vec<String> = walker

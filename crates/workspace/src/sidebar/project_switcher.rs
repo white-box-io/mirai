@@ -60,24 +60,25 @@ impl MiraiWindow {
     /// else its newest thread, if it has one.
     pub(crate) fn focus_project(&mut self, folder: String, cx: &mut Context<Self>) {
         let hub = self.hub.clone();
-        let remembered = self.remembered_thread(&folder);
-        let newest_thread = remembered.or_else(|| {
-            let hub = hub.read();
-            hub.project_groups("")
-                .into_iter()
-                .find(|group| agent::projects::same_folder(&group.folder, &folder))
-                .and_then(|group| group.threads.first().map(|&thread_index| hub.threads[thread_index].id.clone()))
-        });
-        cx.spawn(async move |this, cx| {
-            let _ = hub.call(HubCall::Project(ProjectCall::Select { folder })).await;
-            this.update(cx, |this, cx| {
-                match newest_thread {
-                    Some(thread_id) => this.open_thread(thread_id, cx),
-                    None => this.selected_thread = None,
-                }
-                cx.notify();
+        let newest_thread = {
+            let hub_state = self.hub.read();
+            self.remembered_thread_in(&hub_state, &folder).or_else(|| {
+                hub_state
+                    .project_groups("")
+                    .into_iter()
+                    .find(|group| agent::projects::same_folder(&group.folder, &folder))
+                    .and_then(|group| group.threads.first().map(|&thread_index| hub_state.threads[thread_index].id.clone()))
             })
-            .ok();
+        };
+        match newest_thread {
+            Some(thread_id) => self.open_thread(thread_id, cx),
+            None => {
+                self.selected_thread = None;
+                cx.notify();
+            }
+        }
+        cx.spawn(async move |_, _| {
+            let _ = hub.call(HubCall::Project(ProjectCall::Select { folder })).await;
         })
         .detach();
     }

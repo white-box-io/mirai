@@ -71,16 +71,36 @@ fn changed_file_for_view(change: &agent::changes::FileChange, with_lines: bool) 
 }
 
 impl MiraiWindow {
-    pub(crate) fn thread_snapshot(&self) -> Option<ThreadSnapshot> {
+    pub(crate) fn thread_snapshot(&self) -> Option<std::rc::Rc<ThreadSnapshot>> {
         let hub = self.hub.read();
-        let thread = hub.thread(self.selected_thread.as_deref()?)?;
+        let revision = hub.revision();
+        let selected_id = self.selected_thread.as_deref()?;
+        let Some(thread) = hub.thread(selected_id) else {
+            thread_snapshot_cache::clear_cached_snapshot();
+            return None;
+        };
         let slot = hub.pool.agent(thread.agent_index);
+        let running_seconds = thread.running_for().map(|running| running.as_secs());
+        let needs_sign_in = crate::sign_in_needed::thread_needs_sign_in(thread, &slot);
+        let running_workers = hub.threads.iter().filter(|worker| worker.parent_thread_id.as_deref() == Some(thread.id.as_str()) && worker.state == ThreadState::Running).count();
+        let key = thread_snapshot_cache::SnapshotKey {
+            hub_revision: revision,
+            thread_id: thread.id.clone(),
+            show_changes: self.show_changes,
+            running_seconds,
+            needs_sign_in,
+            running_workers,
+        };
+        if let Some(cached) = thread_snapshot_cache::cached_snapshot(&key) {
+            return Some(cached);
+        }
+        thread_snapshot_cache::retain_thread_lists(&thread.id);
         let context = match (thread.context.used_tokens, thread.context.window_tokens) {
             (Some(used), Some(window)) if window > 0 => format!("{}k / {}k", used / 1000, window / 1000),
             (Some(used), _) => format!("{}k tokens", used / 1000),
             _ => String::new(),
         };
-        Some(ThreadSnapshot {
+        let snapshot = std::rc::Rc::new(ThreadSnapshot {
             id: thread.id.clone(),
             cwd: thread.cwd.clone(),
             agent_name: slot.spec.display_name.clone(),
@@ -91,14 +111,14 @@ impl MiraiWindow {
             efforts: thread.efforts.clone(),
             item_count: thread.items.len(),
             has_user_message: thread.items.iter().any(|item| matches!(item, agent::thread::ChatItem::User(_))),
-            running_workers: hub.threads.iter().filter(|worker| worker.parent_thread_id.as_deref() == Some(thread.id.as_str()) && worker.state == ThreadState::Running).count(),
+            running_workers,
             state: if thread.queued_prompt.is_some() { ThreadState::Running } else { thread.state },
             plan: thread_snapshot_cache::shared_plan(&thread.id, &thread.plan),
             changes: thread.changes.iter().map(|change| changed_file_for_view(change, self.show_changes)).collect(),
             session_ready: thread.session_id.is_some(),
             session_opening: thread.session_opening,
-            needs_sign_in: crate::sign_in_needed::thread_needs_sign_in(thread, &slot),
-            running_seconds: thread.running_for().map(|running| running.as_secs()),
+            needs_sign_in,
+            running_seconds,
             context,
             context_used: thread.context.used_tokens,
             context_window: thread.context.window_tokens,
@@ -110,7 +130,9 @@ impl MiraiWindow {
             pending_permission: thread.pending_permission.clone(),
             modes: thread.modes.clone(),
             current_mode: thread.current_mode.clone(),
-        })
+        });
+        thread_snapshot_cache::store_snapshot(key, snapshot.clone());
+        Some(snapshot)
     }
 
     pub(crate) fn render_thread_page(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
@@ -121,9 +143,10 @@ impl MiraiWindow {
         if self.selected_thread.as_deref().and_then(crate::terminal_thread_rows::raw_id).is_some() {
             return self.render_terminal_thread_page(window, cx);
         }
-        let Some(thread) = self.thread_snapshot() else {
+        let Some(snapshot) = self.thread_snapshot() else {
             return v_flex().size_full().bg(theme.background).child(self.render_welcome(cx)).child(self.render_composer(None, window, cx));
         };
+        let thread = snapshot.as_ref();
         // Warm the worker thread's session proactively so models/modes load before
         // the user clicks the model/mode/effort pills in the composer.
         self.warm_shown_worker(cx);
@@ -139,10 +162,11 @@ impl MiraiWindow {
         let bottom = self.render_composer(Some(&thread), window, cx).into_any_element();
         let conversation = v_flex().flex_1().min_w_0().h_full().child(body).child(bottom);
         let info = self.show_thread_info.then(|| self.render_thread_info(&thread, cx));
+        let backdrop_settings = crate::empty_chat_backdrop::BackdropSettings::load();
         let backdrop = if !thread.has_user_message {
-            crate::empty_chat_backdrop::enabled().then(|| crate::empty_chat_backdrop::empty_chat_backdrop(cx))
+            backdrop_settings.empty_enabled.then(|| crate::empty_chat_backdrop::empty_chat_backdrop_with(backdrop_settings, cx))
         } else {
-            crate::empty_chat_backdrop::thread_backdrop(&thread.id, cx)
+            crate::empty_chat_backdrop::thread_backdrop_with(backdrop_settings, &thread.id, cx)
         };
         v_flex()
             .size_full()
@@ -160,7 +184,8 @@ impl MiraiWindow {
             let agent_name = (hub.default_agent < hub.pool.agent_count()).then(|| hub.agent_name(hub.default_agent));
             (agent_name, hub.working_folder.clone())
         };
-        let backdrop = crate::empty_chat_backdrop::enabled().then(|| crate::empty_chat_backdrop::empty_chat_backdrop(cx));
+        let backdrop_settings = crate::empty_chat_backdrop::BackdropSettings::load();
+        let backdrop = backdrop_settings.empty_enabled.then(|| crate::empty_chat_backdrop::empty_chat_backdrop_with(backdrop_settings, cx));
         let starter_chips = self.render_starter_chips(cx);
         let theme = cx.theme();
         let text_block = v_flex()
@@ -301,7 +326,7 @@ impl MiraiWindow {
             return self.render_empty_thread(thread.session_ready, cx).into_any_element();
         }
         let running = thread.state == ThreadState::Running;
-        let row = |content: AnyElement| h_flex().w_full().justify_center().child(div().w_full().max_w(::theme::sizes::READING_WIDTH).px_4().py_1().child(content));
+        let row = |content: AnyElement| h_flex().w_full().px_4().justify_center().child(div().w_full().max_w(ui::synara::CHAT_MAX_WIDTH).py_1().child(content));
         let plan = (!thread.plan.is_empty()).then(|| row(ui::plan(&thread.plan, cx).into_any_element()));
         let working = thread.running_seconds.filter(|_| running).map(|seconds| row(ui::working_line(seconds, cx)));
         v_flex().flex_1().min_h_0().child(self.messages.element(|this: &mut Self| &mut this.messages, cx)).children(plan).children(working).into_any_element()

@@ -8,6 +8,7 @@ use ui::kit::settings::{RowMeta, settings_row_with};
 
 use super::change::reset_setting;
 use super::controls::{choice_control, stepper_control, switch_control, text_control};
+use super::preferences::with_preferences;
 
 /// Title and one-line description of every setting `schema_row` builds.
 pub(crate) const ROW_TEXT: &[(&str, &str, &str)] = &[
@@ -55,8 +56,11 @@ fn text_of(key: &str) -> Option<(&'static str, &'static str)> {
 /// A row for a setting that has a key: its label, description and control, with "changed" and reset.
 /// `control` is the page's own control; the row only adds the marker and the reset button.
 pub(crate) fn keyed_row(key: &'static str, label: &str, description: &str, control: impl IntoElement, cx: &mut Context<MiraiWindow>) -> AnyElement {
-    let preferences = agent::store::load_preferences();
-    let changed = schema::is_changed(key, &preferences);
+    let changed = with_preferences(|preferences| schema::is_changed(key, preferences));
+    row_with_changed(key, label, description, control, changed, cx)
+}
+
+fn row_with_changed(key: &'static str, label: &str, description: &str, control: impl IntoElement, changed: bool, cx: &mut Context<MiraiWindow>) -> AnyElement {
     let reset = changed.then(|| {
         Button::new(controls::element_id("reset", key))
             .ghost()
@@ -73,8 +77,7 @@ pub(crate) fn keyed_row(key: &'static str, label: &str, description: &str, contr
 pub(crate) fn schema_row(window_inputs: &crate::settings_view::SettingsInputs, key: &'static str, cx: &mut Context<MiraiWindow>) -> AnyElement {
     let (label, description) = text_of(key).unwrap_or((key, ""));
     let Some(definition) = schema::find(key) else { return div().into_any_element() };
-    let preferences = agent::store::load_preferences();
-    let value = definition.read(&preferences);
+    let (value, changed) = with_preferences(|preferences| (definition.read(preferences), schema::is_changed(key, preferences)));
     let control: AnyElement = match definition.access {
         Access::Switch(..) => switch_control(key, value.as_bool().unwrap_or(false)).into_any_element(),
         Access::Number(..) => {
@@ -87,7 +90,7 @@ pub(crate) fn schema_row(window_inputs: &crate::settings_view::SettingsInputs, k
             None => div().into_any_element(),
         },
     };
-    keyed_row(key, label, description, control, cx)
+    row_with_changed(key, label, description, control, changed, cx)
 }
 
 #[cfg(test)]

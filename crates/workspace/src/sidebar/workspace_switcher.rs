@@ -29,23 +29,27 @@ impl MiraiWindow {
     pub(crate) fn switch_workspace(&mut self, name: String, cx: &mut Context<Self>) {
         let hub = self.hub.clone();
         let open_folder = self.project_root.clone();
-        let leaving = hub.read().workspace.clone();
+        let shown_workspace = if name == "all" { String::new() } else { name.clone() };
+        let leaving = self.hub.read().workspace.clone();
         if !leaving.is_empty() && !open_folder.is_empty() {
             self.project_focus.last_project_in_workspace.insert(leaving, open_folder.clone());
         }
         let remembered = self.project_focus.last_project_in_workspace.get(&name).cloned();
+        let next_folder = {
+            let mut hub_state = self.hub.read();
+            hub_state.workspace = shown_workspace;
+            hub_state.refresh_revision();
+            if hub_state.in_shown_workspace(&open_folder) {
+                None
+            } else {
+                remembered
+                    .filter(|folder| hub_state.in_shown_workspace(folder))
+                    .or_else(|| hub_state.project_groups("").first().map(|group| group.folder.clone()))
+            }
+        };
+        cx.notify();
         cx.spawn(async move |this, cx| {
             let _ = hub.call(workspace_call("show", &name)).await;
-            let next_folder = {
-                let hub = hub.read();
-                if hub.in_shown_workspace(&open_folder) {
-                    None
-                } else {
-                    remembered
-                        .filter(|folder| hub.in_shown_workspace(folder))
-                        .or_else(|| hub.project_groups("").first().map(|group| group.folder.clone()))
-                }
-            };
             this.update(cx, |this, cx| {
                 if let Some(folder) = next_folder {
                     this.focus_project(folder, cx);

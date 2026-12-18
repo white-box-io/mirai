@@ -160,6 +160,7 @@ impl MiraiWindow {
     }
 
     /// The panel follows the open thread's folder, else the folder new threads open in.
+    /// Only the cheap folder check stays in render; the root switch runs once on the next frame.
     pub(crate) fn sync_project_root(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let folder = {
             let hub = self.hub.read();
@@ -170,6 +171,25 @@ impl MiraiWindow {
         for panel in self.all_terminal_panels() {
             panel.update(cx, |panel, _| panel.set_active_folder(folder.clone()));
         }
+        if folder == self.project_root {
+            self.project_focus.root_switch_pending = None;
+            return;
+        }
+        if self.project_focus.root_switch_pending.as_deref() == Some(folder.as_str()) {
+            return;
+        }
+        self.project_focus.root_switch_pending = Some(folder.clone());
+        let view = cx.entity();
+        window.defer(cx, move |window, cx| {
+            let _ = view.update(cx, |this, cx| this.apply_project_root(folder, window, cx));
+        });
+    }
+
+    fn apply_project_root(&mut self, folder: String, window: &mut Window, cx: &mut Context<Self>) {
+        if self.project_focus.root_switch_pending.as_deref() != Some(folder.as_str()) {
+            return;
+        }
+        self.project_focus.root_switch_pending = None;
         if folder == self.project_root {
             return;
         }
@@ -184,6 +204,7 @@ impl MiraiWindow {
         self.show_workspace_of(&folder);
         self.project_root = folder;
         self.enter_project(window, cx);
+        cx.notify();
     }
 
     /// The sidebar follows the open project: a thread from another workspace shows that workspace.

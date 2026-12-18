@@ -2,9 +2,9 @@
 
 use crate::references::{self, MAX_REFERENCES, ReferenceList, ReferenceRow};
 use crate::rename_preview::{MAX_PREVIEW_LINES, build_preview, limit_lines, preview_body};
-use crate::text_edits::{FileEdit, apply_text_edits, file_edits, offset_to_position};
+use crate::text_edits::{FileEdit, apply_text_edits, file_edits, offset_to_position_rope};
 use crate::{EditorPane, Overlay};
-use gpui_component::input::{GoToDefinition, Input, InputEvent, InputState, ToggleCodeActions};
+use gpui_component::input::{GoToDefinition, Input, InputEvent, InputState, Rope, RopeExt as _, ToggleCodeActions};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::dialog::{DialogAction, DialogClose, DialogFooter};
 use gpui_kit::component::{ActiveTheme as _, WindowExt as _, v_flex};
@@ -16,18 +16,19 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 
-/// The file, text and cursor a server request is made for; the text is copied on the UI thread.
+/// The file, text and cursor a server request is made for; the text stays a rope
+/// (cheap clone on the UI thread) and becomes a string only in the background request.
 pub struct SymbolRequest {
     pub(crate) client: Arc<LspClient>,
     pub(crate) path: PathBuf,
-    text: String,
+    text: Rope,
     pub(crate) position: Position,
     pub(crate) word: String,
 }
 
 impl SymbolRequest {
     pub(crate) fn sync(&self) {
-        self.client.sync_document(&self.path, &self.text);
+        self.client.sync_document(&self.path, &self.text.to_string());
     }
 }
 
@@ -61,11 +62,11 @@ impl EditorPane {
         let file = self.files.get(self.active).filter(|file| !file.read_only)?;
         let server = file.server.as_ref()?;
         let state = file.editor.read(cx);
-        let text = state.value().to_string();
+        let text = state.text();
         let offset = state.cursor();
-        let word = word_at(&text, offset)?.to_string();
-        let position = offset_to_position(&text, offset);
-        Some(SymbolRequest { client: server.client.clone(), path: file.server_path.borrow().clone(), text, position, word })
+        let word = word_at_rope(text, offset)?;
+        let position = offset_to_position_rope(text, offset);
+        Some(SymbolRequest { client: server.client.clone(), path: file.server_path.borrow().clone(), text: text.clone(), position, word })
     }
 
     pub(crate) fn say(&mut self, message: impl Into<String>, cx: &mut Context<Self>) {
@@ -358,6 +359,13 @@ fn file_name(path: &Path) -> String {
 
 fn is_word_character(character: char) -> bool {
     character.is_alphanumeric() || character == '_' || character == '$'
+}
+
+/// The identifier the byte offset touches, read from the single rope line around the offset.
+fn word_at_rope(text: &Rope, offset: usize) -> Option<String> {
+    let point = text.offset_to_point(offset.min(text.len()));
+    let line_text = text.slice_line(point.row).to_string();
+    word_at(&line_text, point.column).map(str::to_string)
 }
 
 /// The identifier the byte offset touches (inside it or right after it).

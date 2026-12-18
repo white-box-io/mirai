@@ -22,15 +22,32 @@ pub enum SyncResult {
     Invalid(String),
 }
 
-/// The file time seen last, by us writing or reading, so our own write is not read back.
-static SEEN_STAMP: Mutex<Option<SystemTime>> = Mutex::new(None);
+/// The file time and length seen last, by us writing or reading, so our own write is not read back.
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct FileFingerprint {
+    modified: Option<SystemTime>,
+    length: u64,
+}
 
-fn file_stamp(path: &Path) -> Option<SystemTime> {
-    std::fs::metadata(path).and_then(|meta| meta.modified()).ok()
+static SEEN_STAMP: Mutex<Option<FileFingerprint>> = Mutex::new(None);
+
+fn file_fingerprint(path: &Path) -> Option<FileFingerprint> {
+    let metadata = std::fs::metadata(path).ok()?;
+    Some(FileFingerprint { modified: metadata.modified().ok(), length: metadata.len() })
 }
 
 fn remember_stamp(path: &Path) {
-    *SEEN_STAMP.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = file_stamp(path);
+    *SEEN_STAMP.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = file_fingerprint(path);
+}
+
+fn take_changed_fingerprint(path: &Path, seen: &Mutex<Option<FileFingerprint>>) -> Option<FileFingerprint> {
+    let current = file_fingerprint(path)?;
+    let mut known = seen.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    if *known == Some(current) {
+        return None;
+    }
+    *known = Some(current);
+    Some(current)
 }
 
 /// The non-default settings of `preferences`.
@@ -117,11 +134,9 @@ pub fn ensure_file() -> PathBuf {
 /// Reads the file when it changed on disk since we last wrote or read it. Cheap: one stat when nothing changed.
 pub fn sync_from_file() -> SyncResult {
     let path = settings_file();
-    let stamp = file_stamp(&path);
-    if stamp.is_none() || *SEEN_STAMP.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) == stamp {
+    if take_changed_fingerprint(&path, &SEEN_STAMP).is_none() {
         return SyncResult::Unchanged;
     }
-    remember_stamp(&path);
     let mut preferences = crate::store::load_preferences();
     match read_from(&path, &mut preferences) {
         Ok(true) => {
@@ -199,6 +214,18 @@ mod tests {
         write_to(&path, &preferences);
         let written: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
         assert_eq!(written, json!({ "my.note": "keep me", "files.insertFinalNewline": true }));
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn settings_watch_skips_the_unchanged_file() {
+        let path = scratch_file("watch-unchanged");
+        std::fs::write(&path, r#"{ "editor.fontSize": 18 }"#).unwrap();
+        let seen = Mutex::new(None);
+        assert!(take_changed_fingerprint(&path, &seen).is_some());
+        assert!(take_changed_fingerprint(&path, &seen).is_none());
+        std::fs::write(&path, r#"{ "editor.fontSize": 18, "editor.lineHeight": 1.5 }"#).unwrap();
+        assert!(take_changed_fingerprint(&path, &seen).is_some());
         let _ = std::fs::remove_dir_all(path.parent().unwrap());
     }
 

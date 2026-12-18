@@ -106,7 +106,7 @@ impl ProjectPanel {
                     panel.expanded.insert(folder);
                 }
                 panel.selected = plan.last().map(|(_, to)| to.clone());
-                panel.reload();
+                panel.reload(cx);
                 panel.refresh_git_status(cx);
                 if let Some(path) = panel.selected.clone() {
                     panel.scroll_to_path(&path);
@@ -181,7 +181,7 @@ impl ProjectPanel {
                 if panel.selected.as_ref().is_some_and(|selected| selected.starts_with(&gone)) {
                     panel.selected = None;
                 }
-                panel.reload();
+                panel.reload(cx);
                 panel.refresh_git_status(cx);
                 panel.notice(format!("Moved {name} to the Recycle Bin"), cx);
                 cx.notify();

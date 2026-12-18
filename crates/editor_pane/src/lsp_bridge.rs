@@ -25,23 +25,24 @@ struct ServerProvider {
     pane: WeakEntity<EditorPane>,
 }
 
-/// Everything a background task needs; the editor's text is copied on the UI thread.
+/// Everything a background task needs; the editor's rope is cloned on the UI thread and
+/// turned into a string inside the background task.
 struct Query {
     client: Arc<LspClient>,
     path: PathBuf,
-    text: String,
+    text: Rope,
     position: Position,
 }
 
 impl Query {
-    fn sync_text(&self) {
-        self.client.sync_document(&self.path, &self.text);
+    fn sync_text(&self, text: &str) {
+        self.client.sync_document(&self.path, text);
     }
 }
 
 impl ServerProvider {
     fn query(&self, text: &Rope, offset: usize) -> Query {
-        Query { client: self.client.clone(), path: self.path.borrow().clone(), text: text.to_string(), position: text.offset_to_position(offset) }
+        Query { client: self.client.clone(), path: self.path.borrow().clone(), text: text.clone(), position: text.offset_to_position(offset) }
     }
 }
 
@@ -50,26 +51,27 @@ impl CompletionProvider for ServerProvider {
         let query = self.query(text, offset);
         let trigger_character = symbol_trigger(&trigger);
         cx.background_spawn(async move {
-            query.sync_text();
+            let text = query.text.to_string();
+            query.sync_text(&text);
             let response = query.client.completion(&query.path, query.position, trigger_character).map_err(anyhow::Error::msg)?;
             let items = match response {
                 Some(CompletionResponse::Array(items)) => items,
                 Some(CompletionResponse::List(list)) => list.items,
                 None => Vec::new(),
             };
-            let ranked = suggestions::rank(items, &query.text, offset);
-            let mut shown = if ranked.is_empty() && trigger_character.is_none() { suggestions::rank(suggestions::words_from_file(&query.text, offset), &query.text, offset) } else { ranked };
+            let ranked = suggestions::rank(items, &text, offset);
+            let mut shown = if ranked.is_empty() && trigger_character.is_none() { suggestions::rank(suggestions::words_from_file(&text, offset), &text, offset) } else { ranked };
             if query.client.resolves_completions() {
                 resolve_documentation(&query.client, &mut shown);
             }
-            if let Some(emmet) = suggestions::emmet_item(&query.path, &query.text, offset) {
+            if let Some(emmet) = suggestions::emmet_item(&query.path, &text, offset) {
                 // `!` alone is the HTML starter page (VS Code): it stands alone, so Enter takes it.
                 if emmet.label == "!" {
                     shown.clear();
                 }
                 shown.insert(0, emmet);
             }
-            shown.extend(disk_snippets::snippet_completion_items(&query.path, &query.text, offset));
+            shown.extend(disk_snippets::snippet_completion_items(&query.path, &text, offset));
             Ok(CompletionResponse::Array(shown))
         })
     }
@@ -84,7 +86,7 @@ impl HoverProvider for ServerProvider {
     fn hover(&self, text: &Rope, offset: usize, _: &mut Window, cx: &mut App) -> Task<anyhow::Result<Option<Hover>>> {
         let query = self.query(text, offset);
         cx.background_spawn(async move {
-            query.sync_text();
+            query.sync_text(&query.text.to_string());
             query.client.hover(&query.path, query.position).map_err(anyhow::Error::msg)
         })
     }
@@ -94,7 +96,7 @@ impl DefinitionProvider for ServerProvider {
     fn definitions(&self, text: &Rope, offset: usize, _: &mut Window, cx: &mut App) -> Task<anyhow::Result<Vec<LocationLink>>> {
         let query = self.query(text, offset);
         cx.background_spawn(async move {
-            query.sync_text();
+            query.sync_text(&query.text.to_string());
             query.client.definition(&query.path, query.position).map_err(anyhow::Error::msg)
         })
     }
@@ -106,10 +108,11 @@ impl CodeActionProvider for ServerProvider {
     }
 
     fn code_actions(&self, state: Entity<EditorState>, range: std::ops::Range<usize>, _: &mut Window, cx: &mut App) -> Task<anyhow::Result<Vec<CodeAction>>> {
-        let text = state.read(cx).value().to_string();
-        let lsp_range = lsp_types::Range::new(offset_to_position(&text, range.start), offset_to_position(&text, range.end));
+        let text = state.read(cx).text().clone();
         let (client, path) = (self.client.clone(), self.path.borrow().clone());
         cx.background_spawn(async move {
+            let text = text.to_string();
+            let lsp_range = lsp_types::Range::new(offset_to_position(&text, range.start), offset_to_position(&text, range.end));
             client.sync_document(&path, &text);
             client.code_actions(&path, lsp_range).map_err(anyhow::Error::msg)
         })
@@ -128,9 +131,9 @@ impl CodeActionProvider for ServerProvider {
 
 impl DocumentColorProvider for ServerProvider {
     fn document_colors(&self, text: &Rope, _: &mut Window, cx: &mut App) -> Task<anyhow::Result<Vec<lsp_types::ColorInformation>>> {
-        let (client, path, text) = (self.client.clone(), self.path.borrow().clone(), text.to_string());
+        let (client, path, text) = (self.client.clone(), self.path.borrow().clone(), text.clone());
         cx.background_spawn(async move {
-            client.sync_document(&path, &text);
+            client.sync_document(&path, &text.to_string());
             client.document_colors(&path).map_err(anyhow::Error::msg)
         })
     }
@@ -171,9 +174,9 @@ impl DocumentRangeSemanticTokensProvider for ServerProvider {
 
     fn semantic_tokens(&self, text: &Rope, _: std::ops::Range<usize>, _: &mut Window, cx: &mut App) -> Task<anyhow::Result<lsp_types::SemanticTokens>> {
         let whole = lsp_types::Range::new(Position::new(0, 0), text.offset_to_position(text.len()));
-        let (client, path, text) = (self.client.clone(), self.path.borrow().clone(), text.to_string());
+        let (client, path, text) = (self.client.clone(), self.path.borrow().clone(), text.clone());
         cx.background_spawn(async move {
-            client.sync_document(&path, &text);
+            client.sync_document(&path, &text.to_string());
             let tokens = client.semantic_tokens(&path, whole).map_err(anyhow::Error::msg)?;
             let (Some(mut tokens), Some(legend)) = (tokens, client.semantic_legend()) else { return Ok(lsp_types::SemanticTokens::default()) };
             remap_semantic_tokens(&mut tokens, &legend);
@@ -255,7 +258,14 @@ fn show_document_handler(own_path: SharedPath, pane: WeakEntity<EditorPane>) -> 
             return false;
         }
         let position = params.selection.map(|range| range.start);
-        pane.update(cx, |pane, cx| pane.open_at(target, position, window, cx)).is_ok()
+        if pane.upgrade().is_none() {
+            return false;
+        }
+        let pane = pane.clone();
+        window.defer(cx, move |window, cx| {
+            pane.update(cx, |pane, cx| pane.open_at(target, position, window, cx)).ok();
+        });
+        true
     })
 }
 

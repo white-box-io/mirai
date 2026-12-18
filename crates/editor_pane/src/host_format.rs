@@ -92,8 +92,8 @@ impl EditorPane {
             pick_formatter(&candidates, None)?.handle
         };
         let formatting = running.formatting.clone();
-        let editor_text = file.editor.read(cx).value();
-        let in_step = self.host.snapshots.read().ok()?.get(&key).is_some_and(|snapshot| snapshot.text == *editor_text);
+        let editor_text = file.editor.read(cx).text().clone();
+        let in_step = self.host.snapshots.read().ok()?.get(&key).is_some_and(|snapshot| snapshot.text == editor_text);
         if !in_step {
             self.drop_host_doc(editor_id);
             return None;

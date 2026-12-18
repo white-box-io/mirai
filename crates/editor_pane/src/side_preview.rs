@@ -54,7 +54,7 @@ impl EditorPane {
     pub(crate) fn with_side_preview(&self, body: AnyElement, cx: &mut Context<Self>) -> AnyElement {
         let Some(_) = self.files.get(self.active).filter(|file| self.side_preview.on && markdown_view::is_markdown(&file.path) && !file.markdown_view) else { return body };
         let narrow = is_narrow();
-        let preview = self.render_markdown_view(&self.side_preview.text);
+        let preview = self.render_markdown_view("markdown-side-view", &self.side_preview.text);
         let border = ui::synara::inset_border(cx);
         let pane = div().flex().flex_1().min_w_0().min_h_0().border_color(border).bg(cx.theme().background).child(preview);
         div()

@@ -1,5 +1,6 @@
 //! Markdown shown rendered; markdown files open as text and switch with the Preview button.
 
+use gpui_kit::component::h_flex;
 use gpui_kit::component::text::TextView;
 use gpui_kit::*;
 use std::path::Path;
@@ -11,15 +12,14 @@ pub fn is_markdown(path: &Path) -> bool {
 }
 
 impl EditorPane {
-    pub(crate) fn render_markdown_view(&self, text: &SharedString) -> AnyElement {
-        let content = TextView::markdown("markdown-view", text.clone()).selectable(true).text_sm();
-        div()
-            .id("markdown-view")
-            .flex_1()
-            .min_h_0()
-            .w_full()
-            .overflow_y_scroll()
-            .child(div().w_full().max_w(::theme::sizes::READING_WIDTH).px_6().py_4().child(content))
-            .into_any_element()
+    /// The text view scrolls itself and draws only the blocks on screen, so long files stay fast.
+    pub(crate) fn render_markdown_view(&self, id: &'static str, text: &SharedString) -> AnyElement {
+        let content = TextView::markdown(id, text.clone())
+            .scrollable(true)
+            .selectable(true)
+            .text_sm()
+            .code_block_actions(|block, window, cx| ui::code_block_bar(block.lang(), block.code().to_string(), window, cx));
+        let page = div().size_full().max_w(::theme::sizes::READING_WIDTH).px_6().pt_4().child(content);
+        h_flex().flex_1().min_h_0().w_full().justify_center().child(page).into_any_element()
     }
 }

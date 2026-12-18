@@ -42,6 +42,15 @@ pub(super) struct RowPaint {
 impl Render for TerminalView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.start_when_measured();
+        let generation = FONT_GENERATION.load(std::sync::atomic::Ordering::Acquire);
+        if self.font_generation != generation {
+            let (generation, size, family) = current_font();
+            self.font_generation = generation;
+            self.font_size = size;
+            self.font_family = family;
+        }
+        let font_size = self.font_size;
+        let font_family = self.font_family.clone();
         let waiting_for_size = self.pending.is_some();
         let palette = theme_palette(cx);
         let focused = self.focus_handle.is_focused(window);
@@ -102,8 +111,8 @@ impl Render for TerminalView {
             .child(
                 canvas(
                     move |bounds, window, _| {
-                        let font = font(font_family());
-                        let font_size = px(font_size());
+                        let font = font(font_family.clone());
+                        let font_size = px(font_size);
                         let font_id = window.text_system().resolve_font(&font);
                         let cell_width = window.text_system().advance(font_id, font_size, 'm').map(|size| size.width).unwrap_or(px(8.));
                         let line_height = (font_size * LINE_HEIGHT_RATIO).round();
@@ -123,11 +132,11 @@ impl Render for TerminalView {
                                 notifier.on_resize(window_size_of(&new_layout));
                             }
                         }
-                        (new_layout, font, term, has_area, overlay, dots)
+                        (new_layout, font, font_size, term, has_area, overlay, dots)
                     },
-                    move |_, (layout, font, term, has_area, overlay, dots), window, cx| {
+                    move |_, (layout, font, font_size, term, has_area, overlay, dots), window, cx| {
                         if has_area {
-                            paint_grid(&term, &layout, font, &palette, focused && !exited, &overlay, &dots, window, cx);
+                            paint_grid(&term, &layout, font, font_size, &palette, focused && !exited, &overlay, &dots, window, cx);
                         }
                         if waiting_for_size && has_area {
                             // The size is known now; draw again so render() can start the program.
@@ -144,7 +153,7 @@ impl Render for TerminalView {
 }
 
 #[allow(clippy::too_many_arguments)]
-pub(super) fn paint_grid(term: &FairMutex<Term<Listener>>, layout: &Layout, font: Font, palette: &Palette, show_cursor: bool, overlay: &GridOverlay, dots: &[(usize, bool)], window: &mut Window, cx: &mut App) {
+pub(super) fn paint_grid(term: &FairMutex<Term<Listener>>, layout: &Layout, font: Font, font_size: Pixels, palette: &Palette, show_cursor: bool, overlay: &GridOverlay, dots: &[(usize, bool)], window: &mut Window, cx: &mut App) {
     let term = term.lock();
     paint_command_dots(term.grid().history_size(), term.grid().display_offset(), layout, dots, window);
     let content = term.renderable_content();
@@ -215,7 +224,7 @@ pub(super) fn paint_grid(term: &FairMutex<Term<Listener>>, layout: &Layout, font
         }
         let runs = trim_runs(&row.runs, trimmed_end);
         let text = row.text[..trimmed_end].to_string();
-        let shaped = window.text_system().shape_line(text.into(), px(font_size()), &runs, Some(layout.cell_width));
+        let shaped = window.text_system().shape_line(text.into(), font_size, &runs, Some(layout.cell_width));
         let _ = shaped.paint(point(layout.origin.x, top), layout.line_height, TextAlign::Left, None, window, cx);
     }
 

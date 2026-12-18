@@ -43,6 +43,24 @@ struct Recording {
     fps: u32,
     mockup: Option<Style>,
     _task: Task<()>,
+    cleanup: RecordingCleanup,
+}
+
+/// Stops the screencast and removes the temporary frames unless `stop` took over the folder.
+struct RecordingCleanup {
+    engine: Rc<BrowserEngine>,
+    folder: PathBuf,
+    keep: Cell<bool>,
+}
+
+impl Drop for RecordingCleanup {
+    fn drop(&mut self) {
+        if self.keep.get() {
+            return;
+        }
+        self.engine.stop_screencast();
+        let _ = std::fs::remove_dir_all(&self.folder);
+    }
 }
 
 thread_local! {
@@ -112,7 +130,15 @@ pub(crate) fn start(engine: Rc<BrowserEngine>, fps: u32, mockup: Option<Style>, 
             }
         })
     };
-    RECORDING.with(|recording| *recording.borrow_mut() = Some(Recording { capture, fps, mockup, _task: task }));
+    RECORDING.with(|recording| {
+        *recording.borrow_mut() = Some(Recording {
+            capture: capture.clone(),
+            fps,
+            mockup,
+            _task: task,
+            cleanup: RecordingCleanup { engine, folder: capture.folder.clone(), keep: Cell::new(false) },
+        });
+    });
     Ok(json!({ "recording": true, "fps": fps, "max_minutes": MAX_LENGTH.as_secs() / 60 }))
 }
 
@@ -122,7 +148,8 @@ pub(crate) fn stop(reply: oneshot::Sender<Result<Value, String>>) {
         let _ = reply.send(Err("not recording".into()));
         return;
     };
-    let Recording { capture, fps, mockup, .. } = recording;
+    let Recording { capture, fps, mockup, cleanup, .. } = recording;
+    cleanup.keep.set(true);
     capture.engine.devtools_call("Page.stopScreencast", json!({}), |_| {});
     capture.engine.stop_screencast();
     let last_frame_lasted = capture.started.elapsed().saturating_sub(capture.last_arrival.get()).as_secs_f64().max(MIN_LAST_FRAME);

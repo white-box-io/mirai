@@ -2,6 +2,8 @@
 
 use super::*;
 
+static FONT_SIZE_REQUESTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 /// Smallest and largest font size Ctrl + mouse wheel and the settings reach.
 const MIN_FONT_SIZE: f32 = 8.;
 const MAX_FONT_SIZE: f32 = 40.;
@@ -89,12 +91,19 @@ impl EditorPane {
         let size = self.options.zoomed_font_size(if wheel_delta_y > 0. { 1 } else { -1 });
         self.options.font_size = size;
         self.requested_font_size = Some(size);
+        FONT_SIZE_REQUESTED.store(true, std::sync::atomic::Ordering::Release);
         cx.notify();
     }
 
     /// The font size a wheel zoom asked for since the last call; the window saves it as the setting.
     pub fn take_requested_font_size(&mut self) -> Option<f32> {
+        FONT_SIZE_REQUESTED.store(false, std::sync::atomic::Ordering::Release);
         self.requested_font_size.take()
+    }
+
+    /// True while a wheel zoom chose a font size the window has not saved yet.
+    pub fn has_requested_font_size(&self) -> bool {
+        FONT_SIZE_REQUESTED.load(std::sync::atomic::Ordering::Acquire)
     }
 }
 
