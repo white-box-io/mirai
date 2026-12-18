@@ -22,6 +22,7 @@ mod api_keys_mirai_agent;
 mod api_keys_usage;
 mod api_keys_view;
 mod activity_bar;
+mod brain_view;
 mod debugger;
 mod accounts_cards;
 mod agy_ssh;
@@ -209,6 +210,8 @@ pub enum Page {
     Extensions,
     /// Branches and the commit graph of the open project.
     Git,
+    /// The project brain as a map: every file, what agents read and changed, and their notes.
+    Brain,
     Settings(SettingsTab),
 }
 
@@ -262,6 +265,7 @@ pub struct MiraiWindow {
     project_panel: Entity<ProjectPanel>,
     git_panel: Entity<GitPanel>,
     git_graph: Entity<GitGraph>,
+    brain_view: Entity<brain_view::BrainView>,
     search_panel: Entity<SearchPanel>,
     editor_pane: Entity<EditorPane>,
     git_diffs: git_diff_tab::GitDiffTabs,

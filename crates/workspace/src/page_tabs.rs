@@ -22,6 +22,7 @@ fn page_label(page: Page) -> &'static str {
         Page::Todo => "Todo",
         Page::Extensions => "Extensions",
         Page::Git => "Git",
+        Page::Brain => "Brain",
         Page::Settings(SettingsTab::Accounts) => "Accounts",
         Page::Settings(_) => "Settings",
     }
@@ -35,6 +36,7 @@ fn page_icon(page: Page) -> Icon {
         Page::Todo => "checklist",
         Page::Extensions => "extensions",
         Page::Git => "branch",
+        Page::Brain => "brain",
         Page::Settings(SettingsTab::Accounts) => "workers",
         Page::Settings(_) => "settings",
     })

@@ -1,0 +1,75 @@
+//! What the Brain tab draws: every file with its size, purpose and recent activity, and the live
+//! stream of agent actions. Two small queries; the tab builds its folder tree from the file list.
+
+use rusqlite::{Connection, params};
+
+/// Activity counts look back this far.
+pub const ACTIVITY_WINDOW_MILLIS: i64 = 24 * 60 * 60 * 1000;
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct MapFile {
+    /// Project-relative path with forward slashes.
+    pub path: String,
+    pub lang: String,
+    pub lines: u32,
+    /// An agent's purpose line when one exists, else the file's own.
+    pub purpose: String,
+    pub has_notes: bool,
+    pub reads: u32,
+    pub rereads: u32,
+    pub edits: u32,
+    /// Millis of the newest action on the file, 0 when none in the window.
+    pub last_time: i64,
+    pub last_agent: String,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct LiveEvent {
+    pub time: i64,
+    pub agent: String,
+    pub thread: String,
+    pub kind: String,
+    pub path: String,
+}
+
+pub fn files(connection: &Connection, now: i64) -> rusqlite::Result<Vec<MapFile>> {
+    let since = now - ACTIVITY_WINDOW_MILLIS;
+    let mut statement = connection.prepare_cached(
+        "select n.key, n.lang, n.lines, coalesce(nullif(c.purpose, ''), n.purpose),
+                (coalesce(c.notes, '') <> '' or coalesce(c.gotchas, '') <> ''),
+                coalesce(sum(e.kind = 'read'), 0), coalesce(sum(e.kind = 'reread'), 0), coalesce(sum(e.kind = 'edit'), 0),
+                coalesce(max(e.time), 0),
+                coalesce((select agent from events latest where latest.node = n.id order by latest.time desc, latest.rowid desc limit 1), '')
+         from nodes n
+         left join cards c on c.node = n.id
+         left join events e on e.node = n.id and e.time >= ?1
+         where n.kind = 'file'
+         group by n.id
+         order by n.key",
+    )?;
+    let rows = statement.query_map(params![since], |row| {
+        Ok(MapFile {
+            path: row.get(0)?,
+            lang: row.get(1)?,
+            lines: row.get::<_, i64>(2)?.max(0) as u32,
+            purpose: row.get(3)?,
+            has_notes: row.get(4)?,
+            reads: row.get::<_, i64>(5)? as u32,
+            rereads: row.get::<_, i64>(6)? as u32,
+            edits: row.get::<_, i64>(7)? as u32,
+            last_time: row.get(8)?,
+            last_agent: row.get(9)?,
+        })
+    })?;
+    rows.collect()
+}
+
+pub fn live(connection: &Connection, limit: usize) -> rusqlite::Result<Vec<LiveEvent>> {
+    let mut statement = connection.prepare_cached(
+        "select e.time, e.agent, e.thread, e.kind, n.key from events e join nodes n on n.id = e.node order by e.time desc, e.rowid desc limit ?1",
+    )?;
+    let rows = statement.query_map(params![limit as i64], |row| {
+        Ok(LiveEvent { time: row.get(0)?, agent: row.get(1)?, thread: row.get(2)?, kind: row.get(3)?, path: row.get(4)? })
+    })?;
+    rows.collect()
+}

@@ -11,7 +11,7 @@ use gpui_kit::*;
 use hub::HubCall;
 use ui_probe::ProbeExt as _;
 
-use crate::keymap::{FocusProjectSearch, KEY_CONTEXT, OpenAccounts, OpenDatabase, OpenExtensions, OpenSettings, OpenTodo, OpenUsage, ShowSourceControl, ToggleProblems, ToggleProjectPanel, ToggleSidebar};
+use crate::keymap::{FocusProjectSearch, KEY_CONTEXT, OpenAccounts, OpenBrain, OpenDatabase, OpenExtensions, OpenSettings, OpenTodo, OpenUsage, ShowSourceControl, ToggleProblems, ToggleProjectPanel, ToggleSidebar};
 use crate::layout_regions::SideView;
 use crate::{MiraiWindow, Page, SettingsTab};
 
@@ -61,6 +61,7 @@ impl MiraiWindow {
             .child(self.page_button("accounts-page", ui::mirai_icon("workers"), "Accounts, quotas and limits", &OpenAccounts, Page::Settings(SettingsTab::Accounts), cx))
             .child(self.page_button("usage-page", ui::mirai_icon("usage"), "Usage: tokens and cost", &OpenUsage, Page::Usage, cx))
             .child(self.page_button("todo-page", ui::mirai_icon("checklist"), "Todo and notes", &OpenTodo, Page::Todo, cx))
+            .child(self.page_button("brain-page", ui::mirai_icon("brain"), "Project brain: what agents read, changed and noted", &OpenBrain, Page::Brain, cx))
             .child(self.page_button("database-page", ui::mirai_icon("database"), "Database: query, compare, pull, activity", &OpenDatabase, Page::Database, cx))
             .child(self.page_button("extensions-page", ui::mirai_icon("extensions"), "Extensions: themes, icons, languages", &OpenExtensions, Page::Extensions, cx));
         let bottom = strip_group()
@@ -92,6 +93,7 @@ impl MiraiWindow {
                     Page::Extensions => this.open_extensions(window, cx),
                     Page::Usage => this.open_usage(cx),
                     Page::Todo => this.open_todo(cx),
+                    Page::Brain => this.open_brain(cx),
                     Page::Settings(SettingsTab::Accounts) => this.open_accounts(cx),
                     Page::Database => this.open_database(cx),
                     _ => this.show_page(target, cx),

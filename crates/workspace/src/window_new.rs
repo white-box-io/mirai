@@ -61,6 +61,7 @@ impl MiraiWindow {
         project_panel.update(cx, |panel, _| panel.set_office_probe(|path| office::connection_for(&path.to_string_lossy()).is_some()));
         let git_panel = cx.new(|cx| GitPanel::new(Some(project_root.clone().into()), window, cx));
         let git_graph = cx.new(|cx| GitGraph::new(Some(project_root.clone().into()), window, cx));
+        let brain_view = cx.new(|cx| brain_view::BrainView::new(Some(project_root.clone().into()), cx));
         let editor_pane = cx.new(|cx| EditorPane::new().with_theme_watch(cx));
         let search_panel = cx.new(|cx| SearchPanel::new(Some(project_root.clone().into()), window, cx));
         search_panel.update(cx, |panel, _| {
@@ -84,6 +85,12 @@ impl MiraiWindow {
         subscriptions.push(cx.subscribe_in(&project_panel, window, |this, _, event: &ProjectPanelEvent, window, cx| this.on_project_panel_event(event, window, cx)));
         subscriptions.push(cx.subscribe_in(&git_panel, window, |this, _, event: &GitPanelEvent, window, cx| this.on_git_panel_event(event, window, cx)));
         subscriptions.push(cx.subscribe_in(&git_graph, window, |this, _, event: &GitPanelEvent, window, cx| this.on_git_panel_event(event, window, cx)));
+        subscriptions.push(cx.subscribe_in(&brain_view, window, |this, _, event: &brain_view::BrainViewEvent, window, cx| match event {
+            brain_view::BrainViewEvent::OpenFile(path) => {
+                this.page = Page::Thread;
+                this.open_file(path.clone(), window, cx);
+            }
+        }));
         subscriptions.push(cx.subscribe_in(&search_panel, window, |this, _, event: &SearchPanelEvent, window, cx| this.on_search_panel_event(event, window, cx)));
         let mysql = database::MysqlInputs::new(window, cx);
         subscriptions.extend(database::subscribe_database_pickers(&mysql, window, cx));
@@ -220,6 +227,7 @@ impl MiraiWindow {
             project_panel,
             git_panel,
             git_graph,
+            brain_view,
             search_panel,
             editor_pane,
             git_diffs: Default::default(),

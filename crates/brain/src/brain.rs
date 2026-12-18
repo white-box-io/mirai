@@ -5,6 +5,7 @@
 
 pub mod feed;
 mod index;
+pub mod map;
 mod query;
 mod resolve;
 mod scan;
@@ -117,6 +118,16 @@ impl Brain {
     pub fn history(&self, path: Option<&str>, limit: usize) -> rusqlite::Result<String> {
         let relative = path.map(|path| self.relative(path));
         query::history(&self.connection, relative.as_deref(), limit)
+    }
+
+    /// Every file with its size, purpose and the last day's activity, for the Brain tab.
+    pub fn map_files(&self) -> rusqlite::Result<Vec<map::MapFile>> {
+        map::files(&self.connection, store::now_millis())
+    }
+
+    /// The newest agent actions, newest first.
+    pub fn live(&self, limit: usize) -> rusqlite::Result<Vec<map::LiveEvent>> {
+        map::live(&self.connection, limit)
     }
 
     /// Saves what an agent learned about a file, folder or package (`purpose`, `notes` or `gotchas`).

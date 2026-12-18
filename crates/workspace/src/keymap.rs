@@ -14,7 +14,7 @@ use crate::{MiraiWindow, SettingsTab};
 
 actions!(
     mirai,
-    [NewThread, OpenSettings, OpenAccounts, OpenUsage, OpenDatabase, OpenTodo, OpenExtensions, QueuePrompt, ImprovePrompt, OpenCommandPalette, ShowShortcuts, FocusSearch, FocusComposer, ToggleClaudePanel, ToggleChatPanel, ShowSourceControl, ToggleTheme, ShowThread, ToggleProjectPanel, ToggleSidebar, SaveFile, CloseFile, ReopenClosedTab, OpenFileFinder, FocusProjectSearch, ProjectReplace, GoToSymbol, ToggleOutline, GoToLine, ToggleProblems, OpenRecentProjects, GoToDefinitionAtCursor, FindReferences, RenameSymbol, QuickFix, FormatDocument, CycleRecentFile, PreviousThreadTab, ToggleSplit, SplitDown, OpenServerTerminal, DeployChanges, RecordWindow, StopWindowRecording, ReloadKeybindings, OpenKeybindingsFile, RunTask, RunBuildTask, StopTask, StartFromIssue, GoToWorkspaceSymbol]
+    [NewThread, OpenSettings, OpenAccounts, OpenUsage, OpenDatabase, OpenTodo, OpenBrain, OpenExtensions, QueuePrompt, ImprovePrompt, OpenCommandPalette, ShowShortcuts, FocusSearch, FocusComposer, ToggleClaudePanel, ToggleChatPanel, ShowSourceControl, ToggleTheme, ShowThread, ToggleProjectPanel, ToggleSidebar, SaveFile, CloseFile, ReopenClosedTab, OpenFileFinder, FocusProjectSearch, ProjectReplace, GoToSymbol, ToggleOutline, GoToLine, ToggleProblems, OpenRecentProjects, GoToDefinitionAtCursor, FindReferences, RenameSymbol, QuickFix, FormatDocument, CycleRecentFile, PreviousThreadTab, ToggleSplit, SplitDown, OpenServerTerminal, DeployChanges, RecordWindow, StopWindowRecording, ReloadKeybindings, OpenKeybindingsFile, RunTask, RunBuildTask, StopTask, StartFromIssue, GoToWorkspaceSymbol]
 );
 
 pub const KEY_CONTEXT: &str = "Mirai";
@@ -85,6 +85,7 @@ commands!(
     ("Usage: tokens and cost", Some("ctrl-shift-u"), KEY_CONTEXT, OpenUsage),
     ("Database: query, compare, pull, activity", Some("ctrl-shift-d"), KEY_CONTEXT, OpenDatabase),
     ("Todo and notes", Some("ctrl-alt-t"), KEY_CONTEXT, OpenTodo),
+    ("Project brain: map of the project and agent activity", None, KEY_CONTEXT, OpenBrain),
     ("Extensions", Some("ctrl-shift-x"), KEY_CONTEXT, OpenExtensions),
     ("Add message to queue", Some("alt-enter"), KEY_CONTEXT, QueuePrompt),
     ("Improve prompt", Some("ctrl-shift-i"), KEY_CONTEXT, ImprovePrompt),
@@ -298,6 +299,17 @@ impl MiraiWindow {
 
     pub(crate) fn on_open_todo(&mut self, _: &OpenTodo, _: &mut Window, cx: &mut Context<Self>) {
         self.open_todo(cx);
+    }
+
+    pub(crate) fn on_open_brain(&mut self, _: &OpenBrain, _: &mut Window, cx: &mut Context<Self>) {
+        self.open_brain(cx);
+    }
+
+    /// The Brain tab; it reads the brain again as it opens.
+    pub(crate) fn open_brain(&mut self, cx: &mut Context<Self>) {
+        self.page = crate::Page::Brain;
+        self.brain_view.update(cx, |brain, cx| brain.refresh(cx));
+        cx.notify();
     }
 
     pub(crate) fn on_open_extensions(&mut self, _: &OpenExtensions, window: &mut Window, cx: &mut Context<Self>) {

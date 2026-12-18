@@ -220,5 +220,17 @@ fn reads_and_edits_show_in_history_and_rereads_are_marked() {
     let history = brain.history(None, 10).unwrap();
     assert!(history.contains("crates/store/src/disk.rs") && history.contains("crates/store/src/lib.rs"), "{history}");
     assert!(history.contains("codex") && history.contains("opencode"), "{history}");
+
+    let files = brain.map_files().unwrap();
+    assert_eq!(files.len(), 12);
+    let disk = files.iter().find(|file| file.path == "crates/store/src/disk.rs").unwrap();
+    assert_eq!((disk.reads, disk.rereads, disk.edits), (1, 1, 0));
+    assert_eq!(disk.purpose, "Writes bytes to disk atomically.");
+    assert!(disk.last_time > 0);
+    let lib = files.iter().find(|file| file.path == "crates/store/src/lib.rs").unwrap();
+    assert_eq!((lib.edits, lib.last_agent.as_str()), (1, "opencode"));
+    let live = brain.live(2).unwrap();
+    assert_eq!(live.len(), 2);
+    assert_eq!((live[0].kind.as_str(), live[0].path.as_str()), ("edit", "crates/store/src/lib.rs"));
 }
 

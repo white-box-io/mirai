@@ -38,6 +38,7 @@ lsp_client.workspace = true
 lsp-types = "0.97"
 office.workspace = true
 paths.workspace = true
+project_brain.workspace = true
 project_panel.workspace = true
 remote_wsl.workspace = true
 search_panel.workspace = true

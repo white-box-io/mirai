@@ -198,6 +198,7 @@ impl MiraiWindow {
         self.project_panel.update(cx, |panel, cx| panel.set_root(PathBuf::from(&folder), cx));
         self.git_panel.update(cx, |panel, cx| panel.set_root(PathBuf::from(&folder), cx));
         self.git_graph.update(cx, |graph, cx| graph.set_root(PathBuf::from(&folder), cx));
+        self.brain_view.update(cx, |brain, cx| brain.set_root(PathBuf::from(&folder), cx));
         self.search_panel.update(cx, |panel, cx| panel.set_root(PathBuf::from(&folder), cx));
         self.editor_pane.update(cx, |pane, _| pane.set_project_root(PathBuf::from(&folder)));
         self.index_project(&folder, cx);
@@ -458,6 +459,7 @@ pub(crate) fn page_label(page: Page) -> &'static str {
         Page::Todo => "Todo",
         Page::Extensions => "Extensions",
         Page::Git => "Git",
+        Page::Brain => "Brain",
         Page::Settings(_) => "Settings",
     }
 }

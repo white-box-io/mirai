@@ -7,6 +7,7 @@ pub(super) fn page_name(page: Page) -> &'static str {
         Page::Database => "database",
         Page::Todo => "todo",
         Page::Git => "git",
+        Page::Brain => "brain",
         Page::Thread | Page::Extensions | Page::Settings(_) => "thread",
     }
 }
@@ -17,6 +18,7 @@ pub(super) fn page_from_name(name: &str) -> Page {
         "database" => Page::Database,
         "todo" => Page::Todo,
         "git" => Page::Git,
+        "brain" => Page::Brain,
         _ => Page::Thread,
     }
 }

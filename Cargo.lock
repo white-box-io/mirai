@@ -10636,6 +10636,7 @@ dependencies = [
  "notify",
  "office",
  "paths",
+ "project_brain",
  "project_panel",
  "qrcode",
  "rand 0.8.8",
