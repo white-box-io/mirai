@@ -5,6 +5,9 @@ use serde_json::Value;
 use std::collections::BTreeSet;
 use std::time::{Duration, Instant};
 
+pub mod pr_link;
+pub use pr_link::PrLink;
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum ChatItem {
     User(String),
@@ -75,6 +78,9 @@ pub struct ContextUsage {
 }
 
 pub struct Thread {
+    /// Pull request opened from this thread's branch, watched for checks and reviews.
+    pub pr: Option<PrLink>,
+    pub review_notes: Vec<crate::review_notes::ReviewNote>,
     /// Stable id for outside callers (MCP), unlike the list position.
     pub id: String,
     pub title: String,
@@ -174,6 +180,8 @@ pub struct Thread {
 impl Thread {
     pub fn new(agent_index: usize, cwd: String) -> Self {
         Self {
+            pr: None,
+            review_notes: Vec::new(),
             id: new_thread_id(),
             title: "New thread".into(),
             agent_index,

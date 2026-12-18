@@ -62,6 +62,7 @@ pub struct LspClient {
     /// True when the server answers `semanticTokens/full` (else only `range`).
     semantic_full: AtomicBool,
     code_lens: AtomicBool,
+    workspace_symbols: AtomicBool,
     last_activity: Mutex<Instant>,
 }
 
@@ -92,6 +93,7 @@ impl LspClient {
             semantic_legend: Mutex::new(None),
             semantic_full: AtomicBool::new(false),
             code_lens: AtomicBool::new(false),
+            workspace_symbols: AtomicBool::new(false),
             last_activity: Mutex::new(Instant::now()),
         });
         spawn_reader(Arc::downgrade(&client), stdout);
@@ -197,6 +199,7 @@ impl LspClient {
         self.resolves_completions.store(answer.pointer("/capabilities/completionProvider/resolveProvider").and_then(Value::as_bool).unwrap_or(false), Ordering::SeqCst);
         self.inlay_hints.store(inlay_hint_provider_present(&answer), Ordering::SeqCst);
         self.code_lens.store(answer.pointer("/capabilities/codeLensProvider").is_some_and(|provider| !provider.is_null() && provider != &Value::Bool(false)), Ordering::SeqCst);
+        self.workspace_symbols.store(answer.pointer("/capabilities/workspaceSymbolProvider").is_some_and(|provider| !provider.is_null() && provider != &Value::Bool(false)), Ordering::SeqCst);
         if let Some(provider) = answer.pointer("/capabilities/semanticTokensProvider") {
             *self.semantic_legend.lock_safe() = provider.get("legend").and_then(|legend| serde_json::from_value(legend.clone()).ok());
             self.semantic_full.store(provider.get("full").is_some_and(|full| full != &Value::Bool(false)), Ordering::SeqCst);

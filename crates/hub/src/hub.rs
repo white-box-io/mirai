@@ -13,9 +13,12 @@ mod memory;
 mod owns_guard;
 mod output_trim;
 mod plan_mode;
+mod pr_watch;
+pub mod pr_status;
 mod project_checks;
 mod repo_outline;
 mod revision;
+mod review_send;
 mod reviewer;
 mod routing;
 mod runner;
@@ -55,6 +58,10 @@ pub enum HubMessage {
     /// The project's check commands finished after a turn.
     ProjectChecksDone { thread_id: String, outcomes: Vec<office::checks::CheckOutcome> },
     DiskDiffs { thread_index: usize, changes: Vec<agent::changes::FileChange> },
+    /// A background `gh pr view` for a thread's linked pull request finished.
+    PrStatusRead { thread_id: String, status: Result<Option<pr_status::PrStatus>, String> },
+    /// The fix prompt (failed checks and review comments) for a thread's pull request is ready.
+    PrFixesReady { thread_id: String, prompt: Result<String, String> },
     /// A call from the window, the Claude panel or mirai-mcp; the answer goes back as JSON.
     Call { call: HubCall, reply: Option<tokio::sync::oneshot::Sender<Value>> },
 }
@@ -137,6 +144,7 @@ pub struct Hub {
     /// Goes up only when something the window shows changed.
     revision: u64,
     revision_digest: u64,
+    pr_watch: pr_watch::PrWatch,
     /// Last saved copy of each thread, reused while its fingerprint stays the same.
     saved_cache: std::cell::RefCell<HashMap<String, (u64, Arc<agent::thread::SavedThread>)>>,
     messages: mpsc::UnboundedSender<HubMessage>,
@@ -283,6 +291,7 @@ impl Hub {
             routes: HashMap::new(),
             revision: 0,
             revision_digest: 0,
+            pr_watch: Default::default(),
             saved_cache: Default::default(),
             messages,
         };
@@ -414,6 +423,7 @@ impl Hub {
                 self.open_session(thread_index);
             }
         }
+        self.poll_pr_statuses();
         self.refresh_warm_agents();
         self.warn_stalled_threads();
         self.stop_silent_turns();
@@ -484,6 +494,8 @@ impl Hub {
             HubMessage::TurnDone { thread_index, generation, failure } => self.on_turn_done(thread_index, generation, failure),
             HubMessage::ProjectChecksDone { thread_id, outcomes } => self.on_project_checks_done(&thread_id, outcomes),
             HubMessage::DiskDiffs { thread_index, changes } => self.on_disk_diffs(thread_index, changes),
+            HubMessage::PrStatusRead { thread_id, status } => self.on_pr_status_read(thread_id, status),
+            HubMessage::PrFixesReady { thread_id, prompt } => self.on_pr_fixes_ready(thread_id, prompt),
             HubMessage::KaggleChecked { status } => {
                 self.kaggle_checking = false;
                 match status {

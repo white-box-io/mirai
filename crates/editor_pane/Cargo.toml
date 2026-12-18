@@ -31,6 +31,7 @@ vscode_ext = { path = "../vscode_ext" }
 vscode_exthost.workspace = true
 exthost_bridge.workspace = true
 textmate = { path = "../textmate" }
+vscode_fuzzy = { path = "../vscode_fuzzy" }
 
 # Note: Audio and PDF files open in Windows default viewer
 # Built-in playback would need rodio (audio) + pdfium/pdf.js (PDF) = heavy deps

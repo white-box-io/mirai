@@ -17,6 +17,10 @@ impl MiraiWindow {
         self.open_quick_open("@", window, cx);
     }
 
+    pub(crate) fn on_go_to_workspace_symbol(&mut self, _: &GoToWorkspaceSymbol, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_quick_open("#", window, cx);
+    }
+
     pub(crate) fn on_go_to_line(&mut self, _: &GoToLine, window: &mut Window, cx: &mut Context<Self>) {
         self.open_quick_open(":", window, cx);
     }
@@ -30,12 +34,19 @@ impl MiraiWindow {
         let root = self.project_panel.read(cx).root().map(Path::to_path_buf);
         let editor_name = self.showing_file(cx).then(|| self.editor_pane.read(cx).active_file_path().and_then(|path| path.file_name()).map(|name| name.to_string_lossy().into_owned())).flatten();
         let symbol_job = if editor_name.is_some() { self.editor_pane.read(cx).symbol_job(cx) } else { None };
+        let workspace_context = root.is_some().then(|| Arc::new(self.editor_pane.read(cx).workspace_symbol_context()));
         let mirai = cx.entity().downgrade();
         let callbacks = Callbacks {
             open_file: Rc::new({
                 let mirai = mirai.clone();
                 move |path, window, cx| {
                     let _ = mirai.update(cx, |this, cx| this.open_found_file(path, window, cx));
+                }
+            }),
+            open_file_at: Rc::new({
+                let mirai = mirai.clone();
+                move |path, line, window, cx| {
+                    let _ = mirai.update(cx, |this, cx| this.open_file_at(path, line, window, cx));
                 }
             }),
             go_to_line: Rc::new({
@@ -48,7 +59,7 @@ impl MiraiWindow {
                 let _ = mirai.update(cx, |this, cx| this.run_task_labelled(&label, window, cx));
             }),
         };
-        let finder = cx.new(|cx| FileFinder::new(root, editor_name, symbol_job, prefix, callbacks, window, cx));
+        let finder = cx.new(|cx| FileFinder::new(root, editor_name, symbol_job, workspace_context, prefix, callbacks, window, cx));
         let focus_finder = finder.clone();
         window.defer(cx, move |window, cx| focus_finder.read(cx).input_focus(cx).focus(window, cx));
         agent::sounds::play(agent::sounds::Sound::DialogOpen);

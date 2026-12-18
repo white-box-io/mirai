@@ -82,7 +82,7 @@ pub fn remote_is_github(top: &Path) -> bool {
     run(top, ["remote", "get-url", "origin"]).is_ok_and(|url| url.contains("github.com"))
 }
 
-fn gh_command() -> Command {
+pub(crate) fn gh_command() -> Command {
     let mut command = Command::new("gh");
     command.stdin(Stdio::null());
     #[cfg(windows)]

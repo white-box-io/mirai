@@ -45,6 +45,13 @@ impl Hub {
                 json!({ "threadId": self.threads[thread_index].id })
             }
             HubCall::SendMessage { thread_id, prompt } => self.send_message(thread_id, prompt),
+            HubCall::ReviewNoteAdd { thread_id, note } => self.review_note_add(thread_id, note),
+            HubCall::ReviewNoteRemove { thread_id, note_id } => self.review_note_remove(thread_id, note_id),
+            HubCall::ReviewNotesClear { thread_id } => self.review_notes_clear(thread_id),
+            HubCall::ThreadSendReview { thread_id } => self.thread_send_review(thread_id),
+            HubCall::ThreadSetPr { thread_id, pr } => self.thread_set_pr(thread_id, pr),
+            HubCall::SetPrWatchActive { active } => { self.set_pr_watch_active(active); json!({"active": active}) },
+            HubCall::ThreadSendPrFixes { thread_id, include_checks, include_comments } => self.thread_send_pr_fixes(thread_id, include_checks, include_comments),
             HubCall::CompactThread { thread_id } => self.compact_thread(&thread_id),
             HubCall::RunAgain { thread_id } => self.run_again(&thread_id),
             HubCall::FollowUpTake { thread_id, index } => {

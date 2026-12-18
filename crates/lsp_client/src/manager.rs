@@ -88,6 +88,10 @@ impl LspManager {
         servers
     }
 
+    pub fn running_clients(&self, root: &Path) -> Vec<Arc<LspClient>> {
+        self.clients.iter().filter(|((_, server_root), client)| server_root == root && client.is_alive()).map(|(_, client)| client.clone()).collect()
+    }
+
     /// `Ok(None)`: no server for this file. `Err(note)`: a server is missing or failed; said once per language.
     pub fn attach(&mut self, path: &Path, project_root: &Path) -> Result<Option<Attached>, String> {
         let Some(extension) = path.extension().map(|extension| extension.to_string_lossy().into_owned()) else { return Ok(None) };

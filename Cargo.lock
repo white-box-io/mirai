@@ -1934,6 +1934,7 @@ dependencies = [
  "ui",
  "vscode_ext",
  "vscode_exthost",
+ "vscode_fuzzy",
 ]
 
 [[package]]
@@ -2584,6 +2585,8 @@ dependencies = [
  "agent",
  "gpui-kit",
  "office",
+ "serde",
+ "serde_json",
  "theme",
  "ui",
  "vscode_merge",
@@ -10422,6 +10425,7 @@ dependencies = [
  "ignore",
  "image",
  "keymap_core",
+ "lsp-types",
  "lsp_client",
  "mirai_dev_mcp",
  "mirai_mcp",

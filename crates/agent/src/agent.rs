@@ -8,6 +8,7 @@ pub mod attachments;
 pub mod autostart;
 pub mod brain;
 pub mod changes;
+pub mod review_notes;
 pub mod context_prefs;
 pub mod checkpoints;
 pub mod cline_config;

@@ -16,3 +16,5 @@ office.workspace = true
 vscode_merge.workspace = true
 theme.workspace = true
 ui.workspace = true
+serde.workspace = true
+serde_json.workspace = true

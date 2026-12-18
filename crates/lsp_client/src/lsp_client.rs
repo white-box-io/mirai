@@ -8,8 +8,10 @@ mod lock;
 mod manager;
 mod servers;
 mod uri;
+mod workspace_symbols;
 
 pub use client::{LspClient, hint_text};
+pub use workspace_symbols::WorkspaceSymbolHit;
 pub use framing::{encode_message, read_message};
 pub use manager::{Attached, IDLE_LIMIT, LspManager, ServerInfo, should_stop};
 pub use servers::{Language, ServerCandidate, find_on_path, language_for_extension, language_id_for_extension, languages, pick_server};

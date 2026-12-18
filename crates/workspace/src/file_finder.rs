@@ -16,7 +16,7 @@ use editor_pane::symbols::{Symbol, SymbolJob};
 
 use crate::command_palette::{self, parse_line_target};
 use crate::fuzzy;
-use crate::keymap::{self, GoToLine, GoToSymbol,OpenCommandPalette, OpenFileFinder, ShowShortcuts};
+use crate::keymap::{self, GoToLine, GoToSymbol, GoToWorkspaceSymbol, OpenCommandPalette, OpenFileFinder, ShowShortcuts};
 use crate::MiraiWindow;
 
 const MAX_FILES: usize = 50_000;
@@ -33,6 +33,7 @@ struct FileLists {
 }
 
 type OpenFile = Rc<dyn Fn(PathBuf, &mut Window, &mut App)>;
+type OpenFileAt = Rc<dyn Fn(PathBuf, Option<u32>, &mut Window, &mut App)>;
 type GoToLineAt = Rc<dyn Fn(u32, u32, &mut Window, &mut App)>;
 type RunTaskNamed = Rc<dyn Fn(String, &mut Window, &mut App)>;
 
@@ -42,6 +43,7 @@ pub(crate) const TASK_PREFIX: &str = "task ";
 #[derive(Clone)]
 struct Callbacks {
     open_file: OpenFile,
+    open_file_at: OpenFileAt,
     go_to_line: GoToLineAt,
     run_task: RunTaskNamed,
 }
@@ -147,7 +149,7 @@ fn highlight_runs(name: &str, positions: &[usize]) -> Vec<(String, bool)> {
     runs
 }
 
-fn bold_matches(text: &str, positions: &[usize]) -> impl IntoElement + use<> {
+pub(crate) fn bold_matches(text: &str, positions: &[usize]) -> impl IntoElement + use<> {
     let runs = highlight_runs(text, positions);
     h_flex().flex_none().children(runs.into_iter().map(|(text, matched)| div().when(matched, |piece| piece.font_weight(FontWeight::BOLD)).child(text)))
 }
@@ -216,11 +218,16 @@ enum Mode<'a> {
     Symbols(&'a str),
     /// The project's tasks (after "task ").
     Tasks(&'a str),
+    /// Symbols across the project (after "#").
+    WorkspaceSymbols(&'a str),
 }
 
 fn mode_of(query: &str) -> Mode<'_> {
     if let Some(rest) = query.strip_prefix(TASK_PREFIX) {
         return Mode::Tasks(rest);
+    }
+    if let Some(rest) = query.strip_prefix('#') {
+        return Mode::WorkspaceSymbols(rest);
     }
     if let Some(rest) = query.strip_prefix('@') {
         return Mode::Symbols(rest);
@@ -243,6 +250,7 @@ enum Row {
     Line { line: u32, column: u32 },
     Symbol { index: usize, positions: Vec<usize> },
     Task { index: usize, positions: Vec<usize> },
+    WorkspaceSymbol { index: usize, positions: Vec<usize> },
     Message(String),
 }
 
@@ -278,6 +286,7 @@ fn rank_tasks(tasks: &[TaskRow], query: &str) -> Vec<(usize, Vec<usize>)> {
 /// What Enter does on a row.
 enum Target {
     File(PathBuf),
+    FileAt { path: PathBuf, line: Option<u32> },
     Command { label: &'static str, action: fn() -> Box<dyn Action> },
     Line { line: u32, column: u32 },
     Task(String),
@@ -302,13 +311,28 @@ pub struct FileFinder {
     symbols_loading: bool,
     symbol_job: Option<SymbolJob>,
     _symbol_task: Option<Task<()>>,
+    /// The project's language servers, for "#" (symbols across the project).
+    workspace_context: Option<Arc<editor_pane::workspace_symbols::WorkspaceSymbolContext>>,
+    workspace_results: Vec<editor_pane::workspace_symbols::WorkspaceSymbolResult>,
+    workspace_loading: bool,
+    _workspace_task: Option<Task<()>>,
     /// Enter was pressed while the file list was still loading: open the top match when it arrives.
     enter_waiting: bool,
     _walk: Task<()>,
 }
 
 impl FileFinder {
-    fn new(root: Option<PathBuf>, editor_name: Option<String>, symbol_job: Option<SymbolJob>, prefix: &str, callbacks: Callbacks, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    #[allow(clippy::too_many_arguments)]
+    fn new(
+        root: Option<PathBuf>,
+        editor_name: Option<String>,
+        symbol_job: Option<SymbolJob>,
+        workspace_context: Option<Arc<editor_pane::workspace_symbols::WorkspaceSymbolContext>>,
+        prefix: &str,
+        callbacks: Callbacks,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let state = cx.new(|cx| CommandState::new(window, cx));
         if !prefix.is_empty() {
             state.update(cx, |state, cx| state.set_query(prefix.to_string(), window, cx));
@@ -342,10 +366,15 @@ impl FileFinder {
             symbols_loading: false,
             symbol_job,
             _symbol_task: None,
+            workspace_context,
+            workspace_results: Vec::new(),
+            workspace_loading: false,
+            _workspace_task: None,
             enter_waiting: false,
             _walk: walk,
         };
         finder.start_symbols_if_wanted(cx);
+        finder.search_workspace_if_wanted(cx);
         finder.load_tasks_if_wanted();
         finder.refresh_rows();
         finder
@@ -421,6 +450,7 @@ impl FileFinder {
     fn set_query(&mut self, query: &str, cx: &mut Context<Self>) {
         self.query = query.to_string();
         self.start_symbols_if_wanted(cx);
+        self.search_workspace_if_wanted(cx);
         self.load_tasks_if_wanted();
         self.refresh_rows();
         cx.notify();
@@ -435,6 +465,7 @@ impl FileFinder {
             Mode::Line(text) => self.line_rows(text),
             Mode::Symbols(text) => self.symbol_rows(text),
             Mode::Tasks(text) => self.task_rows(text),
+            Mode::WorkspaceSymbols(text) => self.workspace_symbol_rows(text),
         };
     }
 
@@ -522,18 +553,20 @@ impl FileFinder {
             Some(Row::Line { line, column }) => Target::Line { line: *line, column: *column },
             Some(Row::Symbol { index, .. }) => Target::Line { line: self.symbols[*index].line, column: 1 },
             Some(Row::Task { index, .. }) => self.tasks.as_ref().and_then(|tasks| tasks.get(*index)).map_or(Target::Nothing, |task| Target::Task(task.label.clone())),
+            Some(Row::WorkspaceSymbol { index, .. }) => self.workspace_symbol_target(*index),
             Some(Row::Message(_)) | None => Target::Nothing,
         }
     }
 
     fn placeholder(&self) -> &'static str {
         match mode_of(&self.query) {
-            Mode::Files(_) => "Go to file… (type > for commands, : for a line)",
+            Mode::Files(_) => "Go to file… (type > for commands, : for a line, # for a symbol)",
             Mode::Commands(_) => "Type a command…",
             Mode::Shortcuts(_) => "Keyboard shortcuts…",
             Mode::Line(_) => "Type a line number…",
             Mode::Symbols(_) => "Go to symbol in file…",
             Mode::Tasks(_) => "Select the task to run…",
+            Mode::WorkspaceSymbols(_) => "Go to symbol in project…",
         }
     }
 
@@ -543,6 +576,8 @@ impl FileFinder {
             Mode::Symbols(_) if self.symbols_loading => "Reading symbols…",
             Mode::Symbols(_) => "No symbols found",
             Mode::Tasks(_) => "No matching task",
+            Mode::WorkspaceSymbols(_) if self.workspace_loading => "Searching symbols…",
+            Mode::WorkspaceSymbols(_) => "No matching symbols",
             Mode::Files(_) if self.root.is_none() => "Open a project folder first",
             Mode::Files(_) if self.loading => "Indexing files…",
             _ => "No matching files",
@@ -576,6 +611,7 @@ impl FileFinder {
                         None => div().into_any_element(),
                     })
                 }
+                Row::WorkspaceSymbol { index, positions } => self.workspace_symbol_item(*index, positions),
                 Row::Message(message) => {
                     let message = message.clone();
                     CommandItem::new().child(move |_, _| text_row(message.clone()))
@@ -631,6 +667,7 @@ fn run_target(target: Target, callbacks: &Callbacks, window: &mut Window, cx: &m
     window.close_dialog(cx);
     match target {
         Target::File(path) => (callbacks.open_file)(path, window, cx),
+        Target::FileAt { path, line } => (callbacks.open_file_at)(path, line, window, cx),
         Target::Line { line, column } => (callbacks.go_to_line)(line, column, window, cx),
         Target::Task(label) => (callbacks.run_task)(label, window, cx),
         Target::Command { label, action } => {
@@ -642,5 +679,6 @@ fn run_target(target: Target, callbacks: &Callbacks, window: &mut Window, cx: &m
 }
 
 mod window;
+mod workspace_symbols;
 #[cfg(test)]
 mod tests;

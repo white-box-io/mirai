@@ -32,6 +32,13 @@ impl LspClient {
         parse_reply(self.request("textDocument/documentSymbol", params)?)
     }
 
+    pub fn workspace_symbols(&self, query: &str) -> Result<Vec<super::super::workspace_symbols::WorkspaceSymbolHit>, String> {
+        if !self.workspace_symbols.load(std::sync::atomic::Ordering::SeqCst) {
+            return Ok(Vec::new());
+        }
+        crate::workspace_symbols::request(self, query)
+    }
+
     /// Inlay hints for `range`; a null answer means no hints.
     pub fn inlay_hints(&self, path: &Path, range: lsp_types::Range) -> Result<Vec<lsp_types::InlayHint>, String> {
         let params = json!({

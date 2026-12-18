@@ -14,7 +14,7 @@ use crate::{MiraiWindow, SettingsTab};
 
 actions!(
     mirai,
-    [NewThread, OpenSettings, OpenAccounts, OpenUsage, OpenDatabase, OpenTodo, OpenExtensions, QueuePrompt, ImprovePrompt, OpenCommandPalette, ShowShortcuts, FocusSearch, FocusComposer, ToggleClaudePanel, ToggleChatPanel, ShowSourceControl, ToggleTheme, ShowThread, ToggleProjectPanel, ToggleSidebar, SaveFile, CloseFile, ReopenClosedTab, OpenFileFinder, FocusProjectSearch, ProjectReplace, GoToSymbol, ToggleOutline, GoToLine, ToggleProblems, OpenRecentProjects, GoToDefinitionAtCursor, FindReferences, RenameSymbol, QuickFix, FormatDocument, CycleRecentFile, PreviousThreadTab, ToggleSplit, SplitDown, OpenServerTerminal, DeployChanges, RecordWindow, StopWindowRecording, ReloadKeybindings, OpenKeybindingsFile, RunTask, RunBuildTask, StopTask]
+    [NewThread, OpenSettings, OpenAccounts, OpenUsage, OpenDatabase, OpenTodo, OpenExtensions, QueuePrompt, ImprovePrompt, OpenCommandPalette, ShowShortcuts, FocusSearch, FocusComposer, ToggleClaudePanel, ToggleChatPanel, ShowSourceControl, ToggleTheme, ShowThread, ToggleProjectPanel, ToggleSidebar, SaveFile, CloseFile, ReopenClosedTab, OpenFileFinder, FocusProjectSearch, ProjectReplace, GoToSymbol, ToggleOutline, GoToLine, ToggleProblems, OpenRecentProjects, GoToDefinitionAtCursor, FindReferences, RenameSymbol, QuickFix, FormatDocument, CycleRecentFile, PreviousThreadTab, ToggleSplit, SplitDown, OpenServerTerminal, DeployChanges, RecordWindow, StopWindowRecording, ReloadKeybindings, OpenKeybindingsFile, RunTask, RunBuildTask, StopTask, StartFromIssue, GoToWorkspaceSymbol]
 );
 
 pub const KEY_CONTEXT: &str = "Mirai";
@@ -77,6 +77,7 @@ commands!(
     ("Search in project", Some("ctrl-shift-f"), KEY_CONTEXT, FocusProjectSearch),
     ("Replace in project", Some("ctrl-shift-h"), KEY_CONTEXT, ProjectReplace),
     ("Go to symbol in file", Some("ctrl-shift-o"), EDITOR_CONTEXT, GoToSymbol),
+    ("Go to symbol in project", Some("ctrl-t"), KEY_CONTEXT, GoToWorkspaceSymbol),
     ("Toggle outline", None, EDITOR_CONTEXT, ToggleOutline),
     ("Focus message box", Some("ctrl-l"), KEY_CONTEXT, FocusComposer),
     ("Show the open thread", None, KEY_CONTEXT, ShowThread),
@@ -109,6 +110,7 @@ commands!(
     ("Run task…", None, KEY_CONTEXT, RunTask),
     ("Run build task", Some("ctrl-shift-b"), KEY_CONTEXT, RunBuildTask),
     ("Stop running task", None, KEY_CONTEXT, StopTask),
+    ("Start from GitHub issue…", None, KEY_CONTEXT, StartFromIssue),
 );
 
 /// What the last load of keybindings.json gave: the keys in force for each command id, and what could not be used.

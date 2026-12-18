@@ -100,8 +100,12 @@ impl MiraiWindow {
             todo_view::TodoEvent::Race { folder, prompt, todo_id } => this.open_race_setup(folder.clone(), prompt.clone(), Some(*todo_id), window, cx),
         }));
         ui::animation_gate::set_window_active(window.is_window_active());
-        subscriptions.push(cx.observe_window_activation(window, |_, window, cx| {
-            ui::animation_gate::set_window_active(window.is_window_active());
+        hub.send(hub::HubCall::SetPrWatchActive { active: window.is_window_active() });
+        subscriptions.push(cx.observe_window_activation(window, |this, window, cx| {
+            let active = window.is_window_active();
+            ui::animation_gate::set_window_active(active);
+            // Linked pull requests are polled only while a Mirai window has focus.
+            this.hub.send(hub::HubCall::SetPrWatchActive { active });
             cx.notify();
         }));
         let hub_watch = cx.spawn_in(window, {

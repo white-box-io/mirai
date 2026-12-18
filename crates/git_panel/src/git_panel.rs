@@ -17,6 +17,7 @@ mod git_ops;
 mod git_timeout;
 pub mod git_patch;
 mod history_view;
+pub mod github_issues;
 mod quick_commit;
 pub mod race_git;
 mod sections;

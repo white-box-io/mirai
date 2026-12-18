@@ -1,7 +1,6 @@
 //! After "Commit & push" on a GitHub repo: a drawer that creates the pull request with the `gh` CLI.
 
 use std::path::PathBuf;
-
 use git_panel::git_assist;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputState, Textarea, TextareaState};
@@ -13,6 +12,21 @@ use gpui_kit::*;
 use crate::MiraiWindow;
 use crate::drawer::Drawer;
 use crate::git_ai;
+
+/// The thread working in the repo, told about the new pull request so its checks are watched.
+struct PrOwner {
+    hub: hub::HubHandle,
+    thread_id: String,
+    branch: String,
+}
+
+impl PrOwner {
+    fn link(&self, top: &std::path::Path, url: &str) {
+        let Some(number) = crate::thread_pr::pr_number_from_url(url) else { return };
+        let pr = agent::thread::PrLink { number, url: url.to_string(), branch: self.branch.clone(), folder: top.to_string_lossy().into_owned() };
+        self.hub.send(hub::HubCall::ThreadSetPr { thread_id: self.thread_id.clone(), pr });
+    }
+}
 
 enum PrOffer {
     Skip,
@@ -45,15 +59,16 @@ struct PrView {
     writing: bool,
     creating: bool,
     result: Option<Result<String, String>>,
+    owner: Option<PrOwner>,
     tasks: Vec<Task<()>>,
 }
 
 impl PrView {
-    fn new(top: PathBuf, base: String, title: String, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    fn new(top: PathBuf, base: String, title: String, owner: Option<PrOwner>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let base = cx.new(|cx| InputState::new(window, cx).default_value(base));
         let title = cx.new(|cx| InputState::new(window, cx).placeholder("Title").default_value(title));
         let body = cx.new(|cx| TextareaState::new(window, cx).rows(8).placeholder("Description"));
-        Self { top, base, title, body, draft: false, writing: false, creating: false, result: None, tasks: Vec::new() }
+        Self { top, base, title, body, draft: false, writing: false, creating: false, result: None, owner, tasks: Vec::new() }
     }
 
     fn base_name(&self, cx: &App) -> String {
@@ -98,6 +113,9 @@ impl PrView {
             let created = cx.background_executor().spawn(async move { git_assist::create_pull_request(&top, &base, &title, &body, draft) }).await;
             let _ = this.update(cx, |this, cx| {
                 this.creating = false;
+                if let (Ok(url), Some(owner)) = (&created, &this.owner) {
+                    owner.link(&this.top, url);
+                }
                 this.result = Some(created);
                 cx.notify();
             });
@@ -214,7 +232,8 @@ impl MiraiWindow {
     }
 
     fn open_pull_request_drawer(&mut self, top: PathBuf, branch: String, base: String, title: String, window: &mut Window, cx: &mut Context<Self>) {
-        let view = cx.new(|cx| PrView::new(top, base, title, window, cx));
+        let owner = self.thread_for_folder(&top).map(|thread_id| PrOwner { hub: self.hub.clone(), thread_id, branch: branch.clone() });
+        let view = cx.new(|cx| PrView::new(top, base, title, owner, window, cx));
         let footer = cx.new(|cx| {
             cx.observe(&view, |_, _, cx| cx.notify()).detach();
             PrFooter { view: view.clone() }

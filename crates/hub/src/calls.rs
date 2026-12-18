@@ -28,6 +28,13 @@ pub enum HubCall {
     OpenStoredSession { agent_id: String, cwd: String, session_id: String, title: String },
     PickAgent { provider: Option<String> },
     ThreadDiff { thread_id: String },
+    ReviewNoteAdd { thread_id: String, note: agent::review_notes::ReviewNote },
+    ReviewNoteRemove { thread_id: String, note_id: String },
+    ReviewNotesClear { thread_id: String },
+    ThreadSendReview { thread_id: String },
+    ThreadSendPrFixes { thread_id: String, include_checks: bool, include_comments: bool },
+    ThreadSetPr { thread_id: String, pr: agent::thread::PrLink },
+    SetPrWatchActive { active: bool },
     ReviewWithWorker { thread_id: String, agent_id: Option<String> },
     ThreadArchive { thread_id: String, archived: bool },
     /// Points an idle thread at another folder (a race winner goes back to the main project). The chat carries over.
@@ -133,7 +140,7 @@ pub fn windows_folder(folder: &str) -> String {
     if trimmed.ends_with(':') { format!("{trimmed}\\") } else { trimmed.to_string() }
 }
 
-fn error(message: impl Into<String>) -> Value {
+pub(crate) fn error(message: impl Into<String>) -> Value {
     json!({ "error": message.into() })
 }
 

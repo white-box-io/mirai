@@ -86,6 +86,7 @@ impl MiraiWindow {
                 .child(self.render_context_section(&facts, cx))
                 .child(self.render_session_section(thread, &facts, cx))
                 .child(self.render_files_section(thread, &facts, cx))
+                .children(self.render_pr_section(&thread.id, cx))
                 .when(!facts.checks.is_empty(), |panel| panel.child(render_checks_section(&facts, cx)));
         }
         div()

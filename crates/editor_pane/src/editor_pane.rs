@@ -56,6 +56,7 @@ mod tab_state;
 mod symbol_actions;
 pub mod symbols;
 mod text_edits;
+pub mod workspace_symbols;
 
 pub use ai_actions::{FORMAT_GROUPS, format_group};
 pub use inline_ai::AiEditRequest;
@@ -372,6 +373,10 @@ impl EditorPane {
     /// Running language servers, for Settings → Language servers.
     pub fn lsp_servers(&self) -> Vec<ServerInfo> {
         self.servers.running()
+    }
+
+    pub fn workspace_symbol_context(&self) -> workspace_symbols::WorkspaceSymbolContext {
+        workspace_symbols::WorkspaceSymbolContext { root: self.project_root.clone(), clients: self.servers.running_clients(&self.project_root) }
     }
 
     /// Ends every language server and waits briefly for them; called when the app quits.

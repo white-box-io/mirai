@@ -22,6 +22,8 @@ pub struct SavedThread {
     #[serde(default)]
     pub changes: Vec<crate::changes::FileChange>,
     #[serde(default)]
+    pub review_notes: Vec<crate::review_notes::ReviewNote>,
+    #[serde(default)]
     pub archived: bool,
     #[serde(default)]
     pub owned_files: Vec<String>,
@@ -45,6 +47,8 @@ pub struct SavedThread {
     pub sent_at: std::collections::BTreeMap<usize, u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plan_mode: Option<PlanModeState>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pr: Option<super::PrLink>,
 }
 
 pub fn unix_seconds(time: std::time::SystemTime) -> u64 {

@@ -84,6 +84,7 @@ impl Thread {
             tool_calls: self.tool_calls,
             files_touched: self.files_touched.iter().cloned().collect(),
             changes: self.changes.clone(),
+            review_notes: self.review_notes.clone(),
             archived: self.archived,
             owned_files: self.owned_files.clone(),
             review: self.review,
@@ -95,6 +96,7 @@ impl Thread {
             follow_ups: self.follow_ups.clone(),
             sent_at: self.sent_at.clone(),
             plan_mode: self.plan_mode.clone(),
+            pr: self.pr.clone(),
             last_active_unix: unix_seconds(self.last_active_at),
         }
     }
@@ -111,6 +113,7 @@ impl Thread {
         thread.tool_calls = saved.tool_calls;
         thread.files_touched = saved.files_touched.into_iter().collect();
         thread.changes = saved.changes;
+        thread.review_notes = saved.review_notes;
         thread.archived = saved.archived;
         thread.owned_files = saved.owned_files;
         thread.review = saved.review;
@@ -122,6 +125,7 @@ impl Thread {
         thread.follow_ups = saved.follow_ups;
         thread.sent_at = saved.sent_at;
         thread.plan_mode = saved.plan_mode;
+        thread.pr = saved.pr;
         if saved.last_active_unix > 0 {
             thread.last_active_at = std::time::UNIX_EPOCH + Duration::from_secs(saved.last_active_unix);
         }

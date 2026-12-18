@@ -61,6 +61,7 @@ impl MiraiWindow {
                 tools.child(square_button("strip-deploy", ui::mirai_icon("deploy"), "Deploy changes…", &theme).on_click(cx.listener(|this, _, window, cx| this.open_deploy_drawer(window, cx))))
             })
             .child(square_button("strip-rules", ui::mirai_icon("rules"), "Project rules", &theme).on_click(cx.listener(|this, _, window, cx| crate::rules_view::open_rules_drawer(this, window, cx))))
+            .child(square_button("strip-issue", ui::mirai_icon("issue"), "Start from GitHub issue…", &theme).on_click(cx.listener(|this, _, window, cx| this.open_issue_picker(window, cx))))
             .child(square_button("strip-worktree", ui::mirai_icon("worktree"), "New worktree", &theme).on_click(cx.listener(|this, _, window, cx| this.ask_worktree_branch(window, cx))));
 
         let branch_part = h_flex()

@@ -1,5 +1,9 @@
-//! Hunk review of what a thread changed: every changed block with Accept / Reject. Reject puts the block back
-//! to how the checkpoint had it (local file only; nothing is ever uploaded) and is sent to the thread as feedback.
+//! Hunk review of what a thread changed, stacked file by file: every changed block with Accept / Reject / Note.
+//! Reject puts the block back to how the checkpoint (or HEAD, in the Uncommitted scope) had it (local file only;
+//! nothing is ever uploaded). Rejections and notes go to the thread as one feedback message.
+
+mod git_base;
+mod notes;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::kbd::Kbd;
@@ -20,6 +24,8 @@ const NOTE_ROWS: usize = 2;
 enum Scope {
     LastTurn,
     WholeThread,
+    /// Everything that differs from HEAD in the thread's repo, not only this thread's files.
+    Uncommitted,
 }
 
 struct FileReview {
@@ -58,12 +64,13 @@ fn key_hint(key: &'static str) -> Kbd {
 fn load_files(paths: Vec<String>, cwd: String, thread_id: String, scope: Scope) -> (Vec<FileReview>, usize) {
     let mut files = Vec::new();
     let mut without_checkpoint = 0;
-    for path in paths {
+    let bases: Vec<(String, Option<office::git_checkpoints::BaseText>)> = match scope {
+        Scope::Uncommitted => git_base::uncommitted_files(&cwd).into_iter().map(|(path, base)| (path, Some(base))).collect(),
+        Scope::LastTurn => paths.into_iter().map(|path| { let base = office::git_checkpoints::base_before_last_turn(std::path::Path::new(&path), &thread_id); (path, base) }).collect(),
+        Scope::WholeThread => paths.into_iter().map(|path| { let base = office::git_checkpoints::base_before_thread(std::path::Path::new(&path), &thread_id); (path, base) }).collect(),
+    };
+    for (path, before) in bases {
         let local = std::path::Path::new(&path);
-        let before = match scope {
-            Scope::LastTurn => office::git_checkpoints::base_before_last_turn(local, &thread_id),
-            Scope::WholeThread => office::git_checkpoints::base_before_thread(local, &thread_id),
-        };
         let Some(base) = before else {
             without_checkpoint += 1;
             continue;
@@ -91,14 +98,20 @@ struct ReviewView {
     cursor: usize,
     rejections: Vec<Rejection>,
     note: Entity<TextareaState>,
+    /// Notes on single blocks, kept on the thread.
+    notes: Vec<agent::review_notes::ReviewNote>,
+    /// (file, hunk) whose note input is open.
+    editing_note: Option<(usize, usize)>,
+    block_note: Entity<gpui_kit::component::input::InputState>,
     focus_handle: FocusHandle,
     scroll: ScrollHandle,
     load_task: Option<Task<()>>,
 }
 
 impl ReviewView {
-    fn new(hub: HubHandle, mirai: WeakEntity<MiraiWindow>, thread_id: String, cwd: String, paths: Vec<String>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    fn new(hub: HubHandle, mirai: WeakEntity<MiraiWindow>, thread_id: String, cwd: String, paths: Vec<String>, notes: Vec<agent::review_notes::ReviewNote>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let note = cx.new(|cx| TextareaState::new(window, cx).rows(NOTE_ROWS).placeholder("Optional note for the agent"));
+        let block_note = Self::notes_input(window, cx);
         let mut view = Self {
             hub,
             mirai,
@@ -112,6 +125,9 @@ impl ReviewView {
             cursor: 0,
             rejections: Vec::new(),
             note,
+            notes,
+            editing_note: None,
+            block_note,
             focus_handle: cx.focus_handle(),
             scroll: ScrollHandle::new(),
             load_task: None,
@@ -131,6 +147,7 @@ impl ReviewView {
                 this.without_checkpoint = without_checkpoint;
                 this.loading = false;
                 this.cursor = 0;
+                this.editing_note = None;
                 cx.notify();
             });
         }));
@@ -226,15 +243,19 @@ impl ReviewView {
 
     fn send_feedback(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let note = self.note.read(cx).value().to_string();
-        let Some(message) = hunks::feedback_message(&self.rejections, &note) else { return };
+        let Some(message) = notes::combined_feedback(&self.notes, hunks::feedback_message(&self.rejections, &note)) else { return };
         self.hub.send(HubCall::SendMessage { thread_id: self.thread_id.clone(), prompt: message });
+        if !self.notes.is_empty() {
+            self.hub.send(HubCall::ReviewNotesClear { thread_id: self.thread_id.clone() });
+            self.notes.clear();
+        }
         self.rejections.clear();
         self.note.update(cx, |note, cx| note.set_value("", window, cx));
         let _ = self.mirai.update(cx, |mirai, cx| mirai.close_drawer(cx));
     }
 
     fn typing(&self, window: &Window, cx: &App) -> bool {
-        self.note.read(cx).focus_handle(cx).is_focused(window)
+        self.note.read(cx).focus_handle(cx).is_focused(window) || self.typing_note(window, cx)
     }
 
     fn on_key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
@@ -256,6 +277,11 @@ impl ReviewView {
             "r" => {
                 if let Some((file_index, hunk_index)) = current {
                     self.reject_at(file_index, hunk_index, cx);
+                }
+            }
+            "n" => {
+                if let Some((file_index, hunk_index)) = current {
+                    self.start_block_note(file_index, hunk_index, window, cx);
                 }
             }
             _ => return,
@@ -281,11 +307,13 @@ impl ReviewView {
         let hunk = &file.hunks[hunk_index];
         let accepted = file.is_accepted(hunk);
         let selected = row == self.cursor;
+        let note_button = Button::new(("review-note", row)).ghost().icon(ui::mirai_icon("message")).tooltip("Add a note for the agent (n)").on_click(cx.listener(move |this, _, window, cx| this.start_block_note(file_index, hunk_index, window, cx)));
         let actions = if accepted {
-            div().text_xs().text_color(theme.success).child("Accepted").into_any_element()
+            h_flex().gap_1().items_center().child(note_button).child(div().text_xs().text_color(theme.success).child("Accepted")).into_any_element()
         } else {
             h_flex()
                 .gap_1()
+                .child(note_button)
                 .child(Button::new(("review-accept", row)).outline().label("Accept").on_click(cx.listener(move |this, _, _, cx| this.accept_at(file_index, hunk_index, cx))))
                 .child(Button::new(("review-reject", row)).outline().icon(ui::mirai_icon("undo")).label("Reject").on_click(cx.listener(move |this, _, _, cx| this.reject_at(file_index, hunk_index, cx))))
                 .into_any_element()
@@ -312,6 +340,7 @@ impl ReviewView {
             )
             .children((!hunk.old_lines.is_empty()).then(|| self.render_lines(&hunk.old_lines, "-", theme.danger, cx)))
             .children((!hunk.new_lines.is_empty()).then(|| self.render_lines(&hunk.new_lines, "+", theme.success, cx)))
+            .children(self.render_block_notes(row, file_index, hunk_index, cx))
     }
 
     fn render_file_header(&self, file_index: usize, cx: &App) -> impl IntoElement + use<> {
@@ -346,6 +375,7 @@ impl ReviewView {
             .border_color(theme.border)
             .child(scope_button("review-scope-last", "Last turn", Scope::LastTurn, self.scope == Scope::LastTurn, cx))
             .child(scope_button("review-scope-thread", "Whole thread", Scope::WholeThread, self.scope == Scope::WholeThread, cx))
+            .child(scope_button("review-scope-git", "Uncommitted", Scope::Uncommitted, self.scope == Scope::Uncommitted, cx))
             .child(div().flex_1())
             .child(div().text_xs().text_color(theme.muted_foreground).child(format!("{} to review", self.pending_count())))
     }
@@ -382,7 +412,8 @@ impl Render for ReviewView {
             .text_color(theme.muted_foreground)
             .child(h_flex().gap_1().child(key_hint("j")).child(key_hint("k")).child("move"))
             .child(h_flex().gap_1().child(key_hint("a")).child("accept"))
-            .child(h_flex().gap_1().child(key_hint("r")).child("reject"));
+            .child(h_flex().gap_1().child(key_hint("r")).child("reject"))
+            .child(h_flex().gap_1().child(key_hint("n")).child("note"));
         v_flex()
             .id("review-root")
             .size_full()
@@ -402,9 +433,14 @@ struct ReviewFooter {
 impl Render for ReviewFooter {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme().clone();
-        let (rejected, pending) = {
+        let (rejected, pending, noted) = {
             let view = self.view.read(cx);
-            (view.rejections.len(), view.pending_count())
+            (view.rejections.len(), view.pending_count(), view.notes.len())
+        };
+        let summary = match noted {
+            0 => format!("{rejected} rejected"),
+            1 => format!("{rejected} rejected · 1 note"),
+            count => format!("{rejected} rejected · {count} notes"),
         };
         let (accept_view, reject_view, send_view) = (self.view.clone(), self.view.clone(), self.view.clone());
         h_flex()
@@ -412,24 +448,24 @@ impl Render for ReviewFooter {
             .px_4()
             .gap_2()
             .items_center()
-            .child(div().flex_1().min_w_0().truncate().text_sm().text_color(theme.muted_foreground).child(format!("{rejected} rejected")))
+            .child(div().flex_1().min_w_0().truncate().text_sm().text_color(theme.muted_foreground).child(summary))
             .child(Button::new("review-accept-all").outline().label("Accept all").disabled(pending == 0).on_click(move |_, _, cx| accept_view.update(cx, |view, cx| view.accept_all(cx))))
             .child(Button::new("review-reject-all").outline().label("Reject all").disabled(pending == 0).on_click(move |_, _, cx| reject_view.update(cx, |view, cx| view.reject_all(cx))))
-            .child(Button::new("review-send").primary().label("Send feedback").disabled(rejected == 0).on_click(move |_, window, cx| send_view.update(cx, |view, cx| view.send_feedback(window, cx))))
+            .child(Button::new("review-send").primary().label("Send feedback").disabled(rejected == 0 && noted == 0).on_click(move |_, window, cx| send_view.update(cx, |view, cx| view.send_feedback(window, cx))))
     }
 }
 
 impl MiraiWindow {
     /// Opens the hunk review for a thread's changed files. Local files only; nothing is uploaded.
     pub(crate) fn open_review_drawer(&mut self, thread_id: String, window: &mut Window, cx: &mut Context<Self>) {
-        let (cwd, title, paths) = {
+        let (cwd, title, paths, notes) = {
             let hub = self.hub.read();
             let Some(thread) = hub.thread(&thread_id) else { return };
             let paths: Vec<String> = thread.files_touched.iter().filter(|path| !std::path::Path::new(path).is_dir()).cloned().collect();
-            (thread.cwd.clone(), thread.title.clone(), paths)
+            (thread.cwd.clone(), thread.title.clone(), paths, thread.review_notes.clone())
         };
         let (hub, mirai) = (self.hub.clone(), cx.entity().downgrade());
-        let view = cx.new(|cx| ReviewView::new(hub, mirai, thread_id, cwd, paths, window, cx));
+        let view = cx.new(|cx| ReviewView::new(hub, mirai, thread_id, cwd, paths, notes, window, cx));
         let footer = cx.new(|cx| ReviewFooter { view: view.clone(), _view_subscription: cx.observe(&view, |_, _, cx| cx.notify()) });
         let focus_handle = view.read(cx).focus_handle.clone();
         let drawer = Drawer::new("Review changes".into(), title, view.into(), cx).footer(footer.into());
