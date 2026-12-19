@@ -365,7 +365,7 @@ impl BrainView {
             .child(h_flex().flex_none().gap_1().items_center().child(line(theme.primary, false, true)).child("learned from agents"))
             .child(div().flex_1())
             .child(div().flex_none().child(counts))
-            .child(Button::new("brain-graph-fit").ghost().small().icon(ui::mirai_icon("maximize")).tooltip("Fit the whole graph in view").on_click(cx.listener(|this, _, _, cx| this.fit_graph(cx))))
+            .child(Button::new("brain-graph-fit").ghost().small().icon(ui::mirai_icon("expand")).tooltip("Fit the whole graph in view").on_click(cx.listener(|this, _, _, cx| this.fit_graph(cx))))
     }
 
     pub(super) fn render_graph(&mut self, cx: &mut Context<Self>) -> AnyElement {
