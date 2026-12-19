@@ -8,10 +8,10 @@ mod mentions;
 mod room;
 
 pub use growth::{DEFAULT_MAX_SIZE, Growth};
-pub use hues::{YOU_HUE, avatar_colors, hue_for_member, oklch_to_rgb};
+pub use hues::{YOU_HUE, avatar_colors, avatar_colors_light, hue_for_member, oklch_to_rgb};
 pub use loop_guard::AGENT_WAKES_BEFORE_PAUSE;
 pub use mentions::mentioned_names;
-pub use room::{MAX_ROOM_POSTS, PostKind, RequestStatus, RoomPost};
+pub use room::{MAX_ROOM_POSTS, PostKind, RequestStatus, RoomPost, TURN_POST_CHARS, short_post};
 
 use serde::{Deserialize, Serialize};
 

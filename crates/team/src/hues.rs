@@ -24,6 +24,12 @@ pub fn avatar_colors(hue: f32) -> ([f32; 3], [f32; 3], [f32; 3]) {
     (oklch_to_rgb(0.88, 0.075, hue), oklch_to_rgb(0.72, 0.11, hue), oklch_to_rgb(0.82, 0.10, hue))
 }
 
+/// Light theme: (avatar background, ring, name text). Darker names so they read on a white page:
+/// background oklch(0.90 0.06 h), ring oklch(0.72 0.11 h), name oklch(0.50 0.12 h).
+pub fn avatar_colors_light(hue: f32) -> ([f32; 3], [f32; 3], [f32; 3]) {
+    (oklch_to_rgb(0.90, 0.06, hue), oklch_to_rgb(0.72, 0.11, hue), oklch_to_rgb(0.50, 0.12, hue))
+}
+
 /// OKLCH (lightness 0..1, chroma, hue degrees) to gamma-encoded sRGB, each channel clamped to 0..1.
 pub fn oklch_to_rgb(lightness: f32, chroma: f32, hue_degrees: f32) -> [f32; 3] {
     let hue = hue_degrees.to_radians();

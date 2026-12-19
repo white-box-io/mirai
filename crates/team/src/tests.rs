@@ -114,6 +114,21 @@ fn oklch_gives_soft_light_colours() {
 }
 
 #[test]
+fn short_posts_cut_at_a_sentence_end() {
+    assert_eq!(short_post(" Done. ", 300), ("Done.".to_string(), false));
+    let first = format!("{}done.", "word ".repeat(30));
+    let long = format!("{first} {}", "more ".repeat(80));
+    let (head, cut) = short_post(&long, 300);
+    assert!(cut);
+    assert_eq!(head, first);
+    let no_stop = "word ".repeat(100);
+    let (head, cut) = short_post(&no_stop, 30);
+    assert!(cut && head.len() <= 30 && head.ends_with("word"));
+    let light = avatar_colors_light(45.0).2;
+    assert!(light.iter().sum::<f32>() < avatar_colors(45.0).2.iter().sum::<f32>());
+}
+
+#[test]
 fn growth_reads_labels_and_teams_save() {
     assert_eq!(Growth::from_label("free"), Growth::Free);
     assert_eq!(Growth::from_label("Leader adds freely"), Growth::Free);

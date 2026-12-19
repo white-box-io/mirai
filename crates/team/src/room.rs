@@ -53,6 +53,22 @@ impl RoomPost {
     }
 }
 
+/// Length of a turn-end reply posted to the room; the rest stays in the member's thread.
+pub const TURN_POST_CHARS: usize = 300;
+
+/// The start of a long reply for the room: up to `max` chars, cut at the last sentence end (else the last space).
+/// The bool says whether anything was cut off.
+pub fn short_post(text: &str, max: usize) -> (String, bool) {
+    let text = text.trim();
+    if text.chars().count() <= max {
+        return (text.to_string(), false);
+    }
+    let head: String = text.chars().take(max).collect();
+    let sentence_end = head.char_indices().filter(|(_, ch)| matches!(ch, '.' | '!' | '?' | '\n')).map(|(at, ch)| at + ch.len_utf8()).last();
+    let cut = sentence_end.filter(|at| *at > max / 3).or_else(|| head.rfind(' ')).unwrap_or(head.len());
+    (head[..cut].trim_end().to_string(), true)
+}
+
 pub(crate) fn push_capped(room: &mut Vec<RoomPost>, post: RoomPost) {
     room.push(post);
     if room.len() > MAX_ROOM_POSTS {
