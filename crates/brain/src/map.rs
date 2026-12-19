@@ -65,7 +65,8 @@ pub fn files(connection: &Connection, now: i64) -> rusqlite::Result<Vec<MapFile>
 }
 
 /// A link for the Brain tab's graph: `imports` (file src uses file dst), `changes_with` (files changed in
-/// the same commits) or `depends_on` (package src depends on package dst). A package's ends are its
+/// the same commits), `used_with` (agents used both in one task; listed once per pair, weight = tasks)
+/// or `depends_on` (package src depends on package dst). A package's ends are its
 /// folder as a prefix ending in '/', such as `crates/agent/`, so the graph can draw it between folders.
 #[derive(Debug, Clone, PartialEq)]
 pub struct MapLink {
@@ -79,7 +80,7 @@ pub fn links(connection: &Connection) -> rusqlite::Result<Vec<MapLink>> {
     let mut statement = connection.prepare_cached(
         "select a.key, b.key, l.kind, coalesce(l.weight, 1.0), a.kind
          from links l join nodes a on a.id = l.src join nodes b on b.id = l.dst
-         where (a.kind = 'file' and b.kind = 'file' and l.kind in ('imports', 'changes_with'))
+         where (a.kind = 'file' and b.kind = 'file' and l.kind in ('imports', 'changes_with', 'used_with') and (l.kind <> 'used_with' or a.id < b.id))
             or (a.kind = 'package' and b.kind = 'package' and l.kind = 'depends_on')",
     )?;
     let rows = statement.query_map([], |row| {

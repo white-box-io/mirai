@@ -237,3 +237,25 @@ fn reads_and_edits_show_in_history_and_rereads_are_marked() {
     assert_eq!((live[0].kind.as_str(), live[0].path.as_str()), ("edit", "crates/store/src/lib.rs"));
 }
 
+#[test]
+fn files_used_in_the_same_task_grow_a_learned_link() {
+    let folder = sample();
+    let mut brain = brain_for(&folder);
+    let learned = |brain: &Brain, from: &str, to: &str| {
+        brain.map_links().unwrap().into_iter().find(|link| link.kind == "used_with" && ((link.src == from && link.dst == to) || (link.src == to && link.dst == from))).map(|link| link.weight)
+    };
+    for thread in ["t1", "t2", "t3"] {
+        brain.record(thread, "codex", "read", "site/index.php").unwrap();
+        brain.record(thread, "codex", "read", "site/includes/db.php").unwrap();
+        brain.record(thread, "codex", "reread", "site/index.php").unwrap();
+    }
+    brain.record("t4", "codex", "read", "README.md").unwrap();
+    assert_eq!(learned(&brain, "site/index.php", "site/includes/db.php"), Some(3.), "one step per task, re-reads teach nothing");
+    assert_eq!(brain.map_links().unwrap().iter().filter(|link| link.kind == "used_with").count(), 1, "the graph gets each learned pair once");
+    assert_eq!(learned(&brain, "README.md", "site/index.php"), None, "another task is no partner");
+    let card = brain.file("site/index.php").unwrap().unwrap();
+    assert!(card.contains("Agents used it with (1): site/includes/db.php (3 tasks)"), "{card}");
+    let around = brain.related("site/index.php", 5).unwrap().unwrap();
+    assert!(around.contains("agents used them together in 3 tasks"), "{around}");
+}
+

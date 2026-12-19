@@ -176,6 +176,8 @@ pub fn file_card(connection: &Connection, relative: &str) -> rusqlite::Result<Op
     push_links(&mut out, "Used by", &linked(connection, id, "imports", true)?);
     let together: Vec<String> = linked_weighted(connection, id)?.into_iter().map(|(key, count)| format!("{key} ({count}×)")).collect();
     push_links(&mut out, "Changes together with", &together);
+    let learned: Vec<String> = linked_learned(connection, id)?.into_iter().map(|(key, count)| format!("{key} ({count} tasks)")).collect();
+    push_links(&mut out, "Agents used it with", &learned);
     if let Some(activity) = activity_line(connection, id)? {
         out.push(activity);
     }
@@ -221,6 +223,9 @@ pub fn related(connection: &Connection, relative: &str, limit: usize) -> rusqlit
     linked(connection, id, "imports", false)?.into_iter().for_each(|other| add(other, 3.0, "imported by it".into()));
     linked(connection, id, "imports", true)?.into_iter().for_each(|other| add(other, 3.0, "imports it".into()));
     linked_weighted(connection, id)?.into_iter().for_each(|(other, count)| add(other, 1.0 + f64::from(count) / 2.0, format!("changed together {count}×")));
+    linked_learned(connection, id)?
+        .into_iter()
+        .for_each(|(other, count)| add(other, (1.0 + f64::from(count) * 0.75).min(6.0), format!("agents used them together in {count} task{}", if count == 1 { "" } else { "s" })));
     let folder = crate::resolve::parent(&key).to_string();
     let mut siblings = connection.prepare_cached("select key from nodes where kind = 'file' and parent = (select parent from nodes where id = ?1) and id != ?1 order by lines desc limit 6")?;
     for sibling in siblings.query_map(params![id], |row| row.get::<_, String>(0))?.flatten() {
@@ -331,6 +336,9 @@ pub fn record(connection: &Connection, thread: &str, agent: &str, kind: &str, re
         return Ok(false);
     }
     let now = store::now_millis();
+    if !thread.is_empty() {
+        learn(connection, thread, id, now)?;
+    }
     connection.execute("insert into events(time, thread, agent, kind, node) values (?1, ?2, ?3, ?4, ?5)", params![now, thread, agent, kind, id])?;
     if connection.last_insert_rowid() % 256 == 0 {
         connection.execute("delete from events where time < ?1", params![now - EVENT_KEEP_MILLIS])?;
@@ -340,6 +348,38 @@ pub fn record(connection: &Connection, thread: &str, agent: &str, kind: &str, re
         )?;
     }
     Ok(true)
+}
+
+/// How far back files used in one task still count as used together.
+const LEARN_WINDOW_MILLIS: i64 = 30 * 60 * 1000;
+/// Files of the same task a new file gets linked to at most.
+const LEARN_PARTNERS: i64 = 12;
+/// A learned link stops growing here, so one long task cannot drown out the rest.
+const LEARN_MAX_WEIGHT: f64 = 50.;
+
+/// The brain learns like a synapse: the first time a task touches a file, the link between that file
+/// and each file the same task touched in the last half hour grows by one (`used_with`, both ways).
+/// Re-reading a file in the same task teaches nothing new. Links grow as agents keep working, and
+/// brain_file and brain_related show them, so the next agent knows what belongs together.
+fn learn(connection: &Connection, thread: &str, id: i64, now: i64) -> rusqlite::Result<()> {
+    let since = now - LEARN_WINDOW_MILLIS;
+    let seen: i64 = connection.query_row("select count(*) from events where thread = ?1 and node = ?2 and time >= ?3", params![thread, id, since], |row| row.get(0))?;
+    if seen > 0 {
+        return Ok(());
+    }
+    let mut partners = connection.prepare_cached(
+        "select node from events where thread = ?1 and time >= ?2 and node != ?3 group by node order by max(time) desc limit ?4",
+    )?;
+    let others: Vec<i64> = partners.query_map(params![thread, since, id, LEARN_PARTNERS], |row| row.get(0))?.collect::<rusqlite::Result<_>>()?;
+    let mut grow = connection.prepare_cached(
+        "insert into links(src, dst, kind, weight) values (?1, ?2, 'used_with', 1)
+         on conflict(src, dst, kind) do update set weight = min(weight + 1, ?3)",
+    )?;
+    for other in others {
+        grow.execute(params![id, other, LEARN_MAX_WEIGHT])?;
+        grow.execute(params![other, id, LEARN_MAX_WEIGHT])?;
+    }
+    Ok(())
 }
 
 /// The source of a definition by name, optionally inside one file: its doc comment and body with line
@@ -511,8 +551,17 @@ fn linked_names(connection: &Connection, id: i64, incoming: bool) -> rusqlite::R
 }
 
 fn linked_weighted(connection: &Connection, id: i64) -> rusqlite::Result<Vec<(String, u32)>> {
-    let mut statement = connection.prepare_cached("select n.key, l.weight from links l join nodes n on n.id = l.dst where l.src = ?1 and l.kind = 'changes_with' order by l.weight desc, n.key limit 8")?;
-    let keys = statement.query_map(params![id], |row| Ok((row.get(0)?, row.get::<_, f64>(1)? as u32)))?.collect();
+    linked_by_weight(connection, id, "changes_with")
+}
+
+/// Files agents used together with this one, strongest first (`used_with` links the brain learned).
+fn linked_learned(connection: &Connection, id: i64) -> rusqlite::Result<Vec<(String, u32)>> {
+    linked_by_weight(connection, id, "used_with")
+}
+
+fn linked_by_weight(connection: &Connection, id: i64, kind: &str) -> rusqlite::Result<Vec<(String, u32)>> {
+    let mut statement = connection.prepare_cached("select n.key, l.weight from links l join nodes n on n.id = l.dst where l.src = ?1 and l.kind = ?2 order by l.weight desc, n.key limit 8")?;
+    let keys = statement.query_map(params![id, kind], |row| Ok((row.get(0)?, row.get::<_, f64>(1)? as u32)))?.collect();
     keys
 }
 

@@ -8,6 +8,7 @@ mod atlas;
 mod graph;
 mod layout;
 mod live;
+mod network;
 mod palette;
 
 use std::cell::Cell;
@@ -68,9 +69,8 @@ pub struct BrainView {
     color_by: ColorBy,
     /// The Live view shows only this agent's actions when set.
     agent_filter: Option<String>,
-    /// The graph node under the pointer, by its box path; its links light up.
-    hovered: Option<String>,
-    graph: Option<graph::GraphCache>,
+    /// The living graph: its physics, camera and pointer state.
+    graph: graph::GraphState,
     /// The folder shown, as a prefix: "" is the project, else it ends in '/'.
     folder: String,
     selected: Option<String>,
@@ -107,8 +107,7 @@ impl BrainView {
             mode: Mode::Atlas,
             color_by: ColorBy::Kind,
             agent_filter: None,
-            hovered: None,
-            graph: None,
+            graph: graph::GraphState::default(),
             folder: String::new(),
             selected: None,
             card: None,
@@ -132,8 +131,9 @@ impl BrainView {
         self.files.clear();
         self.live.clear();
         self.links.clear();
-        self.graph = None;
-        self.hovered = None;
+        let scope = self.graph.scope;
+        self.graph = graph::GraphState::default();
+        self.graph.scope = scope;
         self.agent_filter = None;
         self.folder.clear();
         self.selected = None;
@@ -205,7 +205,7 @@ impl BrainView {
 
     fn open_folder(&mut self, folder: String, cx: &mut Context<Self>) {
         self.folder = folder;
-        self.hovered = None;
+        self.graph.reset_view();
         cx.notify();
     }
 
@@ -214,7 +214,7 @@ impl BrainView {
             return;
         }
         self.mode = mode;
-        self.hovered = None;
+        self.graph.reset_view();
         if mode == Mode::Graph && self.links.is_empty() {
             self.loading = false;
             self.load_task = None;

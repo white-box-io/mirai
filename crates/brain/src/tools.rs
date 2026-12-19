@@ -62,7 +62,7 @@ pub fn schemas() -> Vec<Value> {
         ),
         tool(
             "brain_related",
-            "The files around a file, each with why: it imports them, they import it, they changed together in git, or they sit beside it. For a package: the packages it depends on and those that use it. Check it before changing something others rely on.",
+            "The files around a file, each with why: it imports them, they import it, they changed together in git, agents used them together in earlier tasks, or they sit beside it. For a package: the packages it depends on and those that use it. Check it before changing something others rely on.",
             &["path"],
             json!({ "folder": folder(), "path": text(PATH_HELP), "limit": number("How many (default 10, at most 25)") }),
         ),

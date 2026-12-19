@@ -1,6 +1,5 @@
 //! The Brain tab's pure parts: grouping the brain's file list into the boxes of one folder, the
-//! squarified treemap that places them, the links between those boxes and the force layout of the
-//! graph. Kept free of gpui so they can be tested on their own.
+//! squarified treemap that places them, and the links between those boxes. Kept free of gpui so they can be tested on their own.
 
 use std::collections::HashMap;
 
@@ -141,13 +140,8 @@ pub struct Edge {
     pub uses: u32,
     /// Weight of "changed in the same commits" between them.
     pub together: f64,
-}
-
-impl Edge {
-    /// How strongly the two boxes pull together in the layout.
-    pub fn strength(&self) -> f32 {
-        (1. + (self.uses as f32 + self.together as f32 * 0.5).ln_1p()).min(4.)
-    }
+    /// Tasks in which agents used files of both: what the brain learned.
+    pub learned: f64,
 }
 
 /// The links between `children` (boxes of the folder `prefix`): each file link counts for the two boxes
@@ -164,88 +158,22 @@ pub fn edges(children: &[Child], links: &[MapLink], prefix: &str) -> Vec<Edge> {
             None => index.get(path).copied(),
         }
     };
-    let mut sums: HashMap<(usize, usize), (u32, f64)> = HashMap::new();
+    let mut sums: HashMap<(usize, usize), (u32, f64, f64)> = HashMap::new();
     for link in links {
         let (Some(a), Some(b)) = (owner(&link.src), owner(&link.dst)) else { continue };
         if a == b {
             continue;
         }
-        let entry = sums.entry((a.min(b), a.max(b))).or_insert((0, 0.));
-        if link.kind == "changes_with" {
-            entry.1 += link.weight;
-        } else {
-            entry.0 += 1;
+        let entry = sums.entry((a.min(b), a.max(b))).or_insert((0, 0., 0.));
+        match link.kind.as_str() {
+            "changes_with" => entry.1 += link.weight,
+            "used_with" => entry.2 += link.weight,
+            _ => entry.0 += 1,
         }
     }
-    let mut list: Vec<Edge> = sums.into_iter().map(|((a, b), (uses, together))| Edge { a, b, uses, together }).collect();
+    let mut list: Vec<Edge> = sums.into_iter().map(|((a, b), (uses, together, learned))| Edge { a, b, uses, together, learned }).collect();
     list.sort_by(|x, y| (x.a, x.b).cmp(&(y.a, y.b)));
     list
-}
-
-/// Force-directed layout (Fruchterman-Reingold) of `radii.len()` round nodes inside `area`: linked nodes
-/// pull together, all push apart and keep clear of each other. Same input, same picture.
-pub fn force_layout(radii: &[f32], edges: &[Edge], area: Rect, iterations: usize) -> Vec<(f32, f32)> {
-    let count = radii.len();
-    let (center_x, center_y) = (area.x + area.w / 2., area.y + area.h / 2.);
-    if count == 0 {
-        return Vec::new();
-    }
-    if count == 1 || area.w <= 0. || area.h <= 0. {
-        return vec![(center_x, center_y); count];
-    }
-    let ideal = (area.w * area.h / count as f32).sqrt() * 0.7;
-    let mut position: Vec<(f32, f32)> = (0..count)
-        .map(|at| {
-            let radius = ideal * 0.5 * (at as f32 + 0.5).sqrt();
-            let angle = at as f32 * 2.399_963;
-            (center_x + radius * angle.cos(), center_y + radius * angle.sin())
-        })
-        .collect();
-    let mut heat = area.w.min(area.h) / 6.;
-    let cooling = heat / (iterations as f32 + 1.);
-    for _ in 0..iterations {
-        let mut push = vec![(0f32, 0f32); count];
-        for first in 0..count {
-            for second in first + 1..count {
-                let (dx, dy) = (position[first].0 - position[second].0, position[first].1 - position[second].1);
-                let distance = (dx * dx + dy * dy).sqrt().max(0.01);
-                let clear = radii[first] + radii[second] + 14.;
-                let mut force = ideal * ideal / distance;
-                if distance < clear {
-                    force += (clear - distance) * 3.;
-                }
-                let (ux, uy) = (dx / distance, dy / distance);
-                push[first].0 += ux * force;
-                push[first].1 += uy * force;
-                push[second].0 -= ux * force;
-                push[second].1 -= uy * force;
-            }
-        }
-        for edge in edges {
-            if edge.a >= count || edge.b >= count || edge.a == edge.b {
-                continue;
-            }
-            let (dx, dy) = (position[edge.a].0 - position[edge.b].0, position[edge.a].1 - position[edge.b].1);
-            let distance = (dx * dx + dy * dy).sqrt().max(0.01);
-            let force = distance * distance / ideal * edge.strength() * 0.5;
-            let (ux, uy) = (dx / distance, dy / distance);
-            push[edge.a].0 -= ux * force;
-            push[edge.a].1 -= uy * force;
-            push[edge.b].0 += ux * force;
-            push[edge.b].1 += uy * force;
-        }
-        for at in 0..count {
-            push[at].0 += (center_x - position[at].0) * 0.06 * ideal / 40.;
-            push[at].1 += (center_y - position[at].1) * 0.06 * ideal / 40.;
-            let length = (push[at].0 * push[at].0 + push[at].1 * push[at].1).sqrt().max(0.01);
-            let step = length.min(heat);
-            let margin = radii[at] + 4.;
-            position[at].0 = (position[at].0 + push[at].0 / length * step).clamp(area.x + margin, (area.x + area.w - margin).max(area.x + margin));
-            position[at].1 = (position[at].1 + push[at].1 / length * step).clamp(area.y + margin, (area.y + area.h - margin).max(area.y + margin));
-        }
-        heat = (heat - cooling).max(0.5);
-    }
-    position
 }
 
 /// The folder a file lives in, as a prefix ("" at the top).
@@ -360,33 +288,10 @@ mod tests {
         let list = edges(&inner, &links, "crates/");
         assert_eq!(list.len(), 1);
         assert_eq!((list[0].uses, list[0].together), (2, 1.));
-        assert!(list[0].strength() > 1.);
         let packages = vec![link("crates/a/", "crates/b/", "depends_on"), link("crates/b/", "crates/", "depends_on")];
         let list = edges(&inner, &packages, "crates/");
         assert_eq!(list.len(), 1, "a package's folder counts as its box; the parent folder is no box");
         assert_eq!(list[0].uses, 1);
-    }
-
-    #[test]
-    fn the_force_layout_stays_inside_and_pulls_linked_nodes_closer() {
-        let area = Rect { x: 0., y: 0., w: 800., h: 600. };
-        let radii = [20., 10., 10., 10., 10., 10.];
-        let edge = |a, b| Edge { a, b, uses: 5, together: 0. };
-        let links = [edge(0, 1), edge(0, 2)];
-        let spots = force_layout(&radii, &links, area, 250);
-        assert_eq!(spots, force_layout(&radii, &links, area, 250), "same input gives the same picture");
-        for (at, (x, y)) in spots.iter().enumerate() {
-            assert!(*x >= radii[at] && *x <= 800. - radii[at] && *y >= radii[at] && *y <= 600. - radii[at], "{at}: {x},{y}");
-        }
-        let distance = |a: usize, b: usize| ((spots[a].0 - spots[b].0).powi(2) + (spots[a].1 - spots[b].1).powi(2)).sqrt();
-        let linked = (distance(0, 1) + distance(0, 2)) / 2.;
-        let loose = (distance(0, 3) + distance(0, 4) + distance(0, 5)) / 3.;
-        assert!(linked < loose, "linked {linked} vs loose {loose}");
-        for first in 0..radii.len() {
-            for second in first + 1..radii.len() {
-                assert!(distance(first, second) > radii[first] + radii[second], "{first} and {second} overlap");
-            }
-        }
     }
 
     #[test]
