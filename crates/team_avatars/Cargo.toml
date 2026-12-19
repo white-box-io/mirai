@@ -1,0 +1,10 @@
+[package]
+name = "team_avatars"
+version = "0.1.0"
+description = "48 bundled Notionists faces (CC0, DiceBear) for agent team members, picked by name."
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lib]
+path = "src/team_avatars.rs"

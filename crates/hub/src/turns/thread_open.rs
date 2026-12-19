@@ -141,6 +141,7 @@ impl Hub {
         }
         let removed = self.threads.remove(thread_index);
         let removed_id = removed.id.clone();
+        self.forget_team_of_thread(&removed_id);
         agent::checkpoints::forget_thread(&removed_id);
         self.delta_tracker.forget_thread(&removed_id);
         self.delta_sessions.remove(&removed_id);

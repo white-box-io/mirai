@@ -38,6 +38,7 @@ impl Hub {
         }
         if !hit_limit {
             self.after_turn_plan_mode(thread_index, ok);
+            self.team_after_turn(thread_index, ok);
         }
         self.log_turn(thread_index, ok, hit_limit);
         self.refresh_disk_diffs(thread_index, true);

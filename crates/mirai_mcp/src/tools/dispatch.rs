@@ -199,6 +199,7 @@ pub async fn run_tool_as(hub: &HubHandle, name: &str, arguments: &Value, caller_
         "threads_list" => hub.call(HubCall::ListThreads).await,
         "templates_list" => hub.call(HubCall::TemplatesList).await,
         "roadmap_propose" => super::roadmap::propose(hub, arguments, caller_thread).await,
+        team_tool if super::team::NAMES.contains(&team_tool) => super::team::run(hub, team_tool, arguments, caller_thread).await,
         "thread_send" => match (thread_id, text_argument("prompt")) {
             (Some(thread_id), Some(prompt)) => hub.call(HubCall::SendMessage { thread_id, prompt }).await,
             _ => missing("thread_id and prompt"),

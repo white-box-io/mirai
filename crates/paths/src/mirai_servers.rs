@@ -50,7 +50,7 @@ pub fn server_of(tool: &str) -> &'static str {
         "memory"
     } else if starts(&["brain_"]) {
         "brain"
-    } else if starts(&["agent", "task_", "chain_", "thread", "review_", "templates_"]) || MAIN_TOOLS.contains(&tool) {
+    } else if starts(&["agent", "task_", "chain_", "thread", "review_", "templates_", "team_"]) || MAIN_TOOLS.contains(&tool) {
         ""
     } else {
         "admin"

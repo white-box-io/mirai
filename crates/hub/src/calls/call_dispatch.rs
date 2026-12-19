@@ -346,6 +346,13 @@ impl Hub {
                 self.notice = None;
                 json!({ "ok": true })
             }
+            HubCall::TeamStart { task, cwd, leader_agent, leader_model, members, growth, max_size } => self.team_start(task, cwd, leader_agent, leader_model, members, growth, max_size),
+            HubCall::TeamPost { team_id, caller_thread, text } => self.team_post(team_id, caller_thread, text),
+            HubCall::TeamRead { team_id, caller_thread, since } => self.team_read(team_id, caller_thread, since),
+            HubCall::TeamAddMember { team_id, caller_thread, spec } => self.team_add_member(team_id, caller_thread, spec),
+            HubCall::TeamAnswer { team_id, post_id, approve } => self.team_answer_request(team_id, post_id, approve),
+            HubCall::TeamRemoveMember { team_id, caller_thread, name } => self.team_remove_member(team_id, caller_thread, name),
+            HubCall::TeamSeen { team_id } => self.team_mark_seen(&team_id),
             HubCall::PermissionAnswer { thread_id, request_id, option_id } => {
                 let Some(thread_index) = self.thread_index_of(&thread_id) else { return error("no such thread") };
                 let thread = &mut self.threads[thread_index];

@@ -5,7 +5,7 @@ fn has_unreviewed_changes(thread: &agent::thread::Thread) -> bool {
 }
 
 impl Hub {
-    pub(super) fn agent_by_id_or_pick(&self, agent_id: &str) -> Option<usize> {
+    pub(crate) fn agent_by_id_or_pick(&self, agent_id: &str) -> Option<usize> {
         self.pool.index_of(agent_id).or_else(|| self.pick_agent(Some(agent_id)))
     }
 

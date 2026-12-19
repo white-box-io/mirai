@@ -22,6 +22,7 @@ mod review_send;
 mod reviewer;
 mod routing;
 mod runner;
+mod teams;
 mod turns;
 mod upload_groups;
 mod workspaces;
@@ -69,6 +70,8 @@ pub enum HubMessage {
 pub struct Hub {
     pub pool: Arc<Pool>,
     pub threads: Vec<Thread>,
+    /// Agent teams, each with its room; saved one file per team in `~/.mirai/teams/`.
+    pub teams: Vec<team::Team>,
     /// Project folder new threads open in.
     pub working_folder: String,
     pub recent_folders: Vec<String>,
@@ -241,6 +244,7 @@ impl Hub {
         let mut hub = Self {
             pool,
             threads,
+            teams: teams::load_all(),
             working_folder: preferences
                 .recent_folders
                 .first()

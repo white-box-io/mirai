@@ -3701,6 +3701,7 @@ dependencies = [
  "project_brain",
  "serde",
  "serde_json",
+ "team",
  "tokio",
 ]
 
@@ -4865,6 +4866,7 @@ dependencies = [
  "paths",
  "project_brain",
  "serde_json",
+ "team",
  "tokio",
 ]
 
@@ -7899,6 +7901,10 @@ dependencies = [
  "serde",
  "serde_json",
 ]
+
+[[package]]
+name = "team_avatars"
+version = "0.1.0"
 
 [[package]]
 name = "tempfile"

@@ -23,4 +23,5 @@ office.workspace = true
 paths.workspace = true
 project_brain.workspace = true
 serde_json.workspace = true
+team.workspace = true
 tokio = { version = "1", features = ["full"] }

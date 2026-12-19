@@ -34,6 +34,7 @@ paths = { path = "crates/paths" }
 project_brain = { path = "crates/brain" }
 suggest = { path = "crates/suggest" }
 team = { path = "crates/team" }
+team_avatars = { path = "crates/team_avatars" }
 project_panel = { path = "crates/project_panel" }
 remote_wsl = { path = "crates/remote_wsl" }
 search_panel = { path = "crates/search_panel" }

@@ -112,6 +112,18 @@ pub enum HubCall {
     ListChains,
     CancelChain { chain_id: String },
     ClearNotice,
+    /// A new agent team: a leader thread on `leader_agent` (None = default) with the first members as its workers.
+    TeamStart { task: String, cwd: Option<String>, leader_agent: Option<String>, leader_model: Option<String>, members: Vec<team::MemberSpec>, growth: team::Growth, max_size: usize },
+    /// A post in the team room. `caller_thread` None = you, then `team_id` (or the leader thread id) names the team.
+    TeamPost { team_id: Option<String>, caller_thread: Option<String>, text: String },
+    TeamRead { team_id: Option<String>, caller_thread: Option<String>, since: u64 },
+    /// From the leader: waits for your approval with "Ask me first". From you: starts at once.
+    TeamAddMember { team_id: Option<String>, caller_thread: Option<String>, spec: team::MemberSpec },
+    /// Your Approve or Decline on a request card in the room.
+    TeamAnswer { team_id: String, post_id: u64, approve: bool },
+    TeamRemoveMember { team_id: Option<String>, caller_thread: Option<String>, name: String },
+    /// You opened the room: its posts count as seen.
+    TeamSeen { team_id: String },
 }
 
 pub enum ProjectCall {

@@ -1,0 +1,3 @@
+The faces in assets/ are "Notionists" by Zoish, made with DiceBear (https://www.dicebear.com).
+License: CC0 1.0 Universal (public domain dedication), https://creativecommons.org/publicdomain/zero/1.0/
+Fetched once with scripts/fetch-avatars.js (seeds agent-00 to agent-47); nothing is fetched at runtime.

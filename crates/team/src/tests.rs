@@ -42,6 +42,9 @@ fn mentions_find_known_names_longest_first() {
     assert_eq!(mentioned_names("@api 2 and @API, ping @you", &known), ["API 2", "API", "You"]);
     assert!(mentioned_names("mail me at a@api.dev or @APIX", &known).is_empty());
     assert_eq!(mentioned_names("@API @API", &known), ["API"]);
+    assert_eq!(mentioned_names("ping @\"API 2\" please", &known), ["API 2"]);
+    let accented = vec!["Jürgen".to_string()];
+    assert_eq!(mentioned_names("ask @JÜRGEN now", &accented), ["Jürgen"]);
 }
 
 #[test]
@@ -86,6 +89,11 @@ fn waiting_requests_are_counted() {
     let kind = PostKind::AddRequest { name: "QA".into(), role: "Tester".into(), agent_id: None, model: None, task: "test it".into(), status: RequestStatus::Waiting };
     let id = team.push(RoomPost { id: 0, from: "Leader".into(), text: "Add QA?".into(), mentions: vec![], at: 1, kind });
     assert_eq!(team.waiting_requests(), 1);
+    team.post("Leader", "@You which db?", 2);
+    team.post("Leader", "@You and the port?", 3);
+    assert_eq!(team.waits_for_you(), 2);
+    team.post(YOU, "postgres", 4);
+    assert_eq!(team.waits_for_you(), 1);
     if let Some(PostKind::AddRequest { status, .. }) = team.post_mut(id).map(|post| &mut post.kind) {
         *status = RequestStatus::Approved;
     }

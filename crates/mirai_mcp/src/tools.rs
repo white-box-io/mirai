@@ -12,6 +12,7 @@ pub use schemas::*;
 mod tasks;
 pub use tasks::*;
 mod roadmap;
+mod team;
 mod settings_tools;
 pub(crate) use settings_tools::*;
 mod dispatch;

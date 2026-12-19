@@ -161,6 +161,9 @@ pub fn visible_digest(hub: &Hub) -> u64 {
     for thread in &hub.threads {
         hash_thread_state(&mut hasher, thread);
     }
+    for team in &hub.teams {
+        (&team.id, team.next_post_id, team.seen_post_id, team.paused, team.members.len(), team.waiting_requests()).hash(&mut hasher);
+    }
     hasher.finish()
 }
 

@@ -40,6 +40,19 @@ pub struct Member {
     pub removed: bool,
 }
 
+/// A member someone asks for: at the start, or later by the leader. `agent_id` None or "auto" = the best free account.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct MemberSpec {
+    pub name: String,
+    pub role: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
+    /// The member's part of the work.
+    pub task: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Team {
     pub id: String,
@@ -168,6 +181,15 @@ impl Team {
     /// Approval cards still waiting for you.
     pub fn waiting_requests(&self) -> usize {
         self.room.iter().filter(|post| matches!(post.kind, PostKind::AddRequest { status: RequestStatus::Waiting, .. })).count()
+    }
+
+    /// Approval cards waiting, plus members who @mentioned you since your last post ("1 waits for you").
+    pub fn waits_for_you(&self) -> usize {
+        let your_last = self.room.iter().rev().find(|post| post.from == YOU).map(|post| post.id).unwrap_or(0);
+        let mut askers: Vec<&str> = self.posts_after(your_last).filter(|post| post.from != YOU && post.mentions_name(YOU)).map(|post| post.from.as_str()).collect();
+        askers.sort_unstable();
+        askers.dedup();
+        askers.len() + self.waiting_requests()
     }
 
     pub fn unseen_posts(&self) -> usize {
