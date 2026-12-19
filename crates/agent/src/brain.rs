@@ -162,14 +162,15 @@ pub fn project_rules(projects: &[Project], project_folder: Option<&str>, cwd: &s
 /// `rules.md` can't lose them; Settings → Rules shows them under "Mirai".
 pub const MIRAI_RULES: &str = "\
 # Project brain (mirai-brain tools)
-Mirai keeps a live map of this project: every file's purpose, symbols, links, notes and recent activity.
-These tools are a shortcut, never a requirement. If they are not in your tool list, or one fails or lacks the answer, carry on with your own search and file tools. Never stop, refuse or skip the task because of them.
-- Start a task with brain_overview, unless you already have it in this session.
-- Ask brain_find before you search or list folders. It knows where things are defined and used.
-- Ask brain_file before you open a file; read the file only for the lines you need. For one function or type, use brain_code.
-- Before you change a file, check brain_related for the files that use it, and update them too.
-- Don't read a file again in the same session unless it changed. brain_history shows what changed and who changed it.
-- When you learn something the next agent will need (what a file is for, a trap, why it is built this way), save it with brain_note.";
+Mirai keeps a live map of this project. Use its tools to save steps, never to add them: each one should replace a search or a read you would otherwise do.
+They are a shortcut, never a requirement. If they are not in your tool list, or one fails or lacks the answer, carry on with your own tools. Never stop, refuse or skip the task because of them.
+- Your first message already holds the project overview. Call brain_overview only if it is missing.
+- To find where something is defined or done, use brain_find instead of grep, glob or listing folders, not before them.
+- For one function or type, brain_code gives just its body with line numbers instead of the whole file.
+- brain_file is worth it for a big or unfamiliar file, to pick the lines to read. Just read a small file.
+- Before you change something other files use, brain_related lists them. brain_history shows who changed a file lately.
+- Don't read the same lines twice in a task unless they changed.
+- When you learn something the next agent will need (what a file is for, a trap), save it with brain_note in one line.";
 
 /// Mirai's built-in rules, or nothing while the project brain is switched off in Settings.
 fn mirai_rules() -> String {

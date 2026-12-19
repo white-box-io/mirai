@@ -13,9 +13,10 @@ pub const NAMES: &[&str] = &["brain_overview", "brain_find", "brain_file", "brai
 /// What the mirai-brain server tells an agent when it connects (MCP `instructions`).
 pub const INSTRUCTIONS: &str = "mirai-brain knows this project: every file, what it is for, what it defines with line ranges, \
 what uses it, what changes with it, and what other agents learned about it. It stays up to date while agents work. \
-Start a task with brain_overview (once), then brain_find before you search or open files, brain_file before you read a \
-file, brain_code to read one function or type, brain_related before you change something others depend on. Read only \
-the lines you need. When you learn something another agent would want (what a file is for, a trap, a rule of this \
+Use it to save steps, never to add them: brain_find instead of grep or glob, brain_code instead of reading a whole file \
+for one definition, brain_file for a big or unfamiliar file, brain_related before you change something others depend on. \
+The first message usually holds the overview already, so call brain_overview only if it is missing. If a tool lacks the \
+answer, carry on with your own tools. When you learn something another agent would want (what a file is for, a trap, a rule of this \
 code), save it with brain_note: one line, in your own words.";
 
 const PATH_HELP: &str = "File, folder or package path, relative to the project (absolute paths and file:line work too)";
@@ -38,19 +39,19 @@ pub fn schemas() -> Vec<Value> {
     vec![
         tool(
             "brain_overview",
-            "The project at a glance: size, languages, every package or main folder with what it is for, files agents are working on this week and their newest notes. Call it once at the start of a task instead of listing folders or reading READMEs.",
+            "The project at a glance: size, languages, every package or main folder with what it is for, files agents are working on this week and their newest notes. Your first message usually holds it already; call it only if not, instead of listing folders or reading READMEs.",
             &[],
             json!({ "folder": folder(), "budget": number("Size in tokens (default 2500, 300 to 8000)") }),
         ),
         tool(
             "brain_find",
-            "Find where something is: exact definitions by name (with line ranges) first, then the files that best match the words, each with what it is for and the matching functions. Use it before grep, glob or opening files. Words can be a name (total_price, ThreadState) or a description (where the turn log is written).",
+            "Find where something is: exact definitions by name (with line ranges) first, then the files that best match the words, each with what it is for and the matching functions. Use it instead of grep, glob or listing folders. Words can be a name (total_price, ThreadState) or a description (where the turn log is written).",
             &["query"],
             json!({ "folder": folder(), "query": text("A name or a few words about what the code does"), "limit": number("Files to show (default 8, at most 25)") }),
         ),
         tool(
             "brain_file",
-            "What a file is before you read it: its purpose, notes and traps other agents saved, every function and type with its line range, what it uses, what uses it, which files change with it, and this week's activity. Then read only the lines you need. A folder or package path gives its files, biggest first, and its dependencies.",
+            "What a file is before you read it: its purpose, notes and traps other agents saved, every function and type with its line range, what it uses, what uses it, which files change with it, and this week's activity. Worth it for a big or unfamiliar file, to read only the lines you need; just read a small file. A folder or package path gives its files, biggest first, and its dependencies.",
             &[],
             json!({ "folder": folder(), "path": text(PATH_HELP), "paths": { "type": "array", "items": { "type": "string" }, "description": "Several paths at once (up to 6)" } }),
         ),

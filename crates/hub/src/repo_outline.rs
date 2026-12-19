@@ -54,7 +54,7 @@ pub(crate) fn frame(outline: &str) -> String {
 
 pub(crate) fn frame_brain(pack: &str) -> String {
     format!(
-        "Project brain pack (Mirai). This is your map of the project: start from it instead of searching, and ask the mirai-brain tools for more.\n{}\n\n---\n\n",
+        "Project brain pack (Mirai). This is your map of the project and the brain_overview answer: start from it instead of searching, and ask the mirai-brain tools only for what it lacks.\n{}\n\n---\n\n",
         pack.trim_end()
     )
 }
