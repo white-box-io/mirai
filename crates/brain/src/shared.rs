@@ -44,6 +44,12 @@ pub fn shared(root: &Path) -> Result<Arc<Mutex<Brain>>, String> {
     Ok(brain)
 }
 
+/// The folders of every brain open in this Mirai, for work that goes over all of them (the card writer).
+pub fn open_roots() -> Vec<std::path::PathBuf> {
+    let open: Vec<Arc<Mutex<Brain>>> = OPEN.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).values().cloned().collect();
+    open.iter().map(|brain| brain.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).root().to_path_buf()).collect()
+}
+
 /// Closes a project's brain (its window or project closed); the next use opens it again.
 pub fn forget(root: &Path) {
     OPEN.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).remove(&key(root));

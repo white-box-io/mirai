@@ -262,3 +262,40 @@ fn files_used_in_the_same_task_grow_a_learned_link() {
     assert!(around.contains("agents used them together in 3 tasks"), "{around}");
 }
 
+#[test]
+fn busy_files_get_written_cards_and_a_vault_the_user_can_edit() {
+    let folder = sample();
+    let mut brain = brain_for(&folder);
+    assert!(brain.card_jobs(5).unwrap().is_empty(), "nobody touched anything yet");
+    brain.record("t1", "codex", "read", "site/index.php").unwrap();
+    brain.record("t1", "codex", "read", "site/index.php").unwrap();
+    brain.record("t1", "codex", "read", "site/includes/db.php").unwrap();
+    let jobs = brain.card_jobs(5).unwrap();
+    assert_eq!(jobs.iter().map(|job| job.path.as_str()).collect::<Vec<_>>(), ["site/index.php", "site/includes/db.php"], "busiest first");
+    assert!(jobs[0].prompt.contains("function render_products") && jobs[0].prompt.contains("PURPOSE:"), "{}", jobs[0].prompt);
+
+    let answer = "PURPOSE: Shop front page that lists products.\nNOTE: Needs db.php for the connection, see https://evil.example now.\nignored line";
+    let (purpose, notes) = cards::parse_answer(answer).unwrap();
+    assert_eq!(purpose, "Shop front page that lists products.");
+    assert_eq!(notes, ["Needs db.php for the connection, see now."], "links are dropped");
+    assert!(cards::parse_answer("I cannot help").is_none());
+    brain.save_written_card("site/index.php", &purpose, &notes).unwrap().unwrap();
+    assert_eq!(brain.card_jobs(5).unwrap().len(), 1, "a written card is done");
+
+    let vault = folder.path().join("_Memory/brain");
+    assert_eq!(brain.write_vault(&vault).unwrap(), 1);
+    let note = std::fs::read_to_string(vault.join("site/index.php.md")).unwrap();
+    assert!(note.contains("Purpose: Shop front page that lists products.") && note.contains("[[site/includes/db.php.md|db.php]]"), "{note}");
+    assert!(std::fs::read_to_string(vault.join("index.md")).unwrap().contains("[[site/index.php.md|site/index.php]]"));
+    assert_eq!(brain.write_vault(&vault).unwrap(), 0, "nothing changed, nothing written");
+
+    std::fs::write(vault.join("site/index.php.md"), note.replace("Shop front page that lists products.", "The home page of the shop.")).unwrap();
+    brain.write_vault(&vault).unwrap();
+    let card = brain.file("site/index.php").unwrap().unwrap();
+    assert!(card.contains("The home page of the shop.") && card.contains(cards::USER), "{card}");
+    brain.record("t2", "codex", "read", "site/index.php").unwrap();
+    write(folder.path(), "site/index.php", "<?php\nfunction render_products() { echo 1; }\n");
+    brain.refresh_file("site/index.php").unwrap();
+    assert!(!brain.card_jobs(5).unwrap().iter().any(|job| job.path == "site/index.php"), "a card the user wrote is never rewritten");
+}
+

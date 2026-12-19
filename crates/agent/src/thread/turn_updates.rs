@@ -231,6 +231,7 @@ impl Thread {
         if !crate::context_prefs::brain_enabled() {
             return;
         }
+        crate::brain_cards::ensure_started();
         let agent = if self.agent_label.is_empty() { "agent" } else { self.agent_label.as_str() };
         project_brain::feed::send(&self.cwd, &self.id, agent, action, path);
     }

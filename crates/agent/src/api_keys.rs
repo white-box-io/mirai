@@ -365,10 +365,18 @@ fn chat_reply(base_url: &str, api_key: &str, model_id: &str, prompt: &str, max_t
 
 /// One question to the first saved API-key provider that answers. Blocking: run it off the UI thread.
 pub fn ask(prompt: &str, max_tokens: u32) -> Result<String> {
+    ask_preferring(prompt, max_tokens, &[])
+}
+
+/// Like `ask`, but tries first the providers whose id contains one of `prefer`, in that order.
+pub fn ask_preferring(prompt: &str, max_tokens: u32, prefer: &[&str]) -> Result<String> {
     let config = read_config()?;
     let providers = config.get("provider").and_then(Value::as_object).context("no API key saved: add one in Settings")?;
+    let rank = |provider_id: &str| prefer.iter().position(|word| provider_id.to_lowercase().contains(word)).unwrap_or(prefer.len());
+    let mut ordered: Vec<(&String, &Value)> = providers.iter().filter(|(provider_id, provider)| is_api_key_provider(provider_id, provider)).collect();
+    ordered.sort_by_key(|(provider_id, _)| rank(provider_id));
     let mut last_error = None;
-    for (provider_id, provider) in providers.iter().filter(|(provider_id, provider)| is_api_key_provider(provider_id, provider)) {
+    for (provider_id, provider) in ordered {
         let base_url = provider.pointer("/options/baseURL").and_then(Value::as_str).unwrap_or_default();
         let api_key = provider.pointer("/options/apiKey").and_then(Value::as_str).unwrap_or_default();
         let models: Vec<String> = provider.get("models").and_then(Value::as_object).map(|models| models.keys().cloned().collect()).unwrap_or_default();

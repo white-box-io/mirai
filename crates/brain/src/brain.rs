@@ -3,6 +3,7 @@
 //! learned about it and what they did with it this week. Agents ask it before reading files, so they read
 //! only the lines they need. It stays live: a file is re-read when its size or time changes, nothing else is.
 
+pub mod cards;
 pub mod feed;
 mod index;
 pub mod map;
@@ -19,7 +20,7 @@ use rusqlite::Connection;
 
 pub use index::RefreshStats;
 pub use query::HOW_TO_USE;
-pub use shared::{forget, shared};
+pub use shared::{forget, open_roots, shared};
 
 /// Tokens the overview may use unless the caller asks for another size.
 pub const OVERVIEW_TOKENS: usize = 2500;

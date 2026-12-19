@@ -156,7 +156,8 @@ fn write_file(connection: &Connection, folders: &mut Folders, relative: &str, te
         }
     }
     // An agent's card written for older content is kept, marked stale, until someone checks it again.
-    connection.execute("update cards set status = 'stale' where node = ?1 and source_hash != ?2", params![id, hash])?;
+    // A card the user wrote (pinned) stays as they wrote it.
+    connection.execute("update cards set status = 'stale' where node = ?1 and source_hash != ?2 and status != 'pinned'", params![id, hash])?;
     update_search(connection, id)?;
     Ok(id)
 }
