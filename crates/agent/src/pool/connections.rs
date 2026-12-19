@@ -58,7 +58,12 @@ impl Pool {
         self.spares.lock_recovering().reset_prepare_failures(agent_index);
         let connection = slot.connection.write().await.take();
         match connection {
-            Some(connection) => connection.kill(), // its exit triggers the normal restart
+            Some(connection) => {
+                // A frozen (suspended) process can't exit, so it would stay Frozen with no connection
+                // ("agent is not ready yet" on every task). Thaw it first, as stop does.
+                self.thaw_pid_only(connection.pid);
+                connection.kill(); // its exit triggers the normal restart
+            }
             None if slot.locked_status().state == AgentState::Down => {
                 let pool = self.clone();
                 tokio::spawn(async move { pool.activate(agent_index).await });
