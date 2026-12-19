@@ -7,9 +7,12 @@ pub const CORNER_CHOICES: [&str; 3] = ["sharp", "soft", "round"];
 pub const WORKING_ANIMATIONS: [&str; 2] = ["drive", "bloom"];
 pub const UPDATE_MODES: [&str; 3] = ["auto", "notify", "off"];
 pub const DEFAULT_SOUND_VOLUME: f64 = 60.;
+pub const TEAM_GROWTH_CHOICES: [&str; 2] = ["ask", "free"];
+pub const DEFAULT_TEAM_SIZE: f64 = 8.;
 
 const RADIUS_RANGE: NumberRange = NumberRange { min: 0., max: 24., step: 1. };
 const VOLUME_RANGE: NumberRange = NumberRange { min: 0., max: 100., step: 10. };
+const TEAM_SIZE_RANGE: NumberRange = NumberRange { min: 2., max: 16., step: 1. };
 
 fn animation_name(animation: WorkingAnimation) -> String {
     match animation {
@@ -37,5 +40,7 @@ pub fn app_defs() -> Vec<SettingDef> {
         choice_def("update.mode", &UPDATE_MODES, |p| if p.update_mode.is_empty() { "auto".to_string() } else { p.update_mode.clone() }, |p, value| p.update_mode = value),
         switch_def("sounds.enabled", |p| p.ui_sounds, |p, on| p.ui_sounds = on),
         number_def("sounds.volume", VOLUME_RANGE, |p| p.ui_volume.map_or(DEFAULT_SOUND_VOLUME, |volume| volume as f64), |p, value| p.ui_volume = Some(value as u8)),
+        choice_def("team.growth", &TEAM_GROWTH_CHOICES, |p| if p.team_growth.is_empty() { "ask".to_string() } else { p.team_growth.clone() }, |p, value| p.team_growth = value),
+        number_def("team.maxSize", TEAM_SIZE_RANGE, |p| p.team_max_size.map_or(DEFAULT_TEAM_SIZE, |size| size as f64), |p, value| p.team_max_size = Some(value as u8)),
     ]
 }

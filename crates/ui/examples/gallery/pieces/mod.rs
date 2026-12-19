@@ -10,6 +10,7 @@ pub mod old_kit;
 pub mod overlays;
 pub mod shell;
 pub mod shell_sidebar;
+pub mod team;
 
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::*;

@@ -32,6 +32,8 @@ vscode_tasks.workspace = true
 mirai_dev_mcp.workspace = true
 mirai_mcp.workspace = true
 hub.workspace = true
+team.workspace = true
+team_avatars.workspace = true
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 ignore = "0.4"
 lsp_client.workspace = true

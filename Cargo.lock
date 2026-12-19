@@ -8772,6 +8772,8 @@ dependencies = [
  "gpui-kit",
  "rust-embed",
  "spanda",
+ "team",
+ "team_avatars",
  "theme",
 ]
 
@@ -10659,6 +10661,8 @@ dependencies = [
  "search_panel",
  "serde",
  "serde_json",
+ "team",
+ "team_avatars",
  "tempfile",
  "terminal",
  "test_runner",

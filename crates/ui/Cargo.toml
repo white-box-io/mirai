@@ -14,4 +14,6 @@ agent.workspace = true
 gpui-kit.workspace = true
 rust-embed = "8"
 spanda.workspace = true
+team.workspace = true
+team_avatars.workspace = true
 theme.workspace = true

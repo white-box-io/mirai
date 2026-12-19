@@ -32,6 +32,12 @@ pub struct Preferences {
     /// UI sound volume 0-100; None = 60.
     #[serde(default)]
     pub ui_volume: Option<u8>,
+    /// Agent teams: "ask" (the leader asks you before adding a member, the default) or "free".
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub team_growth: String,
+    /// Agent teams: most members a new team may hold; None = 8.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub team_max_size: Option<u8>,
     /// Let the terminal's glass show through instead of painting the theme background.
     /// Off by default (the old `solid_background` key is ignored on purpose: solid is the new default).
     #[serde(default)]

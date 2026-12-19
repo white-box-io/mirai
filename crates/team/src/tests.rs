@@ -100,6 +100,25 @@ fn waiting_requests_are_counted() {
     assert_eq!(team.waiting_requests(), 0);
 }
 
+fn request(team: &mut Team, name: &str) -> u64 {
+    let kind = PostKind::AddRequest { name: name.into(), role: "Tester".into(), agent_id: None, model: None, task: "test".into(), status: RequestStatus::Waiting };
+    team.push(RoomPost { id: 0, from: "Leader".into(), text: format!("Add {name}?"), mentions: vec![], at: 1, kind })
+}
+
+#[test]
+fn approving_a_request_on_a_full_team_declines_it() {
+    let mut team = team();
+    let first = request(&mut team, "QA");
+    let second = request(&mut team, "Docs");
+    assert_eq!(team.answer_request(first, true).unwrap().unwrap().name, "QA");
+    team.add_member("QA", "Tester", "t1".into(), "a".into(), None).unwrap();
+    team.add_member("UI", "UI", "t2".into(), "a".into(), None).unwrap();
+    assert!(team.answer_request(second, true).unwrap().is_none());
+    assert!(matches!(team.room.iter().find(|post| post.id == second).unwrap().kind, PostKind::AddRequest { status: RequestStatus::Declined, .. }));
+    assert!(team.room.last().unwrap().text.contains("team is full"));
+    assert!(team.answer_request(second, true).is_err());
+}
+
 #[test]
 fn hues_differ_and_keep_away_from_yours() {
     let hues: Vec<f32> = (0..8).map(hue_for_member).collect();

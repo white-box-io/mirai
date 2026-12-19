@@ -56,20 +56,26 @@ impl Hub {
     /// Your Approve or Decline on a request card.
     pub(crate) fn team_answer_request(&mut self, team_id: String, post_id: u64, approve: bool) -> Value {
         let Some(team_index) = self.team_index_for(Some(&team_id), None) else { return error("no such team") };
-        let team = &mut self.teams[team_index];
-        let Some(post) = team.post_mut(post_id) else { return error("no such request") };
-        let PostKind::AddRequest { name, role, agent_id, model, task, status } = &mut post.kind else { return error("that post is not a request") };
-        if *status != RequestStatus::Waiting {
-            return error("that request was already answered");
+        let name = match self.teams[team_index].room.iter().find(|post| post.id == post_id).map(|post| &post.kind) {
+            Some(PostKind::AddRequest { name, .. }) => name.clone(),
+            _ => return error("no such request"),
+        };
+        let spec = match self.teams[team_index].answer_request(post_id, approve) {
+            Ok(spec) => spec,
+            Err(problem) => return error(problem),
+        };
+        let leader_thread = self.teams[team_index].leader_thread_id.clone();
+        let failure = match (approve, spec) {
+            (false, _) => None,
+            (true, None) => Some(format!("the team is full ({} members)", self.teams[team_index].max_size)),
+            (true, Some(spec)) => self.team_start_member(team_index, spec).err(),
+        };
+        if approve && failure.is_some() {
+            self.teams[team_index].decline_request(post_id);
         }
-        *status = if approve { RequestStatus::Approved } else { RequestStatus::Declined };
-        let spec = MemberSpec { name: name.clone(), role: role.clone(), agent_id: agent_id.clone(), model: model.clone(), task: task.clone() };
-        team.you_posted();
-        let leader_thread = team.leader_thread_id.clone();
-        let failure = if approve { self.team_start_member(team_index, spec.clone()).err() } else { None };
-        self.send_internal_message(leader_thread, prompt::request_answered(&spec.name, approve, failure.as_deref()));
+        self.send_internal_message(leader_thread, prompt::request_answered(&name, approve, failure.as_deref()));
         self.save_team(team_index);
-        json!({ "teamId": team_id, "postId": post_id, "approved": approve, "error": failure })
+        json!({ "teamId": team_id, "postId": post_id, "approved": approve && failure.is_none(), "error": failure })
     }
 
     /// Takes a helper off the team: its turn stops and its thread is archived. The leader stays.

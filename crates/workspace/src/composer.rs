@@ -247,6 +247,14 @@ impl MiraiWindow {
 
     pub(crate) fn update_file_suggestions(&mut self, cx: &mut Context<Self>) {
         let text = self.composer.read(cx).value().to_string();
+        if self.open_team_room().is_some() {
+            let members = self.team_mention_suggestions(&text).filter(|_| !self.file_suggestions_dismissed).unwrap_or_default();
+            if members != self.file_suggestions {
+                self.file_suggestions = members;
+                cx.notify();
+            }
+            return;
+        }
         let query = file_picker::active_query(&text).filter(|_| !self.file_suggestions_dismissed);
         let suggestions = match query {
             Some(query) => {
@@ -373,6 +381,10 @@ impl MiraiWindow {
     }
 
     fn send_and_remember(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.open_team_room().is_some() {
+            self.send_team_post(window, cx);
+            return;
+        }
         let text = self.composer.read(cx).value().to_string();
         composer_drafts::remember_sent(&composer_drafts::thread_key(self.selected_thread.as_deref()), &text);
         self.send_message(window, cx);
@@ -380,7 +392,7 @@ impl MiraiWindow {
 
     /// Saves the box text for the thread that was open and shows the draft of the one open now;
     /// also puts a message the user chose to edit back into the box.
-    fn sync_composer_draft(&self, thread_id: Option<&str>, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn sync_composer_draft(&self, thread_id: Option<&str>, window: &mut Window, cx: &mut Context<Self>) {
         let current_text = self.composer.read(cx).value().to_string();
         let draft = composer_drafts::switch_to(&composer_drafts::thread_key(thread_id), &current_text);
         let edit_request = chat_transcript::composer_handoff::take_requested_edit();

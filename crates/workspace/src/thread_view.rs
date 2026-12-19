@@ -158,8 +158,14 @@ impl MiraiWindow {
         }
         self.messages.show(Some(&thread.id));
         self.messages.sync();
+        let room = self.open_team_room().and_then(|leader_thread_id| self.team_copy(&leader_thread_id));
+        if let Some(team) = room {
+            let conversation = v_flex().flex_1().min_w_0().h_full().child(self.render_team_room(&team, cx)).child(self.render_team_composer(&team, window, cx));
+            return v_flex().size_full().relative().bg(theme.background).capture_key_down(cx.listener(Self::on_composer_key_down)).child(self.render_thread_header(&thread, cx)).child(h_flex().flex_1().min_h_0().w_full().child(conversation));
+        }
         let body = if self.show_changes { self.render_changes(&thread, cx).into_any_element() } else { self.render_messages(&thread, cx).into_any_element() };
-        let bottom = self.render_composer(Some(&thread), window, cx).into_any_element();
+        let team_bar = self.team_summary(&thread.id).map(|summary| self.render_team_bar(&summary, cx));
+        let bottom = v_flex().w_full().children(team_bar).child(self.render_composer(Some(&thread), window, cx)).into_any_element();
         let conversation = v_flex().flex_1().min_w_0().h_full().child(body).child(bottom);
         let info = self.show_thread_info.then(|| self.render_thread_info(&thread, cx));
         let backdrop_settings = crate::empty_chat_backdrop::BackdropSettings::load();

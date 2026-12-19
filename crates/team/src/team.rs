@@ -178,6 +178,33 @@ impl Team {
         self.room.iter().filter(move |post| post.id > since)
     }
 
+    /// Your answer on a request card. Approving a full team declines the card with the reason instead.
+    /// Ok(Some(spec)) = start this member; Ok(None) = declined; Err = no waiting request with that id.
+    pub fn answer_request(&mut self, post_id: u64, approve: bool) -> Result<Option<MemberSpec>, String> {
+        let full = !self.has_room_for_one_more();
+        let max_size = self.max_size;
+        let post = self.post_mut(post_id).ok_or("no such request")?;
+        let PostKind::AddRequest { name, role, agent_id, model, task, status } = &mut post.kind else { return Err("that post is not a request".into()) };
+        if *status != RequestStatus::Waiting {
+            return Err("that request was already answered".into());
+        }
+        let spec = MemberSpec { name: name.clone(), role: role.clone(), agent_id: agent_id.clone(), model: model.clone(), task: task.clone() };
+        let starts = approve && !full;
+        *status = if starts { RequestStatus::Approved } else { RequestStatus::Declined };
+        self.you_posted();
+        if approve && full {
+            self.note(&format!("{} was not added: the team is full ({max_size} members).", spec.name), 0);
+        }
+        Ok(starts.then_some(spec))
+    }
+
+    /// A request that was approved but whose member could not start goes back to declined.
+    pub fn decline_request(&mut self, post_id: u64) {
+        if let Some(PostKind::AddRequest { status, .. }) = self.post_mut(post_id).map(|post| &mut post.kind) {
+            *status = RequestStatus::Declined;
+        }
+    }
+
     /// Approval cards still waiting for you.
     pub fn waiting_requests(&self) -> usize {
         self.room.iter().filter(|post| matches!(post.kind, PostKind::AddRequest { status: RequestStatus::Waiting, .. })).count()

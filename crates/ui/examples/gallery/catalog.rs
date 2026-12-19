@@ -59,6 +59,7 @@ pub fn all_pieces() -> Vec<Piece> {
     pieces.extend(crate::pieces::overlays::pieces());
     pieces.extend(crate::pieces::display::pieces());
     pieces.extend(crate::pieces::chat::pieces());
+    pieces.extend(crate::pieces::team::pieces());
     pieces.extend(crate::pieces::composer::pieces());
     pieces.extend(crate::pieces::shell::pieces());
     pieces.extend(crate::pieces::mirai_kit::pieces());

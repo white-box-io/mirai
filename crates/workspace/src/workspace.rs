@@ -22,6 +22,7 @@ mod api_keys_mirai_agent;
 mod api_keys_usage;
 mod api_keys_view;
 mod activity_bar;
+mod agent_team;
 mod brain_view;
 mod debugger;
 mod accounts_cards;
@@ -313,6 +314,11 @@ pub struct MiraiWindow {
     panel_sync_tries: std::cell::Cell<u32>,
     /// The open thread shows its file diffs instead of the conversation.
     show_changes: bool,
+    /// Leader thread whose team room replaces its conversation (Join chat); None = the thread view.
+    team_room_open: Option<String>,
+    team_room_scroll: ScrollHandle,
+    /// The room's next post id when last drawn; a change scrolls to the newest post.
+    team_room_newest: std::cell::Cell<u64>,
     /// File whose Revert was clicked once; a second click reverts it.
     pending_revert: Option<String>,
     /// The open thread's conversation as a virtual list.
