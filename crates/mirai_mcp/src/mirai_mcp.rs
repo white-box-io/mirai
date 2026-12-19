@@ -186,7 +186,7 @@ fn instructions(server: &mirai_servers::MiraiServer, started_by_a_thread: bool) 
         return if started_by_a_thread { CHILD_INSTRUCTIONS } else { INSTRUCTIONS }.to_string();
     }
     if server.path == "brain" {
-        return if agent::context_prefs::brain_enabled() { project_brain::tools::INSTRUCTIONS.to_string() } else { "The project brain is switched off in Mirai's settings.".to_string() };
+        return if agent::context_prefs::brain_enabled() { project_brain::tools::INSTRUCTIONS.to_string() } else { "The project brain is switched off in Mirai's settings. Work with your own search and file tools.".to_string() };
     }
     if started_by_a_thread {
         return format!("Mirai's {} tools.", server.detail);
