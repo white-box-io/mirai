@@ -22,7 +22,8 @@ pub async fn run(hub: &HubHandle, name: &str, arguments: &Value, caller_thread: 
     let (name, arguments, thread) = (name.to_string(), arguments.clone(), caller_thread.unwrap_or_default().to_string());
     tokio::task::spawn_blocking(move || {
         let caller = project_brain::tools::Caller { agent: &agent, thread: &thread };
-        project_brain::tools::run(std::path::Path::new(&folder), &name, &arguments, caller)
+        let root = project_brain::feed::brain_root(std::path::Path::new(&folder)).unwrap_or_else(|| std::path::PathBuf::from(&folder));
+        project_brain::tools::run(&root, &name, &arguments, caller)
     })
     .await
     .unwrap_or_else(|error| Err(format!("the brain stopped: {error}")))

@@ -258,7 +258,7 @@ impl BrainView {
 }
 
 fn read_brain(root: &Path, selected: Option<String>, want_links: bool) -> Result<Snapshot, String> {
-    let project = project_brain::feed::project_root(root).unwrap_or_else(|| root.to_path_buf());
+    let project = project_brain::feed::brain_root(root).unwrap_or_else(|| root.to_path_buf());
     let brain = project_brain::shared(&project)?;
     let mut brain = brain.lock().map_err(|_| "The project brain is busy; try again.".to_string())?;
     let files = brain.map_files().map_err(|error| error.to_string())?;

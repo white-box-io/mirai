@@ -200,12 +200,15 @@ fn purpose_lines_come_from_each_language() {
 }
 
 #[test]
-fn the_feed_only_reaches_a_project_with_git() {
+fn the_feed_goes_to_the_git_project_else_to_the_folder_itself() {
     let folder = sample();
     let inner = folder.path().join("crates").join("store");
     assert_eq!(feed::project_root(&inner), None);
+    assert_eq!(feed::brain_root(folder.path()).as_deref(), Some(folder.path()), "a project folder without git still has a brain");
+    assert_eq!(feed::brain_root(&folder.path().join("missing")), None);
     std::fs::create_dir_all(folder.path().join(".git")).unwrap();
     assert_eq!(feed::project_root(&inner).as_deref(), Some(folder.path()));
+    assert_eq!(feed::brain_root(&inner).as_deref(), Some(folder.path()));
 }
 
 #[test]

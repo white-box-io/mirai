@@ -56,12 +56,18 @@ pub fn project_root(folder: &Path) -> Option<PathBuf> {
     folder.ancestors().find(|candidate| candidate.join(".git").exists()).map(Path::to_path_buf)
 }
 
+/// Whose brain an agent working in `cwd` feeds: its git project, else the folder itself, which is how
+/// the Brain tab and the mirai-brain tools pick it too (a project folder need not be a git repo).
+pub fn brain_root(cwd: &Path) -> Option<PathBuf> {
+    project_root(cwd).or_else(|| cwd.is_dir().then(|| cwd.to_path_buf()))
+}
+
 /// Sends one action to the brain of the project holding `cwd`. Returns at once.
 pub fn send(cwd: &str, thread: &str, agent: &str, action: Action, path: &str) {
     if path.trim().is_empty() {
         return;
     }
-    let Some(root) = project_root(Path::new(cwd)) else { return };
+    let Some(root) = brain_root(Path::new(cwd)) else { return };
     let absolute = if Path::new(path).is_absolute() { PathBuf::from(path) } else { Path::new(cwd).join(path) };
     if !absolute.starts_with(&root) && !absolute.to_string_lossy().to_lowercase().starts_with(&root.to_string_lossy().to_lowercase()) {
         return;

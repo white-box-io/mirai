@@ -37,6 +37,7 @@ pub mod settings_bundle;
 pub mod user_settings;
 pub mod vscode_import;
 pub mod shared_opencode;
+pub mod shell_reads;
 pub mod shell_writes;
 pub mod windows_tools;
 pub mod sounds;

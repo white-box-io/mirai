@@ -180,9 +180,19 @@ impl Thread {
                 crate::changes::record(&mut self.changes, change);
             }
         }
+        let tool_kind = update.get("kind").and_then(Value::as_str).map(String::from).or_else(|| self.tool_kind_of(update));
+        // Codex and other shell-first agents read files with commands, which name no locations.
+        if tool_kind.as_deref() == Some("execute") {
+            let command = tool_details::input_text(update);
+            let command = if command.trim().is_empty() { update.get("title").and_then(Value::as_str).unwrap_or_default().to_string() } else { command };
+            let paths = crate::shell_reads::files_read_by_command(&self.cwd, &command);
+            if !paths.is_empty() {
+                let locations: Vec<Value> = paths.into_iter().map(|path| Value::Object([("path".to_string(), Value::String(path))].into_iter().collect())).collect();
+                self.count_read(&tool_call_id, &locations);
+            }
+        }
         let Some(locations) = update.get("locations").and_then(Value::as_array) else { return };
         // A read or search names files too; only tools that can change files count them as touched.
-        let tool_kind = update.get("kind").and_then(Value::as_str).map(String::from).or_else(|| self.tool_kind_of(update));
         if tool_kind.as_deref().is_some_and(|kind| matches!(kind, "read" | "search" | "fetch" | "think")) {
             if tool_kind.as_deref() == Some("read") {
                 self.count_read(&tool_call_id, locations);

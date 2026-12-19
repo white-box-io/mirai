@@ -24,7 +24,7 @@ pub(crate) fn request_for(cwd: &str) -> Option<OutlineRequest> {
 /// on its blocking thread, so the next thread in this project gets it.
 pub(crate) async fn block_for(request: OutlineRequest) -> String {
     let OutlineRequest { root, budget_tokens } = request;
-    if let Some(project) = project_brain::feed::project_root(&root) {
+    if let Some(project) = project_brain::feed::brain_root(&root) {
         let pack = tokio::task::spawn_blocking(move || {
             let brain = project_brain::shared(&project).ok()?;
             let brain = brain.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
