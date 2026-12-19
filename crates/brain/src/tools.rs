@@ -13,7 +13,7 @@ pub const NAMES: &[&str] = &["brain_overview", "brain_find", "brain_file", "brai
 /// What the mirai-brain server tells an agent when it connects (MCP `instructions`).
 pub const INSTRUCTIONS: &str = "mirai-brain knows this project: every file, what it is for, what it defines with line ranges, \
 what uses it, what changes with it, and what other agents learned about it. It stays up to date while agents work. \
-Use it to save steps, never to add them: brain_find instead of grep or glob, brain_code instead of reading a whole file \
+Use it to save steps, never to add them, and ask in batches (queries, names, paths) so one call answers several questions: brain_find instead of grep or glob, brain_code instead of reading a whole file \
 for one definition, brain_file for a big or unfamiliar file, brain_related before you change something others depend on. \
 The first message usually holds the overview already, so call brain_overview only if it is missing. If a tool lacks the \
 answer, carry on with your own tools. When you learn something another agent would want (what a file is for, a trap, a rule of this \
@@ -45,9 +45,14 @@ pub fn schemas() -> Vec<Value> {
         ),
         tool(
             "brain_find",
-            "Find where something is: exact definitions by name (with line ranges) first, then the files that best match the words, each with what it is for and the matching functions. Use it instead of grep, glob or listing folders. Words can be a name (total_price, ThreadState) or a description (where the turn log is written).",
-            &["query"],
-            json!({ "folder": folder(), "query": text("A name or a few words about what the code does"), "limit": number("Files to show (default 8, at most 25)") }),
+            "Find where something is: exact definitions by name (with line ranges) first, then the files that best match the words, each with what it is for and the matching functions. Use it instead of grep, glob or listing folders. When the words are a definition's name (up to three definitions), the answer includes its code, so you need no brain_code call. Words can be a name (total_price, ThreadState) or a description (where the turn log is written). Ask everything you need at once with queries: one call, one answer per query.",
+            &[],
+            json!({
+                "folder": folder(),
+                "query": text("A name or a few words about what the code does"),
+                "queries": { "type": "array", "items": { "type": "string" }, "description": "Several names or questions at once (up to 6), answered together" },
+                "limit": number("Files to show per query (default 8, or 5 with several queries; at most 25)")
+            }),
         ),
         tool(
             "brain_file",
@@ -57,15 +62,25 @@ pub fn schemas() -> Vec<Value> {
         ),
         tool(
             "brain_code",
-            "The source of one function, method, type or constant by name, with its doc comment and line numbers: read one definition instead of a whole file. Pass path when the name is common.",
-            &["name"],
-            json!({ "folder": folder(), "name": text("Definition name, like count_read or Brain::refresh"), "path": text("Optional file to look in") }),
+            "The source of one function, method, type or constant by name, with its doc comment and line numbers: read one definition instead of a whole file. Pass path when the name is common. Ask for every definition you need at once with names.",
+            &[],
+            json!({
+                "folder": folder(),
+                "name": text("Definition name, like count_read or Brain::refresh"),
+                "names": { "type": "array", "items": { "type": "string" }, "description": "Several definitions at once (up to 8); file.rs:name picks the file for one" },
+                "path": text("Optional file to look in")
+            }),
         ),
         tool(
             "brain_related",
             "The files around a file, each with why: it imports them, they import it, they changed together in git, agents used them together in earlier tasks, or they sit beside it. For a package: the packages it depends on and those that use it. Check it before changing something others rely on.",
-            &["path"],
-            json!({ "folder": folder(), "path": text(PATH_HELP), "limit": number("How many (default 10, at most 25)") }),
+            &[],
+            json!({
+                "folder": folder(),
+                "path": text(PATH_HELP),
+                "paths": { "type": "array", "items": { "type": "string" }, "description": "Several paths at once (up to 4)" },
+                "limit": number("How many per path (default 10, or 6 with several paths; at most 25)")
+            }),
         ),
         tool(
             "brain_history",
@@ -98,6 +113,26 @@ fn argument<'a>(arguments: &'a Value, key: &str) -> Option<&'a str> {
     arguments.get(key).and_then(Value::as_str).map(str::trim).filter(|text| !text.is_empty())
 }
 
+/// `key` plus every string in the array `plural`, first the single one, without blanks or repeats, at most `most`.
+fn several(arguments: &Value, key: &str, alias: &str, plural: &str, most: usize) -> Vec<String> {
+    let mut all: Vec<String> = argument(arguments, key).or_else(|| argument(arguments, alias)).map(String::from).into_iter().collect();
+    for text in arguments.get(plural).and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(str::trim) {
+        if !text.is_empty() && !all.iter().any(|known| known == text) {
+            all.push(text.to_string());
+        }
+    }
+    all.truncate(most);
+    all
+}
+
+/// One answer as it is; several, each under its own heading.
+fn joined(answers: Vec<(String, String)>) -> String {
+    if answers.len() == 1 {
+        return answers.into_iter().next().map(|(_, answer)| answer).unwrap_or_default();
+    }
+    answers.into_iter().map(|(asked, answer)| format!("## {asked}\n{answer}")).collect::<Vec<_>>().join("\n\n")
+}
+
 fn count(arguments: &Value, key: &str, default: usize, low: usize, high: usize) -> usize {
     arguments.get(key).and_then(Value::as_u64).map_or(default, |value| (value as usize).clamp(low, high))
 }
@@ -118,8 +153,17 @@ pub fn run_on(brain: &mut Brain, name: &str, arguments: &Value, caller: Caller) 
     match name {
         "brain_overview" => brain.overview(count(arguments, "budget", OVERVIEW_TOKENS, 300, 8000)).map_err(failed),
         "brain_find" => {
-            let Some(query) = argument(arguments, "query").or_else(|| argument(arguments, "words")) else { return missing("query") };
-            brain.find(query, count(arguments, "limit", 8, 1, 25)).map_err(failed)
+            let queries = several(arguments, "query", "words", "queries", 6);
+            if queries.is_empty() {
+                return missing("query");
+            }
+            let limit = count(arguments, "limit", if queries.len() > 1 { 5 } else { 8 }, 1, 25);
+            let mut answers = Vec::new();
+            for query in queries {
+                let answer = brain.find(&query, limit).map_err(failed)?;
+                answers.push((query, answer));
+            }
+            Ok(joined(answers))
         }
         "brain_file" => {
             let mut paths: Vec<String> = arguments.get("paths").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(String::from).collect();
@@ -136,12 +180,35 @@ pub fn run_on(brain: &mut Brain, name: &str, arguments: &Value, caller: Caller) 
             Ok(cards.join("\n\n"))
         }
         "brain_code" => {
-            let Some(definition) = argument(arguments, "name").or_else(|| argument(arguments, "symbol")) else { return missing("name") };
-            brain.code(argument(arguments, "path"), definition).map_err(failed)
+            let names = several(arguments, "name", "symbol", "names", 8);
+            if names.is_empty() {
+                return missing("name");
+            }
+            let path = argument(arguments, "path");
+            let mut answers = Vec::new();
+            for name in names {
+                // "file.rs:name" picks the file for that one name.
+                let (file, definition) = match name.rsplit_once(':').filter(|(file, _)| file.contains('.') || file.contains('/')) {
+                    Some((file, definition)) => (Some(file.to_string()), definition.to_string()),
+                    None => (path.map(String::from), name.clone()),
+                };
+                let answer = brain.code(file.as_deref(), &definition).map_err(failed)?;
+                answers.push((name, answer));
+            }
+            Ok(joined(answers))
         }
         "brain_related" => {
-            let Some(path) = argument(arguments, "path") else { return missing("path") };
-            brain.related(path, count(arguments, "limit", 10, 1, 25)).map_err(failed)?.ok_or_else(|| not_found(path))
+            let paths = several(arguments, "path", "file", "paths", 4);
+            if paths.is_empty() {
+                return missing("path");
+            }
+            let limit = count(arguments, "limit", if paths.len() > 1 { 6 } else { 10 }, 1, 25);
+            let mut answers = Vec::new();
+            for path in paths {
+                let answer = brain.related(&path, limit).map_err(failed)?.unwrap_or_else(|| not_found(&path));
+                answers.push((path, answer));
+            }
+            Ok(joined(answers))
         }
         "brain_history" => brain.history(argument(arguments, "path"), count(arguments, "limit", 15, 1, 50)).map_err(failed),
         "brain_note" => {
@@ -171,6 +238,10 @@ mod tests {
         let mut brain = Brain::in_memory(folder.path()).unwrap();
         brain.refresh().unwrap();
         let caller = Caller { agent: "codex-01", thread: "t1" };
+        let both = run_on(&mut brain, "brain_code", &json!({ "names": ["with_tax", "src/lib.rs:with_tax", "nothing_here"] }), caller).unwrap();
+        assert!(both.contains("## with_tax\n") && both.contains("## src/lib.rs:with_tax\n") && both.contains("No definition named nothing_here"), "{both}");
+        let finds = run_on(&mut brain, "brain_find", &json!({ "queries": ["with_tax", "prices"] }), caller).unwrap();
+        assert!(finds.contains("## with_tax\n") && finds.contains("## prices\n") && finds.contains("price * 2"), "{finds}");
         let code = run_on(&mut brain, "brain_code", &json!({ "name": "with_tax" }), caller).unwrap();
         assert!(code.contains("fn with_tax · src/lib.rs:3-6") && code.contains("    3| /// Adds tax.") && code.contains("    5|     price * 2"), "{code}");
         assert!(run_on(&mut brain, "brain_find", &json!({}), caller).unwrap_err().contains("query is required"));

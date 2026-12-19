@@ -67,15 +67,18 @@ fn cards_show_purpose_symbols_and_links_both_ways() {
 #[test]
 fn find_puts_exact_definitions_first_and_ranks_files_by_words() {
     let folder = sample();
-    let brain = brain_for(&folder);
+    let mut brain = brain_for(&folder);
     let by_name = brain.find("total_price", 5).unwrap();
     assert!(by_name.starts_with("Defined:\n- ") && by_name.contains("total_price → crates/app/src/checkout.rs:4"), "{by_name}");
+    // A name comes with its code, so no brain_code call is needed.
+    assert!(by_name.contains("Code (no need") && by_name.contains("pub fn total_price(&self) -> u32 { 0 }"), "{by_name}");
     let by_words = brain.find("save orders to disk", 5).unwrap();
     let first_file = by_words.lines().skip_while(|line| *line != "Files:").nth(1).unwrap();
     assert!(first_file.contains("crates/store") || first_file.contains("package store"), "{by_words}");
     assert!(brain.find("money", 5).unwrap().contains("site/util/format.js"));
     let sentence = brain.find("how are the orders saved", 5).unwrap();
     assert!(!sentence.starts_with("Defined:") && sentence.contains("crates/store"), "{sentence}");
+    assert!(!sentence.contains("Code (no need"), "{sentence}");
 }
 
 #[test]

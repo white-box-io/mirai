@@ -24,6 +24,9 @@ pub use shared::{forget, shared};
 /// Tokens the overview may use unless the caller asks for another size.
 pub const OVERVIEW_TOKENS: usize = 2500;
 
+/// brain_find adds the code when the words name this many definitions or fewer.
+const INLINE_DEFINITIONS: usize = 3;
+
 pub struct Brain {
     root: PathBuf,
     connection: Connection,
@@ -81,8 +84,20 @@ impl Brain {
         query::overview(&self.connection, budget_tokens)
     }
 
-    pub fn find(&self, words: &str, limit: usize) -> rusqlite::Result<String> {
-        query::find(&self.connection, words, limit)
+    /// Where something is. When the words name one or two definitions (three at most in all), their code
+    /// comes with the answer, so one call does the work of brain_find, brain_file and brain_code.
+    pub fn find(&mut self, words: &str, limit: usize) -> rusqlite::Result<String> {
+        let mut out = query::find(&self.connection, words, limit)?;
+        let names = query::exact_names(&self.connection, words)?;
+        let total: usize = names.iter().map(|(_, count)| count).sum();
+        if !names.is_empty() && names.len() <= 2 && total <= INLINE_DEFINITIONS {
+            out.push_str("\n\nCode (no need for brain_code or to read these lines again):");
+            for (name, _) in names {
+                out.push('\n');
+                out.push_str(&self.code(None, &name)?);
+            }
+        }
+        Ok(out)
     }
 
     /// One file's (or folder's, or package's) card. The file is re-read first if it changed on disk.

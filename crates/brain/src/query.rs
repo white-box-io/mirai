@@ -132,6 +132,20 @@ pub fn find(connection: &Connection, query: &str, limit: usize) -> rusqlite::Res
     Ok(out.join("\n"))
 }
 
+/// The definition names the query asks for that the brain knows, each with how many definitions it has.
+pub fn exact_names(connection: &Connection, query: &str) -> rusqlite::Result<Vec<(String, usize)>> {
+    let words = words(query);
+    let mut statement = connection.prepare_cached("select count(*) from symbols where name = ?1 collate nocase")?;
+    let mut found: Vec<(String, usize)> = Vec::new();
+    for name in definition_names(query, &words) {
+        let count: i64 = statement.query_row(params![name], |row| row.get(0))?;
+        if count > 0 && !found.iter().any(|(known, _)| known.eq_ignore_ascii_case(name)) {
+            found.push((name.to_string(), count as usize));
+        }
+    }
+    Ok(found)
+}
+
 /// One file's card: what it is, what it defines (with line ranges to read just that part), what it uses
 /// and what uses it, what changes with it, notes from agents, and this week's activity.
 pub fn file_card(connection: &Connection, relative: &str) -> rusqlite::Result<Option<String>> {

@@ -24,12 +24,28 @@ pub async fn run(hub: &HubHandle, name: &str, arguments: &Value, caller_thread: 
     let Some(folder) = folder else { return Err("folder is required (no project for this session)".into()) };
     let (name, arguments, thread) = (name.to_string(), arguments.clone(), caller_thread.unwrap_or_default().to_string());
     tokio::task::spawn_blocking(move || {
+        let started = std::time::Instant::now();
         let caller = project_brain::tools::Caller { agent: &agent, thread: &thread };
         let root = project_brain::feed::brain_root(std::path::Path::new(&folder)).unwrap_or_else(|| std::path::PathBuf::from(&folder));
-        project_brain::tools::run(&root, &name, &arguments, caller)
+        let answer = project_brain::tools::run(&root, &name, &arguments, caller);
+        let bytes = answer.as_ref().map_or_else(String::len, String::len);
+        log_call(&thread, &agent, &name, started.elapsed().as_millis(), bytes);
+        answer
     })
     .await
     .unwrap_or_else(|error| Err(format!("the brain stopped: {error}")))
+}
+
+/// One line per brain call in `~/.mirai/brain-calls.jsonl`: which thread asked what, how long it took and
+/// how much text it sent back, so a test can count the brain's answers next to the files agents read.
+fn log_call(thread: &str, agent: &str, tool: &str, millis: u128, bytes: usize) {
+    use std::io::Write;
+    let time = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |since| since.as_millis());
+    let line = serde_json::json!({ "time": time as u64, "thread_id": thread, "agent_id": agent, "tool": tool, "ms": millis as u64, "bytes": bytes });
+    let path = paths::mirai_dir().join("brain-calls.jsonl");
+    if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+        let _ = writeln!(file, "{line}");
+    }
 }
 
 #[cfg(test)]
