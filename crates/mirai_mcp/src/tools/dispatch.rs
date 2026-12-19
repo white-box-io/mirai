@@ -25,6 +25,7 @@ pub async fn call_tool(hub: &HubHandle, params: &Value, scope: Option<&str>, cal
         Value::String(text) => text,
         other => serde_json::to_string(&other).unwrap_or_default(),
     };
+    let text = super::inbox::append_inbox(hub, caller_thread, text).await;
     json!({ "content": [{ "type": "text", "text": text }], "isError": is_error })
 }
 

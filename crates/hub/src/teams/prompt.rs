@@ -19,6 +19,8 @@ How the team works:\n\
 - You all talk in the team room. Your final reply of every turn is posted there (first {chars} characters), so end \
 each turn with a short status. Use team_post only to post in the middle of a turn; team_read shows posts you missed.\n\
 - Write @Name to wake a member and @You to ask the user. A post with no @ wakes nobody.\n\
+- Room messages and user messages can arrive inside tool results while you work; act on them. Between big steps, \
+call team_read.\n\
 - Add a member with team_add_member {{ name, role, task, agent_id?, model? }}; take one off with team_remove_member. \
 {growth} The team holds at most {max} members.\n\
 - Don't wake members without need: after {wakes} wakes between agents with no post from the user, the team pauses \
@@ -40,6 +42,7 @@ How the team works:\n\
 - Your final reply of every turn is posted to the team room (first {chars} characters), so end each turn with a short \
 result. Write @{leader} for the leader, @Name for another member, @You for the user.\n\
 - team_post posts in the middle of a turn; team_read shows posts you missed.\n\
+- Room messages can arrive inside tool results while you work; act on them. Between big steps, call team_read.\n\
 - Work only on your part. Say in your reply when it is done or when you are blocked.",
         task = team.task,
         part = if spec.task.trim().is_empty() { "wait for the leader's brief in the room" } else { spec.task.trim() },

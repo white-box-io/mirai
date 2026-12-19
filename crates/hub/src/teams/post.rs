@@ -68,7 +68,7 @@ impl Hub {
             if !from_you && !self.allow_team_wake(team_index) {
                 break;
             }
-            self.send_internal_message(target, message.clone());
+            self.send_team_message(target, message.clone());
         }
     }
 

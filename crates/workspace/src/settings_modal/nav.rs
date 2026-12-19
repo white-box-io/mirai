@@ -76,7 +76,7 @@ mod tests {
     #[::core::prelude::v1::test]
     fn an_empty_query_keeps_every_page() {
         let all: usize = NAV.iter().map(|(_, entries)| pages_matching(entries, "").len()).sum();
-        assert_eq!(all, 18);
+        assert_eq!(all, 19);
     }
 
     #[::core::prelude::v1::test]
@@ -91,6 +91,6 @@ mod tests {
     #[::core::prelude::v1::test]
     fn modified_keeps_every_page() {
         let all: usize = NAV.iter().map(|(_, entries)| pages_matching(entries, "@modified").len()).sum();
-        assert_eq!(all, 18);
+        assert_eq!(all, 19);
     }
 }

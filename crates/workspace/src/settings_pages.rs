@@ -307,6 +307,7 @@ impl MiraiWindow {
             .child(settings_section("Default models", "Each provider picks its own. Change the model in the thread.", settings_card(provider_rows, cx), cx))
             .child(self.render_routing_section(cx))
             .child(self.render_token_saving_section(cx))
+            .child(self.agent_team_section(cx))
     }
 
     pub(crate) fn render_rules_prompts_page(&mut self, cx: &mut Context<Self>) -> impl IntoElement + use<> {

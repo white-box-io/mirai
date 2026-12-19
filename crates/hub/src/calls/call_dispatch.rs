@@ -61,6 +61,7 @@ impl Hub {
                     return error("no such queued message");
                 }
                 let text = thread.follow_ups.remove(index);
+                self.forget_live_item(thread_index, &text);
                 self.save();
                 json!({ "threadId": thread_id, "text": text })
             }
@@ -73,6 +74,10 @@ impl Hub {
                 self.send_follow_ups(thread_index);
                 json!({ "threadId": thread_id, "sent": true })
             }
+            HubCall::TakeInbox { thread_id } => match self.take_inbox(&thread_id) {
+                Some(text) => json!({ "text": text }),
+                None => json!({}),
+            },
             HubCall::ReadThread { thread_id } => match self.thread(&thread_id) {
                 Some(thread) => self.thread_summary(thread, true),
                 None => error("no such thread"),

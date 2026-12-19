@@ -16,6 +16,7 @@ impl Hub {
         let hit_limit = failure.as_deref().is_some_and(|failure| self.pool.note_failure(thread.agent_index, failure));
         let ok = failure.is_none();
         thread.finish_turn(failure);
+        self.settle_live_inbox(thread_index, true);
         if ok && !self.routes.contains_key(&self.threads[thread_index].id) {
             self.remember_answer(thread_index);
         } else {
@@ -131,6 +132,8 @@ impl Hub {
         self.routes.remove(&thread.id);
         thread.turn_generation += 1;
         thread.finish_turn(None);
+        self.settle_live_inbox(thread_index, true);
+        let thread = &mut self.threads[thread_index];
         thread.items.push(ChatItem::Note(if waited_for_session { "stopped while the session was opening".into() } else { "stopped by you".into() }));
         if let Some(stop) = self.stop_signals.remove(&thread.id) {
             stop.notify_one();

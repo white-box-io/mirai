@@ -67,6 +67,8 @@ pub enum HubCall {
     FollowUpTake { thread_id: String, index: usize },
     /// Stops the running turn so the queued follow-ups go now; sends them at once when nothing runs.
     FollowUpSendNow { thread_id: String },
+    /// An agent's tool step: the messages that arrived while it worked, as one block (empty when none).
+    TakeInbox { thread_id: String },
     ReadThread { thread_id: String },
     StopThread { thread_id: String },
     Project(ProjectCall),

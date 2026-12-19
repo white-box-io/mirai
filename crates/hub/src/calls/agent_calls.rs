@@ -21,12 +21,8 @@ impl Hub {
 
     fn send_message_as(&mut self, thread_id: String, prompt: String, from_user: bool) -> Value {
         let Some(thread_index) = self.thread_index_of(&thread_id) else { return error("no such thread") };
-        let thread = &mut self.threads[thread_index];
-        if thread.is_busy() {
-            thread.follow_ups.push(prompt);
-            let waiting = thread.follow_ups.len();
-            self.save();
-            return json!({ "threadId": thread_id, "sent": false, "queued": true, "waiting": waiting, "note": "thread is running; the message is queued and sent when the turn ends" });
+        if self.threads[thread_index].is_busy() {
+            return self.queue_follow_up(thread_index, prompt, false);
         }
         let original_prompt = prompt.clone();
         let researching_prompt = if from_user { self.plan_first_prompt(thread_index, prompt.clone()) } else { prompt.clone() };

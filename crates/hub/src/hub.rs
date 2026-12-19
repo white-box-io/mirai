@@ -427,6 +427,7 @@ impl Hub {
                 self.open_session(thread_index);
             }
         }
+        self.sync_live_inboxes();
         self.poll_pr_statuses();
         self.refresh_warm_agents();
         self.warn_stalled_threads();

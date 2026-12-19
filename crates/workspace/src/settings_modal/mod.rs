@@ -23,6 +23,7 @@ mod preferences;
 mod rows;
 mod rows_appearance;
 mod rows_editor;
+mod rows_team;
 mod rows_terminal_git;
 mod runtime;
 mod search;

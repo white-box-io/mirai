@@ -73,7 +73,7 @@ impl Hub {
         if approve && failure.is_some() {
             self.teams[team_index].decline_request(post_id);
         }
-        self.send_internal_message(leader_thread, prompt::request_answered(&name, approve, failure.as_deref()));
+        self.send_team_message(leader_thread, prompt::request_answered(&name, approve, failure.as_deref()));
         self.save_team(team_index);
         json!({ "teamId": team_id, "postId": post_id, "approved": approve && failure.is_none(), "error": failure })
     }

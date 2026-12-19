@@ -48,6 +48,14 @@ pub fn session_file_name(label: &str, thread_id: &str) -> String {
     format!("{}-{name}.md", chrono::Local::now().format("%Y-%m-%d"))
 }
 
+/// One message offered to a running agent at its next tool step.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LiveItem {
+    pub text: String,
+    /// A team room post or wake; false for something the user typed.
+    pub from_team: bool,
+}
+
 /// Where a worker's finished work stands with the reviewer (Claude or you).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -111,6 +119,8 @@ pub struct Thread {
     pub queued_prompt: Option<String>,
     /// Messages sent while a turn ran; joined into one and sent when it ends.
     pub follow_ups: Vec<String>,
+    /// The follow-ups also offered to the running turn through the live inbox. Not saved.
+    pub live_inbox: Vec<LiveItem>,
     /// When each of your messages was sent: item index -> unix seconds.
     pub sent_at: std::collections::BTreeMap<usize, u64>,
     pub cwd: String,
@@ -280,6 +290,7 @@ impl Thread {
             session_error: None,
             queued_prompt: None,
             follow_ups: Vec::new(),
+            live_inbox: Vec::new(),
             sent_at: Default::default(),
             cwd,
             items: Vec::new(),

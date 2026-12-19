@@ -97,6 +97,12 @@ pub fn threads_file() -> PathBuf {
     mirai_dir().join("threads.json")
 }
 
+/// `~/.mirai/inbox/<session id>.json`: messages waiting for a running agent's next tool step.
+pub fn inbox_file(session_id: &str) -> PathBuf {
+    let safe_id: String = session_id.chars().map(|letter| if letter.is_ascii_alphanumeric() || letter == '-' || letter == '_' { letter } else { '_' }).collect();
+    mirai_dir().join("inbox").join(format!("{safe_id}.json"))
+}
+
 pub fn crash_log_file() -> PathBuf {
     mirai_dir().join("crash.log")
 }

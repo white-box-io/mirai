@@ -147,7 +147,7 @@ pub(crate) fn tab_keywords(tab: SettingsTab) -> &'static str {
         SettingsTab::Keyboard => "keyboard shortcuts keys bindings hotkeys commands",
         SettingsTab::Accounts => "account login worker kaggle provider",
         SettingsTab::ApiKeys => "api key opencode provider nvidia cloudflare",
-        SettingsTab::Models => "model default agent account provider new thread keep warm ready smart routing plan cheap strong",
+        SettingsTab::Models => "model default agent account provider new thread keep warm ready smart routing plan cheap strong team leader helper growth",
         SettingsTab::RulesPrompts => "rules prompts instructions saved prompts",
         SettingsTab::Projects => "project folder remote server database",
         SettingsTab::Workspaces => "workspace group personal",

@@ -47,6 +47,8 @@ pub(crate) const ROW_TEXT: &[(&str, &str, &str)] = &[
     ("editor.wordWrap", "Word wrap", "Long lines wrap at the edge of the editor."),
     ("editor.formatOnSave", "Format on save", "Runs Prettier on Ctrl+S (project node_modules, else global npm)."),
     ("files.localHistory", "Keep local history", "Keeps a copy on every save for 7 days (50 per file). Editor menu, Local history."),
+    ("team.growth", "Team growth", "Ask: the leader asks you before adding a helper. Free: the leader adds helpers itself."),
+    ("team.maxSize", "Max team size", "Most members in one team, leader included."),
 ];
 
 fn text_of(key: &str) -> Option<(&'static str, &'static str)> {
@@ -115,7 +117,7 @@ mod tests {
 
     #[::core::prelude::v1::test]
     fn every_setting_has_row_text_or_is_left_to_a_page() {
-        let left_to_pages = ["editor.inlineBlame", "editor.minimap", "editor.previewTabs", "files.autoSave", "files.hotExit", "files.uploadOnSave", "files.pullOnOpen"];
+        let left_to_pages = ["editor.inlineBlame", "editor.minimap", "editor.previewTabs", "files.autoSave", "files.hotExit", "files.uploadOnSave", "files.pullOnOpen", "update.mode"];
         for definition in schema::all() {
             let known = ROW_TEXT.iter().any(|(key, _, _)| *key == definition.key) || left_to_pages.contains(&definition.key);
             assert!(known, "{} has no row", definition.key);

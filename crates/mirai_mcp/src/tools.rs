@@ -13,6 +13,7 @@ mod tasks;
 pub use tasks::*;
 mod roadmap;
 mod team;
+mod inbox;
 mod settings_tools;
 pub(crate) use settings_tools::*;
 mod dispatch;
