@@ -27,13 +27,44 @@ pub async fn run(hub: &HubHandle, name: &str, arguments: &Value, caller_thread: 
         let started = std::time::Instant::now();
         let caller = project_brain::tools::Caller { agent: &agent, thread: &thread };
         let root = project_brain::feed::brain_root(std::path::Path::new(&folder)).unwrap_or_else(|| std::path::PathBuf::from(&folder));
-        let answer = project_brain::tools::run(&root, &name, &arguments, caller);
+        let mut answer = project_brain::tools::run(&root, &name, &arguments, caller);
+        if let Ok(text) = answer.as_mut() {
+            if keeps_asking_one_by_one(&thread, &name, &arguments) {
+                text.push_str(BATCH_HINT);
+            }
+        }
         let bytes = answer.as_ref().map_or_else(String::len, String::len);
         log_call(&thread, &agent, &name, started.elapsed().as_millis(), bytes);
         answer
     })
     .await
     .unwrap_or_else(|error| Err(format!("the brain stopped: {error}")))
+}
+
+const BATCH_HINT: &str = "\n\nTip: you made several single lookups in a row. Each call costs you a step: put everything you need in one call (queries for brain_find, names for brain_code, paths for brain_file and brain_related).";
+
+/// True on the fourth single lookup a thread makes within two minutes (then every fourth), so the hint
+/// reaches agents that don't batch without filling every answer.
+fn keeps_asking_one_by_one(thread: &str, tool: &str, arguments: &Value) -> bool {
+    use std::collections::HashMap;
+    use std::sync::{LazyLock, Mutex};
+    use std::time::{Duration, Instant};
+    static RECENT: LazyLock<Mutex<HashMap<String, Vec<Instant>>>> = LazyLock::new(Default::default);
+    let batch_key = match tool {
+        "brain_find" => "queries",
+        "brain_code" => "names",
+        "brain_file" | "brain_related" => "paths",
+        _ => return false,
+    };
+    if thread.is_empty() || arguments.get(batch_key).and_then(Value::as_array).is_some_and(|items| items.len() > 1) {
+        return false;
+    }
+    let mut recent = RECENT.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    recent.retain(|_, times| times.last().is_some_and(|last| last.elapsed() < Duration::from_secs(600)));
+    let times = recent.entry(thread.to_string()).or_default();
+    times.retain(|at| at.elapsed() < Duration::from_secs(120));
+    times.push(Instant::now());
+    times.len() >= 4 && times.len() % 4 == 0
 }
 
 /// One line per brain call in `~/.mirai/brain-calls.jsonl`: which thread asked what, how long it took and
@@ -50,6 +81,16 @@ fn log_call(thread: &str, agent: &str, tool: &str, millis: u128, bytes: usize) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_fourth_single_lookup_in_a_row_gets_the_batch_hint() {
+        let one = serde_json::json!({ "query": "x" });
+        let hinted: Vec<bool> = (0..8).map(|_| super::keeps_asking_one_by_one("t-hint", "brain_find", &one)).collect();
+        assert_eq!(hinted, [false, false, false, true, false, false, false, true]);
+        let batch = serde_json::json!({ "queries": ["a", "b"] });
+        assert!(!super::keeps_asking_one_by_one("t-hint", "brain_find", &batch));
+        assert!(!super::keeps_asking_one_by_one("t-hint", "brain_note", &one));
+    }
+
     #[test]
     fn every_agent_gets_every_brain_tool_on_mirai_brain() {
         let always_on = agent::worker_mirai_tools::ALWAYS_ON;
