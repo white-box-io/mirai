@@ -171,16 +171,21 @@ Mirai keeps a live map of this project: every file's purpose, symbols, links, no
 - When you learn something the next agent will need (what a file is for, a trap, why it is built this way), save it with brain_note.
 - If the brain tools are missing, work as usual.";
 
+/// Mirai's built-in rules, or nothing while the project brain is switched off in Settings.
+fn mirai_rules() -> String {
+    if crate::context_prefs::brain_enabled() { MIRAI_RULES.to_string() } else { String::new() }
+}
+
 /// Mirai's rules, then the global rules, then the project's, for a session's first turn.
 pub fn session_rules(projects: &[Project], project_folder: Option<&str>, cwd: &str) -> String {
-    [MIRAI_RULES.to_string(), global_rules(), project_rules(projects, project_folder, cwd)].into_iter().filter(|rules| !rules.is_empty()).collect::<Vec<_>>().join("\n\n")
+    [mirai_rules(), global_rules(), project_rules(projects, project_folder, cwd)].into_iter().filter(|rules| !rules.is_empty()).collect::<Vec<_>>().join("\n\n")
 }
 
 /// The same rules for a leader terminal (Claude, Codex, OpenCode and the rest) started in `folder`.
 pub fn leader_rules(folder: Option<&str>) -> String {
     match folder.filter(|folder| !folder.is_empty()) {
         Some(folder) => session_rules(&saved_projects(), Some(folder), folder),
-        None => [MIRAI_RULES.to_string(), global_rules()].into_iter().filter(|rules| !rules.is_empty()).collect::<Vec<_>>().join("\n\n"),
+        None => [mirai_rules(), global_rules()].into_iter().filter(|rules| !rules.is_empty()).collect::<Vec<_>>().join("\n\n"),
     }
 }
 

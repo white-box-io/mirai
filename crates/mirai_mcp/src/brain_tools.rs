@@ -17,6 +17,9 @@ async fn project_and_agent(hub: &HubHandle, arguments: &Value, caller_thread: Op
 
 /// Ok is plain text for the agent; Err is the error text.
 pub async fn run(hub: &HubHandle, name: &str, arguments: &Value, caller_thread: Option<&str>) -> Result<String, String> {
+    if !agent::context_prefs::brain_enabled() {
+        return Err("The project brain is switched off in Mirai's settings. Work without it.".into());
+    }
     let (folder, agent) = project_and_agent(hub, arguments, caller_thread).await;
     let Some(folder) = folder else { return Err("folder is required (no project for this session)".into()) };
     let (name, arguments, thread) = (name.to_string(), arguments.clone(), caller_thread.unwrap_or_default().to_string());

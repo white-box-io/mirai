@@ -119,6 +119,13 @@ pub struct Preferences {
     /// Off switch for adding project lessons to a new thread's first message (on by default).
     #[serde(default)]
     pub project_lessons_off: bool,
+    /// Off switch for the project brain (on by default): its tools, Mirai's brain-first rules, the brain
+    /// map on a thread's first message, and the live feed of agents' reads and edits.
+    #[serde(default)]
+    pub brain_off: bool,
+    /// The Brain tab's side panel (file card, busiest files, live list) is hidden when set.
+    #[serde(default)]
+    pub brain_side_hidden: bool,
     /// Smart routing (off by default): a thread's first message goes to the cheapest free account when small,
     /// or is planned by the strong account and built by the cheap one when large.
     #[serde(default)]

@@ -105,7 +105,18 @@ impl MiraiWindow {
             agent::context_prefs::set_project_lessons_enabled(*on);
             cx.notify();
         }));
+        let brain_switch = Switch::new("context-project-brain").checked(agent::context_prefs::brain_enabled()).on_click(cx.listener(|_, on: &bool, _, cx| {
+            agent::sounds::play(agent::sounds::Sound::Toggle);
+            agent::context_prefs::set_brain_enabled(*on);
+            cx.notify();
+        }));
         let rows = vec![
+            setting_row(
+                "Project brain for agents",
+                "Every agent gets the mirai-brain tools, Mirai's brain-first rules and the project's brain map, and their reads and edits feed the brain and the Brain tab. New threads follow the switch.",
+                brain_switch,
+                cx,
+            ),
             setting_row("Attach project outline to new threads", "A short list of files and functions sent with a thread's first message. A hint only; agents still read files before editing.", outline_switch, cx),
             setting_row("Outline size", &format!("{budget} tokens (500 to 4000)."), budget_slider, cx),
             setting_row("Send changes of re-attached files", "A file attached again goes out as a diff or as unchanged, only when the agent saw it in full in this session.", delta_switch, cx),

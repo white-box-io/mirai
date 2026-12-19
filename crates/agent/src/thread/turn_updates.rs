@@ -228,6 +228,9 @@ impl Thread {
 
     /// Tells the project's brain what this thread's agent just did with a file. Never blocks.
     fn feed_brain(&self, action: project_brain::feed::Action, path: &str) {
+        if !crate::context_prefs::brain_enabled() {
+            return;
+        }
         let agent = if self.agent_label.is_empty() { "agent" } else { self.agent_label.as_str() };
         project_brain::feed::send(&self.cwd, &self.id, agent, action, path);
     }

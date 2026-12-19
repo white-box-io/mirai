@@ -62,6 +62,27 @@ pub fn clamp_tool_output_tokens(tokens: u32) -> u32 {
     if tokens == 0 { DEFAULT_TOOL_OUTPUT_TOKENS } else { tokens.clamp(MIN_TOOL_OUTPUT_TOKENS, MAX_TOOL_OUTPUT_TOKENS) }
 }
 
+/// The project brain for agents: its tools, the brain-first rules, the brain map and the live feed.
+pub fn brain_enabled() -> bool {
+    !load_preferences().brain_off
+}
+
+pub fn set_brain_enabled(enabled: bool) {
+    let mut preferences = load_preferences();
+    preferences.brain_off = !enabled;
+    save_preferences(&preferences);
+}
+
+pub fn brain_side_open() -> bool {
+    !load_preferences().brain_side_hidden
+}
+
+pub fn set_brain_side_open(open: bool) {
+    let mut preferences = load_preferences();
+    preferences.brain_side_hidden = !open;
+    save_preferences(&preferences);
+}
+
 pub fn set_repo_map_enabled(enabled: bool) {
     let mut preferences = load_preferences();
     preferences.repo_map_off = !enabled;

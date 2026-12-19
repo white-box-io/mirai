@@ -71,6 +71,8 @@ pub struct BrainView {
     agent_filter: Option<String>,
     /// The living graph: its physics, camera and pointer state.
     graph: graph::GraphState,
+    /// The side panel (file card, busiest files, live list) is shown; remembered in preferences.
+    side_open: bool,
     /// The folder shown, as a prefix: "" is the project, else it ends in '/'.
     folder: String,
     selected: Option<String>,
@@ -108,6 +110,7 @@ impl BrainView {
             color_by: ColorBy::Kind,
             agent_filter: None,
             graph: graph::GraphState::default(),
+            side_open: agent::context_prefs::brain_side_open(),
             folder: String::new(),
             selected: None,
             card: None,
@@ -223,7 +226,17 @@ impl BrainView {
         cx.notify();
     }
 
+    fn toggle_side(&mut self, cx: &mut Context<Self>) {
+        self.side_open = !self.side_open;
+        agent::context_prefs::set_brain_side_open(self.side_open);
+        cx.notify();
+    }
+
     fn select(&mut self, path: String, cx: &mut Context<Self>) {
+        // A picked file shows its card, so the panel opens for it.
+        if !self.side_open {
+            self.toggle_side(cx);
+        }
         if self.selected.as_deref() == Some(path.as_str()) {
             return;
         }
@@ -367,6 +380,16 @@ impl BrainView {
             .child(place)
             .child(div().flex_none().truncate().text_xs().text_color(theme.muted_foreground).child(stats))
             .when(self.loading, |bar| bar.child(ui::spinner(theme.muted_foreground)))
+            .when(self.mode != Mode::Live, |bar| {
+                bar.child(
+                    Button::new("brain-side-toggle")
+                        .ghost()
+                        .with_size(theme::sizes::PANEL_HEADER_HEIGHT)
+                        .icon(ui::mirai_icon(if self.side_open { "layout-right-on" } else { "layout-right" }))
+                        .tooltip(if self.side_open { "Hide the side panel" } else { "Show the side panel" })
+                        .on_click(cx.listener(|this, _, _, cx| this.toggle_side(cx))),
+                )
+            })
             .child(
                 Button::new("brain-refresh")
                     .ghost()
@@ -595,7 +618,7 @@ impl Render for BrainView {
             Mode::Live => middle.child(self.render_live(cx)),
         };
         let root = root.child(middle);
-        if self.mode == Mode::Live {
+        if self.mode == Mode::Live || !self.side_open {
             return root.into_any_element();
         }
         root.child(self.render_side(cx)).into_any_element()
