@@ -1,0 +1,14 @@
+[package]
+name = "team"
+version = "0.1.0"
+description = "Agent teams: the leader, its helpers and the team room they talk in. Data only, no UI and no agents."
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lib]
+path = "src/team.rs"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
