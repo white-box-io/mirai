@@ -64,6 +64,39 @@ pub fn files(connection: &Connection, now: i64) -> rusqlite::Result<Vec<MapFile>
     rows.collect()
 }
 
+/// A link for the Brain tab's graph: `imports` (file src uses file dst), `changes_with` (files changed in
+/// the same commits) or `depends_on` (package src depends on package dst). A package's ends are its
+/// folder as a prefix ending in '/', such as `crates/agent/`, so the graph can draw it between folders.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MapLink {
+    pub src: String,
+    pub dst: String,
+    pub kind: String,
+    pub weight: f64,
+}
+
+pub fn links(connection: &Connection) -> rusqlite::Result<Vec<MapLink>> {
+    let mut statement = connection.prepare_cached(
+        "select a.key, b.key, l.kind, coalesce(l.weight, 1.0), a.kind
+         from links l join nodes a on a.id = l.src join nodes b on b.id = l.dst
+         where (a.kind = 'file' and b.kind = 'file' and l.kind in ('imports', 'changes_with'))
+            or (a.kind = 'package' and b.kind = 'package' and l.kind = 'depends_on')",
+    )?;
+    let rows = statement.query_map([], |row| {
+        let (src, dst): (String, String) = (row.get(0)?, row.get(1)?);
+        let package = row.get::<_, String>(4)? == "package";
+        let end = |key: String| if package { package_folder(&key) } else { key };
+        Ok(MapLink { src: end(src), dst: end(dst), kind: row.get(2)?, weight: row.get(3)? })
+    })?;
+    rows.collect()
+}
+
+/// `pkg:crates/agent` becomes `crates/agent/`; a package at the project root becomes "".
+fn package_folder(key: &str) -> String {
+    let folder = key.strip_prefix("pkg:").unwrap_or(key).trim_matches('/');
+    if folder.is_empty() || folder == "." { String::new() } else { format!("{folder}/") }
+}
+
 pub fn live(connection: &Connection, limit: usize) -> rusqlite::Result<Vec<LiveEvent>> {
     let mut statement = connection.prepare_cached(
         "select e.time, e.agent, e.thread, e.kind, n.key from events e join nodes n on n.id = e.node order by e.time desc, e.rowid desc limit ?1",

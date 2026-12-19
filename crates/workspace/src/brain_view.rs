@@ -1,9 +1,14 @@
-//! The Brain tab: the project brain drawn as a treemap. Each box is a folder or file sized by its lines
-//! and warmed by what agents did to it today; folders open on click, files show their brain card on the
-//! right, next to the live stream of agent reads and edits. It reads the brain every few seconds while
-//! it is on screen and stops when it is not.
+//! The Brain tab: the project brain in three views. Atlas is a treemap where each box is a folder or file
+//! sized by its lines and coloured by its kind (or by today's agent activity); Live is the full feed of
+//! agent reads and edits; Graph shows how the boxes of a folder use each other. Folders open on click,
+//! files show their brain card on the right. It reads the brain every few seconds while it is on screen
+//! and stops when it is not.
 
+mod atlas;
+mod graph;
 mod layout;
+mod live;
+mod palette;
 
 use std::cell::Cell;
 use std::path::{Path, PathBuf};
@@ -11,21 +16,33 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Selectable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use project_brain::map::{LiveEvent, MapFile};
-
-use layout::{Child, Rect};
+use project_brain::map::{LiveEvent, MapFile, MapLink};
 
 /// How often the tab reads the brain while it is shown.
 const POLL: Duration = Duration::from_secs(3);
 const RIGHT_WIDTH: Pixels = px(330.);
-const LIVE_ROWS: usize = 40;
+/// Rows in the side panel's short live list.
+const SIDE_LIVE_ROWS: usize = 40;
+/// Events the Live view keeps.
+const LIVE_ROWS: usize = 400;
 /// A box with an action newer than this gets the warm outline.
 const JUST_NOW_MILLIS: i64 = 2 * 60 * 1000;
-/// Space between boxes.
-const GAP: f32 = 2.;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Mode {
+    Atlas,
+    Live,
+    Graph,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ColorBy {
+    Kind,
+    Activity,
+}
 
 pub enum BrainViewEvent {
     OpenFile(PathBuf),
@@ -35,6 +52,8 @@ struct Snapshot {
     project: PathBuf,
     files: Vec<MapFile>,
     live: Vec<LiveEvent>,
+    /// Only read while the Graph view is shown.
+    links: Option<Vec<MapLink>>,
     /// The card of the selected file, as the brain_file tool shows it.
     card: Option<(String, Option<String>)>,
 }
@@ -44,6 +63,14 @@ pub struct BrainView {
     project: Option<PathBuf>,
     files: Vec<MapFile>,
     live: Vec<LiveEvent>,
+    links: Vec<MapLink>,
+    mode: Mode,
+    color_by: ColorBy,
+    /// The Live view shows only this agent's actions when set.
+    agent_filter: Option<String>,
+    /// The graph node under the pointer, by its box path; its links light up.
+    hovered: Option<String>,
+    graph: Option<graph::GraphCache>,
     /// The folder shown, as a prefix: "" is the project, else it ends in '/'.
     folder: String,
     selected: Option<String>,
@@ -76,6 +103,12 @@ impl BrainView {
             project: None,
             files: Vec::new(),
             live: Vec::new(),
+            links: Vec::new(),
+            mode: Mode::Atlas,
+            color_by: ColorBy::Kind,
+            agent_filter: None,
+            hovered: None,
+            graph: None,
             folder: String::new(),
             selected: None,
             card: None,
@@ -98,6 +131,10 @@ impl BrainView {
         self.project = None;
         self.files.clear();
         self.live.clear();
+        self.links.clear();
+        self.graph = None;
+        self.hovered = None;
+        self.agent_filter = None;
         self.folder.clear();
         self.selected = None;
         self.card = None;
@@ -129,9 +166,10 @@ impl BrainView {
             cx.notify();
         }
         let selected = self.selected.clone();
+        let want_links = self.mode == Mode::Graph;
         self.load_task = Some(cx.spawn(async move |this, cx| {
             let looked_at = root.clone();
-            let result = cx.background_executor().spawn(async move { read_brain(&root, selected) }).await;
+            let result = cx.background_executor().spawn(async move { read_brain(&root, selected, want_links) }).await;
             let _ = this.update(cx, |view, cx| view.apply(&looked_at, result, cx));
         }));
     }
@@ -148,6 +186,9 @@ impl BrainView {
                 self.project = Some(snapshot.project);
                 self.files = snapshot.files;
                 self.live = snapshot.live;
+                if let Some(links) = snapshot.links {
+                    self.links = links;
+                }
                 if let Some((path, card)) = snapshot.card
                     && self.selected.as_deref() == Some(path.as_str())
                 {
@@ -164,6 +205,21 @@ impl BrainView {
 
     fn open_folder(&mut self, folder: String, cx: &mut Context<Self>) {
         self.folder = folder;
+        self.hovered = None;
+        cx.notify();
+    }
+
+    fn set_mode(&mut self, mode: Mode, cx: &mut Context<Self>) {
+        if self.mode == mode {
+            return;
+        }
+        self.mode = mode;
+        self.hovered = None;
+        if mode == Mode::Graph && self.links.is_empty() {
+            self.loading = false;
+            self.load_task = None;
+            self.refresh(cx);
+        }
         cx.notify();
     }
 
@@ -182,6 +238,9 @@ impl BrainView {
     /// Show a file from the live list: open its folder and pick it.
     fn reveal(&mut self, path: String, cx: &mut Context<Self>) {
         self.folder = layout::folder_of(&path);
+        if self.mode == Mode::Live {
+            self.mode = Mode::Atlas;
+        }
         self.select(path, cx);
     }
 
@@ -198,12 +257,13 @@ impl BrainView {
     }
 }
 
-fn read_brain(root: &Path, selected: Option<String>) -> Result<Snapshot, String> {
+fn read_brain(root: &Path, selected: Option<String>, want_links: bool) -> Result<Snapshot, String> {
     let project = project_brain::feed::project_root(root).unwrap_or_else(|| root.to_path_buf());
     let brain = project_brain::shared(&project)?;
     let mut brain = brain.lock().map_err(|_| "The project brain is busy; try again.".to_string())?;
     let files = brain.map_files().map_err(|error| error.to_string())?;
     let live = brain.live(LIVE_ROWS).map_err(|error| error.to_string())?;
+    let links = if want_links { Some(brain.map_links().map_err(|error| error.to_string())?) } else { None };
     let card = match selected {
         Some(path) => {
             let card = brain.file(&path).map_err(|error| error.to_string())?;
@@ -211,7 +271,7 @@ fn read_brain(root: &Path, selected: Option<String>) -> Result<Snapshot, String>
         }
         None => None,
     };
-    Ok(Snapshot { project, files, live, card })
+    Ok(Snapshot { project, files, live, links, card })
 }
 
 fn now_millis() -> i64 {
@@ -255,20 +315,36 @@ fn plural(count: usize, word: &str) -> String {
 }
 
 impl BrainView {
+    /// The map area's size from the last frame, or a guess before the first one.
+    fn measured_area(&self) -> (f32, f32) {
+        let measured = self.area.get();
+        let (width, height) = (measured.width / px(1.), measured.height / px(1.));
+        if width > 1. && height > 1. { (width, height) } else { (800., 500.) }
+    }
+
+    /// An invisible layer that records the map area's size and redraws when it changes.
+    fn measure(&self) -> impl IntoElement + use<> {
+        let area = self.area.clone();
+        canvas(
+            move |bounds, window, _| {
+                if area.get() != bounds.size {
+                    area.set(bounds.size);
+                    window.refresh();
+                }
+            },
+            |_, _, _, _| {},
+        )
+        .absolute()
+        .size_full()
+    }
+
     fn render_header(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let theme = cx.theme().clone();
-        let mut crumbs = h_flex().flex_1().min_w_0().gap_0p5().items_center().overflow_hidden();
-        let project_name = self.project.as_ref().and_then(|project| project.file_name()).map_or("Project".to_string(), |name| name.to_string_lossy().into_owned());
-        let at_top = self.folder.is_empty();
-        crumbs = crumbs.child(crumb("brain-crumb-top".into(), project_name, String::new(), at_top, cx));
-        let mut prefix = String::new();
-        let parts: Vec<&str> = self.folder.trim_end_matches('/').split('/').filter(|part| !part.is_empty()).collect();
-        for (index, part) in parts.iter().enumerate() {
-            prefix.push_str(part);
-            prefix.push('/');
-            let last = index + 1 == parts.len();
-            crumbs = crumbs.child(div().flex_none().text_xs().text_color(theme.muted_foreground).child("/")).child(crumb(("brain-crumb", index).into(), part.to_string(), prefix.clone(), last, cx));
+        let mut modes = h_flex().flex_none().gap_0p5().items_center();
+        for (id, label, target) in [("brain-mode-atlas", "Atlas", Mode::Atlas), ("brain-mode-live", "Live", Mode::Live), ("brain-mode-graph", "Graph", Mode::Graph)] {
+            modes = modes.child(Button::new(id).ghost().small().label(label).selected(self.mode == target).on_click(cx.listener(move |this, _, _, cx| this.set_mode(target, cx))));
         }
+        let place = if self.mode == Mode::Live { div().flex_1().into_any_element() } else { self.render_crumbs(cx).into_any_element() };
         let (mut lines, mut reads, mut rereads, mut edits) = (0u64, 0u32, 0u32, 0u32);
         for file in &self.files {
             lines += file.lines as u64;
@@ -286,7 +362,9 @@ impl BrainView {
             .border_b_1()
             .border_color(theme.border)
             .child(ui::mirai_icon("brain").size(px(14.)).text_color(theme.primary))
-            .child(crumbs)
+            .child(modes)
+            .child(div().flex_none().w(px(1.)).h(px(16.)).bg(theme.border))
+            .child(place)
             .child(div().flex_none().truncate().text_xs().text_color(theme.muted_foreground).child(stats))
             .when(self.loading, |bar| bar.child(ui::spinner(theme.muted_foreground)))
             .child(
@@ -299,129 +377,20 @@ impl BrainView {
             )
     }
 
-    fn render_map(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    fn render_crumbs(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let theme = cx.theme().clone();
-        let children = layout::children(&self.files, &self.folder);
-        let measured = self.area.get();
-        let (width, height) = (measured.width / px(1.), measured.height / px(1.));
-        let (width, height) = if width > 1. && height > 1. { (width, height) } else { (800., 500.) };
-        let weights: Vec<f64> = children.iter().map(Child::weight).collect();
-        let boxes = layout::squarify(&weights, Rect { x: 0., y: 0., w: width, h: height });
-        let busiest = children.iter().map(Child::activity).max().unwrap_or(0).max(1);
-        let now = now_millis();
-        let tiles: Vec<AnyElement> = children
-            .into_iter()
-            .zip(boxes)
-            .enumerate()
-            .filter(|(_, (_, rect))| rect.w >= 1. && rect.h >= 1.)
-            .map(|(index, (child, rect))| self.render_tile(index, child, rect, busiest, now, cx))
-            .collect();
-        let area = self.area.clone();
-        let measure = canvas(
-            move |bounds, window, _| {
-                if area.get() != bounds.size {
-                    area.set(bounds.size);
-                    window.refresh();
-                }
-            },
-            |_, _, _, _| {},
-        )
-        .absolute()
-        .size_full();
-        let body = div().relative().flex_1().min_h_0().m_2().overflow_hidden().child(measure);
-        if tiles.is_empty() {
-            return body.child(v_flex().size_full().items_center().justify_center().child(div().text_xs().text_color(theme.muted_foreground).child("Nothing here yet."))).into_any_element();
+        let mut crumbs = h_flex().flex_1().min_w_0().gap_0p5().items_center().overflow_hidden();
+        let project_name = self.project.as_ref().and_then(|project| project.file_name()).map_or("Project".to_string(), |name| name.to_string_lossy().into_owned());
+        crumbs = crumbs.child(crumb("brain-crumb-top".into(), project_name, String::new(), self.folder.is_empty(), cx));
+        let mut prefix = String::new();
+        let parts: Vec<&str> = self.folder.trim_end_matches('/').split('/').filter(|part| !part.is_empty()).collect();
+        for (index, part) in parts.iter().enumerate() {
+            prefix.push_str(part);
+            prefix.push('/');
+            let last = index + 1 == parts.len();
+            crumbs = crumbs.child(div().flex_none().text_xs().text_color(theme.muted_foreground).child("/")).child(crumb(("brain-crumb", index).into(), part.to_string(), prefix.clone(), last, cx));
         }
-        body.children(tiles).into_any_element()
-    }
-
-    fn render_tile(&self, index: usize, child: Child, rect: Rect, busiest: u32, now: i64, cx: &mut Context<Self>) -> AnyElement {
-        let theme = cx.theme().clone();
-        let activity = child.activity();
-        let heat = (activity as f32 / busiest as f32).sqrt();
-        let fill = if activity > 0 {
-            theme.primary.opacity(0.10 + 0.42 * heat)
-        } else if child.folder {
-            theme.foreground.opacity(0.055)
-        } else {
-            theme.foreground.opacity(0.03)
-        };
-        let fresh = child.last_time > 0 && now - child.last_time < JUST_NOW_MILLIS;
-        let selected = !child.folder && self.selected.as_deref() == Some(child.path.as_str());
-        let border = if selected {
-            theme.primary
-        } else if fresh {
-            theme.primary.opacity(0.85)
-        } else {
-            theme.border.opacity(0.7)
-        };
-        let (w, h) = ((rect.w - GAP).max(1.), (rect.h - GAP).max(1.));
-        let show_name = w >= 46. && h >= 18.;
-        let show_detail = w >= 70. && h >= 36.;
-        let detail = if child.rest {
-            format!("{} \u{b7} {} lines", plural(child.files, "file"), thousands(child.lines))
-        } else if child.folder {
-            let mut text = format!("{} \u{b7} {} lines", plural(child.files, "file"), thousands(child.lines));
-            if activity > 0 {
-                text.push_str(&format!(" \u{b7} {activity} today"));
-            }
-            text
-        } else {
-            let mut text = format!("{} lines", thousands(child.lines));
-            if child.reads + child.rereads > 0 {
-                text.push_str(&format!(" \u{b7} read {}", child.reads + child.rereads));
-            }
-            if child.rereads > 0 {
-                text.push_str(&format!(" ({} again)", child.rereads));
-            }
-            if child.edits > 0 {
-                text.push_str(&format!(" \u{b7} edited {}", child.edits));
-            }
-            text
-        };
-        let text_color = if heat > 0.6 && activity > 0 { theme.foreground } else { theme.foreground.opacity(0.85) };
-        let (path, folder, rest) = (child.path.clone(), child.folder, child.rest);
-        div()
-            .id(("brain-tile", index))
-            .absolute()
-            .left(px(rect.x + GAP / 2.))
-            .top(px(rect.y + GAP / 2.))
-            .w(px(w))
-            .h(px(h))
-            .overflow_hidden()
-            .rounded(px(3.))
-            .border_1()
-            .border_color(border)
-            .bg(fill)
-            .when(!rest, |tile| tile.cursor_pointer().hover(|style| style.border_color(theme.primary.opacity(0.6))))
-            .when(show_name, |tile| {
-                tile.child(
-                    v_flex()
-                        .px_1p5()
-                        .py_1()
-                        .gap_0p5()
-                        .min_w_0()
-                        .child(
-                            h_flex()
-                                .gap_1()
-                                .items_center()
-                                .min_w_0()
-                                .when(folder && w >= 70., |row| row.child(ui::mirai_icon("folder").size(px(12.)).flex_none().text_color(theme.muted_foreground)))
-                                .child(div().min_w_0().truncate().text_xs().when(folder, |name| name.font_weight(FontWeight::SEMIBOLD)).text_color(text_color).child(child.name.clone())),
-                        )
-                        .when(show_detail, |stack| stack.child(div().min_w_0().truncate().text_xs().text_color(theme.muted_foreground).child(detail))),
-                )
-            })
-            .when(!rest, |tile| {
-                tile.on_click(cx.listener(move |this, _, _, cx| {
-                    if folder {
-                        this.open_folder(path.clone(), cx);
-                    } else {
-                        this.select(path.clone(), cx);
-                    }
-                }))
-            })
-            .into_any_element()
+        crumbs
     }
 
     fn render_side(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
@@ -432,11 +401,11 @@ impl BrainView {
             Some(file) => side.child(self.render_selected(file, now, cx)),
             None => side.child(self.render_busiest(now, cx)),
         };
-        side = side.child(section_title("Live", self.live.len(), cx));
+        side = side.child(section_title("Live", self.live.len().min(SIDE_LIVE_ROWS), cx));
         if self.live.is_empty() {
             side = side.child(div().px_3().py_1().text_xs().text_color(theme.muted_foreground).child("Agents' reads and edits show here as they happen."));
         }
-        for (index, event) in self.live.iter().enumerate() {
+        for (index, event) in self.live.iter().take(SIDE_LIVE_ROWS).enumerate() {
             let path = event.path.clone();
             let name = path.rsplit('/').next().unwrap_or(&path).to_string();
             let kind = kind_label(&event.kind);
@@ -488,12 +457,13 @@ impl BrainView {
                 h_flex()
                     .gap_2()
                     .items_center()
+                    .child(div().flex_none().size(px(9.)).rounded(px(2.)).bg(palette::kind_color(&file.lang)))
                     .child(div().flex_1().min_w_0().truncate().text_sm().font_weight(FontWeight::SEMIBOLD).text_color(theme.foreground).child(name))
                     .child(Button::new("brain-clear").ghost().small().icon(ui::mirai_icon("close")).tooltip("Back to the busiest files").on_click(cx.listener(|this, _, _, cx| this.clear_selection(cx)))),
             )
             .when(!folder.is_empty(), |card| card.child(div().text_xs().truncate().text_color(theme.muted_foreground).child(folder)))
             .when(!file.purpose.is_empty(), |card| card.child(div().text_xs().text_color(theme.foreground).child(file.purpose.clone())))
-            .child(meta("Size", format!("{} lines \u{b7} {}", thousands(file.lines as u64), file.lang)))
+            .child(meta("Size", format!("{} lines \u{b7} {}", thousands(file.lines as u64), palette::kind_label(&file.lang))))
             .child(meta("Today", today))
             .child(meta("Last", last))
             .child(h_flex().gap_2().child(Button::new("brain-open-file").outline().small().icon(ui::mirai_icon("file")).label("Open file").on_click(cx.listener(|this, _, _, cx| this.open_selected(cx)))))
@@ -526,7 +496,7 @@ impl BrainView {
         for (index, file) in busy.into_iter().enumerate() {
             let path = file.path.clone();
             let name = path.rsplit('/').next().unwrap_or(&path).to_string();
-            let counts = format!("{}r{} {}e", file.reads + file.rereads, if file.rereads > 0 { format!(" ({} again)", file.rereads) } else { String::new() }, file.edits);
+            let counts = format!("{} reads{} \u{b7} {} edits", file.reads + file.rereads, if file.rereads > 0 { format!(" ({} again)", file.rereads) } else { String::new() }, file.edits);
             list = list.child(
                 h_flex()
                     .id(("brain-busy", index))
@@ -537,6 +507,7 @@ impl BrainView {
                     .cursor_pointer()
                     .text_xs()
                     .hover(|style| style.bg(theme.foreground.opacity(0.05)))
+                    .child(div().flex_none().size(px(7.)).rounded(px(2.)).bg(palette::kind_color(&file.lang)))
                     .child(div().flex_1().min_w_0().truncate().text_color(theme.foreground).child(name))
                     .child(div().flex_none().text_color(theme.muted_foreground).child(counts))
                     .child(div().flex_none().w(px(52.)).text_right().text_color(theme.muted_foreground).child(if file.last_time > 0 { age(now - file.last_time) } else { String::new() }))
@@ -616,7 +587,17 @@ impl Render for BrainView {
                 )
                 .into_any_element();
         }
-        let middle = v_flex().flex_1().min_w_0().h_full().child(self.render_header(cx)).child(self.render_map(cx));
-        root.child(middle).child(self.render_side(cx)).into_any_element()
+        let header = self.render_header(cx).into_any_element();
+        let middle = v_flex().flex_1().min_w_0().h_full().child(header);
+        let middle = match self.mode {
+            Mode::Atlas => middle.child(self.render_legend(cx)).child(self.render_map(cx)),
+            Mode::Graph => middle.child(self.render_graph_legend(cx)).child(self.render_graph(cx)),
+            Mode::Live => middle.child(self.render_live(cx)),
+        };
+        let root = root.child(middle);
+        if self.mode == Mode::Live {
+            return root.into_any_element();
+        }
+        root.child(self.render_side(cx)).into_any_element()
     }
 }

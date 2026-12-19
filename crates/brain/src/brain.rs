@@ -130,6 +130,11 @@ impl Brain {
         map::live(&self.connection, limit)
     }
 
+    /// Links between files (imports, changes together), for the Brain tab's graph.
+    pub fn map_links(&self) -> rusqlite::Result<Vec<map::MapLink>> {
+        map::links(&self.connection)
+    }
+
     /// Saves what an agent learned about a file, folder or package (`purpose`, `notes` or `gotchas`).
     /// Err holds a message for the agent when the path or field is wrong.
     pub fn note(&mut self, path: &str, field: &str, text: &str, author: &str) -> rusqlite::Result<Result<String, String>> {
