@@ -213,9 +213,19 @@ pub fn codex_entries(library: &[ServerEntry], mirai_urls: &[(&str, String)], def
 pub fn codex_project_server_names(cwd: &str) -> Vec<String> {
     std::path::Path::new(cwd)
         .ancestors()
-        .filter_map(|folder| std::fs::read_to_string(folder.join(".codex").join("config.toml")).ok())
+        .map(|folder| folder.join(".codex").join("config.toml"))
+        .chain(user_codex_config_file())
+        .filter_map(|file| std::fs::read_to_string(file).ok())
         .flat_map(|text| server_names_in_codex_toml(&text))
         .collect()
+}
+
+/// The user's own Codex config (`$CODEX_HOME/config.toml`, else `~/.codex/config.toml`).
+fn user_codex_config_file() -> Option<std::path::PathBuf> {
+    let codex_home = std::env::var_os("CODEX_HOME")
+        .map(std::path::PathBuf::from)
+        .or_else(|| std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")).map(|home| std::path::PathBuf::from(home).join(".codex")))?;
+    Some(codex_home.join("config.toml"))
 }
 
 /// `[mcp_servers.name]` and `[mcp_servers."name"]` table headers, not their sub-tables such as `.env`.

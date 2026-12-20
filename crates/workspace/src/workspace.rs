@@ -70,6 +70,7 @@ mod git_diff_tab;
 mod keymap;
 mod lsp_view;
 mod mcp_config;
+mod composer_suggestion_keys;
 mod mcp_servers_cards;
 mod mcp_servers_view;
 mod memory_sheet;
@@ -319,6 +320,8 @@ pub struct MiraiWindow {
     team_room_scroll: ScrollHandle,
     /// The room's next post id when last drawn; a change scrolls to the newest post.
     team_room_newest: std::cell::Cell<u64>,
+    /// The room's tabs, open rows, diff panel, notes picker, unread line, reply target, @You toast and New team page.
+    team_ui: agent_team::RoomUi,
     /// File whose Revert was clicked once; a second click reverts it.
     pending_revert: Option<String>,
     /// The open thread's conversation as a virtual list.

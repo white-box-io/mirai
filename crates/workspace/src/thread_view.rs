@@ -140,6 +140,9 @@ impl MiraiWindow {
         if self.new_terminal_page_selected() {
             return self.render_new_terminal_page(cx);
         }
+        if self.new_team_page_selected() {
+            return v_flex().size_full().bg(theme.background).children(self.render_new_team_page());
+        }
         if self.selected_thread.as_deref().and_then(crate::terminal_thread_rows::raw_id).is_some() {
             return self.render_terminal_thread_page(window, cx);
         }
@@ -160,8 +163,8 @@ impl MiraiWindow {
         self.messages.sync();
         let room = self.open_team_room().and_then(|leader_thread_id| self.team_copy(&leader_thread_id));
         if let Some(team) = room {
-            let conversation = v_flex().flex_1().min_w_0().h_full().child(self.render_team_room(&team, cx)).child(self.render_team_composer(&team, window, cx));
-            return v_flex().size_full().relative().bg(theme.background).capture_key_down(cx.listener(Self::on_composer_key_down)).child(self.render_thread_header(&thread, cx)).child(h_flex().flex_1().min_h_0().w_full().child(conversation));
+            let conversation = v_flex().flex_1().min_w_0().h_full().child(self.render_team_room(&team, cx)).children(self.render_team_composer(&team, window, cx));
+            return v_flex().size_full().relative().bg(theme.background).capture_key_down(cx.listener(Self::on_composer_key_down)).capture_action(cx.listener(Self::on_suggestions_move_up)).capture_action(cx.listener(Self::on_suggestions_move_down)).child(self.render_thread_header(&thread, cx)).child(h_flex().flex_1().min_h_0().w_full().child(conversation));
         }
         let body = if self.show_changes { self.render_changes(&thread, cx).into_any_element() } else { self.render_messages(&thread, cx).into_any_element() };
         let team_bar = self.team_summary(&thread.id).map(|summary| self.render_team_bar(&summary, cx));
@@ -180,6 +183,8 @@ impl MiraiWindow {
             .bg(theme.background)
             .children(backdrop)
             .capture_key_down(cx.listener(Self::on_composer_key_down))
+            .capture_action(cx.listener(Self::on_suggestions_move_up))
+            .capture_action(cx.listener(Self::on_suggestions_move_down))
             .child(self.render_thread_header(&thread, cx))
             .child(h_flex().flex_1().min_h_0().w_full().child(conversation).children(info))
     }

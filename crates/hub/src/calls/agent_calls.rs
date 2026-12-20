@@ -40,6 +40,11 @@ impl Hub {
     }
 
     pub(crate) fn start_task(&mut self, agent_id: String, prompt: String, cwd: Option<String>, model: Option<String>, owns: Vec<String>, template: Option<String>, parent_thread_id: Option<String>) -> Value {
+        self.start_task_with_lock(agent_id, prompt, cwd, model, owns, template, parent_thread_id, true)
+    }
+
+    /// Team helpers pass `office_lock: false`: the leader hands them work, they get full access.
+    pub(crate) fn start_task_with_lock(&mut self, agent_id: String, prompt: String, cwd: Option<String>, model: Option<String>, owns: Vec<String>, template: Option<String>, parent_thread_id: Option<String>, office_lock: bool) -> Value {
         if let Some(refusal) = parent_thread_id.as_deref().and_then(|parent_id| crate::family::refusal_to_start(&self.threads, parent_id)) {
             return error(refusal);
         }
@@ -80,7 +85,7 @@ impl Hub {
                 ));
             }
         }
-        if let Err(problem) = office::lock::owns_required(&cwd, &owns) {
+        if let (true, Err(problem)) = (office_lock, office::lock::owns_required(&cwd, &owns)) {
             return error(problem);
         }
         let backup_note = backup_owned_files(&cwd, &owns);

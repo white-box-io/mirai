@@ -12,6 +12,7 @@ impl Render for MiraiWindow {
         self.tick_project_focus();
         self.ensure_bottom_terminal(cx);
         self.toast_new_notice(window, cx);
+        self.check_team_mentions();
         let theme = cx.theme().clone();
         let sidebar = self.render_side_bar(window, cx);
         let middle = self.render_middle_area(window, cx);
@@ -137,6 +138,7 @@ impl Render for MiraiWindow {
             .child(self.render_status_bar(window, cx))
             .children(super::agent_cursor::render_agent_cursor())
             .when(self.notice_center.is_open(), |root| root.child(self.render_notification_panel(cx)))
+            .children(self.render_mention_toast(cx))
             .children(self.render_drawer(window, cx))
             .children(self.render_settings_modal(window, cx))
             .children(self.render_onboarding(window, cx))

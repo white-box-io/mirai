@@ -117,7 +117,8 @@ pub enum HubCall {
     /// A new agent team: a leader thread on `leader_agent` (None = default) with the first members as its workers.
     TeamStart { task: String, cwd: Option<String>, leader_agent: Option<String>, leader_model: Option<String>, members: Vec<team::MemberSpec>, growth: team::Growth, max_size: usize },
     /// A post in the team room. `caller_thread` None = you, then `team_id` (or the leader thread id) names the team.
-    TeamPost { team_id: Option<String>, caller_thread: Option<String>, text: String },
+    /// `reply_to` hangs it under that post's thread.
+    TeamPost { team_id: Option<String>, caller_thread: Option<String>, text: String, reply_to: Option<u64> },
     TeamRead { team_id: Option<String>, caller_thread: Option<String>, since: u64 },
     /// From the leader: waits for your approval with "Ask me first". From you: starts at once.
     TeamAddMember { team_id: Option<String>, caller_thread: Option<String>, spec: team::MemberSpec },
@@ -126,6 +127,14 @@ pub enum HubCall {
     TeamRemoveMember { team_id: Option<String>, caller_thread: Option<String>, name: String },
     /// You opened the room: its posts count as seen.
     TeamSeen { team_id: String },
+    /// A shared note from a member (MCP) or you (`caller_thread` None). `owner` = a to-do for one member.
+    TeamNoteAdd { team_id: Option<String>, caller_thread: Option<String>, kind: team::NoteKind, text: String, owner: Option<String> },
+    TeamNoteDone { team_id: Option<String>, caller_thread: Option<String>, note_id: u64, done: bool },
+    TeamNoteRemove { team_id: Option<String>, caller_thread: Option<String>, note_id: u64 },
+    /// Leader only: move a task from one member to another; the new owner gets the history and the files.
+    TeamHandoff { caller_thread: String, task: String, from: String, to: String, reason: String },
+    /// A reviewer's findings on a file, or its approval when nothing must or should be fixed.
+    TeamReview { caller_thread: String, file: String, text: String, findings: Vec<team::Finding> },
 }
 
 pub enum ProjectCall {

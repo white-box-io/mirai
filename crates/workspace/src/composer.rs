@@ -362,7 +362,7 @@ impl MiraiWindow {
         self.set_composer_text(new_text, window, cx);
     }
 
-    fn matching_commands(&self, cx: &App) -> Vec<(String, String)> {
+    pub(crate) fn matching_commands(&self, cx: &App) -> Vec<(String, String)> {
         let text = self.composer.read(cx).value().to_string();
         thread_extras::matching_commands(&self.hub, self.selected_thread.as_deref(), &text, &[])
     }

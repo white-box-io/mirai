@@ -12,6 +12,7 @@ impl Thread {
         self.state = ThreadState::Running;
         self.turn_generation += 1;
         self.turn_reads = ReadStats::starting_at(self.tool_calls);
+        self.turn_edited.clear();
         self.turn_started = Some(Instant::now());
         self.last_activity = Instant::now();
         self.last_active_at = std::time::SystemTime::now();
@@ -204,7 +205,11 @@ impl Thread {
                 if self.turn_reads.first_edit(&tool_call_id, path) {
                     self.feed_brain(project_brain::feed::Action::Edit, path);
                 }
-                self.files_touched.insert(normalize_path(path));
+                let normalized = normalize_path(path);
+                if !self.turn_edited.contains(&normalized) {
+                    self.turn_edited.push(normalized.clone());
+                }
+                self.files_touched.insert(normalized);
                 live_edits::record(std::path::Path::new(path), &self.agent_label);
             }
         }

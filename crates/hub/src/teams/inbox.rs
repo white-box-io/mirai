@@ -37,6 +37,11 @@ fn write_inbox_file(session_id: &str, items: &[LiveItem]) {
     let _ = paths::safe_file::atomic_write(&path, &bytes);
 }
 
+/// Writes the inbox file for items added outside `queue_follow_up` (a team decision).
+pub(super) fn rewrite_inbox_file(session_id: &str, items: &[LiveItem]) {
+    write_inbox_file(session_id, items);
+}
+
 impl Hub {
     /// Queues a message for a busy thread: it waits in `follow_ups`, and the live inbox offers it to the running turn.
     pub(crate) fn queue_follow_up(&mut self, thread_index: usize, text: String, from_team: bool) -> Value {

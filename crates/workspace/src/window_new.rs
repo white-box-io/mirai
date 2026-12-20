@@ -260,6 +260,7 @@ impl MiraiWindow {
             team_room_open: None,
             team_room_scroll: ScrollHandle::new(),
             team_room_newest: std::cell::Cell::new(0),
+            team_ui: Default::default(),
             pending_revert: None,
             messages,
             terminal_threads,

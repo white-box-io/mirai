@@ -154,7 +154,7 @@ impl MiraiWindow {
 
     /// Saves the open page and thread when they change, so the next start opens the same view.
     pub(super) fn remember_view(&mut self) {
-        if self.new_terminal_page_selected() {
+        if self.new_terminal_page_selected() || self.new_team_page_selected() {
             return;
         }
         let view = (page_name(self.page).to_string(), self.selected_thread.clone().unwrap_or_default());

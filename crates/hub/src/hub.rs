@@ -32,6 +32,7 @@ pub use chains::{ChainStep, WaitingStep};
 pub use plan_mode::{may_run_tool, plan_mode_json, steps_json};
 pub use project_checks::checks_json as project_checks_json;
 pub use runner::{HubHandle, start};
+pub use teams::{save_team_template, team_templates};
 pub use turns::relative_path;
 pub use upload_groups::{touched_by_thread, upload_groups};
 
@@ -428,6 +429,7 @@ impl Hub {
             }
         }
         self.sync_live_inboxes();
+        self.check_team_conflicts();
         self.poll_pr_statuses();
         self.refresh_warm_agents();
         self.warn_stalled_threads();

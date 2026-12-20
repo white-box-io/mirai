@@ -7,7 +7,6 @@ use std::path::{Path, PathBuf};
 use gpui_kit::*;
 
 use crate::MiraiWindow;
-use crate::new_terminal_tab::is_new_terminal_tab;
 
 /// Lower case with forward slashes and no trailing slash, so Windows paths compare as the same folder.
 pub(crate) fn normalize_folder(folder: &str) -> String {
@@ -77,7 +76,7 @@ impl MiraiWindow {
 
     /// A thread belongs to the open project when its folder is the open project (no folder: everywhere).
     pub(crate) fn thread_in_open_project(&self, thread_id: &str) -> bool {
-        if is_new_terminal_tab(thread_id) {
+        if crate::thread_tabs::is_placeholder_tab(thread_id) {
             return true;
         }
         let folder = match self.terminal_threads.find(thread_id) {
@@ -110,7 +109,7 @@ impl MiraiWindow {
     /// While a root switch is pending the open thread already belongs to the next project, so nothing is kept.
     pub(crate) fn remember_project_thread(&mut self) {
         let Some(thread_id) = self.selected_thread.clone() else { return };
-        if is_new_terminal_tab(&thread_id) || self.project_focus.root_switch_pending.is_some() {
+        if crate::thread_tabs::is_placeholder_tab(&thread_id) || self.project_focus.root_switch_pending.is_some() {
             return;
         }
         let belongs_here = {

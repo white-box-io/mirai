@@ -1,64 +1,76 @@
-//! The team room in place of the thread's conversation: "‹ Thread", the title and faces, then the posts.
+//! The team room in place of the thread's conversation: the head with its tabs, then the open tab. Chat is the feed:
+//! top posts with their replies, the "new since" line, typing rows and the jump pill. A file's diff opens beside.
 
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
 use gpui_kit::*;
+use team::{RoomPost, Team};
 
-use ui::kit::team_avatar::team_avatar_stack as avatar_stack;
+use super::RoomTab;
 use crate::MiraiWindow;
 
+/// The room column: 560 wide in the design, centred like the chat.
+pub(super) fn room_column() -> Div {
+    v_flex().w_full().max_w(ui::synara::CHAT_MAX_WIDTH).mx_auto().px(px(20.)).pt(px(16.)).pb(px(20.))
+}
+
+/// A top post: not a reply, or a reply whose top post dropped off the room.
+fn is_top_post(team: &Team, post: &RoomPost) -> bool {
+    post.reply_to.is_none_or(|root| !team.room.iter().any(|top| top.id == root))
+}
+
 impl MiraiWindow {
-    pub(crate) fn render_team_room(&self, team: &team::Team, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    pub(crate) fn render_team_room(&self, team: &Team, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let theme = cx.theme().clone();
-        self.follow_new_room_posts(team);
-        let posts: Vec<AnyElement> = team.room.iter().map(|post| self.render_room_post(team, post, cx)).collect();
-        let column = v_flex().w_full().max_w(ui::synara::CHAT_MAX_WIDTH).mx_auto().px_4().py_4().gap(px(16.)).children(posts);
+        let changed_files = self.room_changed_file_count(team);
+        let body = match self.team_ui.tab {
+            RoomTab::Chat => self.render_room_chat(team, cx).into_any_element(),
+            RoomTab::Plan => self.render_plan_tab(team, cx).into_any_element(),
+            RoomTab::Notes => self.render_notes_tab(team, cx).into_any_element(),
+            RoomTab::Changes => self.render_changes_tab(team, cx).into_any_element(),
+        };
+        let diff = self.team_ui.diff.clone().map(|(thread_id, path)| self.render_diff_panel(&thread_id, &path, cx));
         v_flex()
             .flex_1()
             .min_h_0()
-            .child(self.render_room_header(team, cx))
-            .child(
-                div()
-                    .relative()
-                    .flex_1()
-                    .min_h_0()
-                    .child(div().id("team-room-posts").size_full().overflow_y_scroll().track_scroll(&self.team_room_scroll).child(column))
-                    .vertical_scrollbar(&self.team_room_scroll),
-            )
             .bg(theme.background)
+            .child(self.render_room_header(team, changed_files, cx))
+            .child(h_flex().flex_1().min_h_0().w_full().child(div().relative().flex_1().min_w_0().h_full().child(body)).children(diff))
     }
 
-    fn render_room_header(&self, team: &team::Team, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
-        let members: Vec<(String, f32)> = team.active_members().map(|member| (member.name.clone(), member.hue)).collect();
-        let count = if members.len() == 1 { "1 member".to_string() } else { format!("{} members", members.len()) };
-        h_flex()
-            .h(px(36.))
-            .flex_none()
-            .px_3()
-            .gap_3()
-            .items_center()
-            .border_b_1()
-            .border_color(ui::synara::inset_border(cx))
+    fn render_room_chat(&self, team: &Team, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        self.follow_new_room_posts(team);
+        let mut feed: Vec<AnyElement> = Vec::new();
+        for post in team.room.iter().filter(|post| is_top_post(team, post)) {
+            if Some(post.id) == self.team_ui.unread_from {
+                feed.push(self.render_unread_line(team, post.id, cx));
+            }
+            feed.push(self.render_room_post(team, post, cx));
+            if team.replies_to(post.id).next().is_some() {
+                feed.push(self.render_replies(team, post, cx));
+            }
+        }
+        feed.extend(self.render_typing_rows(team, cx));
+        let column = room_column().gap(px(14.)).children(feed);
+        let pill = self.render_jump_pill(team, cx);
+        div()
+            .relative()
+            .size_full()
             .child(
                 div()
-                    .id("team-room-back")
-                    .text_size(px(13.))
-                    .text_color(theme.muted_foreground)
-                    .cursor_pointer()
-                    .hover(|style| style.text_color(theme.foreground))
-                    .child("‹ Thread")
-                    .on_click(cx.listener(|this, _, _, cx| this.leave_team_room(cx))),
+                    .id("team-room-posts")
+                    .size_full()
+                    .overflow_y_scroll()
+                    .track_scroll(&self.team_room_scroll)
+                    .on_scroll(cx.listener(|_, _, _, cx| cx.notify()))
+                    .child(column),
             )
-            .child(div().text_size(px(14.)).font_weight(FontWeight::SEMIBOLD).child("Team room"))
-            .child(avatar_stack(&members, px(22.), px(6.), theme.background, cx))
-            .child(div().font_family(theme.mono_font_family.clone()).text_size(px(11.)).text_color(theme.muted_foreground).child(count))
-            .child(div().flex_1())
-            .when(team.paused, |row| row.child(div().font_family(theme.mono_font_family.clone()).text_size(px(11.)).text_color(theme.warning).child("paused")))
+            .vertical_scrollbar(&self.team_room_scroll)
+            .children(pill)
     }
 
     /// New posts while the room is open: scroll to the newest and count them as seen.
-    fn follow_new_room_posts(&self, team: &team::Team) {
+    fn follow_new_room_posts(&self, team: &Team) {
         let newest = team.next_post_id;
         if self.team_room_newest.get() == newest {
             return;
@@ -69,6 +81,28 @@ impl MiraiWindow {
             self.hub.send(hub::HubCall::TeamSeen { team_id: team.id.clone() });
         }
     }
+
+    /// True when the feed is scrolled up away from the newest post.
+    pub(super) fn room_scrolled_up(&self) -> bool {
+        let offset = -f32::from(self.team_room_scroll.offset().y);
+        let max = f32::from(self.team_room_scroll.max_offset().y);
+        max - offset > 48.
+    }
 }
 
-use gpui_kit::prelude::FluentBuilder as _;
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[core::prelude::v1::test]
+    fn a_reply_whose_top_post_is_gone_is_shown_as_a_top_post() {
+        let leader = team::Member { name: "Leader".into(), role: "Leader".into(), thread_id: "t".into(), agent_id: "a".into(), model: None, hue: 45., leader: true, removed: false, notes_version: 0 };
+        let mut team = Team::new("x", leader, "task", team::Growth::Free, 4);
+        let top = team.post("Leader", "hi", 1);
+        let reply = team.post_reply("You", "yo", Some(top), 2);
+        let reply_post = team.room.iter().find(|post| post.id == reply).unwrap().clone();
+        assert!(!is_top_post(&team, &reply_post));
+        team.room.retain(|post| post.id != top);
+        assert!(is_top_post(&team, &reply_post));
+    }
+}

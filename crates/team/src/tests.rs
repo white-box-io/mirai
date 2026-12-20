@@ -1,7 +1,7 @@
 use super::*;
 
 fn leader() -> Member {
-    Member { name: "Leader".into(), role: "Leader".into(), thread_id: "t-lead".into(), agent_id: "codex-02".into(), model: None, hue: 45.0, leader: false, removed: false }
+    Member { name: "Leader".into(), role: "Leader".into(), thread_id: "t-lead".into(), agent_id: "codex-02".into(), model: None, hue: 45.0, leader: false, removed: false, notes_version: 0 }
 }
 
 fn team() -> Team {
@@ -87,7 +87,7 @@ fn loop_guard_pauses_until_you_post() {
 fn waiting_requests_are_counted() {
     let mut team = team();
     let kind = PostKind::AddRequest { name: "QA".into(), role: "Tester".into(), agent_id: None, model: None, task: "test it".into(), status: RequestStatus::Waiting };
-    let id = team.push(RoomPost { id: 0, from: "Leader".into(), text: "Add QA?".into(), mentions: vec![], at: 1, kind });
+    let id = team.push(RoomPost::new("Leader", "Add QA?", kind, 1));
     assert_eq!(team.waiting_requests(), 1);
     team.post("Leader", "@You which db?", 2);
     team.post("Leader", "@You and the port?", 3);
@@ -102,7 +102,52 @@ fn waiting_requests_are_counted() {
 
 fn request(team: &mut Team, name: &str) -> u64 {
     let kind = PostKind::AddRequest { name: name.into(), role: "Tester".into(), agent_id: None, model: None, task: "test".into(), status: RequestStatus::Waiting };
-    team.push(RoomPost { id: 0, from: "Leader".into(), text: format!("Add {name}?"), mentions: vec![], at: 1, kind })
+    team.push(RoomPost::new("Leader", format!("Add {name}?"), kind, 1))
+}
+
+fn team_of_four() -> Team {
+    let mut team = Team::new("team-4", leader(), "x", Growth::Free, 8);
+    team.add_member("API", "Backend", "t-api".into(), "a".into(), None).unwrap();
+    team.add_member("UI", "Frontend", "t-ui".into(), "a".into(), None).unwrap();
+    team.add_member("Tester", "Backend", "t-test".into(), "a".into(), None).unwrap();
+    team
+}
+
+#[test]
+fn at_all_wakes_everyone_but_the_writer_and_pings_you() {
+    let team = team_of_four();
+    assert_eq!(team.expand_mentions("@all stop", "API"), ["Leader", "UI", "Tester", YOU]);
+}
+
+#[test]
+fn role_mentions_wake_the_members_with_that_role() {
+    let team = team_of_four();
+    assert_eq!(team.expand_mentions("@backend please", "UI"), ["API", "Tester"]);
+    assert!(team.role_groups().iter().any(|(tag, names)| tag == "frontend" && names == &["UI".to_string()]));
+    assert!(!team.role_groups().iter().any(|(tag, _)| tag == "leader"));
+}
+
+#[test]
+fn replies_hang_under_the_top_post() {
+    let mut team = team_of_four();
+    let top = team.post("API", "done", 1);
+    let reply = team.post_reply("UI", "which code?", Some(top), 2);
+    let nested = team.post_reply("API", "401", Some(reply), 3);
+    assert_eq!(team.room.iter().find(|post| post.id == nested).unwrap().reply_to, Some(top));
+    assert_eq!(team.replies_to(top).count(), 2);
+    let stray = team.post_reply("UI", "?", Some(999), 4);
+    assert_eq!(team.room.iter().find(|post| post.id == stray).unwrap().reply_to, None);
+}
+
+#[test]
+fn review_rounds_and_fixed_counts_follow_the_file() {
+    let mut team = team_of_four();
+    let findings = vec![Finding { severity: Severity::MustFix, text: "a".into(), at: String::new() }, Finding { severity: Severity::LooksGood, text: "b".into(), at: String::new() }];
+    team.push(RoomPost::new("Reviewer", "x", PostKind::Review { file: "refresh.ts".into(), findings, round: 1 }, 1));
+    assert_eq!(team.review_rounds("refresh.ts"), 1);
+    assert_eq!(team.open_findings("refresh.ts"), 1);
+    team.push(RoomPost::new("Reviewer", "ok", PostKind::Approved { file: "refresh.ts".into(), fixed: 1, round: 2 }, 2));
+    assert_eq!(team.open_findings("refresh.ts"), 0);
 }
 
 #[test]

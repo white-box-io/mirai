@@ -352,7 +352,12 @@ impl Hub {
                 json!({ "ok": true })
             }
             HubCall::TeamStart { task, cwd, leader_agent, leader_model, members, growth, max_size } => self.team_start(task, cwd, leader_agent, leader_model, members, growth, max_size),
-            HubCall::TeamPost { team_id, caller_thread, text } => self.team_post(team_id, caller_thread, text),
+            HubCall::TeamPost { team_id, caller_thread, text, reply_to } => self.team_post(team_id, caller_thread, text, reply_to),
+            HubCall::TeamNoteAdd { team_id, caller_thread, kind, text, owner } => self.team_note_add(team_id, caller_thread, kind, text, owner),
+            HubCall::TeamNoteDone { team_id, caller_thread, note_id, done } => self.team_note_done(team_id, caller_thread, note_id, done),
+            HubCall::TeamNoteRemove { team_id, caller_thread, note_id } => self.team_note_remove(team_id, caller_thread, note_id),
+            HubCall::TeamHandoff { caller_thread, task, from, to, reason } => self.team_handoff(caller_thread, task, from, to, reason),
+            HubCall::TeamReview { caller_thread, file, text, findings } => self.team_review(caller_thread, file, text, findings),
             HubCall::TeamRead { team_id, caller_thread, since } => self.team_read(team_id, caller_thread, since),
             HubCall::TeamAddMember { team_id, caller_thread, spec } => self.team_add_member(team_id, caller_thread, spec),
             HubCall::TeamAnswer { team_id, post_id, approve } => self.team_answer_request(team_id, post_id, approve),

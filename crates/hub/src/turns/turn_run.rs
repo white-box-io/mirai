@@ -77,6 +77,7 @@ impl Hub {
             self.threads[thread_index].continue_from_file = None;
         }
         self.fresh_session[thread_index] &= is_command;
+        let team_notes = if is_command { None } else { self.take_team_notes_for(thread_index) };
         let thread = &self.threads[thread_index];
         let attachments = if is_command { Vec::new() } else { attachments::find_in(&format!("{prompt}{pinned}"), &thread.cwd) };
         if is_command && prompt.trim_start().starts_with("/compact") {
@@ -97,6 +98,7 @@ impl Hub {
         let full_prompt = if is_command { prompt.trim().to_string() } else { format!("{}{}", carried.unwrap_or_default(),brain::with_brain_notes(&prompt, &project_rules)) };
         let full_prompt = if delta_notes.is_empty() { full_prompt } else { format!("{full_prompt}\n\n{delta_notes}") };
         let full_prompt = if is_first_message { format!("{}{full_prompt}", self.lessons_block_for(&thread.cwd)) } else { full_prompt };
+        let full_prompt = match team_notes { Some(notes) => format!("{notes}\n\n{full_prompt}"), None => full_prompt };
         if !attachments.is_empty() {
             let names: Vec<String> =
                 attachments.iter().map(|attachment| attachment.path.file_name().unwrap_or_default().to_string_lossy().into_owned()).collect();

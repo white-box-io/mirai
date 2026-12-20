@@ -2,7 +2,7 @@
 
 use agent::thread::{ChatItem, Review, Thread};
 use serde_json::{Value, json};
-use team::{MIRAI, PostKind, TURN_POST_CHARS, YOU, mentioned_names, short_post};
+use team::{FileStat, MIRAI, PostKind, TURN_POST_CHARS, YOU, short_post};
 
 use super::{now, prompt};
 use crate::Hub;
@@ -22,7 +22,7 @@ fn last_reply(thread: &Thread) -> Option<String> {
 
 impl Hub {
     /// `caller_thread` None = you (then `team_id` names the team).
-    pub(crate) fn team_post(&mut self, team_id: Option<String>, caller_thread: Option<String>, text: String) -> Value {
+    pub(crate) fn team_post(&mut self, team_id: Option<String>, caller_thread: Option<String>, text: String, reply_to: Option<u64>) -> Value {
         let Some(team_index) = self.team_index_for(team_id.as_deref(), caller_thread.as_deref()) else {
             return error("not in a team: team_post works only from a team's leader or helper thread");
         };
@@ -36,11 +36,15 @@ impl Hub {
                 None => return error("this thread is not a member of that team"),
             },
         };
-        let post_id = self.teams[team_index].post(&from, &text, now());
+        let post_id = self.teams[team_index].post_reply(&from, &text, reply_to, now());
         if from == YOU {
             self.teams[team_index].you_posted();
         }
-        self.route_post(team_index, post_id, false);
+        if from == YOU && self.teams[team_index].waiting_for_first_message {
+            self.team_begin_with_first_message(team_index, &text);
+        } else {
+            self.route_post(team_index, post_id, false);
+        }
         self.save_team(team_index);
         let mentions = self.teams[team_index].room.iter().find(|post| post.id == post_id).map(|post| post.mentions.clone()).unwrap_or_default();
         json!({ "teamId": self.teams[team_index].id, "postId": post_id, "mentions": mentions })
@@ -48,7 +52,7 @@ impl Hub {
 
     /// Wakes the members a post mentions. A post of yours with no mention goes to the leader; a helper's turn-end
     /// post with no mention also goes to the leader when `wake_leader` is set. Agent wakes count toward the pause.
-    fn route_post(&mut self, team_index: usize, post_id: u64, wake_leader: bool) {
+    pub(super) fn route_post(&mut self, team_index: usize, post_id: u64, wake_leader: bool) {
         let team = &self.teams[team_index];
         let Some(post) = team.room.iter().find(|post| post.id == post_id).cloned() else { return };
         let from_you = post.from == YOU;
@@ -63,7 +67,7 @@ impl Hub {
         if unaddressed && (from_you || wake_leader) && team.leader().is_some_and(|leader| leader.name != post.from) {
             targets.push(leader_thread);
         }
-        let message = prompt::wake_message(&post);
+        let message = prompt::wake_message(&post, team);
         for target in targets {
             if !from_you && !self.allow_team_wake(team_index) {
                 break;
@@ -91,6 +95,8 @@ impl Hub {
         let thread = &self.threads[thread_index];
         let Some(team_index) = self.team_index_of_thread(&thread.id) else { return };
         let Some(member) = self.teams[team_index].member_by_thread(&thread.id).cloned() else { return };
+        self.release_team_claims(team_index, &member.name);
+        let thread = &self.threads[thread_index];
         let Some(reply) = last_reply(thread).filter(|_| ok) else {
             if !ok {
                 self.teams[team_index].note(&format!("{}'s turn failed; see its thread.", member.name), now());
@@ -99,12 +105,14 @@ impl Hub {
             return;
         };
         let review_wakes_leader = thread.review == Review::Waiting;
+        let changes: Vec<FileStat> = thread.turn_changes().into_iter().map(|(path, added, removed)| FileStat { path, added, removed }).collect();
         let (head, cut) = short_post(&reply, TURN_POST_CHARS);
         let text = if cut { format!("{head} … more in its thread") } else { head };
-        let names = self.teams[team_index].mention_names();
+        let mentions = self.teams[team_index].expand_mentions(&reply, &member.name);
         let post_id = self.teams[team_index].post(&member.name, &text, now());
         if let Some(post) = self.teams[team_index].post_mut(post_id) {
-            post.mentions = mentioned_names(&reply, &names);
+            post.mentions = mentions;
+            post.changes = changes;
         }
         self.route_post(team_index, post_id, !member.leader && !review_wakes_leader);
         self.save_team(team_index);
@@ -131,9 +139,15 @@ impl Hub {
 }
 
 fn post_line(post: &team::RoomPost) -> String {
+    let reply = post.reply_to.map(|id| format!(" (reply to #{id})")).unwrap_or_default();
     match &post.kind {
         PostKind::AddRequest { name, role, status, .. } => format!("#{} {}: asks to add {name} ({role}) [{status:?}]", post.id, post.from),
         PostKind::Note => format!("#{} {MIRAI}: {}", post.id, post.text),
-        _ => format!("#{} {}: {}", post.id, post.from, post.text),
+        PostKind::Handoff { task, from, to, reason, .. } => format!("#{} {}: moved \"{task}\" from {from} to {to} ({reason})", post.id, post.from),
+        PostKind::Review { file, findings, round } => format!("#{} {}: review of {file}, round {round}: {}", post.id, post.from, team::finding_counts(findings)),
+        PostKind::Approved { file, round, .. } => format!("#{} {}: approved {file} (round {round})", post.id, post.from),
+        PostKind::Conflict { file, holder, waiting } => format!("#{} {MIRAI}: {holder} and {waiting} both edit {file}; {waiting} paused on it", post.id),
+        PostKind::Released { file, holder, waiting } => format!("#{} {MIRAI}: {holder} released {file}; {waiting} may go on", post.id),
+        _ => format!("#{}{reply} {}: {}", post.id, post.from, post.text),
     }
 }

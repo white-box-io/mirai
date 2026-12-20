@@ -3,6 +3,9 @@
 use serde_json::{Value, json};
 use team::{Growth, Member, MemberSpec, PostKind, RoomPost, Team, hue_for_member};
 
+/// The leader thread's title while the team waits for your first message.
+const WAITING_TITLE: &str = "New team";
+
 use super::{now, prompt};
 use crate::Hub;
 use crate::calls::{error, windows_folder};
@@ -22,10 +25,9 @@ fn short_title(task: &str) -> String {
 
 impl Hub {
     #[allow(clippy::too_many_arguments)]
+    /// With an empty `task` the team waits: the leader and the helpers start on your first message in the room.
     pub(crate) fn team_start(&mut self, task: String, cwd: Option<String>, leader_agent: Option<String>, leader_model: Option<String>, members: Vec<MemberSpec>, growth: Growth, max_size: usize) -> Value {
-        if task.trim().is_empty() {
-            return error("a team needs a task");
-        }
+        let waits = task.trim().is_empty();
         let agent_index = match leader_agent.filter(|id| !id.is_empty()) {
             Some(agent_id) => match self.agent_by_id_or_pick(&agent_id) {
                 Some(agent_index) => agent_index,
@@ -44,7 +46,7 @@ impl Hub {
         if leader_model.is_some() {
             self.threads[thread_index].wanted_model = leader_model.clone();
         }
-        self.threads[thread_index].title = short_title(&task);
+        self.threads[thread_index].title = if waits { WAITING_TITLE.to_string() } else { short_title(&task) };
         let leader_thread_id = self.threads[thread_index].id.clone();
         let leader = Member {
             name: "Leader".into(),
@@ -55,13 +57,25 @@ impl Hub {
             hue: hue_for_member(0),
             leader: true,
             removed: false,
+            notes_version: 0,
         };
         let mut team = Team::new(format!("team-{leader_thread_id}"), leader, task.trim(), growth, max_size.clamp(1, MAX_SIZE_CAP));
+        let members: Vec<MemberSpec> = members.into_iter().filter(|spec| !spec.name.trim().is_empty() || !spec.role.trim().is_empty()).collect();
+        if waits {
+            team.waiting_for_first_message = true;
+            team.pending_members = members;
+            team.note("Team ready. It starts with your first message.", now());
+            self.teams.push(team);
+            let team_index = self.teams.len() - 1;
+            self.save_team(team_index);
+            self.save();
+            return json!({ "teamId": self.teams[team_index].id, "threadId": leader_thread_id, "failures": [], "waiting": true });
+        }
         team.note(&format!("Team started: {}", team.task.clone()), now());
         self.teams.push(team);
         let team_index = self.teams.len() - 1;
         let mut failures = Vec::new();
-        for spec in members.into_iter().filter(|spec| !spec.name.trim().is_empty() || !spec.role.trim().is_empty()) {
+        for spec in members {
             if let Err(failure) = self.team_start_member(team_index, spec) {
                 failures.push(failure);
             }
@@ -71,6 +85,26 @@ impl Hub {
         self.save_team(team_index);
         self.save();
         json!({ "teamId": self.teams[team_index].id, "threadId": leader_thread_id, "failures": failures })
+    }
+
+    /// Your first message in a waiting team: it becomes the task, the helpers start, and the leader gets its brief.
+    pub(crate) fn team_begin_with_first_message(&mut self, team_index: usize, text: &str) {
+        let team = &mut self.teams[team_index];
+        team.waiting_for_first_message = false;
+        team.task = text.trim().to_string();
+        let pending = std::mem::take(&mut team.pending_members);
+        let leader_thread_id = team.leader_thread_id.clone();
+        if let Some(thread_index) = self.thread_index_of(&leader_thread_id) {
+            self.threads[thread_index].title = short_title(text);
+        }
+        for spec in pending {
+            let _ = self.team_start_member(team_index, spec);
+        }
+        let first_prompt = prompt::leader_prompt(&self.teams[team_index]);
+        if let Some(thread_index) = self.thread_index_of(&leader_thread_id) {
+            self.submit(thread_index, first_prompt);
+        }
+        self.save();
     }
 
     /// Starts one member as a worker of the leader thread and posts its join. Err says why it could not start.
@@ -84,7 +118,7 @@ impl Hub {
         let worker_prompt = prompt::helper_prompt(team, &name, &spec);
         let cwd = self.thread(&leader_thread_id).map(|thread| thread.cwd.clone());
         let agent_id = spec.agent_id.clone().filter(|id| !id.is_empty()).unwrap_or_else(|| "auto".into());
-        let started = self.start_task(agent_id, worker_prompt, cwd, spec.model.clone(), Vec::new(), None, Some(leader_thread_id));
+        let started = self.start_task_with_lock(agent_id, worker_prompt, cwd, spec.model.clone(), Vec::new(), None, Some(leader_thread_id), false);
         let Some(thread_id) = started.get("threadId").and_then(Value::as_str).map(String::from) else {
             let failure = started.get("error").and_then(Value::as_str).unwrap_or("could not start").to_string();
             self.teams[team_index].note(&format!("{name} could not start: {failure}"), now());
@@ -97,7 +131,7 @@ impl Hub {
             self.threads[thread_index].title = format!("{name} · {role}");
         }
         let join_text = if spec.task.trim().is_empty() { format!("{name} joined as {role}.") } else { format!("{name} joined as {role}: {}", spec.task.trim()) };
-        self.teams[team_index].push(RoomPost { id: 0, from: name.clone(), text: join_text, mentions: Vec::new(), at: now(), kind: PostKind::Join });
+        self.teams[team_index].push(RoomPost::new(name.clone(), join_text, PostKind::Join, now()));
         agent::sounds::play(agent::sounds::Sound::PanelOpen);
         Ok(name)
     }

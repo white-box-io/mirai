@@ -12,5 +12,6 @@ pub mod shell;
 pub mod sidebar;
 pub mod skeleton;
 pub mod team_avatar;
+pub mod team_pieces;
 pub mod tiles;
 pub mod tokens;

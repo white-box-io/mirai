@@ -1,16 +1,22 @@
 //! Agent teams on the hub: the leader is the thread you opened, helpers are worker threads under it, and the
 //! team room (data in the `team` crate) carries their talk. A post that @mentions a member wakes that member.
 
+mod conflicts;
+mod handoff;
 mod inbox;
 #[cfg(test)]
 mod inbox_tests;
 mod members;
+mod notes;
 mod post;
 mod prompt;
+mod review;
 mod save;
 mod start;
+mod templates;
 
 pub(crate) use save::load_all;
+pub use templates::{save_team_template, team_templates};
 
 use crate::Hub;
 use team::Team;

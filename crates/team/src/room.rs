@@ -1,6 +1,9 @@
-//! One line of the team room: a message, a join, a note from Mirai, or a request to add a member.
+//! One line of the team room: a message, a join, a note from Mirai, a request to add a member, or an event row
+//! (a hand-off, a review, a file conflict).
 
 use serde::{Deserialize, Serialize};
+
+pub use crate::events::{Finding, Severity};
 
 /// Posts kept per team, in memory and in the saved file. Older ones drop off the top.
 pub const MAX_ROOM_POSTS: usize = 500;
@@ -32,6 +35,24 @@ pub enum PostKind {
         task: String,
         status: RequestStatus,
     },
+    /// The leader moved a task from one member to another; the new owner got the history and the files.
+    Handoff { task: String, from: String, to: String, reason: String, files: usize },
+    /// A reviewer's findings on one file ("changes asked").
+    Review { file: String, findings: Vec<Finding>, round: u32 },
+    /// The reviewer approved a file after `round` rounds; `fixed` findings were fixed on the way.
+    Approved { file: String, fixed: usize, round: u32 },
+    /// Two members edited the same file; `waiting` is paused on it until `holder` finishes.
+    Conflict { file: String, holder: String, waiting: String },
+    /// `holder` finished with the file; `waiting` may go on.
+    Released { file: String, holder: String, waiting: String },
+}
+
+/// One file a turn changed, with its line counts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FileStat {
+    pub path: String,
+    pub added: usize,
+    pub removed: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -45,11 +66,27 @@ pub struct RoomPost {
     /// Unix seconds.
     pub at: u64,
     pub kind: PostKind,
+    /// The post this one answers; replies hang under it in the room.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reply_to: Option<u64>,
+    /// Files the member's turn changed (turn-end posts only).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub changes: Vec<FileStat>,
 }
 
 impl RoomPost {
+    /// A post with no mentions, reply or changes; the room gives it its id when pushed.
+    pub fn new(from: impl Into<String>, text: impl Into<String>, kind: PostKind, at: u64) -> Self {
+        Self { id: 0, from: from.into(), text: text.into(), mentions: Vec::new(), at, kind, reply_to: None, changes: Vec::new() }
+    }
+
     pub fn mentions_name(&self, name: &str) -> bool {
         self.mentions.iter().any(|mentioned| mentioned.eq_ignore_ascii_case(name))
+    }
+
+    /// An event row (hand-off, review end, conflict) rather than someone talking.
+    pub fn is_event(&self) -> bool {
+        matches!(self.kind, PostKind::Handoff { .. } | PostKind::Approved { .. } | PostKind::Conflict { .. } | PostKind::Released { .. })
     }
 }
 

@@ -134,6 +134,8 @@ pub struct Thread {
     pub first_reply: Option<Duration>,
     pub tool_calls: usize,
     pub files_touched: BTreeSet<String>,
+    /// Files the agent's edit tool calls named in the current turn (normalized), in order. Not saved.
+    pub turn_edited: Vec<String>,
     /// Line diffs of every file edited in this thread.
     pub changes: Vec<crate::changes::FileChange>,
     /// The agent's current step list: (step, status pending|in_progress|completed).
@@ -302,6 +304,7 @@ impl Thread {
             first_reply: None,
             tool_calls: 0,
             files_touched: BTreeSet::new(),
+            turn_edited: Vec::new(),
             changes: Vec::new(),
             plan: Vec::new(),
             diffed_tool_calls: Default::default(),
@@ -354,6 +357,7 @@ impl Thread {
 }
 
 mod turn_updates;
+mod turn_changes;
 pub mod tool_details;
 pub use tool_details::ToolDetails;
 mod saved_context;

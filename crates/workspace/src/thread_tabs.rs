@@ -8,7 +8,13 @@ use ui::kit::shell::tabs::{tab_label, tab_strip_row, terminal_tab_icon, thread_t
 
 use crate::MiraiWindow;
 use crate::keymap::PreviousThreadTab;
+use crate::agent_team::is_new_team_tab;
 use crate::new_terminal_tab::is_new_terminal_tab;
+
+/// A tab that is not a stored thread: "New terminal" or "New team". Always alive, never saved.
+pub(crate) fn is_placeholder_tab(thread_id: &str) -> bool {
+    is_new_terminal_tab(thread_id) || is_new_team_tab(thread_id)
+}
 
 struct TabInfo {
     id: String,
@@ -32,7 +38,7 @@ impl MiraiWindow {
 
     /// A hub thread that is not archived, or a terminal thread that is still stored.
     fn tab_is_alive(&self, hub: &hub::Hub, thread_id: &str) -> bool {
-        if is_new_terminal_tab(thread_id) {
+        if is_placeholder_tab(thread_id) {
             return true;
         }
         match crate::terminal_thread_rows::raw_id(thread_id) {
@@ -50,7 +56,7 @@ impl MiraiWindow {
 
     fn save_thread_tabs(&self) {
         let mut preferences = agent::store::load_preferences();
-        preferences.open_threads = self.thread_tabs.iter().filter(|id| !is_new_terminal_tab(id)).cloned().collect();
+        preferences.open_threads = self.thread_tabs.iter().filter(|id| !is_placeholder_tab(id)).cloned().collect();
         agent::store::save_preferences(&preferences);
     }
 
@@ -68,7 +74,7 @@ impl MiraiWindow {
             .thread_tabs
             .iter()
             .filter(|id| {
-                if is_new_terminal_tab(id) {
+                if is_placeholder_tab(id) {
                     return true;
                 }
                 match crate::terminal_thread_rows::raw_id(id) {
@@ -90,6 +96,9 @@ impl MiraiWindow {
         self.thread_tabs.remove(position);
         if is_new_terminal_tab(thread_id) {
             self.claude_panel.update(cx, |panel, cx| panel.close_page_launcher(cx));
+        }
+        if is_new_team_tab(thread_id) {
+            self.forget_new_team_page();
         }
         if self.selected_thread.as_deref() == Some(thread_id) {
             // The next tab of the same project, so closing a tab never switches project.
@@ -133,6 +142,9 @@ impl MiraiWindow {
             .filter_map(|id| {
                 if is_new_terminal_tab(id) {
                     return Some(TabInfo { id: id.clone(), title: "New terminal".into(), running: false });
+                }
+                if is_new_team_tab(id) {
+                    return Some(TabInfo { id: id.clone(), title: "New team".into(), running: false });
                 }
                 match self.terminal_threads.find(id) {
                     Some(terminal) => Some(TabInfo { id: id.clone(), title: terminal.title.clone(), running: false }),

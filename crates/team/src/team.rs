@@ -1,17 +1,23 @@
 //! An agent team: one leader thread, helper threads under it, and the team room where they all talk with you.
 //! The hub owns the teams and does the agent work; this crate only keeps the data and its rules.
 
+mod events;
 mod growth;
 mod hues;
 mod loop_guard;
 mod mentions;
+mod notes;
 mod room;
+mod templates;
 
+pub use events::finding_counts;
 pub use growth::{DEFAULT_MAX_SIZE, Growth};
 pub use hues::{YOU_HUE, avatar_colors, avatar_colors_light, hue_for_member, oklch_to_rgb};
 pub use loop_guard::AGENT_WAKES_BEFORE_PAUSE;
-pub use mentions::mentioned_names;
-pub use room::{MAX_ROOM_POSTS, PostKind, RequestStatus, RoomPost, TURN_POST_CHARS, short_post};
+pub use mentions::{ALL as MENTION_ALL, mentioned_names, role_tag};
+pub use notes::{NOTES_CHAR_CAP, NOTES_SOFT_CAP, NoteKind, TeamNote, notes_block};
+pub use room::{FileStat, Finding, MAX_ROOM_POSTS, PostKind, RequestStatus, RoomPost, Severity, TURN_POST_CHARS, short_post};
+pub use templates::{BLANK as BLANK_TEMPLATE, TeamTemplate, TemplateRole, built_in_templates, template_file_stem};
 
 use serde::{Deserialize, Serialize};
 
@@ -38,6 +44,9 @@ pub struct Member {
     /// Taken off the team: kept for the room's history, no longer woken.
     #[serde(default)]
     pub removed: bool,
+    /// The team's notes version this member last read (0 = never: it gets the full list).
+    #[serde(default)]
+    pub notes_version: u64,
 }
 
 /// A member someone asks for: at the start, or later by the leader. `agent_id` None or "auto" = the best free account.
@@ -74,6 +83,30 @@ pub struct Team {
     /// Room posts you have seen (the bar's "new" count and sounds).
     #[serde(default)]
     pub seen_post_id: u64,
+    /// Shared notes (decisions, facts, to-dos), removed ones kept as tombstones for a while.
+    #[serde(default)]
+    pub notes: Vec<TeamNote>,
+    /// Bumped on every note change.
+    #[serde(default)]
+    pub notes_version: u64,
+    /// Started from "New team" with no task: the leader and helpers start on your first message in the room.
+    #[serde(default)]
+    pub waiting_for_first_message: bool,
+    /// Helpers to start with your first message.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pending_members: Vec<MemberSpec>,
+    /// Files a running member is editing, and who waits for them (the conflict guard). Not saved.
+    #[serde(skip)]
+    pub claims: Vec<FileClaim>,
+}
+
+/// One file a member is editing in its current turn; `waiting` members were paused on it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FileClaim {
+    /// Normalized path (as the thread records edits).
+    pub file: String,
+    pub holder: String,
+    pub waiting: Vec<String>,
 }
 
 impl Team {
@@ -91,6 +124,11 @@ impl Team {
             agent_wakes_since_you: 0,
             paused: false,
             seen_post_id: 0,
+            notes: Vec::new(),
+            notes_version: 0,
+            waiting_for_first_message: false,
+            pending_members: Vec::new(),
+            claims: Vec::new(),
         }
     }
 
@@ -132,7 +170,7 @@ impl Team {
         let name = self.free_name(wanted_name);
         let hue = hue_for_member(self.members.len());
         let role = if role.trim().is_empty() { "Helper".to_string() } else { role.trim().to_string() };
-        self.members.push(Member { name: name.clone(), role, thread_id, agent_id, model, hue, leader: false, removed: false });
+        self.members.push(Member { name: name.clone(), role, thread_id, agent_id, model, hue, leader: false, removed: false, notes_version: 0 });
         Ok(name)
     }
 
@@ -151,14 +189,32 @@ impl Team {
         self.active_members().map(|member| member.name.clone()).chain(std::iter::once(YOU.to_string())).collect()
     }
 
-    /// Posts a message and returns its id. Mentions are read from the text.
+    /// Posts a message and returns its id. Mentions are read from the text (@all and @role expanded).
     pub fn post(&mut self, from: &str, text: &str, at: u64) -> u64 {
-        let mentions = mentioned_names(text, &self.mention_names());
-        self.push(RoomPost { id: 0, from: from.to_string(), text: text.trim().to_string(), mentions, at, kind: PostKind::Message })
+        self.post_reply(from, text, None, at)
+    }
+
+    /// A message that answers `reply_to` (a reply to a reply hangs under the same top post). An unknown id is dropped.
+    pub fn post_reply(&mut self, from: &str, text: &str, reply_to: Option<u64>, at: u64) -> u64 {
+        let mut post = RoomPost::new(from, text.trim(), PostKind::Message, at);
+        post.mentions = self.expand_mentions(text, from);
+        post.reply_to = reply_to.and_then(|id| self.thread_root(id));
+        self.push(post)
+    }
+
+    /// The top post of the thread a post sits in (itself when it is not a reply).
+    pub fn thread_root(&self, id: u64) -> Option<u64> {
+        let post = self.room.iter().find(|post| post.id == id)?;
+        Some(post.reply_to.unwrap_or(post.id))
+    }
+
+    /// Replies hanging under a top post, oldest first.
+    pub fn replies_to(&self, id: u64) -> impl Iterator<Item = &RoomPost> {
+        self.room.iter().filter(move |post| post.reply_to == Some(id))
     }
 
     pub fn note(&mut self, text: &str, at: u64) -> u64 {
-        self.push(RoomPost { id: 0, from: MIRAI.to_string(), text: text.to_string(), mentions: Vec::new(), at, kind: PostKind::Note })
+        self.push(RoomPost::new(MIRAI, text, PostKind::Note, at))
     }
 
     pub fn push(&mut self, mut post: RoomPost) -> u64 {

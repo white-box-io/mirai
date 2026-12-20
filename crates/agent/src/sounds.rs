@@ -59,6 +59,8 @@ pub enum Sound {
     DialogOpen,
     Confirm,
     Deleted,
+    /// A team room post mentions you (@You or @all).
+    Mention,
 }
 
 impl Sound {
@@ -73,7 +75,7 @@ impl Sound {
             Sound::Copied => include_bytes!("../../../assets/sounds/soft/copied.wav"),
             Sound::ReplyStarted => include_bytes!("../../../assets/sounds/soft/reply_started.wav"),
             Sound::ReplyDone => include_bytes!("../../../assets/sounds/soft/reply_done.wav"),
-            Sound::ApprovalNeeded => include_bytes!("../../../assets/sounds/soft/attention.wav"),
+            Sound::ApprovalNeeded | Sound::Mention => include_bytes!("../../../assets/sounds/soft/attention.wav"),
             Sound::UploadDone | Sound::WorkerDone | Sound::FirstSave => include_bytes!("../../../assets/sounds/soft/success.wav"),
             Sound::Error => include_bytes!("../../../assets/sounds/soft/error.wav"),
             Sound::MicStart => include_bytes!("../../../assets/sounds/soft/mic_start.wav"),

@@ -47,7 +47,7 @@ impl Hub {
         let role = if spec.role.trim().is_empty() { "Helper".to_string() } else { spec.role.trim().to_string() };
         let kind = PostKind::AddRequest { name: name.clone(), role: role.clone(), agent_id: spec.agent_id, model: spec.model, task: spec.task.trim().to_string(), status: RequestStatus::Waiting };
         let text = format!("{leader} wants to add {name} ({role})");
-        let post_id = team.push(RoomPost { id: 0, from: leader, text, mentions: Vec::new(), at: now(), kind });
+        let post_id = team.push(RoomPost::new(leader, text, kind, now()));
         agent::sounds::play(agent::sounds::Sound::ApprovalNeeded);
         self.save_team(team_index);
         json!({ "waiting": true, "postId": post_id, "note": "The user approves or declines this in the room; you get a message when they answer. Keep working meanwhile." })
