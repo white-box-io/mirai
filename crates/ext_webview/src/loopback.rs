@@ -40,10 +40,25 @@ pub(crate) fn fetch_framed_document(authority: &str, path: &str) -> Option<Fetch
     parse_response(&raw)
 }
 
+/// Runs first in a framed loopback page: messages from Mirai's webview read as coming from `vscode-webview://<id>`,
+/// the origin desktop VS Code gives webviews, which such pages trust (Antigravity's hub drops any other).
+const ORIGIN_SHIM: &str = r#"<script>(()=>{const site='.vscode-webview.vscode-cdn.net';const map=o=>{try{const u=new URL(o);if(u.protocol==='https:'&&u.hostname.endsWith(site))return 'vscode-webview://'+u.hostname.slice(0,-site.length)}catch{}return o};const view=e=>(e&&typeof e.origin==='string'&&e.origin.endsWith(site))?new Proxy(e,{get(t,k){if(k==='origin')return map(t.origin);const v=t[k];return typeof v==='function'?v.bind(t):v}}):e;const wrapped=new WeakMap();const add=EventTarget.prototype.addEventListener,remove=EventTarget.prototype.removeEventListener;EventTarget.prototype.addEventListener=function(type,fn,options){if(type==='message'&&fn&&this===window){let w=wrapped.get(fn);if(!w){w=typeof fn==='function'?function(e){return fn.call(this,view(e))}:{handleEvent:e=>fn.handleEvent(view(e))};wrapped.set(fn,w)}return add.call(this,type,w,options)}return add.call(this,type,fn,options)};EventTarget.prototype.removeEventListener=function(type,fn,options){return remove.call(this,type,(type==='message'&&fn&&wrapped.get(fn))||fn,options)};let handler=null;Object.defineProperty(window,'onmessage',{configurable:true,get:()=>handler,set:f=>{if(handler)window.removeEventListener('message',handler);handler=f;if(f)window.addEventListener('message',f)}})})();</script>"#;
+
+fn with_origin_shim(body: Vec<u8>) -> Vec<u8> {
+    let Ok(text) = String::from_utf8(body.clone()) else { return body };
+    let lower = text.to_ascii_lowercase();
+    let at = lower.find("<head").and_then(|start| lower[start..].find('>').map(|end| start + end + 1)).unwrap_or(0);
+    let mut out = String::with_capacity(text.len() + ORIGIN_SHIM.len());
+    out.push_str(&text[..at]);
+    out.push_str(ORIGIN_SHIM);
+    out.push_str(&text[at..]);
+    out.into_bytes()
+}
+
 fn parse_response(raw: &[u8]) -> Option<Fetched> {
     let split = raw.windows(4).position(|window| window == b"\r\n\r\n")?;
     let head = std::str::from_utf8(&raw[..split]).ok()?;
-    let body = raw[split + 4..].to_vec();
+    let mut body = raw[split + 4..].to_vec();
     let mut lines = head.split("\r\n");
     let status: u16 = lines.next()?.split_whitespace().nth(1)?.parse().ok()?;
     let mut headers = Vec::new();
@@ -55,6 +70,10 @@ fn parse_response(raw: &[u8]) -> Option<Fetched> {
             "content-security-policy" => headers.push((name.to_string(), allow_mirai_ancestors(value))),
             _ => headers.push((name.to_string(), value.to_string())),
         }
+    }
+    let html = headers.iter().any(|(name, value)| name.eq_ignore_ascii_case("content-type") && value.to_ascii_lowercase().starts_with("text/html"));
+    if html {
+        body = with_origin_shim(body);
     }
     Some((status, headers, body))
 }
@@ -98,11 +117,18 @@ mod tests {
     }
 
     #[test]
+    fn shim_goes_first_in_head() {
+        let out = String::from_utf8(with_origin_shim(b"<html><HEAD lang=x><title>t</title></HEAD></html>".to_vec())).unwrap();
+        assert!(out.starts_with("<html><HEAD lang=x><script>"));
+        assert!(out.ends_with("<title>t</title></HEAD></html>"));
+    }
+
+    #[test]
     fn parses_and_drops_hop_headers() {
-        let raw = b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nX-Frame-Options: DENY\r\nContent-Length: 2\r\n\r\nhi";
+        let raw = b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nX-Frame-Options: DENY\r\nContent-Length: 2\r\n\r\nhi";
         let (status, headers, body) = parse_response(raw).unwrap();
         assert_eq!(status, 200);
-        assert_eq!(headers, vec![("Content-Type".to_string(), "text/html".to_string())]);
+        assert_eq!(headers, vec![("Content-Type".to_string(), "text/plain".to_string())]);
         assert_eq!(body, b"hi");
     }
 }

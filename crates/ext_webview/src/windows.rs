@@ -267,8 +267,12 @@ fn attach(host: &Host, environment: &ICoreWebView2Environment, controller: ICore
             }
         }
         // Pages an extension serves on this machine and frames (see `loopback.rs`): documents only.
+        // All source kinds: a reload from inside the frame must come here too, not only the parent's navigation.
         for filter in ["http://127.0.0.1:*", "http://localhost:*"] {
-            webview.AddWebResourceRequestedFilter(&HSTRING::from(filter), COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT)?;
+            match webview.cast::<ICoreWebView2_22>() {
+                Ok(webview) => webview.AddWebResourceRequestedFilterWithRequestSourceKinds(&HSTRING::from(filter), COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT, COREWEBVIEW2_WEB_RESOURCE_REQUEST_SOURCE_KINDS_ALL)?,
+                Err(_) => webview.AddWebResourceRequestedFilter(&HSTRING::from(filter), COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT)?,
+            }
         }
         let mut token = 0;
         let requested_environment = environment.clone();
