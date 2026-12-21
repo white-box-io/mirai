@@ -11,7 +11,7 @@ use std::sync::Once;
 use gpui_kit::{Bounds, Pixels, Window};
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use webview2_com::Microsoft::Web::WebView2::Win32::{
-    COREWEBVIEW2_COLOR, COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL, COREWEBVIEW2_WEB_RESOURCE_REQUEST_SOURCE_KINDS_ALL, CreateCoreWebView2EnvironmentWithOptions,
+    COREWEBVIEW2_COLOR, COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC, COREWEBVIEW2_WEB_RESOURCE_CONTEXT, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT, ICoreWebView2WebResourceRequest, COREWEBVIEW2_WEB_RESOURCE_REQUEST_SOURCE_KINDS_ALL, CreateCoreWebView2EnvironmentWithOptions,
     GetAvailableCoreWebView2BrowserVersionString, ICoreWebView2, ICoreWebView2_22, ICoreWebView2Controller, ICoreWebView2Controller2, ICoreWebView2Environment, ICoreWebView2EnvironmentOptions,
     ICoreWebView2ExecuteScriptCompletedHandler, ICoreWebView2Settings3, ICoreWebView2WebResourceRequestedEventArgs,
 };
@@ -266,6 +266,10 @@ fn attach(host: &Host, environment: &ICoreWebView2Environment, controller: ICore
                 Err(_) => webview.AddWebResourceRequestedFilter(&HSTRING::from(filter), COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL)?,
             }
         }
+        // Pages an extension serves on this machine and frames (see `loopback.rs`): documents only.
+        for filter in ["http://127.0.0.1:*", "http://localhost:*"] {
+            webview.AddWebResourceRequestedFilter(&HSTRING::from(filter), COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT)?;
+        }
         let mut token = 0;
         let requested_environment = environment.clone();
         let requested_resources = resources.clone();
@@ -344,7 +348,11 @@ unsafe fn answer(environment: &ICoreWebView2Environment, resources: &Resources, 
         let request = args.Request()?;
         let mut uri = PWSTR::null();
         request.Uri(&mut uri)?;
-        let Some((host, path, query)) = https_url_parts(&take_pwstr(uri)) else { return Ok(()) };
+        let uri = take_pwstr(uri);
+        if let Some((authority, path)) = crate::loopback::loopback_parts(&uri) {
+            return answer_loopback(environment, &args, &request, &authority, &path);
+        }
+        let Some((host, path, query)) = https_url_parts(&uri) else { return Ok(()) };
         if !is_subdomain(&host, HOST_SITE) && !is_subdomain(&host, RESOURCE_AUTHORITY) {
             return Ok(());
         }
@@ -357,6 +365,26 @@ unsafe fn answer(environment: &ICoreWebView2Environment, resources: &Resources, 
             let _ = deferral.Complete();
         });
         Ok(())
+    }
+}
+
+/// A framed loopback document, fetched here so its `frame-ancestors` can name Mirai's webview origin.
+unsafe fn answer_loopback(environment: &ICoreWebView2Environment, args: &ICoreWebView2WebResourceRequestedEventArgs, request: &ICoreWebView2WebResourceRequest, authority: &str, path: &str) -> windows::core::Result<()> {
+    // SAFETY: the event's objects on WebView2's thread.
+    unsafe {
+        let mut context = COREWEBVIEW2_WEB_RESOURCE_CONTEXT::default();
+        args.ResourceContext(&mut context)?;
+        let mut method = PWSTR::null();
+        request.Method(&mut method)?;
+        if context != COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT || !take_pwstr(method).eq_ignore_ascii_case("GET") {
+            return Ok(());
+        }
+        // A local server answers in milliseconds; on failure WebView2 loads it as usual.
+        let Some((status, headers, body)) = crate::loopback::fetch_framed_document(authority, path) else { return Ok(()) };
+        let headers: String = headers.iter().map(|(key, value)| format!("{key}: {value}\n")).collect();
+        let stream = SHCreateMemStream(Some(&body));
+        let response = environment.CreateWebResourceResponse(stream.as_ref(), status.into(), &HSTRING::from(if status < 400 { "OK" } else { "Error" }), &HSTRING::from(headers))?;
+        args.SetResponse(&response)
     }
 }
 

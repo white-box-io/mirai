@@ -9,8 +9,9 @@ use std::path::{Component, Path};
 
 use anyhow::{Context, Result, bail};
 
-/// Most bytes one VSIX may unpack to.
-const MAX_EXTRACTED_BYTES: usize = 500 * 1024 * 1024;
+/// Most bytes one VSIX may unpack to. Agent extensions with their own runtimes are big (Kilo Code's Windows
+/// build unpacks to over 500 MB); this still stops a zip bomb.
+const MAX_EXTRACTED_BYTES: usize = 2048 * 1024 * 1024;
 
 struct Entry {
     name: String,

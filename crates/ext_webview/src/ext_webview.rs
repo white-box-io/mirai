@@ -5,6 +5,8 @@
 //! The owner places the webview every frame it shows (`place`) and hides it when its pane goes away (`hide`).
 
 mod bridge;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod loopback;
 mod resources;
 pub mod theme;
 pub mod uri;

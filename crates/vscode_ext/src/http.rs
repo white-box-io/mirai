@@ -10,7 +10,9 @@ pub(crate) fn get_bytes(url: &str, query: &[(&str, &str)]) -> Result<Vec<u8>> {
 
 pub(crate) fn get_bytes_with_headers(url: &str, query: &[(&str, &str)], headers: &[(&str, &str)]) -> Result<Vec<u8>> {
     let mut command = Command::new(if cfg!(windows) { "curl.exe" } else { "curl" });
-    command.args(["-sS", "-f", "-L", "--max-time", "120"]);
+    // No total time limit: platform builds (Kilo Code, PHP Tools) are 150 MB and more. A download that stalls
+    // (under 1 KB/s for a minute) stops instead.
+    command.args(["-sS", "-f", "-L", "--connect-timeout", "20", "--speed-limit", "1024", "--speed-time", "60", "--retry", "2"]);
     if !query.is_empty() {
         command.arg("-G");
         for (key, value) in query {
