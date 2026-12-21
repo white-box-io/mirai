@@ -19,7 +19,7 @@ impl MiraiWindow {
     pub(crate) fn sync_ext_webviews(&mut self, cx: &mut Context<Self>) {
         let folders = self.project_folders();
         // Native webviews draw above everything, so they hide while something covers them.
-        let covered = self.settings_modal_open() || self.drawer.is_some() || self.ext_host.read(cx).quick_input_open();
+        let covered = self.settings_modal_open() || self.drawer.is_some() || self.ext_host.read(cx).quick_input_open() || self.ext_drag_active(cx);
         let views: Vec<String> = if covered {
             Vec::new()
         } else {
@@ -78,6 +78,16 @@ impl MiraiWindow {
                     .child(icon)
                     .tooltip({ let title = container.title.clone(); move |window, cx| gpui_kit::component::tooltip::Tooltip::new(title.clone()).build(window, cx) })
                     .on_click(cx.listener(move |this, _, _, cx| this.toggle_ext_container(index, cx)))
+                    .on_drag(crate::ext_drag::ExtContainerDrag { index, title: container.title.clone().into() }, {
+                        let view = view.downgrade();
+                        move |drag, _, _, cx| {
+                            let _ = view.update(cx, |this, cx| {
+                                this.ext_dragging = true;
+                                cx.notify();
+                            });
+                            cx.new(|_| drag.clone())
+                        }
+                    })
                     .context_menu(move |menu, _, _| {
                         let mut menu = menu;
                         for place in [crate::ext_places::ExtPlace::Left, crate::ext_places::ExtPlace::Right, crate::ext_places::ExtPlace::Bottom] {

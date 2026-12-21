@@ -92,6 +92,7 @@ mod database;
 mod project_mcp_sheet;
 mod projects_view;
 mod extension_glue;
+mod ext_drag;
 mod ext_places;
 mod extension_terminals;
 mod extensions_view;
@@ -239,6 +240,8 @@ pub struct MiraiWindow {
     ext_places: std::collections::HashMap<String, ext_places::ExtPlace>,
     /// The container the right panel shows instead of the chat, by index.
     dock_ext: Option<u16>,
+    /// An extension icon is being dragged: the drop zones show.
+    ext_dragging: bool,
     seen_thread_states: std::collections::HashMap<String, (agent::thread::ThreadState, bool)>,
     /// The open thread; None = the empty "start a thread" page.
     selected_thread: Option<String>,

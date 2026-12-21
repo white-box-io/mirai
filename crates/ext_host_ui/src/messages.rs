@@ -197,7 +197,8 @@ impl ExtHost {
                 .when(!notice.detail.is_empty(), |card| card.child(div().text_xs().text_color(theme.muted_foreground).child(notice.detail.clone())))
                 .when(!notice.buttons.is_empty(), |card| card.child(div().flex().flex_wrap().gap_1().justify_end().children(buttons)))
         });
-        Some(div().absolute().bottom(px(36.)).right(px(12.)).flex().flex_col().gap_2().children(cards).into_any_element())
+        // The probe records the stack, so extension webviews under it step aside.
+        Some(div().absolute().bottom(px(36.)).right(px(12.)).flex().flex_col().gap_2().children(cards).child(gpui_kit::base::overlay::probe()).into_any_element())
     }
 }
 

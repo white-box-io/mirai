@@ -225,6 +225,7 @@ impl MiraiWindow {
             ext_terminals: std::collections::HashMap::new(),
             ext_places: crate::ext_places::load_places(),
             dock_ext: None,
+            ext_dragging: false,
             seen_thread_states: Default::default(),
             page,
             search,

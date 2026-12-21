@@ -115,6 +115,7 @@ impl MiraiWindow {
                 .child(head)
                 .child(body)
                 .child(buttons)
+                .child(gpui_kit::base::overlay::probe())
                 .into_any_element(),
         )
     }

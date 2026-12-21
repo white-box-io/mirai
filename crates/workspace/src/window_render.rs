@@ -150,6 +150,7 @@ impl Render for MiraiWindow {
             .children(self.render_settings_modal(window, cx))
             .children(self.render_onboarding(window, cx))
             .children(self.render_splash(cx))
+            .children(self.render_ext_drop_zones(cx))
             .child(browser_overlay::sentinel(cx.entity().downgrade()))
     }
 }
