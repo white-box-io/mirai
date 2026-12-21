@@ -4,6 +4,9 @@
 //! This crate stands on its own and does not touch the Zed extension crates, so those can be retired later.
 
 pub mod debug_adapters;
+mod details;
+mod disabled;
+mod features;
 mod http;
 mod install;
 mod install_file;
@@ -18,13 +21,16 @@ mod tar_reader;
 mod theme_convert;
 mod vsix;
 
-pub use install::{install, install_vsix, installed, installed_in, uninstall, vscode_extensions_root};
+pub use details::{Details, cached_icon, details, fetch_text, folder_size, local_changelog, local_readme};
+pub use disabled::{disabled_ids, is_disabled, set_disabled};
+pub use features::{FeatureGroup, features, local_features, remote_features};
+pub use install::{install, install_vsix, installed, installed_all, installed_in, uninstall, vscode_extensions_root};
 pub use install_file::install_vsix_file;
 pub use language_config::{AutoClosePair, LanguageSettings, parse_language_settings};
 pub use language_ids::{mirai_language_name, vscode_ids_for};
 pub use languages::{LanguageIndex, installed_languages};
 pub use manifest::{Contributions, GrammarContribution, IconThemeContribution, InstalledExtension, LanguageContribution, SnippetContribution, ThemeContribution, read_extension};
-pub use openvsx::{Listing, latest, search, split_id};
+pub use openvsx::{Listing, latest, search, split_id, target_platform};
 pub use theme_convert::convert_theme;
 
 /// A fresh, empty folder for one test.

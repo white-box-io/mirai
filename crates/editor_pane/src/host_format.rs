@@ -78,7 +78,7 @@ impl EditorPane {
     /// None when the host is not running, has no formatter for the file, or does not hold the editor's text.
     fn prepare_host_job(&mut self, editor_id: EntityId, cx: &mut Context<Self>) -> Option<HostFormatJob> {
         self.sync_host_documents(cx);
-        let running = self.host.running().filter(|running| running.supervisor.is_running())?;
+        let running = self.host.running().filter(|running| running.linked.is_running())?;
         let file = self.files.iter().find(|file| file.editor.entity_id() == editor_id)?;
         let key = file.host_doc.as_ref()?.key.clone();
         let uri = doc_uri(&file.path);

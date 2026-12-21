@@ -1,0 +1,151 @@
+//! Drawing extension webviews: a canvas measures the pane and the native webview follows its bounds, made the
+//! first time it draws. Also the host page's messages (`onmessage`, link clicks, state).
+
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use ext_webview::{Webview, WebviewEvent};
+use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::*;
+use serde_json::{Value, json};
+
+use crate::ExtHost;
+use crate::webviews::SlotKind;
+
+impl ExtHost {
+    /// The body of a webview view in the side bar. Until its extension registered a provider, a short note.
+    pub fn render_view_body(&mut self, view_id: &str, view_name: &str, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        self.ensure_view_resolved(view_id, view_name, cx);
+        self.set_view_visible(view_id, true);
+        let Some(handle) = self.webviews.view_slot(view_id).map(|slot| slot.handle.clone()) else {
+            let text = if self.linked.is_some() { format!("Loading {view_name}…") } else { "Extensions are not running.".to_string() };
+            return note(text, cx);
+        };
+        self.render_surface(&handle, window, cx)
+    }
+
+    /// The body of a webview panel's tab.
+    pub fn render_panel_body(&mut self, handle: &str, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        if self.webviews.slot(handle).is_none() {
+            return note("This view was closed by its extension.".to_string(), cx);
+        }
+        self.render_surface(handle, window, cx)
+    }
+
+    fn render_surface(&mut self, handle: &str, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        self.ensure_native(handle, window, cx);
+        let Some(webview) = self.webviews.slot(handle).and_then(|slot| slot.webview.clone()) else {
+            return note("Webviews need the Microsoft Edge WebView2 runtime.".to_string(), cx);
+        };
+        let probe = canvas(
+            move |bounds, window, _| {
+                webview.borrow().place(window, bounds);
+            },
+            |_, _, _, _| {},
+        )
+        .absolute()
+        .size_full();
+        div().relative().size_full().min_h_0().overflow_hidden().child(probe).into_any_element()
+    }
+
+    /// Makes the native webview of `handle` the first time it draws, with the theme, its HTML and queued messages.
+    fn ensure_native(&mut self, handle: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let dark = cx.theme().mode.is_dark();
+        let styles = crate::palette::styles(cx);
+        let events = self.page_events.clone();
+        let Some(slot) = self.webviews.slot_mut(handle) else { return };
+        if slot.webview.is_none() {
+            if !ext_webview::supported() {
+                return;
+            }
+            let view_type = match &slot.kind {
+                SlotKind::View { view_id } => view_id.clone(),
+                SlotKind::Panel { view_type } => view_type.clone(),
+            };
+            let origin = ext_webview::stable_origin(&view_type, &slot.extension_id);
+            let webview = Webview::new(window, &slot.handle, &origin, &slot.extension_id, crate::config::webview_pre_folder(), slot.roots(), events);
+            slot.webview = Some(Rc::new(RefCell::new(webview)));
+            slot.update_content();
+            let queued = std::mem::take(&mut slot.queued);
+            if let Some(webview) = &slot.webview {
+                for (message, buffers) in queued {
+                    webview.borrow_mut().post_message(message, buffers);
+                }
+            }
+        }
+        if slot.styled_dark != Some(dark)
+            && let Some(webview) = &slot.webview
+        {
+            webview.borrow_mut().send("styles", styles);
+            slot.styled_dark = Some(dark);
+        }
+    }
+
+    /// The handles of webviews to keep showing; every other one hides. The window calls it each render.
+    pub fn keep_showing(&mut self, view_ids: &[String], panel_handles: &[String]) {
+        let mut keep: Vec<String> = panel_handles.to_vec();
+        let shown_views: Vec<(String, String)> = self
+            .webviews
+            .slots
+            .iter()
+            .filter_map(|slot| match &slot.kind {
+                SlotKind::View { view_id } => Some((view_id.clone(), slot.handle.clone())),
+                SlotKind::Panel { .. } => None,
+            })
+            .collect();
+        for (view_id, handle) in shown_views {
+            let shown = view_ids.contains(&view_id);
+            if shown {
+                keep.push(handle);
+            }
+            self.set_view_visible(&view_id, shown);
+        }
+        self.webviews.hide_except(&keep);
+    }
+
+    pub(crate) fn handle_page_event(&mut self, event: WebviewEvent, cx: &mut Context<Self>) {
+        if self.webviews.slot(&event.id).is_none() {
+            return;
+        }
+        match event.channel.as_str() {
+            "webview-ready" => {
+                if let Some(webview) = self.webviews.slot(&event.id).and_then(|slot| slot.webview.clone()) {
+                    webview.borrow_mut().did_become_ready();
+                }
+            }
+            "onmessage" => {
+                let message = event.data["message"].clone();
+                let buffers: Vec<Value> = event.data["buffers"].as_array().into_iter().flatten().map(|buffer| json!({ "$vsbuffer": buffer })).collect();
+                let handle = event.id.clone();
+                self.send("ExtHostWebviews", "$onMessage", vec![json!(handle), message, json!({ "$withBuffers": buffers })]);
+            }
+            "do-update-state" => {
+                if let Some(slot) = self.webviews.slot_mut(&event.id) {
+                    slot.state = event.data.clone();
+                }
+            }
+            "did-click-link" => {
+                let uri = event.data["uri"].as_str().or(event.data.as_str()).unwrap_or_default().to_owned();
+                self.open_link(&uri, cx);
+            }
+            "fatal-error" | "no-csp-found" => eprintln!("[extensions] webview {}: {} {}", event.id, event.channel, event.data),
+            _ => {}
+        }
+    }
+
+    /// A link clicked in a webview: web pages open in the browser, `command:` links run the command.
+    fn open_link(&mut self, uri: &str, cx: &mut Context<Self>) {
+        if let Some(command) = uri.strip_prefix("command:") {
+            let (id, args) = command.split_once('?').unwrap_or((command, ""));
+            let decoded = ext_webview::uri::percent_decode(args);
+            let args = serde_json::from_str::<Value>(&decoded).map(|value| if value.is_array() { value } else { json!([value]) }).unwrap_or(json!([]));
+            self.run_command(id, args.as_array().cloned().unwrap_or_default(), cx);
+        } else if uri.starts_with("http://") || uri.starts_with("https://") || uri.starts_with("mailto:") {
+            cx.open_url(uri);
+        }
+    }
+}
+
+fn note(text: String, cx: &App) -> AnyElement {
+    div().size_full().p_3().text_sm().text_color(cx.theme().muted_foreground).child(text).into_any_element()
+}

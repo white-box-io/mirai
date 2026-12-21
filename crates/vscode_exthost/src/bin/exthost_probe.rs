@@ -74,7 +74,7 @@ fn main() -> anyhow::Result<()> {
             extensions,
             settings: Map::new(),
             version: vscode_exthost::VSCODE_API_VERSION.to_owned(),
-            startup_events: events,
+            startup_events: events, ui_sink: None,
         };
         if let Err(error) = bench::run(config, &file, runs) {
             eprintln!("bench failed: {error:#}");

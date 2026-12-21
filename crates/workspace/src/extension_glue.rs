@@ -1,0 +1,199 @@
+//! VS Code extensions in the window (see the `ext_host_ui` crate): an activity bar icon per contributed view
+//! container, its webview views in the side bar, webview panels as tabs, and what extensions ask the window to do.
+
+use std::path::PathBuf;
+
+use ext_host_ui::{ExtHostEvent, ViewContainer};
+use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::*;
+
+use crate::layout_regions::SideView;
+use crate::{MiraiWindow, Page};
+
+impl MiraiWindow {
+    fn project_folders(&self) -> Vec<PathBuf> {
+        if self.project_root.is_empty() { Vec::new() } else { vec![PathBuf::from(&self.project_root)] }
+    }
+
+    /// Each render: the host runs for the open project, and only the webviews in sight show.
+    pub(crate) fn sync_ext_webviews(&mut self, cx: &mut Context<Self>) {
+        let folders = self.project_folders();
+        let covered = self.settings_modal_open() || self.drawer.is_some();
+        let views: Vec<String> = match (self.show_sidebar, self.side_view) {
+            (true, SideView::Extension(index)) if !covered => self.ext_container(index as usize, cx).map(|container| self.shown_view_ids(&container, cx)).unwrap_or_default(),
+            _ => Vec::new(),
+        };
+        let panels: Vec<String> = match self.page {
+            Page::ExtPanel(index) if !covered => self.ext_panels.get(index as usize).cloned().into_iter().collect(),
+            _ => Vec::new(),
+        };
+        self.ext_host.update(cx, |host, cx| {
+            host.ensure_started(folders, cx);
+            host.keep_showing(&views, &panels);
+        });
+    }
+
+    /// The contributed containers whose `when` holds and that have a view to show.
+    pub(crate) fn ext_containers(&self, cx: &App) -> Vec<(usize, ViewContainer)> {
+        let host = self.ext_host.read(cx);
+        let context = host.context_keys();
+        host.contributions
+            .containers
+            .iter()
+            .enumerate()
+            .filter(|(_, container)| ext_host_ui::when::holds(&container.when, &context))
+            .filter(|(_, container)| container.views.iter().any(|view| ext_host_ui::when::holds(&view.when, &context)))
+            .map(|(index, container)| (index, container.clone()))
+            .collect()
+    }
+
+    fn ext_container(&self, index: usize, cx: &App) -> Option<ViewContainer> {
+        self.ext_host.read(cx).contributions.containers.get(index).cloned()
+    }
+
+    fn shown_view_ids(&self, container: &ViewContainer, cx: &App) -> Vec<String> {
+        let context = self.ext_host.read(cx).context_keys();
+        container.views.iter().filter(|view| view.webview && ext_host_ui::when::holds(&view.when, &context)).map(|view| view.id.clone()).collect()
+    }
+
+    /// One activity bar button per container, with the extension's own icon.
+    pub(crate) fn ext_activity_buttons(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        self.ext_containers(cx)
+            .into_iter()
+            .map(|(index, container)| {
+                let shown = self.side_view_shown(SideView::Extension(index as u16));
+                let icon: AnyElement = match &container.icon {
+                    Some(path) => img(path.clone()).size(px(18.)).into_any_element(),
+                    None => ui::mirai_icon("extensions").into_any_element(),
+                };
+                div()
+                    .id(SharedString::from(format!("ext-container-{index}")))
+                    .size(px(32.))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .rounded_md()
+                    .cursor_pointer()
+                    .opacity(if shown { 1. } else { 0.7 })
+                    .when(shown, |button| button.bg(ui::kit::tokens::sidebar_selected(cx)))
+                    .hover(|button| button.opacity(1.))
+                    .child(icon)
+                    .tooltip({ let title = container.title.clone(); move |window, cx| gpui_kit::component::tooltip::Tooltip::new(title.clone()).build(window, cx) })
+                    .on_click(cx.listener(move |this, _, _, cx| this.toggle_side_view(SideView::Extension(index as u16), cx)))
+                    .into_any_element()
+            })
+            .collect()
+    }
+
+    /// The side bar for a container: its title, then each view (the webview fills the rest).
+    pub(crate) fn render_ext_container(&mut self, index: u16, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let Some(container) = self.ext_container(index as usize, cx) else { return div().into_any_element() };
+        let context = self.ext_host.read(cx).context_keys();
+        let views: Vec<_> = container.views.iter().filter(|view| ext_host_ui::when::holds(&view.when, &context)).cloned().collect();
+        let theme = cx.theme().clone();
+        let header = div()
+            .h(px(32.))
+            .px_3()
+            .flex()
+            .items_center()
+            .flex_none()
+            .text_xs()
+            .font_weight(FontWeight::SEMIBOLD)
+            .text_color(theme.muted_foreground)
+            .child(container.title.to_uppercase());
+        let bodies: Vec<AnyElement> = views
+            .iter()
+            .map(|view| {
+                let body = if view.webview {
+                    self.ext_host.update(cx, |host, cx| host.render_view_body(&view.id, &view.name, window, cx))
+                } else {
+                    div().p_3().text_sm().text_color(theme.muted_foreground).child(format!("{} (tree views come later)", view.name)).into_any_element()
+                };
+                div().flex_1().min_h_0().w_full().child(body).into_any_element()
+            })
+            .collect();
+        div().size_full().flex().flex_col().child(header).children(bodies).into_any_element()
+    }
+
+    /// A webview panel's tab body.
+    pub(crate) fn render_ext_panel(&mut self, index: u32, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let Some(handle) = self.ext_panels.get(index as usize).cloned() else { return div().into_any_element() };
+        self.ext_host.update(cx, |host, cx| host.render_panel_body(&handle, window, cx))
+    }
+
+    /// The title of a panel's tab.
+    pub(crate) fn ext_panel_title(&self, index: u32, cx: &App) -> String {
+        self.ext_panels.get(index as usize).and_then(|handle| self.ext_host.read(cx).panel_title(handle)).filter(|title| !title.is_empty()).unwrap_or_else(|| "Extension".to_string())
+    }
+
+    /// The user closed a panel's tab.
+    pub(crate) fn close_ext_panel(&mut self, index: u32, cx: &mut Context<Self>) {
+        if let Some(handle) = self.ext_panels.get(index as usize).cloned() {
+            self.ext_host.update(cx, |host, cx| host.close_panel(&handle, cx));
+        }
+    }
+
+    pub(crate) fn on_ext_host_event(&mut self, event: &ExtHostEvent, window: &mut Window, cx: &mut Context<Self>) {
+        match event {
+            ExtHostEvent::OpenFile { path, line, .. } => self.open_file_at(path.clone(), *line, window, cx),
+            ExtHostEvent::OpenDiff { left, right, title } => {
+                let (Ok(left_text), Ok(right_text)) = (std::fs::read_to_string(left), std::fs::read_to_string(right)) else { return };
+                let rows = office::side_by_side::align_lines(&left_text, &right_text);
+                self.open_git_diff_tab(title.clone(), rows, window, cx);
+            }
+            ExtHostEvent::RevealContainer(id) => {
+                let index = self.ext_host.read(cx).contributions.containers.iter().position(|container| &container.id == id);
+                if let Some(index) = index {
+                    self.show_side_view(SideView::Extension(index as u16), cx);
+                }
+            }
+            ExtHostEvent::OpenPanel(handle) => {
+                let index = match self.ext_panels.iter().position(|open| open == handle) {
+                    Some(index) => index,
+                    None => {
+                        self.ext_panels.push(handle.clone());
+                        self.ext_panels.len() - 1
+                    }
+                };
+                self.show_page(Page::ExtPanel(index as u32), cx);
+            }
+            ExtHostEvent::ClosePanel(handle) => {
+                if let Some(index) = self.ext_panels.iter().position(|open| open == handle) {
+                    self.open_pages.retain(|page| *page != Page::ExtPanel(index as u32));
+                    if self.page == Page::ExtPanel(index as u32) {
+                        self.show_page(Page::Thread, cx);
+                    }
+                    // Keep the index taken, so other panel tabs keep theirs.
+                    self.ext_panels[index].clear();
+                }
+            }
+            ExtHostEvent::CreateTerminal { .. } => self.add_dock_pane(crate::dock_tabs::DockPane::Terminal, cx),
+            ExtHostEvent::Changed => {
+                self.run_ext_test_hooks(cx);
+                cx.notify();
+            }
+        }
+    }
+
+    /// For testing without clicks: `MIRAI_EXT_REVEAL=<container id>` shows that container once it is there, and
+    /// `MIRAI_EXT_RUN=<command id>` runs that command once extensions registered it.
+    fn run_ext_test_hooks(&mut self, cx: &mut Context<Self>) {
+        static REVEALED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+        static RAN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+        if let Ok(id) = std::env::var("MIRAI_EXT_REVEAL")
+            && !REVEALED.load(std::sync::atomic::Ordering::SeqCst)
+            && let Some(index) = self.ext_host.read(cx).contributions.containers.iter().position(|container| container.id == id)
+        {
+            REVEALED.store(true, std::sync::atomic::Ordering::SeqCst);
+            self.show_side_view(SideView::Extension(index as u16), cx);
+        }
+        if let Ok(command) = std::env::var("MIRAI_EXT_RUN") {
+            let registered = self.ext_host.read(cx).command_registered(&command);
+            if registered && !RAN.swap(true, std::sync::atomic::Ordering::SeqCst) {
+                self.ext_host.update(cx, |host, cx| host.run_command(&command, Vec::new(), cx));
+            }
+        }
+    }
+}
+
+use gpui_kit::prelude::FluentBuilder as _;

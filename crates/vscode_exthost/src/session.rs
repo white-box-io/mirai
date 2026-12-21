@@ -11,6 +11,7 @@ use serde_json::{Map, Value, json};
 
 use crate::console::format_console_entry;
 use crate::features::registry::SharedRegistry;
+use crate::main_thread::{Handled, MainThread};
 use crate::rpc::{self, Arg, Message, Reply};
 use crate::scan::{ScannedExtension, extension_identifier, file_uri};
 use crate::utc::logs_folder_name;
@@ -179,6 +180,12 @@ pub struct Session {
     pub workspace_trusted: bool,
     /// Prints every message both ways to stderr (MIRAI_EXTHOST_TRACE).
     pub(crate) trace: bool,
+    /// Storage, secrets, settings, commands and the UI sink.
+    pub main: MainThread,
+    /// The extensions of this session, for settings changes.
+    pub(crate) scanned: Vec<ScannedExtension>,
+    /// Our request to the host -> the host request waiting on its answer (`executeCommand` of an extension command).
+    pub(crate) relays: HashMap<u32, u32>,
 }
 
 impl Session {
@@ -193,13 +200,31 @@ impl Session {
             extensions: HashMap::new(),
             workspace_trusted: true,
             trace: std::env::var_os("MIRAI_EXTHOST_TRACE").is_some(),
+            main: MainThread::detached(),
+            scanned: Vec::new(),
+            relays: HashMap::new(),
         }
+    }
+
+    /// Sends `proxy.method` with JSON arguments (VSBuffers as `{"$vsbuffer": base64}`); answers the request number.
+    pub fn send_values(&mut self, proxy: &str, method: &str, args: Vec<Value>) -> u32 {
+        self.send(proxy, method, args.into_iter().map(Arg::from_value).collect(), false)
+    }
+
+    /// Answers a host request the UI (or a relay) took on: `Ok` with the value, `Err` with a serialized error.
+    pub fn reply_later(&mut self, req: u32, result: Result<Reply, Value>) {
+        let message = match result {
+            Ok(value) => Message::ReplyOk { req, value },
+            Err(error) => Message::ReplyErr { req, error: Some(error) },
+        };
+        self.host.send(rpc::encode(&message));
     }
 
     /// The calls the workbench makes once the handshake is done (MainThreadConfiguration, MainThreadWorkspace,
     /// MainThreadTelemetry constructors, then the extension service).
     pub fn start(&mut self, extensions: &[ScannedExtension], configuration: Value, workspace: Value, timeout: Duration) -> anyhow::Result<()> {
         self.extensions = extensions.iter().map(|e| (e.id.to_lowercase(), e.description.clone())).collect();
+        self.scanned = extensions.to_vec();
         self.notify("ExtHostConfiguration", "$initializeConfiguration", vec![configuration]);
         self.notify("ExtHostWorkspace", "$initializeWorkspace", vec![workspace, json!(WORKBENCH_MODE_EDITOR), json!(self.workspace_trusted)]);
         // TelemetryLevel.NONE and supportsTelemetry = false: Mirai sends no telemetry.
@@ -300,16 +325,32 @@ impl Session {
         match rpc::decode(&bytes)? {
             Message::Request { req, rpc_id, method, args, .. } => {
                 self.host.send(rpc::encode(&Message::Acknowledged { req }));
-                let reply = self.handle_host_request(proxy_name(rpc_id), &method, &args);
-                self.host.send(rpc::encode(&Message::ReplyOk { req, value: reply }));
+                let proxy = proxy_name(rpc_id);
+                if self.trace {
+                    eprintln!("host> {proxy}.{method} {args:?}");
+                }
+                *self.log.host_calls.entry(format!("{proxy}.{method}")).or_default() += 1;
+                let handled = match self.handle_main_thread(req, proxy, &method, &args) {
+                    Some(handled) => handled,
+                    None => Handled::Reply(self.handle_host_request(proxy, &method, &args)),
+                };
+                match handled {
+                    Handled::Reply(value) => self.host.send(rpc::encode(&Message::ReplyOk { req, value })),
+                    Handled::Error(error) => self.host.send(rpc::encode(&Message::ReplyErr { req, error: Some(error) })),
+                    Handled::Later => {}
+                }
             }
             Message::ReplyOk { req, value } => {
-                if !self.unawaited.remove(&req) {
+                if let Some(waiting) = self.relays.remove(&req) {
+                    self.reply_later(waiting, Ok(value));
+                } else if !self.unawaited.remove(&req) {
                     self.keep_reply(req, CallResult::Ok(value));
                 }
             }
             Message::ReplyErr { req, error } => {
-                if !self.unawaited.remove(&req) {
+                if let Some(waiting) = self.relays.remove(&req) {
+                    self.host.send(rpc::encode(&Message::ReplyErr { req: waiting, error }));
+                } else if !self.unawaited.remove(&req) {
                     self.keep_reply(req, CallResult::Err(error));
                 }
             }
@@ -331,10 +372,6 @@ impl Session {
 
     /// Host console, errors and logger lines go to the session log and stderr.
     fn handle_host_request(&mut self, proxy: &str, method: &str, args: &[Arg]) -> Reply {
-        *self.log.host_calls.entry(format!("{proxy}.{method}")).or_default() += 1;
-        if self.trace {
-            eprintln!("host> {proxy}.{method} {args:?}");
-        }
         let arg = |index: usize| match args.get(index) {
             Some(Arg::Json(value)) => value.clone(),
             _ => Value::Null,

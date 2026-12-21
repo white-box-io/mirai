@@ -461,6 +461,7 @@ pub(crate) fn page_label(page: Page) -> &'static str {
         Page::Git => "Git",
         Page::Brain => "Brain",
         Page::Settings(_) => "Settings",
+        Page::ExtPanel(_) => "Extension",
     }
 }
 

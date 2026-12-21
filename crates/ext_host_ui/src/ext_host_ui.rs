@@ -1,0 +1,259 @@
+//! The window side of VS Code extensions: starts the app's one extension host, answers the host requests only a
+//! window can answer (webviews, status bar, messages, editors, terminals), and draws what extensions contribute
+//! (view containers with webview views, webview panels, status bar items, notifications).
+//!
+//! One `ExtHost` entity per process (`ExtHost::global`). The workspace embeds its elements and reacts to its events.
+
+mod commands;
+pub mod config;
+pub mod contributions;
+mod editors;
+mod messages;
+pub mod palette;
+mod render;
+mod status_bar;
+mod webviews;
+pub mod when;
+
+use std::collections::HashMap;
+use std::path::PathBuf;
+
+use futures::StreamExt as _;
+use futures::channel::mpsc::{UnboundedSender, unbounded};
+use gpui_kit::*;
+use serde_json::Value;
+use vscode_exthost::app_host::{Linked, app_host};
+use vscode_exthost::main_thread::UiRequest;
+use vscode_exthost::rpc::Reply;
+use vscode_exthost::scan::ScannedExtension;
+
+pub use contributions::{ContributedCommand, Contributions, ViewContainer};
+pub use ext_webview::WebviewEvent;
+
+/// What the workspace does for extensions.
+#[derive(Debug, Clone)]
+pub enum ExtHostEvent {
+    OpenFile { path: PathBuf, line: Option<u32>, preserve_focus: bool },
+    /// `vscode.diff`: both sides as files (content provider text is written to temp files first).
+    OpenDiff { left: PathBuf, right: PathBuf, title: String },
+    /// Show the view container in the side bar (`$show` of a webview view, `workbench.view.extension.<id>`).
+    RevealContainer(String),
+    /// A webview panel opened or wants to show: open its tab.
+    OpenPanel(String),
+    ClosePanel(String),
+    CreateTerminal { name: String, cwd: Option<PathBuf>, shell: Option<String>, args: Vec<String>, env: Vec<(String, String)> },
+    /// Anything drawn changed (containers, status bar, notices): redraw.
+    Changed,
+}
+
+impl EventEmitter<ExtHostEvent> for ExtHost {}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum HostStatus {
+    /// Not started yet, or off for the reason given.
+    Off(String),
+    Starting,
+    Running,
+}
+
+pub struct ExtHost {
+    pub(crate) linked: Option<Linked>,
+    pub status: HostStatus,
+    pub(crate) extensions: Vec<ScannedExtension>,
+    pub contributions: Contributions,
+    pub(crate) webviews: webviews::Webviews,
+    pub(crate) status_bar: status_bar::StatusBar,
+    pub(crate) notices: messages::Notices,
+    /// Output channels by id: label and text.
+    pub(crate) outputs: HashMap<String, (String, String)>,
+    pub(crate) page_events: UnboundedSender<WebviewEvent>,
+    folders: Vec<PathBuf>,
+    /// The `ExtensionState` version last drawn, to redraw when extensions set context keys.
+    seen_state: u64,
+    watching: bool,
+}
+
+struct GlobalExtHost(Entity<ExtHost>);
+
+impl Global for GlobalExtHost {}
+
+impl ExtHost {
+    /// The process's one `ExtHost`, made on first use.
+    pub fn global(cx: &mut App) -> Entity<ExtHost> {
+        if let Some(existing) = cx.try_global::<GlobalExtHost>() {
+            return existing.0.clone();
+        }
+        let entity = cx.new(ExtHost::new);
+        cx.set_global(GlobalExtHost(entity.clone()));
+        entity
+    }
+
+    fn new(cx: &mut Context<Self>) -> Self {
+        let (page_events, mut receiver) = unbounded::<WebviewEvent>();
+        cx.spawn(async move |this, cx| {
+            while let Some(event) = receiver.next().await {
+                if this.update(cx, |this, cx| this.handle_page_event(event, cx)).is_err() {
+                    break;
+                }
+            }
+        })
+        .detach();
+        ExtHost {
+            linked: None,
+            status: HostStatus::Off("not started".into()),
+            extensions: Vec::new(),
+            contributions: Contributions::default(),
+            webviews: webviews::Webviews::default(),
+            status_bar: status_bar::StatusBar::default(),
+            notices: messages::Notices::default(),
+            outputs: HashMap::new(),
+            page_events,
+            folders: Vec::new(),
+            seen_state: 0,
+            watching: false,
+        }
+    }
+
+    /// Starts the host for `folders` (the open project) unless it already runs for them. Cheap to call often.
+    pub fn ensure_started(&mut self, folders: Vec<PathBuf>, cx: &mut Context<Self>) {
+        let running_here = matches!(self.status, HostStatus::Running | HostStatus::Starting) && self.folders == folders;
+        let off_for_good = matches!(&self.status, HostStatus::Off(reason) if reason != "not started") && self.folders == folders;
+        if running_here || off_for_good {
+            return;
+        }
+        self.restart(folders, cx);
+    }
+
+    /// Starts again for the same project, after an extension was installed or removed.
+    pub fn restart_current(&mut self, cx: &mut Context<Self>) {
+        if !self.folders.is_empty() || matches!(self.status, HostStatus::Running) {
+            self.restart(self.folders.clone(), cx);
+        } else {
+            self.status = HostStatus::Off("not started".into());
+        }
+    }
+
+    /// Starts (again) with what is installed now: after an install, uninstall or a project change.
+    pub fn restart(&mut self, folders: Vec<PathBuf>, cx: &mut Context<Self>) {
+        self.folders = folders.clone();
+        self.status = HostStatus::Starting;
+        self.webviews.clear_all();
+        self.status_bar.clear();
+        cx.spawn(async move |this, cx| {
+            let prepared = cx.background_executor().spawn(async move { config::prepare(folders) }).await;
+            this.update(cx, |this, cx| this.finish_start(prepared, cx)).ok();
+        })
+        .detach();
+        cx.notify();
+    }
+
+    fn finish_start(&mut self, prepared: Result<vscode_exthost::supervisor::Config, String>, cx: &mut Context<Self>) {
+        let mut config = match prepared {
+            Ok(config) => config,
+            Err(reason) => {
+                app_host().stop();
+                self.linked = None;
+                self.status = HostStatus::Off(reason);
+                cx.emit(ExtHostEvent::Changed);
+                return;
+            }
+        };
+        self.extensions = config.extensions.clone();
+        self.contributions = contributions::read(&self.extensions);
+        let (sender, mut receiver) = unbounded::<UiRequest>();
+        config.ui_sink = Some(std::sync::Arc::new(move |request| drop(sender.unbounded_send(request))));
+        cx.spawn(async move |this, cx| {
+            while let Some(request) = receiver.next().await {
+                if this.update(cx, |this, cx| this.handle_request(request, cx)).is_err() {
+                    break;
+                }
+            }
+        })
+        .detach();
+        // Stopping a host that already runs waits for it to exit, so the start happens off the UI thread.
+        cx.spawn(async move |this, cx| {
+            let linked = cx.background_executor().spawn(async move { app_host().start(config) }).await;
+            this.update(cx, |this, cx| {
+                this.linked = Some(linked);
+                this.status = HostStatus::Running;
+                this.watch_state(cx);
+                cx.emit(ExtHostEvent::Changed);
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Redraws when extensions change context keys or commands (they decide which views show).
+    fn watch_state(&mut self, cx: &mut Context<Self>) {
+        if self.watching {
+            return;
+        }
+        self.watching = true;
+        cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(std::time::Duration::from_millis(500)).await;
+                let keep_going = this
+                    .update(cx, |this, cx| {
+                        let Some(linked) = &this.linked else {
+                            this.watching = false;
+                            return false;
+                        };
+                        let version = linked.shared.lock().unwrap().version;
+                        if version != this.seen_state {
+                            this.seen_state = version;
+                            cx.emit(ExtHostEvent::Changed);
+                            cx.notify();
+                        }
+                        true
+                    })
+                    .unwrap_or(false);
+                if !keep_going {
+                    break;
+                }
+            }
+        })
+        .detach();
+    }
+
+    /// Answers host request `req` (once).
+    /// The running host. Requests can come in before `finish_start` stored it, so the app's host is asked too.
+    pub(crate) fn link(&self) -> Option<Linked> {
+        self.linked.clone().or_else(|| app_host().linked())
+    }
+
+    pub(crate) fn reply(&self, req: Option<u32>, value: Value) {
+        let (Some(req), Some(linked)) = (req, self.link()) else { return };
+        let reply = if value.is_null() { Reply::Empty } else { Reply::Json(value) };
+        linked.handle.reply(req, Ok(reply));
+    }
+
+    pub(crate) fn reply_error(&self, req: Option<u32>, message: &str) {
+        let (Some(req), Some(linked)) = (req, self.link()) else { return };
+        linked.handle.reply(req, Err(vscode_exthost::main_thread::error("Error", message)));
+    }
+
+    /// Sends `proxy.method` to the host; buffers as `{"$vsbuffer": base64}`.
+    pub(crate) fn send(&self, proxy: &str, method: &str, args: Vec<Value>) {
+        if let Some(linked) = self.link() {
+            linked.handle.notify_with_buffers(proxy, method, args);
+        }
+    }
+
+    /// Context keys extensions set, for `when` clauses.
+    pub fn context_keys(&self) -> HashMap<String, Value> {
+        self.linked.as_ref().map(|linked| linked.shared.lock().unwrap().context.clone()).unwrap_or_default()
+    }
+
+    fn handle_request(&mut self, request: UiRequest, cx: &mut Context<Self>) {
+        match request.proxy {
+            "MainThreadWebviews" | "MainThreadWebviewPanels" | "MainThreadWebviewViews" => self.handle_webview_request(request, cx),
+            "MainThreadStatusBar" => self.handle_status_bar_request(request, cx),
+            "MainThreadMessageService" | "MainThreadQuickOpen" | "MainThreadProgress" | "MainThreadDialogs" | "MainThreadClipboard" | "MainThreadOutputService" => self.handle_message_request(request, cx),
+            "MainThreadCommands" => self.handle_command_request(request, cx),
+            "MainThreadTextEditors" | "MainThreadDocuments" | "MainThreadWindow" | "MainThreadTerminalService" => self.handle_editor_request(request, cx),
+            _ => self.reply(request.req, Value::Null),
+        }
+    }
+}

@@ -10,7 +10,7 @@ use vscode_exthost::docs::sync::DocumentSync;
 use vscode_exthost::docs::uri::DocUri;
 use vscode_exthost::features::formatting::Formatting;
 use vscode_exthost::features::registry::SharedRegistry;
-use vscode_exthost::supervisor::Supervisor;
+use vscode_exthost::app_host::Linked;
 
 use crate::host_edits::Snapshot;
 
@@ -25,7 +25,8 @@ pub(crate) fn trace_enabled() -> bool {
 pub(crate) type Snapshots = Arc<RwLock<HashMap<String, Snapshot>>>;
 
 pub(crate) struct RunningHost {
-    pub supervisor: Supervisor,
+    /// The app's one host (started by the window, see `ext_host_ui`).
+    pub linked: Linked,
     pub docs: DocumentSync,
     pub formatting: Formatting,
     pub registry: SharedRegistry,
@@ -34,8 +35,6 @@ pub(crate) struct RunningHost {
 pub(crate) enum LinkState {
     /// Nothing asked for the host yet.
     Idle,
-    /// Finding Node, the bundle and the extensions on a background thread.
-    Preparing,
     Running(Box<RunningHost>),
     /// Missing bundle, Node or extensions, or stopped: the old formatters run.
     Unavailable,
@@ -64,7 +63,7 @@ impl HostLink {
         self.snapshots.read().ok()?.get(key).map(|snapshot| snapshot.version_id)
     }
 
-    /// Ends the host; the supervisor waits up to 5 s for it to exit.
+    /// Lets go of the host; the window owns and stops it.
     pub fn stop(&mut self) {
         self.state = LinkState::Unavailable;
     }

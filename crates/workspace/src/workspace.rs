@@ -91,6 +91,7 @@ mod onboarding;
 mod database;
 mod project_mcp_sheet;
 mod projects_view;
+mod extension_glue;
 mod extensions_view;
 mod notes_view;
 mod todo_agent;
@@ -215,6 +216,8 @@ pub enum Page {
     /// The project brain as a map: every file, what agents read and changed, and their notes.
     Brain,
     Settings(SettingsTab),
+    /// A webview panel an extension opened; the number indexes `MiraiWindow::ext_panels`.
+    ExtPanel(u32),
 }
 
 pub struct MiraiWindow {
@@ -224,6 +227,10 @@ pub struct MiraiWindow {
     notice_center: notifications::NoticeCenter,
     todo: Entity<todo_view::TodoView>,
     extensions: Entity<extensions_view::ExtensionsView>,
+    /// The app's VS Code extensions (one per process).
+    ext_host: Entity<ext_host_ui::ExtHost>,
+    /// Webview panel handles, by `Page::ExtPanel` number; a closed one is left empty.
+    ext_panels: Vec<String>,
     seen_thread_states: std::collections::HashMap<String, (agent::thread::ThreadState, bool)>,
     /// The open thread; None = the empty "start a thread" page.
     selected_thread: Option<String>,

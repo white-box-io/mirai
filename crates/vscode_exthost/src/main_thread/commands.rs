@@ -1,0 +1,96 @@
+//! What extensions registered that the window reads: their commands, the context keys they set with `setContext`,
+//! and the schemes of their text content providers. Shared between the session thread and the UI.
+
+use std::collections::{BTreeSet, HashMap};
+use std::sync::{Arc, Mutex};
+
+use serde_json::Value;
+
+#[derive(Default, Debug)]
+pub struct ExtensionState {
+    /// Command ids an extension registered (`vscode.commands.registerCommand`).
+    pub commands: BTreeSet<String>,
+    /// Context keys extensions set (`setContext`), read by `when` clauses.
+    pub context: HashMap<String, Value>,
+    /// `$registerTextContentProvider(handle, scheme)`: scheme by handle.
+    pub content_providers: HashMap<u32, String>,
+    /// Bumped on every change, so the UI knows when to read again.
+    pub version: u64,
+}
+
+impl ExtensionState {
+    fn changed(&mut self) {
+        self.version += 1;
+    }
+
+    pub fn register_command(&mut self, id: &str) {
+        if self.commands.insert(id.to_owned()) {
+            self.changed();
+        }
+    }
+
+    pub fn unregister_command(&mut self, id: &str) {
+        if self.commands.remove(id) {
+            self.changed();
+        }
+    }
+
+    pub fn set_context(&mut self, key: &str, value: Value) {
+        if value.is_null() {
+            self.context.remove(key);
+        } else {
+            self.context.insert(key.to_owned(), value);
+        }
+        self.changed();
+    }
+
+    /// The handle of the provider for `scheme`, if one is registered.
+    pub fn content_provider_for(&self, scheme: &str) -> Option<u32> {
+        self.content_providers.iter().find(|(_, registered)| registered.as_str() == scheme).map(|(handle, _)| *handle)
+    }
+
+    /// The host restarted: what its extensions registered is gone.
+    pub fn clear(&mut self) {
+        self.commands.clear();
+        self.context.clear();
+        self.content_providers.clear();
+        self.changed();
+    }
+}
+
+pub type SharedState = Arc<Mutex<ExtensionState>>;
+
+/// Commands every VS Code has that extensions call through `executeCommand`; the window answers them.
+pub const BUILT_IN_COMMANDS: &[&str] = &[
+    "setContext",
+    "vscode.open",
+    "vscode.diff",
+    "vscode.openFolder",
+    "vscode.openWith",
+    "workbench.action.openSettings",
+    "workbench.action.reloadWindow",
+    "workbench.action.closeActiveEditor",
+    "workbench.view.extension",
+    "workbench.action.focusSideBar",
+    "workbench.action.focusAuxiliaryBar",
+    "workbench.action.terminal.focus",
+    "revealInExplorer",
+    "revealFileInOS",
+    "editor.action.formatDocument",
+];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn context_keys_set_and_clear() {
+        let mut state = ExtensionState::default();
+        state.set_context("claude-code:on", json!(true));
+        assert_eq!(state.context["claude-code:on"], json!(true));
+        state.set_context("claude-code:on", Value::Null);
+        assert!(state.context.is_empty());
+        assert_eq!(state.version, 2);
+    }
+}

@@ -19,6 +19,9 @@ pub struct Listing {
     pub version: String,
     pub downloads: u64,
     pub icon_url: Option<String>,
+    /// The publisher's identity is checked by Open VSX.
+    pub verified: bool,
+    pub rating: Option<f64>,
 }
 
 /// One page of search results. An empty query lists the most downloaded extensions.
@@ -29,11 +32,41 @@ pub fn search(query: &str, offset: usize, size: usize) -> Result<Vec<Listing>> {
     parse_search(&serde_json::from_slice(&bytes).context("Open VSX sent something that is not JSON")?)
 }
 
-/// The newest version of an extension, with the address of its VSIX.
+/// The newest version of an extension, with the address of its VSIX. Extensions built per platform (Claude Code,
+/// rust-analyzer, ...) come in this machine's build; the plain address can answer any platform's build.
 pub fn latest(id: &str) -> Result<(Listing, String)> {
     let (namespace, name) = split_id(id)?;
+    if let Some(target) = target_platform()
+        && let Ok(bytes) = get_bytes(&format!("{API}/{namespace}/{name}/{target}"), &[])
+        && let Ok(answer) = serde_json::from_slice::<Value>(&bytes)
+        && let Ok(found) = parse_latest(&answer)
+    {
+        return Ok(found);
+    }
     let bytes = get_bytes(&format!("{API}/{namespace}/{name}"), &[])?;
-    parse_latest(&serde_json::from_slice(&bytes).context("Open VSX sent something that is not JSON")?)
+    let answer: Value = serde_json::from_slice(&bytes).context("Open VSX sent something that is not JSON")?;
+    // A platform build for another machine would install but not run.
+    if let (Some(target), Some(built_for)) = (target_platform(), answer.get("targetPlatform").and_then(Value::as_str))
+        && built_for != "universal"
+        && built_for != target
+    {
+        bail!("Open VSX has no {target} build of {id} (its newest is for {built_for})");
+    }
+    parse_latest(&answer)
+}
+
+/// VS Code's name for this machine's platform (`win32-x64`), as Open VSX files builds under it.
+pub fn target_platform() -> Option<&'static str> {
+    let target = match (std::env::consts::OS, std::env::consts::ARCH) {
+        ("windows", "x86_64") => "win32-x64",
+        ("windows", "aarch64") => "win32-arm64",
+        ("linux", "x86_64") => "linux-x64",
+        ("linux", "aarch64") => "linux-arm64",
+        ("macos", "x86_64") => "darwin-x64",
+        ("macos", "aarch64") => "darwin-arm64",
+        _ => return None,
+    };
+    Some(target)
 }
 
 /// `publisher` and `name` of a valid id: one dot, letters, digits, `-` and `_` only.
@@ -80,6 +113,8 @@ fn parse_listing(value: &Value) -> Option<Listing> {
         version: text("version"),
         downloads: value.get("downloadCount").and_then(Value::as_u64).unwrap_or(0),
         icon_url: value.pointer("/files/icon").and_then(Value::as_str).map(str::to_string),
+        verified: value.get("verified").and_then(Value::as_bool).unwrap_or(false),
+        rating: value.get("averageRating").and_then(Value::as_f64),
     })
 }
 

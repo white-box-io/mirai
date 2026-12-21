@@ -5,11 +5,13 @@
 //! Copied in large part from rscode's native/crates/exthost (see NOTICE), cut down to what Mirai needs.
 
 pub mod activation_events;
+pub mod app_host;
 pub mod config;
 pub mod console;
 pub mod docs;
 pub mod features;
 pub mod frame;
+pub mod main_thread;
 #[cfg(windows)]
 mod job;
 pub mod node;

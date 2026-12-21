@@ -183,6 +183,9 @@ impl MiraiWindow {
         }));
         let extensions = cx.new(|cx| extensions_view::ExtensionsView::new(window, cx));
         subscriptions.push(cx.subscribe(&extensions, |this: &mut Self, _, _: &extensions_view::CloseExtensions, cx| this.show_page(Page::Thread, cx)));
+        let ext_host = ext_host_ui::ExtHost::global(cx);
+        subscriptions.push(cx.subscribe_in(&ext_host, window, |this: &mut Self, _, event: &ext_host_ui::ExtHostEvent, window, cx| this.on_ext_host_event(event, window, cx)));
+        subscriptions.push(cx.observe(&ext_host, |_, _, cx| cx.notify()));
         let mut dock = right_dock::RightDock::from_preferences(&preferences);
         // The dock's tabs now fill the middle (editor and browser) and the bottom panel (terminals); the middle never closes.
         dock.open = true;
@@ -216,6 +219,8 @@ impl MiraiWindow {
             notice_center: notifications::NoticeCenter::new(cx),
             todo,
             extensions,
+            ext_host,
+            ext_panels: Vec::new(),
             seen_thread_states: Default::default(),
             page,
             search,

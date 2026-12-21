@@ -1,0 +1,21 @@
+[package]
+name = "ext_host_ui"
+version = "0.1.0"
+description = "The window side of VS Code extensions: starts the extension host, answers its window requests, draws webview views and panels, status bar items and notices."
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lib]
+path = "src/ext_host_ui.rs"
+
+[dependencies]
+base64 = "0.22"
+ext_webview.workspace = true
+futures = "0.3"
+gpui-kit.workspace = true
+paths.workspace = true
+serde_json.workspace = true
+ui.workspace = true
+vscode_ext = { path = "../vscode_ext" }
+vscode_exthost.workspace = true

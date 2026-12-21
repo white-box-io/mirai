@@ -28,6 +28,8 @@ pub(crate) enum SideView {
     Problems,
     Testing,
     Debug,
+    /// A view container an extension contributed, by its index in `ExtHost::contributions`.
+    Extension(u16),
 }
 
 impl SideView {
@@ -40,6 +42,8 @@ impl SideView {
             SideView::Problems => "problems",
             SideView::Testing => "testing",
             SideView::Debug => "debug",
+            // Not restored: the extension may not be there next start.
+            SideView::Extension(_) => "threads",
         }
     }
 
@@ -110,6 +114,7 @@ impl MiraiWindow {
                 let state = window.use_keyed_state("debug-view-state", cx, |window, cx| crate::debugger::view::DebugViewState::new(window, cx));
                 self.render_debug_view(&state, cx)
             }
+            SideView::Extension(index) => self.render_ext_container(index, window, cx),
         }
     }
 

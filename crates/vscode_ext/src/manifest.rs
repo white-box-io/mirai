@@ -16,6 +16,23 @@ pub struct InstalledExtension {
     pub description: String,
     pub version: String,
     pub contributes: Contributions,
+    /// `publisher` from package.json (the id's first part as written there).
+    pub publisher: String,
+    /// The extension runs code (`main` or `browser`), so the extension host loads it.
+    pub has_code: bool,
+    /// The icon file named by `icon`, when it is inside the folder.
+    pub icon: Option<PathBuf>,
+    pub categories: Vec<String>,
+    /// `repository.url` (or the plain string), for the details page.
+    pub repository: Option<String>,
+    pub homepage: Option<String>,
+}
+
+impl InstalledExtension {
+    /// VS Code ids are case-insensitive: `PKief.material-icon-theme` and `pkief.material-icon-theme` are one.
+    pub fn has_id(&self, id: &str) -> bool {
+        self.id.eq_ignore_ascii_case(id)
+    }
 }
 
 #[derive(Debug, Clone, Default)]
@@ -91,7 +108,27 @@ pub fn read_extension(folder: &Path) -> Result<InstalledExtension> {
     let text_of = |key: &str| manifest.get(key).and_then(Value::as_str).unwrap_or_default().to_string();
     let display_name = Some(text_of("displayName")).filter(|name| !name.is_empty()).unwrap_or_else(|| text_of("name"));
     let contributes = manifest.get("contributes").and_then(Value::as_object).map(|contributes| read_contributions(folder, contributes)).unwrap_or_default();
-    Ok(InstalledExtension { id, folder: folder.to_path_buf(), display_name, description: text_of("description"), version: text_of("version"), contributes })
+    let has_code = ["main", "browser"].iter().any(|key| manifest.get(*key).and_then(Value::as_str).is_some_and(|entry| !entry.trim().is_empty()));
+    let icon = manifest.get("icon").and_then(Value::as_str).and_then(|path| inside(folder, path)).filter(|path| path.is_file());
+    let repository = match manifest.get("repository") {
+        Some(Value::String(url)) => Some(url.clone()),
+        Some(value) => value.get("url").and_then(Value::as_str).map(str::to_string),
+        None => None,
+    };
+    Ok(InstalledExtension {
+        id,
+        folder: folder.to_path_buf(),
+        display_name,
+        description: text_of("description"),
+        version: text_of("version"),
+        contributes,
+        publisher: text_of("publisher"),
+        has_code,
+        icon,
+        categories: strings(&manifest, "categories"),
+        repository,
+        homepage: Some(text_of("homepage")).filter(|url| !url.is_empty()),
+    })
 }
 
 fn read_contributions(folder: &Path, contributes: &Map<String, Value>) -> Contributions {

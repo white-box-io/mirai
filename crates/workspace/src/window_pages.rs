@@ -8,7 +8,7 @@ pub(super) fn page_name(page: Page) -> &'static str {
         Page::Todo => "todo",
         Page::Git => "git",
         Page::Brain => "brain",
-        Page::Thread | Page::Extensions | Page::Settings(_) => "thread",
+        Page::Thread | Page::Extensions | Page::Settings(_) | Page::ExtPanel(_) => "thread",
     }
 }
 

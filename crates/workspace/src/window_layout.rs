@@ -171,6 +171,7 @@ impl MiraiWindow {
     /// than the editor to switch to).
     pub(super) fn middle(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         self.note_open_page();
+        self.sync_ext_webviews(cx);
         let body = match self.page {
             Page::Thread => self.render_right_dock(window, cx),
             Page::Usage => self.render_usage_page(cx).into_any_element(),
@@ -180,6 +181,7 @@ impl MiraiWindow {
             Page::Git => self.git_graph.clone().into_any_element(),
             Page::Brain => self.brain_view.clone().into_any_element(),
             Page::Settings(_) => div().into_any_element(),
+            Page::ExtPanel(number) => self.render_ext_panel(number, window, cx),
         };
         // The strip with Editor, + and maximize always shows, even with only files open.
         gpui_kit::component::v_flex()

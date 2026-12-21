@@ -58,6 +58,7 @@ impl MiraiWindow {
                     .tooltip("Run and Debug")
                     .on_click(cx.listener(|this, _, _, cx| this.toggle_side_view(SideView::Debug, cx))),
             )
+            .children(self.ext_activity_buttons(cx))
             .child(self.page_button("accounts-page", ui::mirai_icon("workers"), "Accounts, quotas and limits", &OpenAccounts, Page::Settings(SettingsTab::Accounts), cx))
             .child(self.page_button("usage-page", ui::mirai_icon("usage"), "Usage: tokens and cost", &OpenUsage, Page::Usage, cx))
             .child(self.page_button("todo-page", ui::mirai_icon("checklist"), "Todo and notes", &OpenTodo, Page::Todo, cx))

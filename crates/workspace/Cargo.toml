@@ -24,6 +24,7 @@ debug_service.workspace = true
 compress.workspace = true
 context.workspace = true
 editor_pane.workspace = true
+ext_host_ui.workspace = true
 git_panel.workspace = true
 gpui-kit.workspace = true
 keymap_core.workspace = true

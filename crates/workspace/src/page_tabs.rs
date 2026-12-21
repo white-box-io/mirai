@@ -25,6 +25,7 @@ fn page_label(page: Page) -> &'static str {
         Page::Brain => "Brain",
         Page::Settings(SettingsTab::Accounts) => "Accounts",
         Page::Settings(_) => "Settings",
+        Page::ExtPanel(_) => "Extension",
     }
 }
 
@@ -39,6 +40,7 @@ fn page_icon(page: Page) -> Icon {
         Page::Brain => "brain",
         Page::Settings(SettingsTab::Accounts) => "workers",
         Page::Settings(_) => "settings",
+        Page::ExtPanel(_) => "extensions",
     })
 }
 
@@ -86,7 +88,10 @@ impl MiraiWindow {
                     .text_color(color)
                     .when(active, |tab| tab.bg(selected_fill))
                     .child(page_icon(page).text_color(color))
-                    .child(page_label(page))
+                    .child(match page {
+                        Page::ExtPanel(number) => self.ext_panel_title(number, cx),
+                        page => page_label(page).to_string(),
+                    })
                     .child(
                         Button::new(("page-tab-close", index))
                             .ghost()
@@ -96,6 +101,9 @@ impl MiraiWindow {
                             .tooltip(format!("Close {}", page_label(page)))
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 cx.stop_propagation();
+                                if let Page::ExtPanel(number) = page {
+                                    this.close_ext_panel(number, cx);
+                                }
                                 this.close_page_tab(page, cx);
                             })),
                     )

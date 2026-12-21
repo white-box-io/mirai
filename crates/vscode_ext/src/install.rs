@@ -56,8 +56,14 @@ pub fn uninstall(id: &str) -> Result<()> {
     remove_if_present(&root.join(id))
 }
 
-/// Every installed extension, sorted by id.
+/// Every installed extension that is not disabled, sorted by id: what Mirai loads.
 pub fn installed() -> Vec<InstalledExtension> {
+    let disabled = crate::disabled::disabled_ids();
+    installed_all().into_iter().filter(|extension| !disabled.contains(&extension.id.to_lowercase())).collect()
+}
+
+/// Every installed extension, disabled ones too, sorted by id: what the Extensions page lists.
+pub fn installed_all() -> Vec<InstalledExtension> {
     vscode_extensions_root().map(|root| installed_in(&root)).unwrap_or_default()
 }
 

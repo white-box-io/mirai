@@ -12,6 +12,8 @@ use std::time::{Duration, Instant};
 use serde_json::{Map, Value};
 
 use crate::features::registry::SharedRegistry;
+use crate::main_thread::{MainThread, SharedState, UiSink};
+use crate::rpc::Reply;
 use crate::pending::{CallId, PendingCalls, ReplyFn, error_result};
 use crate::scan::ScannedExtension;
 use crate::session::{CallResult, Session, SessionPaths};
@@ -46,6 +48,8 @@ pub struct Config {
     pub version: String,
     /// Events to activate once the host is up (`*`, `onStartupFinished`).
     pub startup_events: Vec<String>,
+    /// Where host requests for the window go; `None` answers them all with `undefined`.
+    pub ui_sink: Option<UiSink>,
 }
 
 /// Restart policy: at most `MAX_RESTARTS` crashes within `RESTART_WINDOW`, waiting longer after each.
@@ -71,6 +75,10 @@ pub(crate) enum Command {
     Stop,
     ActivateByEvent(String),
     Notify { proxy: &'static str, method: &'static str, args_json: Vec<u8> },
+    /// JSON arguments that may hold `{"$vsbuffer": base64}` buffers.
+    NotifyValues { proxy: String, method: String, args: Vec<Value> },
+    /// The UI's answer to a host request it took on.
+    Reply { req: u32, result: Result<Reply, Value> },
     Call(CallRequest),
     Cancel(CallId),
 }
@@ -99,6 +107,16 @@ impl HostHandle {
 
     pub fn notify_values(&self, proxy: &'static str, method: &'static str, args: &[Value]) {
         self.notify(proxy, method, serde_json::to_vec(args).expect("JSON values always encode"));
+    }
+
+    /// Like `notify_values`; buffers written as `{"$vsbuffer": base64}` cross as real VSBuffers.
+    pub fn notify_with_buffers(&self, proxy: &str, method: &str, args: Vec<Value>) {
+        self.send(Command::NotifyValues { proxy: proxy.to_owned(), method: method.to_owned(), args });
+    }
+
+    /// Answers host request `req` that a `UiRequest` carried. Call it exactly once per request.
+    pub fn reply(&self, req: u32, result: Result<Reply, Value>) {
+        self.send(Command::Reply { req, result });
     }
 
     /// Activates the extensions listening to `event` (`onLanguage:php`).
@@ -150,6 +168,7 @@ pub struct Supervisor {
     thread: Option<JoinHandle<()>>,
     next_call_id: Arc<AtomicU64>,
     registry: SharedRegistry,
+    shared: SharedState,
     on_started: Option<StartedHook>,
 }
 
@@ -161,12 +180,18 @@ impl Default for Supervisor {
             thread: None,
             next_call_id: Arc::new(AtomicU64::new(1)),
             registry: SharedRegistry::default(),
+            shared: SharedState::default(),
             on_started: None,
         }
     }
 }
 
 impl Supervisor {
+    /// The state cell, to read later from another thread.
+    pub fn state_cell(&self) -> Arc<Mutex<State>> {
+        self.state.clone()
+    }
+
     pub fn state(&self) -> State {
         self.state.lock().unwrap().clone()
     }
@@ -178,6 +203,11 @@ impl Supervisor {
     /// The formatters the host's extensions registered (emptied when the host restarts).
     pub fn registry(&self) -> SharedRegistry {
         self.registry.clone()
+    }
+
+    /// Commands, context keys and content providers extensions registered (emptied when the host restarts).
+    pub fn shared(&self) -> SharedState {
+        self.shared.clone()
     }
 
     /// A handle for the current start; ask again after `stop` and `start`.
@@ -199,7 +229,7 @@ impl Supervisor {
         let (sender, receiver) = channel();
         let inbox = Inbox::default();
         let waker = Arc::new(Mutex::new(inbox.waker()));
-        let context = RunContext { state: self.state.clone(), waker: waker.clone(), registry: self.registry.clone(), on_started: self.on_started.clone() };
+        let context = RunContext { state: self.state.clone(), waker: waker.clone(), registry: self.registry.clone(), shared: self.shared.clone(), on_started: self.on_started.clone() };
         *context.state.lock().unwrap() = State::Starting;
         let thread = std::thread::Builder::new()
             .name("exthost-supervisor".into())
@@ -243,6 +273,7 @@ struct RunContext {
     state: Arc<Mutex<State>>,
     waker: Arc<Mutex<Waker>>,
     registry: SharedRegistry,
+    shared: SharedState,
     on_started: Option<StartedHook>,
 }
 
@@ -253,7 +284,8 @@ fn run(config: Config, mut inbox: Inbox, commands: Receiver<Command>, context: R
     loop {
         let started = Instant::now();
         context.registry.lock().unwrap().clear();
-        let mut session = match start_session(&config, inbox, &context.registry) {
+        context.shared.lock().unwrap().clear();
+        let mut session = match start_session(&config, inbox, &context.registry, &context.shared) {
             Ok(session) => session,
             Err(error) => {
                 set(state, State::Failed { error: format!("{error:#}") });
@@ -356,6 +388,8 @@ fn run_command(session: &mut Session, pending: &mut PendingCalls, command: Comma
         Command::Stop => {}
         Command::ActivateByEvent(event) => activate(session, &event),
         Command::Notify { proxy, method, args_json } => session.notify_raw(proxy, method, &args_json),
+        Command::NotifyValues { proxy, method, args } => session.notify(&proxy, &method, args),
+        Command::Reply { req, result } => session.reply_later(req, result),
         Command::Call(request) => {
             let req = session.send_raw(request.proxy, request.method, &request.args_json, true);
             pending.insert(req, request.id, Instant::now() + request.timeout, request.reply);
@@ -368,7 +402,7 @@ fn run_command(session: &mut Session, pending: &mut PendingCalls, command: Comma
     }
 }
 
-fn start_session(config: &Config, inbox: Inbox, registry: &SharedRegistry) -> anyhow::Result<Session> {
+fn start_session(config: &Config, inbox: Inbox, registry: &SharedRegistry, shared: &SharedState) -> anyhow::Result<Session> {
     let paths = SessionPaths { app_root: &config.app_root, user_data: &config.user_data, folders: &config.folders };
     let init = crate::session::init_data(&paths, &config.extensions, &config.version);
     let entry = config.app_root.join("out-exthost").join("bootstrap-exthost.js");
@@ -385,7 +419,9 @@ fn start_session(config: &Config, inbox: Inbox, registry: &SharedRegistry) -> an
     let host = ExtensionHost::start(options, &init)?;
     let mut session = Session::new(host);
     session.registry = registry.clone();
-    let configuration = crate::config::init_data(&config.extensions, &config.settings);
+    let workspace_id = (!config.folders.is_empty()).then(|| crate::session::workspace_id(&config.folders));
+    session.main = MainThread::new(&config.user_data, workspace_id.as_deref(), &config.settings, shared.clone(), config.ui_sink.clone());
+    let configuration = crate::config::init_data(&config.extensions, session.main.settings.values());
     session.start(&config.extensions, configuration, crate::session::workspace_data(&config.folders), HANDSHAKE_TIMEOUT)?;
     Ok(session)
 }
