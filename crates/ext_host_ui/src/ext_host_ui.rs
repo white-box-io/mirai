@@ -74,6 +74,8 @@ pub struct ExtHost {
     pub(crate) outputs: HashMap<String, (String, String)>,
     /// The open quick pick or input box.
     pub(crate) quick: Option<quick_input::QuickInput>,
+    /// Containers whose `when` holds and that have a view to show; worked out when context keys change, not per frame.
+    visible_containers: Vec<usize>,
     pub(crate) page_events: UnboundedSender<WebviewEvent>,
     folders: Vec<PathBuf>,
     /// The `ExtensionState` version last drawn, to redraw when extensions set context keys.
@@ -116,6 +118,7 @@ impl ExtHost {
             notices: messages::Notices::default(),
             outputs: HashMap::new(),
             quick: None,
+            visible_containers: Vec::new(),
             page_events,
             folders: Vec::new(),
             seen_state: 0,
@@ -170,6 +173,7 @@ impl ExtHost {
         };
         self.extensions = config.extensions.clone();
         self.contributions = contributions::read(&self.extensions);
+        self.refresh_visible_containers();
         let (sender, mut receiver) = unbounded::<UiRequest>();
         config.ui_sink = Some(std::sync::Arc::new(move |request| drop(sender.unbounded_send(request))));
         cx.spawn(async move |this, cx| {
@@ -213,6 +217,7 @@ impl ExtHost {
                         let version = linked.shared.lock().unwrap().version;
                         if version != this.seen_state {
                             this.seen_state = version;
+                            this.refresh_visible_containers();
                             cx.emit(ExtHostEvent::Changed);
                             cx.notify();
                         }
@@ -249,6 +254,23 @@ impl ExtHost {
         if let Some(linked) = self.link() {
             linked.handle.notify_with_buffers(proxy, method, args);
         }
+    }
+
+    fn refresh_visible_containers(&mut self) {
+        let context = self.context_keys();
+        self.visible_containers = self
+            .contributions
+            .containers
+            .iter()
+            .enumerate()
+            .filter(|(_, container)| when::holds(&container.when, &context) && container.views.iter().any(|view| when::holds(&view.when, &context)))
+            .map(|(index, _)| index)
+            .collect();
+    }
+
+    /// The view containers to show in the activity bar, by index into `contributions.containers`.
+    pub fn visible_containers(&self) -> &[usize] {
+        &self.visible_containers
     }
 
     /// Context keys extensions set, for `when` clauses.

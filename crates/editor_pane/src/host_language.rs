@@ -147,8 +147,16 @@ impl EditorPane {
     /// Files whose language an extension serves get the extension's completion, hover and definition. Runs with
     /// the diagnostics poll, so it also catches extensions that register after the file opened.
     pub(crate) fn install_host_language_providers(&mut self, cx: &mut Context<Self>) {
+        thread_local! {
+            /// Host, registry version and open host documents at the last look: nothing to do until one changes.
+            static LAST: std::cell::Cell<(u64, u64, usize)> = const { std::cell::Cell::new((0, 0, 0)) };
+        }
         let Some(linked) = app_host().linked() else { return };
         let Ok(registry) = linked.registry.lock() else { return };
+        let seen = (linked.generation, registry.version(), self.files.iter().filter(|file| file.host_doc.is_some()).count());
+        if LAST.with(|last| last.replace(seen)) == seen {
+            return;
+        }
         let wanted: Vec<(Entity<EditorState>, PathBuf)> = self
             .files
             .iter_mut()

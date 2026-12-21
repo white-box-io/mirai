@@ -36,16 +36,9 @@ impl MiraiWindow {
 
     /// The contributed containers whose `when` holds and that have a view to show.
     pub(crate) fn ext_containers(&self, cx: &App) -> Vec<(usize, ViewContainer)> {
+        // Worked out by the host when context keys change; this runs every frame.
         let host = self.ext_host.read(cx);
-        let context = host.context_keys();
-        host.contributions
-            .containers
-            .iter()
-            .enumerate()
-            .filter(|(_, container)| ext_host_ui::when::holds(&container.when, &context))
-            .filter(|(_, container)| container.views.iter().any(|view| ext_host_ui::when::holds(&view.when, &context)))
-            .map(|(index, container)| (index, container.clone()))
-            .collect()
+        host.visible_containers().iter().filter_map(|&index| host.contributions.containers.get(index).map(|container| (index, container.clone()))).collect()
     }
 
     fn ext_container(&self, index: usize, cx: &App) -> Option<ViewContainer> {

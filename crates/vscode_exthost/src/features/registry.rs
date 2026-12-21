@@ -74,11 +74,18 @@ pub struct LanguageProvider {
 pub struct FormatterRegistry {
     formatters: Vec<Formatter>,
     providers: Vec<LanguageProvider>,
+    /// Goes up on every registration change, so readers can skip work when nothing changed.
+    version: u64,
 }
 
 impl FormatterRegistry {
     /// Takes a `$register...` or `$unregister` call from the host; other methods are ignored.
+    pub fn version(&self) -> u64 {
+        self.version
+    }
+
     pub fn apply_host_call(&mut self, method: &str, args: &[Arg]) {
+        self.version += 1;
         let json = |index: usize| match args.get(index) {
             Some(Arg::Json(value)) => value.clone(),
             _ => Value::Null,
@@ -124,6 +131,7 @@ impl FormatterRegistry {
     }
 
     pub fn clear(&mut self) {
+        self.version += 1;
         self.formatters.clear();
         self.providers.clear();
     }
