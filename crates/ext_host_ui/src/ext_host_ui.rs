@@ -77,6 +77,8 @@ pub struct ExtHost {
     /// Containers whose `when` holds and that have a view to show; worked out when context keys change, not per frame.
     visible_containers: Vec<usize>,
     pub(crate) page_events: UnboundedSender<WebviewEvent>,
+    /// Per window, Mirai's popups, menus and tooltips last frame: webviews cut these out so they show above.
+    pub(crate) covers: render::Covers,
     folders: Vec<PathBuf>,
     /// The `ExtensionState` version last drawn, to redraw when extensions set context keys.
     seen_state: u64,
@@ -120,6 +122,7 @@ impl ExtHost {
             quick: None,
             visible_containers: Vec::new(),
             page_events,
+            covers: render::Covers::default(),
             folders: Vec::new(),
             seen_state: 0,
             watching: false,

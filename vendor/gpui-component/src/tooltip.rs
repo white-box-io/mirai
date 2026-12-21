@@ -151,7 +151,10 @@ impl Render for Tooltip {
                             .text_color(cx.theme().muted_foreground)
                             .child(kbd.appearance(false)),
                     )
-                }),
+                })
+                // Mirai: native child windows (extension webviews, the browser) step aside from the tooltip.
+                .relative()
+                .child(gpui_base::overlay::probe()),
         )
     }
 }

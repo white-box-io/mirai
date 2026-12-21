@@ -118,6 +118,10 @@ fn report_frame(view: &WeakEntity<MiraiWindow>, window: &mut Window, cx: &mut Ap
     let view = view.clone();
     window.defer(cx, move |window, cx| {
         let _ = view.update(cx, |this, cx| {
+            let covers: Vec<Bounds<Pixels>> = overlays.iter().map(|area| Bounds::new(point(px(area.x), px(area.y)), size(px(area.width), px(area.height)))).collect();
+            if this.ext_host.update(cx, |host, _| host.set_covers(window.window_handle().window_id(), covers)) {
+                cx.notify();
+            }
             this.sync_browser_overlays(overlays, cx);
             for image in std::mem::take(&mut this.browser_shared.pending_image_drops) {
                 let _ = window.drop_image(image);

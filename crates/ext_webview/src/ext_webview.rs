@@ -118,10 +118,16 @@ impl Webview {
 
     /// Shows the webview over `bounds`, in window coordinates. Call it each frame the webview's pane paints.
     pub fn place(&self, window: &Window, bounds: Bounds<Pixels>) {
+        self.place_under(window, bounds, &[]);
+    }
+
+    /// As `place`, with Mirai's popups, menus and tooltips (`covers`, window coordinates) cut out of the webview,
+    /// so they show above it.
+    pub fn place_under(&self, window: &Window, bounds: Bounds<Pixels>, covers: &[Bounds<Pixels>]) {
         #[cfg(windows)]
-        self.native.place(window, bounds);
+        self.native.place(window, bounds, covers);
         #[cfg(not(windows))]
-        let _ = (window, bounds);
+        let _ = (window, bounds, covers);
     }
 
     pub fn hide(&self) {

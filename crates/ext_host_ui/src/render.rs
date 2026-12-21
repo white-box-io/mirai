@@ -2,6 +2,7 @@
 //! first time it draws. Also the host page's messages (`onmessage`, link clicks, state).
 
 use std::cell::RefCell;
+use std::collections::HashMap;
 use std::rc::Rc;
 
 use ext_webview::{Webview, WebviewEvent};
@@ -12,7 +13,22 @@ use serde_json::{Value, json};
 use crate::ExtHost;
 use crate::webviews::SlotKind;
 
+/// Per window, the areas Mirai draws above everything this frame (popups, menus, tooltips, dialogs).
+pub(crate) type Covers = Rc<RefCell<HashMap<WindowId, Vec<Bounds<Pixels>>>>>;
+
 impl ExtHost {
+    /// The window's floating areas this frame. Returns whether they changed, so the window can redraw and the
+    /// webviews under them step aside.
+    pub fn set_covers(&mut self, window: WindowId, covers: Vec<Bounds<Pixels>>) -> bool {
+        let mut all = self.covers.borrow_mut();
+        if all.get(&window) == Some(&covers) {
+            return false;
+        }
+        let had_webviews = self.webviews.slots.iter().any(|slot| slot.webview.is_some());
+        all.insert(window, covers);
+        had_webviews
+    }
+
     /// The body of a webview view in the side bar. Until its extension registered a provider, a short note.
     pub fn render_view_body(&mut self, view_id: &str, view_name: &str, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         self.ensure_view_resolved(view_id, view_name, cx);
@@ -37,9 +53,12 @@ impl ExtHost {
         let Some(webview) = self.webviews.slot(handle).and_then(|slot| slot.webview.clone()) else {
             return note("Webviews need the Microsoft Edge WebView2 runtime.".to_string(), cx);
         };
+        let covers = self.covers.clone();
         let probe = canvas(
             move |bounds, window, _| {
-                webview.borrow().place(window, bounds);
+                let id = window.window_handle().window_id();
+                let covers = covers.borrow();
+                webview.borrow().place_under(window, bounds, covers.get(&id).map(Vec::as_slice).unwrap_or_default());
             },
             |_, _, _, _| {},
         )

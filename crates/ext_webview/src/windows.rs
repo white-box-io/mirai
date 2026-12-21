@@ -17,6 +17,7 @@ use webview2_com::Microsoft::Web::WebView2::Win32::{
 };
 use webview2_com::{AddScriptToExecuteOnDocumentCreatedCompletedHandler, CreateCoreWebView2ControllerCompletedHandler, CreateCoreWebView2EnvironmentCompletedHandler, NavigationCompletedEventHandler, NewWindowRequestedEventHandler, WebMessageReceivedEventHandler, WebResourceRequestedEventHandler, take_pwstr};
 use windows::Win32::Foundation::{E_POINTER, HWND, LPARAM, LRESULT, RECT, WPARAM};
+use windows::Win32::Graphics::Gdi::{CombineRgn, CreateRectRgn, DeleteObject, HGDIOBJ, RGN_DIFF, SetWindowRgn};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetFocus, SetFocus};
 use windows::Win32::UI::Shell::SHCreateMemStream;
@@ -55,6 +56,8 @@ pub(crate) struct Host {
     webview: RefCell<Option<ICoreWebView2>>,
     frame: Cell<Option<RECT>>,
     closed: Cell<bool>,
+    /// The frame and holes of the window region last set (holes in the frame's own coordinates).
+    region: RefCell<Option<(RECT, Vec<RECT>)>>,
 }
 
 impl Host {
@@ -73,6 +76,33 @@ impl Host {
     fn requested_visible(&self) -> bool {
         // SAFETY: the HWND is owned by this live host.
         unsafe { GetWindowLongW(self.hwnd, GWL_STYLE) & WS_VISIBLE.0 as i32 != 0 }
+    }
+
+    /// Cuts `holes` out of the child window, so Mirai's own popups and tooltips under them show through.
+    fn set_holes(&self, holes: Vec<RECT>) {
+        let Some(frame) = self.frame.get() else { return };
+        let key = (!holes.is_empty()).then(|| (frame, holes));
+        if *self.region.borrow() == key {
+            return;
+        }
+        // SAFETY: the child window is this host's; the system owns a region once SetWindowRgn takes it.
+        unsafe {
+            match &key {
+                None => {
+                    let _ = SetWindowRgn(self.hwnd, None, true);
+                }
+                Some((frame, holes)) => {
+                    let region = CreateRectRgn(0, 0, frame.right - frame.left, frame.bottom - frame.top);
+                    for hole in holes {
+                        let cut = CreateRectRgn(hole.left, hole.top, hole.right, hole.bottom);
+                        let _ = CombineRgn(Some(region), Some(region), Some(cut), RGN_DIFF);
+                        let _ = DeleteObject(HGDIOBJ(cut.0));
+                    }
+                    let _ = SetWindowRgn(self.hwnd, Some(region), true);
+                }
+            }
+        }
+        *self.region.borrow_mut() = key;
     }
 
     pub(crate) fn set_visible(&self, visible: bool) {
@@ -106,13 +136,23 @@ pub(crate) struct Native {
 impl Native {
     pub(crate) fn new(window: &Window, resources: Rc<Resources>, url: String) -> Self {
         let parent = gpui_hwnd(window);
-        let host = Rc::new(Host { hwnd: child_window(parent), controller: RefCell::default(), webview: RefCell::default(), frame: Cell::default(), closed: Cell::default() });
+        let host = Rc::new(Host { hwnd: child_window(parent), controller: RefCell::default(), webview: RefCell::default(), frame: Cell::default(), closed: Cell::default(), region: RefCell::default() });
         create(host.clone(), resources, url);
         Native { host, parent }
     }
 
-    pub(crate) fn place(&self, window: &Window, bounds: Bounds<Pixels>) {
-        self.host.move_to(physical(window, bounds));
+    pub(crate) fn place(&self, window: &Window, bounds: Bounds<Pixels>, covers: &[Bounds<Pixels>]) {
+        let frame = physical(window, bounds);
+        self.host.move_to(frame);
+        let holes: Vec<RECT> = covers
+            .iter()
+            .map(|cover| physical(window, *cover))
+            .filter_map(|cover| {
+                let hole = RECT { left: cover.left.max(frame.left), top: cover.top.max(frame.top), right: cover.right.min(frame.right), bottom: cover.bottom.min(frame.bottom) };
+                (hole.left < hole.right && hole.top < hole.bottom).then(|| RECT { left: hole.left - frame.left, top: hole.top - frame.top, right: hole.right - frame.left, bottom: hole.bottom - frame.top })
+            })
+            .collect();
+        self.host.set_holes(holes);
         self.host.set_visible(true);
     }
 
