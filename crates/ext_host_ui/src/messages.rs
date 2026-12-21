@@ -67,7 +67,6 @@ impl ExtHost {
             ("MainThreadOutputService", "$dispose") => {
                 self.outputs.remove(&request.str(0));
             }
-            // Quick picks and input boxes answer "cancelled" until Mirai draws them.
             _ => {}
         }
         self.reply(request.req, Value::Null);

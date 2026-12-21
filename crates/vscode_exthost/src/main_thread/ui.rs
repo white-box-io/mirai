@@ -50,7 +50,6 @@ const UI_PROXIES: &[&str] = &[
     "MainThreadMessageService",
     "MainThreadQuickOpen",
     "MainThreadOutputService",
-    "MainThreadDiagnostics",
     "MainThreadClipboard",
     "MainThreadDialogs",
     "MainThreadProgress",

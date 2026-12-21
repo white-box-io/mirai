@@ -8,6 +8,15 @@ impl TerminalView {
         self.input(paste_text::paste_payload(text, bracketed).into_bytes());
     }
 
+    /// Types `text` as keys (VS Code's `terminal.sendText`): no paste brackets; Enter after it when `execute`.
+    pub fn send_text(&mut self, text: &str, execute: bool) {
+        let mut text = text.replace("\r\n", "\r").replace('\n', "\r");
+        if execute && !text.ends_with('\r') {
+            text.push('\r');
+        }
+        self.input(text.into_bytes());
+    }
+
     pub(super) fn input(&mut self, bytes: impl Into<Cow<'static, [u8]>>) {
         {
             let mut term = self.term.lock();

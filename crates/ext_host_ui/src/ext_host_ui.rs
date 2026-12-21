@@ -10,6 +10,8 @@ pub mod contributions;
 mod editors;
 mod messages;
 pub mod palette;
+mod quick_input;
+mod quick_input_view;
 mod render;
 mod status_bar;
 mod webviews;
@@ -41,7 +43,11 @@ pub enum ExtHostEvent {
     /// A webview panel opened or wants to show: open its tab.
     OpenPanel(String),
     ClosePanel(String),
-    CreateTerminal { name: String, cwd: Option<PathBuf>, shell: Option<String>, args: Vec<String>, env: Vec<(String, String)> },
+    /// `createTerminal`; `id` is the host's id for it, used by the three events after it.
+    CreateTerminal { id: String, name: String, cwd: Option<PathBuf>, shell: Option<String>, args: Vec<String>, env: Vec<(String, String)> },
+    TerminalSendText { id: String, text: String, execute: bool },
+    TerminalShow(String),
+    TerminalDispose(String),
     /// Anything drawn changed (containers, status bar, notices): redraw.
     Changed,
 }
@@ -66,6 +72,8 @@ pub struct ExtHost {
     pub(crate) notices: messages::Notices,
     /// Output channels by id: label and text.
     pub(crate) outputs: HashMap<String, (String, String)>,
+    /// The open quick pick or input box.
+    pub(crate) quick: Option<quick_input::QuickInput>,
     pub(crate) page_events: UnboundedSender<WebviewEvent>,
     folders: Vec<PathBuf>,
     /// The `ExtensionState` version last drawn, to redraw when extensions set context keys.
@@ -107,6 +115,7 @@ impl ExtHost {
             status_bar: status_bar::StatusBar::default(),
             notices: messages::Notices::default(),
             outputs: HashMap::new(),
+            quick: None,
             page_events,
             folders: Vec::new(),
             seen_state: 0,
@@ -139,6 +148,7 @@ impl ExtHost {
         self.status = HostStatus::Starting;
         self.webviews.clear_all();
         self.status_bar.clear();
+        self.quick = None;
         cx.spawn(async move |this, cx| {
             let prepared = cx.background_executor().spawn(async move { config::prepare(folders) }).await;
             this.update(cx, |this, cx| this.finish_start(prepared, cx)).ok();
@@ -250,7 +260,8 @@ impl ExtHost {
         match request.proxy {
             "MainThreadWebviews" | "MainThreadWebviewPanels" | "MainThreadWebviewViews" => self.handle_webview_request(request, cx),
             "MainThreadStatusBar" => self.handle_status_bar_request(request, cx),
-            "MainThreadMessageService" | "MainThreadQuickOpen" | "MainThreadProgress" | "MainThreadDialogs" | "MainThreadClipboard" | "MainThreadOutputService" => self.handle_message_request(request, cx),
+            "MainThreadQuickOpen" => self.handle_quick_open_request(request, cx),
+            "MainThreadMessageService" | "MainThreadProgress" | "MainThreadDialogs" | "MainThreadClipboard" | "MainThreadOutputService" => self.handle_message_request(request, cx),
             "MainThreadCommands" => self.handle_command_request(request, cx),
             "MainThreadTextEditors" | "MainThreadDocuments" | "MainThreadWindow" | "MainThreadTerminalService" => self.handle_editor_request(request, cx),
             _ => self.reply(request.req, Value::Null),

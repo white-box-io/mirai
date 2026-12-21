@@ -118,16 +118,26 @@ impl EditorPane {
     }
 
     pub(super) fn show_new_diagnostics(&mut self, cx: &mut Context<Self>) {
+        // Extensions report problems and register providers on their own time too.
+        self.sync_host_documents(cx);
+        self.install_host_language_providers(cx);
+        let any_host_problems = vscode_exthost::features::diagnostics::revision() != 0;
         let mut changed = false;
         for file in &mut self.files {
-            let Some(server) = &file.server else { continue };
-            let revision = server.client.diagnostics_revision(&file.path);
+            if file.server.is_none() && !any_host_problems {
+                continue;
+            }
+            // Only files whose own problems changed are redrawn.
+            let host_revision = if any_host_problems { vscode_exthost::features::diagnostics::revision_for(&file.path.to_string_lossy()) } else { 0 };
+            let server_revision = file.server.as_ref().map(|server| server.client.diagnostics_revision(&file.path)).unwrap_or(0);
+            let revision = server_revision ^ host_revision.rotate_left(40);
             if revision == file.shown_diagnostics {
                 continue;
             }
             file.shown_diagnostics = revision;
             changed = true;
-            let items = server.client.diagnostics(&file.path);
+            let mut items = file.server.as_ref().map(|server| server.client.diagnostics(&file.path)).unwrap_or_default();
+            items.extend(vscode_exthost::features::diagnostics::for_path(&file.path.to_string_lossy()).iter().map(crate::host_language_convert::diagnostic));
             let lens = crate::diagnostic_lens::lens_hints(&items, &file.editor.read(cx).text().to_string(), cx);
             file.editor.update(cx, |editor, cx| {
                 editor.set_diagnostic_lens(lens, cx);

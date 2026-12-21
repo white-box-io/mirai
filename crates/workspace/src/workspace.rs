@@ -92,6 +92,7 @@ mod database;
 mod project_mcp_sheet;
 mod projects_view;
 mod extension_glue;
+mod extension_terminals;
 mod extensions_view;
 mod notes_view;
 mod todo_agent;
@@ -231,6 +232,8 @@ pub struct MiraiWindow {
     ext_host: Entity<ext_host_ui::ExtHost>,
     /// Webview panel handles, by `Page::ExtPanel` number; a closed one is left empty.
     ext_panels: Vec<String>,
+    /// Terminals extensions opened, by the host's id: bottom panel tab and title.
+    ext_terminals: std::collections::HashMap<String, (u32, String)>,
     seen_thread_states: std::collections::HashMap<String, (agent::thread::ThreadState, bool)>,
     /// The open thread; None = the empty "start a thread" page.
     selected_thread: Option<String>,

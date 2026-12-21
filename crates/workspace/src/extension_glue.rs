@@ -18,7 +18,8 @@ impl MiraiWindow {
     /// Each render: the host runs for the open project, and only the webviews in sight show.
     pub(crate) fn sync_ext_webviews(&mut self, cx: &mut Context<Self>) {
         let folders = self.project_folders();
-        let covered = self.settings_modal_open() || self.drawer.is_some();
+        // Native webviews draw above everything, so they hide while something covers them.
+        let covered = self.settings_modal_open() || self.drawer.is_some() || self.ext_host.read(cx).quick_input_open();
         let views: Vec<String> = match (self.show_sidebar, self.side_view) {
             (true, SideView::Extension(index)) if !covered => self.ext_container(index as usize, cx).map(|container| self.shown_view_ids(&container, cx)).unwrap_or_default(),
             _ => Vec::new(),
@@ -134,6 +135,9 @@ impl MiraiWindow {
     }
 
     pub(crate) fn on_ext_host_event(&mut self, event: &ExtHostEvent, window: &mut Window, cx: &mut Context<Self>) {
+        if self.on_ext_terminal_event(event, window, cx) {
+            return;
+        }
         match event {
             ExtHostEvent::OpenFile { path, line, .. } => self.open_file_at(path.clone(), *line, window, cx),
             ExtHostEvent::OpenDiff { left, right, title } => {
@@ -167,7 +171,7 @@ impl MiraiWindow {
                     self.ext_panels[index].clear();
                 }
             }
-            ExtHostEvent::CreateTerminal { .. } => self.add_dock_pane(crate::dock_tabs::DockPane::Terminal, cx),
+            ExtHostEvent::CreateTerminal { .. } | ExtHostEvent::TerminalSendText { .. } | ExtHostEvent::TerminalShow(_) | ExtHostEvent::TerminalDispose(_) => {}
             ExtHostEvent::Changed => {
                 self.run_ext_test_hooks(cx);
                 cx.notify();

@@ -25,6 +25,8 @@ mod code_action_bulb;
 mod git_marks;
 mod host_edits;
 mod host_format;
+mod host_language;
+mod host_language_convert;
 mod host_link;
 mod host_start;
 mod host_sync;
@@ -175,6 +177,8 @@ pub struct OpenFile {
     editor: Entity<EditorState>,
     server: Option<ServerLink>,
     shown_diagnostics: u64,
+    /// Extension completion / hover / definition are installed on the editor.
+    host_features: bool,
     _sync_task: Task<()>,
     saved_text: String,
     dirty: bool,

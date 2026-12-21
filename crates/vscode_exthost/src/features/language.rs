@@ -1,0 +1,102 @@
+//! Completion, hover and go-to-definition from extensions: `ExtHostLanguageFeatures.$provideCompletionItems`,
+//! `$provideHover` and `$provideDefinition`, answered on a receiver so the editor's background task can wait.
+//! Positions are zero-based here and 1-based (`lineNumber`, `column`) on the wire.
+
+use std::sync::mpsc::{Receiver, channel};
+use std::time::Duration;
+
+use anyhow::anyhow;
+use serde_json::{Value, json};
+
+use crate::docs::sync::DocumentSync;
+use crate::docs::uri::DocUri;
+use crate::rpc::Reply;
+use crate::session::CallResult;
+use crate::supervisor::HostHandle;
+
+pub const FEATURE_TIMEOUT: Duration = Duration::from_secs(3);
+
+pub type FeatureReply = Receiver<anyhow::Result<Value>>;
+
+#[derive(Clone)]
+pub struct LanguageFeatures {
+    host: HostHandle,
+    docs: DocumentSync,
+}
+
+impl LanguageFeatures {
+    pub fn new(host: HostHandle, docs: DocumentSync) -> Self {
+        LanguageFeatures { host, docs }
+    }
+
+    /// `trigger`: the character that opened the list, none when asked for (Ctrl+Space or typing a word).
+    pub fn completions(&self, handle: u64, uri: &DocUri, line: u32, character: u32, trigger: Option<char>) -> FeatureReply {
+        let context = match trigger {
+            Some(character) => json!({ "triggerKind": 1, "triggerCharacter": character.to_string() }),
+            None => json!({ "triggerKind": 0 }),
+        };
+        self.call(uri, "$provideCompletionItems", json!([handle, uri_json(uri), position(line, character), context]))
+    }
+
+    pub fn hover(&self, handle: u64, uri: &DocUri, line: u32, character: u32) -> FeatureReply {
+        self.call(uri, "$provideHover", json!([handle, uri_json(uri), position(line, character), null]))
+    }
+
+    pub fn definition(&self, handle: u64, uri: &DocUri, line: u32, character: u32) -> FeatureReply {
+        self.call(uri, "$provideDefinition", json!([handle, uri_json(uri), position(line, character)]))
+    }
+
+    fn call(&self, uri: &DocUri, method: &'static str, args: Value) -> FeatureReply {
+        let (sender, receiver) = channel();
+        let key = uri.key();
+        if self.docs.version_id(&key).is_none() {
+            let _ = sender.send(Err(anyhow!("the host does not have {key} open")));
+            return receiver;
+        }
+        self.docs.flush(&key);
+        let id = self.host.allocate_call_id();
+        let finish = Box::new(move |result: CallResult| {
+            let answer = match result {
+                CallResult::Ok(Reply::Json(value)) => Ok(value),
+                CallResult::Ok(_) => Ok(Value::Null),
+                CallResult::Err(error) => Err(anyhow!("{}", error.as_ref().and_then(|error| error["message"].as_str()).unwrap_or("the extension failed"))),
+            };
+            let _ = sender.send(answer);
+        });
+        self.host.send_call(id, "ExtHostLanguageFeatures", method, serde_json::to_vec(&args).unwrap_or_default(), FEATURE_TIMEOUT, finish);
+        receiver
+    }
+}
+
+fn uri_json(uri: &DocUri) -> Value {
+    let mut out = Vec::new();
+    uri.write_json(&mut out);
+    serde_json::from_slice(&out).unwrap_or(Value::Null)
+}
+
+fn position(line: u32, character: u32) -> Value {
+    json!({ "lineNumber": line + 1, "column": character + 1 })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::supervisor::Command;
+
+    #[test]
+    fn completions_send_a_one_based_position_and_the_trigger() {
+        let (host, commands) = HostHandle::detached();
+        let docs = DocumentSync::new(host.clone());
+        let uri = DocUri::file("/a.php");
+        docs.open(uri.clone(), "php", "<?php $a", 1, false);
+        let features = LanguageFeatures::new(host, docs);
+        let receiver = features.completions(4, &uri, 0, 7, Some('$'));
+        let Some(Command::Call(request)) = commands.try_iter().find(|command| matches!(command, Command::Call(_))) else { panic!("no call") };
+        assert_eq!(request.method, "$provideCompletionItems");
+        let args: Value = serde_json::from_slice(&request.args_json).unwrap();
+        assert_eq!(args[2], json!({ "lineNumber": 1, "column": 8 }));
+        assert_eq!(args[3], json!({ "triggerKind": 1, "triggerCharacter": "$" }));
+        (request.reply)(CallResult::Ok(Reply::Json(json!({ "b": [] }))));
+        assert_eq!(receiver.try_recv().unwrap().unwrap(), json!({ "b": [] }));
+    }
+}

@@ -221,6 +221,7 @@ impl MiraiWindow {
             extensions,
             ext_host,
             ext_panels: Vec::new(),
+            ext_terminals: std::collections::HashMap::new(),
             seen_thread_states: Default::default(),
             page,
             search,

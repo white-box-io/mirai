@@ -231,6 +231,8 @@ impl EditorPane {
         }
         if !read_only {
             self.start_file_watch(cx);
+            // Also picks up extension problems and providers once the extension host runs.
+            self.start_diagnostics_poll(cx);
         }
         let is_pdf = pdf_view::is_pdf(&path);
         let is_audio = audio_view::is_audio(&path);
@@ -249,6 +251,7 @@ impl EditorPane {
             editor,
             server,
             shown_diagnostics: 0,
+            host_features: false,
             _sync_task: Task::ready(()),
             saved_text,
             dirty: false,

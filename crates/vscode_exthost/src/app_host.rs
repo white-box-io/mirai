@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 use crate::docs::sync::DocumentSync;
 use crate::features::formatting::Formatting;
+use crate::features::language::LanguageFeatures;
 use crate::features::registry::SharedRegistry;
 use crate::main_thread::SharedState;
 use crate::supervisor::{Config, HostHandle, State, StartedHook, Supervisor};
@@ -17,6 +18,7 @@ pub struct Linked {
     pub handle: HostHandle,
     pub docs: DocumentSync,
     pub formatting: Formatting,
+    pub language: LanguageFeatures,
     pub registry: SharedRegistry,
     pub shared: SharedState,
     state: Arc<Mutex<State>>,
@@ -61,6 +63,7 @@ impl AppHost {
     /// Starts the host with `config`, stopping one that already runs (a new extension was installed).
     pub fn start(&self, config: Config) -> Linked {
         self.stop();
+        crate::features::diagnostics::clear_all();
         let docs_cell: Arc<OnceLock<DocumentSync>> = Arc::new(OnceLock::new());
         let mut supervisor = Supervisor::default();
         supervisor.on_host_started(resend_after_restart(docs_cell.clone()));
@@ -75,6 +78,7 @@ impl AppHost {
         };
         let linked = Linked {
             formatting: Formatting::new(handle.clone(), docs.clone()),
+            language: LanguageFeatures::new(handle.clone(), docs.clone()),
             handle,
             docs,
             registry: supervisor.registry(),

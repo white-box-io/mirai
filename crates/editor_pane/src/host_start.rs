@@ -14,8 +14,10 @@ pub(crate) fn is_host_eligible(file: &OpenFile) -> bool {
     !file.read_only && !file.loading && !file.large_readonly && !file.very_large && !file.image_view && !file.is_pdf && !file.is_audio && !file.markdown_view
 }
 
-fn wants_host(file: &OpenFile) -> bool {
-    is_host_eligible(file) && is_host_language(&host_language_id(&file.path))
+/// Every editable file goes to the host, as in VS Code: linters, language servers and AI extensions read them.
+/// Files in Prettier's languages always did; the rest go once an extension other than Prettier is running.
+fn wants_host(file: &OpenFile, any_language: bool) -> bool {
+    is_host_eligible(file) && (any_language || is_host_language(&host_language_id(&file.path)))
 }
 
 impl EditorPane {
@@ -25,7 +27,8 @@ impl EditorPane {
         let Some(running) = self.host.running() else { return };
         let docs = running.docs.clone();
         let snapshots = self.host.snapshots.clone();
-        for file in self.files.iter_mut().filter(|file| file.host_doc.is_none() && wants_host(file)) {
+        let any_language = running.linked.shared.lock().map(|shared| !shared.commands.is_empty()).unwrap_or(false) || running.registry.lock().is_ok_and(|registry| registry.has_any_providers());
+        for file in self.files.iter_mut().filter(|file| file.host_doc.is_none() && wants_host(file, any_language)) {
             let uri = doc_uri(&file.path);
             let language_id = host_language_id(&file.path);
             let text = file.editor.read(cx).text().clone();

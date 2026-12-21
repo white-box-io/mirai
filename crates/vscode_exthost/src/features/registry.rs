@@ -52,9 +52,28 @@ impl Formatter {
     }
 }
 
+/// Language features other than formatting that an extension provides.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ProviderKind {
+    Completion,
+    Hover,
+    Definition,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct LanguageProvider {
+    pub handle: u64,
+    pub kind: ProviderKind,
+    pub selector: Vec<DocumentFilter>,
+    /// Completion only: the characters that open the list.
+    pub trigger_characters: Vec<String>,
+    pub extension_id: String,
+}
+
 #[derive(Default)]
 pub struct FormatterRegistry {
     formatters: Vec<Formatter>,
+    providers: Vec<LanguageProvider>,
 }
 
 impl FormatterRegistry {
@@ -65,11 +84,30 @@ impl FormatterRegistry {
             _ => Value::Null,
         };
         let Some(handle) = json(0).as_u64() else { return };
+        let provider = match method {
+            // `$registerCompletionsProvider(handle, selector, triggerCharacters, supportsResolve, extensionId)`
+            "$registerCompletionsProvider" => Some((ProviderKind::Completion, json(4))),
+            "$registerHoverProvider" => Some((ProviderKind::Hover, Value::Null)),
+            "$registerDefinitionSupport" => Some((ProviderKind::Definition, Value::Null)),
+            _ => None,
+        };
+        if let Some((kind, extension_id)) = provider {
+            let trigger_characters = if kind == ProviderKind::Completion { json(2).as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_owned).collect() } else { Vec::new() };
+            self.providers.push(LanguageProvider {
+                handle,
+                kind,
+                selector: parse_selector(&json(1)),
+                trigger_characters,
+                extension_id: extension_id["value"].as_str().or(extension_id.as_str()).unwrap_or_default().to_owned(),
+            });
+            return;
+        }
         let kind = match method {
             "$registerDocumentFormattingSupport" => FormatterKind::Document,
             "$registerRangeFormattingSupport" => FormatterKind::Range,
             "$unregister" => {
                 self.formatters.retain(|formatter| formatter.handle != handle);
+                self.providers.retain(|provider| provider.handle != handle);
                 return;
             }
             _ => return,
@@ -87,6 +125,23 @@ impl FormatterRegistry {
 
     pub fn clear(&mut self) {
         self.formatters.clear();
+        self.providers.clear();
+    }
+
+    /// The providers of `kind` that select the document, newest registration first.
+    pub fn providers_for(&self, kind: ProviderKind, language: &str, scheme: &str, path: &str) -> Vec<LanguageProvider> {
+        let mut found: Vec<LanguageProvider> = self.providers.iter().filter(|provider| provider.kind == kind && provider.selector.iter().any(|filter| filter.matches(language, scheme, path))).cloned().collect();
+        found.reverse();
+        found
+    }
+
+    pub fn has_any_providers(&self) -> bool {
+        !self.providers.is_empty()
+    }
+
+    /// Whether any completion, hover or definition provider selects the document.
+    pub fn has_providers_for(&self, language: &str, scheme: &str, path: &str) -> bool {
+        self.providers.iter().any(|provider| provider.selector.iter().any(|filter| filter.matches(language, scheme, path)))
     }
 
     pub fn get(&self, handle: u64) -> Option<&Formatter> {
@@ -172,6 +227,20 @@ mod tests {
         let mut registry = FormatterRegistry::default();
         call(&mut registry, "$registerRangeFormattingSupport", vec![json!(5), json!(["css"]), json!({ "value": "x.y" }), json!("Y"), json!(true)]);
         assert!(registry.get(5).unwrap().supports_ranges);
+    }
+
+    #[test]
+    fn language_providers_are_kept_by_kind() {
+        let mut registry = FormatterRegistry::default();
+        call(&mut registry, "$registerCompletionsProvider", vec![json!(9), json!([{ "language": "php" }]), json!(["$", ">"]), json!(true), json!({ "value": "bmewburn.vscode-intelephense-client" })]);
+        call(&mut registry, "$registerHoverProvider", vec![json!(10), json!([{ "language": "php" }])]);
+        let completion = registry.providers_for(ProviderKind::Completion, "php", "file", "/a.php");
+        assert_eq!(completion.len(), 1);
+        assert_eq!(completion[0].trigger_characters, ["$", ">"]);
+        assert_eq!(completion[0].extension_id, "bmewburn.vscode-intelephense-client");
+        assert!(registry.has_providers_for("php", "file", "/a.php"));
+        call(&mut registry, "$unregister", vec![json!(10)]);
+        assert!(registry.providers_for(ProviderKind::Hover, "php", "file", "/a.php").is_empty());
     }
 
     #[test]

@@ -44,12 +44,25 @@ impl ExtHost {
                 let env = config["env"].as_object().map(|env| env.iter().filter_map(|(key, value)| Some((key.clone(), value.as_str()?.to_owned()))).collect()).unwrap_or_default();
                 let cwd = file_path(&config["cwd"]).or_else(|| config["cwd"].as_str().map(std::path::PathBuf::from));
                 cx.emit(ExtHostEvent::CreateTerminal {
+                    id: terminal_id(&request.json(0)),
                     name: config["name"].as_str().unwrap_or("Extension").to_owned(),
                     cwd,
                     shell: config["shellPath"].as_str().map(str::to_owned),
                     args: strings(&config["shellArgs"]),
                     env,
                 });
+                Value::Null
+            }
+            ("MainThreadTerminalService", "$sendText") => {
+                cx.emit(ExtHostEvent::TerminalSendText { id: terminal_id(&request.json(0)), text: request.str(1), execute: request.json(2) != false });
+                Value::Null
+            }
+            ("MainThreadTerminalService", "$show") => {
+                cx.emit(ExtHostEvent::TerminalShow(terminal_id(&request.json(0))));
+                Value::Null
+            }
+            ("MainThreadTerminalService", "$dispose") => {
+                cx.emit(ExtHostEvent::TerminalDispose(terminal_id(&request.json(0))));
                 Value::Null
             }
             _ => Value::Null,
@@ -105,6 +118,14 @@ fn provided_text(linked: &vscode_exthost::app_host::Linked, provider: u32, uri: 
     match answer.recv().ok()? {
         CallResult::Ok(Reply::Json(Value::String(text))) => Some(text),
         _ => None,
+    }
+}
+
+/// A terminal's id as the host sends it: its own string id, or a number once the window gave it one.
+fn terminal_id(value: &Value) -> String {
+    match value {
+        Value::String(id) => id.clone(),
+        other => other.to_string(),
     }
 }
 

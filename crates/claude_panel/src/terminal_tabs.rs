@@ -202,6 +202,7 @@ fn resume_without_disk_check(tab: &TerminalTab) -> bool {
 mod tab_start;
 mod tab_watch;
 mod tab_actions;
+mod tab_extension;
 mod tab_split;
 mod tab_widgets;
 use tab_widgets::*;

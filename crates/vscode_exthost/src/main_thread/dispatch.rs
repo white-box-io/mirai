@@ -83,6 +83,12 @@ impl Session {
                 empty
             }
             ("MainThreadWorkspace", "$requestWorkspaceTrust") => Some(Handled::Reply(Reply::Json(json!(true)))),
+            ("MainThreadDiagnostics", "$changeMany" | "$clear") => {
+                let values: Vec<Value> = (0..args.len()).map(|index| json_arg(args, index)).collect();
+                crate::features::diagnostics::apply(method, &values);
+                empty
+            }
+            ("MainThreadDiagnostics", _) => empty,
             _ if goes_to_ui(proxy, method) => Some(self.forward_to_ui(req, proxy, method, args)),
             _ => None,
         }

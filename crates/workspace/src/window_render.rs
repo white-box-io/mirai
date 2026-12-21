@@ -140,6 +140,7 @@ impl Render for MiraiWindow {
             .when(self.notice_center.is_open(), |root| root.child(self.render_notification_panel(cx)))
             .children(self.render_mention_toast(cx))
             .children(self.ext_host.update(cx, |host, cx| host.render_notices(cx)))
+            .children(self.ext_host.update(cx, |host, cx| host.render_quick_input(window, cx)))
             .children(self.render_drawer(window, cx))
             .children(self.render_settings_modal(window, cx))
             .children(self.render_onboarding(window, cx))
