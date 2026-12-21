@@ -4798,7 +4798,7 @@ dependencies = [
 
 [[package]]
 name = "mirai"
-version = "1.32.0"
+version = "1.32.1"
 dependencies = [
  "agent",
  "anyhow",
