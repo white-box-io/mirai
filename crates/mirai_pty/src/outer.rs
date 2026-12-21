@@ -168,14 +168,16 @@ fn relay_screen(inner_stdout: usize) {
 }
 
 pub fn run(args: &[String]) -> Result<i32, String> {
-    let [user_name, working_folder, mcp_file, program, program_args @ ..] = args else { return Err(crate::USAGE.to_string()) };
+    let [user_name, working_folder, _mcp_file, _program, ..] = args else { return Err(crate::USAGE.to_string()) };
     let password = win::read_password(&win::password_file(user_name))?;
     let (columns, rows) = console_size();
-    let mut inner_args = vec!["inner".to_string(), columns.to_string(), rows.to_string(), working_folder.clone(), mcp_file.clone(), program.clone()];
-    inner_args.extend(program_args.iter().cloned());
+    // Only the size goes on the command line (CreateProcessWithLogonW takes at most 1024 characters);
+    // the folder, MCP file, program and its arguments (a long first message) follow on stdin.
+    let inner_args = vec!["inner".to_string(), columns.to_string(), rows.to_string()];
     let own_path: PathBuf = std::env::current_exe().map_err(|error| format!("own path: {error}"))?;
     let command_line = quote::command_line(&own_path.to_string_lossy(), &inner_args);
     let inner = start_inner(user_name, &password, &command_line, working_folder)?;
+    win::file_of(inner.stdin).write_all(&frames::encode_launch(&args[1..])).map_err(|error| format!("send launch: {error}"))?;
     raw_console();
 
     let (stdin, stdout) = (inner.stdin as usize, inner.stdout as usize);

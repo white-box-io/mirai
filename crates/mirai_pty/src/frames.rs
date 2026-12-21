@@ -1,5 +1,5 @@
 //! Outer → inner messages on the inner's stdin: one kind byte, a u16 length, the payload.
-//! The screen goes back the other way as plain bytes.
+//! The first message is LAUNCH (what to run); then INPUT and RESIZE. The screen goes back the other way as plain bytes.
 
 #![cfg_attr(not(windows), allow(dead_code))]
 
@@ -7,6 +7,10 @@ use std::io::{self, Read};
 
 pub const INPUT: u8 = 0;
 pub const RESIZE: u8 = 1;
+/// The working folder, MCP file, program and its arguments, NUL-separated, over as many frames as it
+/// needs and ended by an empty LAUNCH frame. Sent this way, not on the command line, because the
+/// run-as-user start takes at most 1024 characters of command line.
+pub const LAUNCH: u8 = 2;
 const MAX_PAYLOAD: usize = u16::MAX as usize;
 
 pub fn encode(kind: u8, payload: &[u8]) -> Vec<u8> {
@@ -17,9 +21,33 @@ pub fn encode(kind: u8, payload: &[u8]) -> Vec<u8> {
     frame
 }
 
+fn encode_chunks(kind: u8, bytes: &[u8]) -> Vec<u8> {
+    bytes.chunks(MAX_PAYLOAD).flat_map(|chunk| encode(kind, chunk)).collect()
+}
+
 /// Key bytes as one or more INPUT frames.
 pub fn encode_input(bytes: &[u8]) -> Vec<u8> {
-    bytes.chunks(MAX_PAYLOAD).flat_map(|chunk| encode(INPUT, chunk)).collect()
+    encode_chunks(INPUT, bytes)
+}
+
+pub fn encode_launch(parts: &[String]) -> Vec<u8> {
+    let mut frames = encode_chunks(LAUNCH, parts.join("\0").as_bytes());
+    frames.extend(encode(LAUNCH, &[]));
+    frames
+}
+
+/// Reads the LAUNCH frames that open the stream.
+pub fn read_launch(reader: &mut impl Read) -> io::Result<Vec<String>> {
+    let mut bytes = Vec::new();
+    loop {
+        match read_frame(reader)? {
+            Some((LAUNCH, payload)) if payload.is_empty() => break,
+            Some((LAUNCH, payload)) => bytes.extend(payload),
+            _ => return Err(io::Error::new(io::ErrorKind::InvalidData, "expected the launch message first")),
+        }
+    }
+    let text = String::from_utf8(bytes).map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "launch message is not UTF-8"))?;
+    Ok(text.split('\0').map(str::to_string).collect())
 }
 
 pub fn encode_resize(columns: u16, rows: u16) -> Vec<u8> {
@@ -61,6 +89,22 @@ mod tests {
         let (kind, payload) = read_frame(&mut reader).unwrap().unwrap();
         assert_eq!((kind, decode_resize(&payload)), (RESIZE, Some((120, 40))));
         assert_eq!(read_frame(&mut reader).unwrap(), None);
+    }
+
+    #[test]
+    fn long_launch_round_trips() {
+        let parts = vec!["C:\\work dir".to_string(), "-".to_string(), "agy.exe".to_string(), "".to_string(), "n".repeat(70_000)];
+        let mut stream = encode_launch(&parts);
+        stream.extend(encode_resize(80, 24));
+        let mut reader = stream.as_slice();
+        assert_eq!(read_launch(&mut reader).unwrap(), parts);
+        assert_eq!(read_frame(&mut reader).unwrap().unwrap().0, RESIZE);
+    }
+
+    #[test]
+    fn launch_must_come_first() {
+        let stream = encode_resize(80, 24);
+        assert!(read_launch(&mut stream.as_slice()).is_err());
     }
 
     #[test]

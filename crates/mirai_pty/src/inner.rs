@@ -88,9 +88,12 @@ fn exit_with_program(program: usize, console: usize) {
 }
 
 pub fn run(args: &[String]) -> Result<i32, String> {
-    let [columns, rows, working_folder, mcp_file, program, program_args @ ..] = args else { return Err(crate::USAGE.to_string()) };
+    let [columns, rows] = args else { return Err(crate::USAGE.to_string()) };
     let columns: u16 = columns.parse().map_err(|_| "columns must be a number".to_string())?;
     let rows: u16 = rows.parse().map_err(|_| "rows must be a number".to_string())?;
+    let mut frames_in = win::file_of(win::std_input());
+    let launch = frames::read_launch(&mut *frames_in).map_err(|error| format!("read launch: {error}"))?;
+    let [working_folder, mcp_file, program, program_args @ ..] = launch.as_slice() else { return Err(crate::USAGE.to_string()) };
     if mcp_file != "-" {
         if let Err(message) = mcp_config::merge_file(Path::new(mcp_file)) {
             eprintln!("mirai-pty: {message}");
@@ -115,7 +118,6 @@ pub fn run(args: &[String]) -> Result<i32, String> {
     std::thread::spawn(move || exit_with_program(program_value, console_value));
 
     let mut keys = win::file_of(input_write);
-    let mut frames_in = win::file_of(win::std_input());
     while let Ok(Some((kind, payload))) = frames::read_frame(&mut *frames_in) {
         match kind {
             frames::INPUT => {

@@ -4,8 +4,9 @@
 //! `mirai-pty outer <user> <cwd> <mcp-file|-> <program> [args…]` runs in Mirai's ConPTY as you. It starts
 //! `mirai-pty inner` as <user> (hidden; password from `~/.agy-users/<user>.pass`), sends it keys and the
 //! window size, and copies its screen back.
-//! `mirai-pty inner <columns> <rows> <cwd> <mcp-file|-> <program> [args…]` runs as <user>: it merges the MCP
-//! file into that user's Antigravity config, opens its own ConPTY and runs the program there.
+//! `mirai-pty inner <columns> <rows>` runs as <user>: it reads <cwd> <mcp-file|-> <program> [args…] as the first
+//! message on stdin (the run-as-user start allows only 1024 characters of command line), merges the MCP file into
+//! that user's Antigravity config, opens its own ConPTY and runs the program there.
 
 mod frames;
 mod mcp_config;
@@ -21,7 +22,7 @@ mod outer;
 #[cfg(windows)]
 mod win;
 
-const USAGE: &str = "usage: mirai-pty outer <user> <cwd> <mcp-file|-> <program> [args...]\n       mirai-pty inner <columns> <rows> <cwd> <mcp-file|-> <program> [args...]";
+const USAGE: &str = "usage: mirai-pty outer <user> <cwd> <mcp-file|-> <program> [args...]\n       mirai-pty inner <columns> <rows>   (then the launch message on stdin)";
 
 #[cfg(windows)]
 fn run(args: &[String]) -> Result<i32, String> {
