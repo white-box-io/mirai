@@ -36,6 +36,7 @@ mod image_view;
 mod inlay_requests;
 mod inline_ai;
 mod language;
+mod line_commands;
 mod lsp_bridge;
 mod markdown_view;
 mod minimap;
@@ -64,6 +65,10 @@ pub mod workspace_symbols;
 pub use ai_actions::{FORMAT_GROUPS, format_group};
 pub use breakpoint_gutter::EditorPaneEvent;
 pub use inline_ai::AiEditRequest;
+pub use line_commands::{
+    CopyLinesDown, CopyLinesUp, DeleteLines, InsertLineAbove, JoinLines, MoveLinesDown, MoveLinesUp, SortLinesAscending, SortLinesDescending, ToggleBlockComment, ToggleLineComment, TransformToLowercase,
+    TransformToUppercase, TrimTrailingWhitespace,
+};
 pub use split_view::SplitDirection;
 pub use pane_encoding::{EncodingChoice, encoding_choices};
 pub use vscode_languages::register_language_settings as register_vscode_language_settings;
@@ -112,8 +117,16 @@ pub fn default_bindings() -> Vec<KeyBinding> {
     vec![
         KeyBinding::new("ctrl-d", AddNextOccurrence, Some(EDITOR_KEY_CONTEXT)),
         KeyBinding::new("ctrl-shift-l", SelectAllOccurrences, Some(EDITOR_KEY_CONTEXT)),
-        KeyBinding::new("shift-alt-up", AddCursorAbove, Some(EDITOR_KEY_CONTEXT)),
-        KeyBinding::new("shift-alt-down", AddCursorBelow, Some(EDITOR_KEY_CONTEXT)),
+        // VS Code on Windows: Shift+Alt+Up/Down copies lines, Ctrl+Alt+Up/Down adds cursors.
+        KeyBinding::new("shift-alt-up", CopyLinesUp, Some(EDITOR_KEY_CONTEXT)),
+        KeyBinding::new("shift-alt-down", CopyLinesDown, Some(EDITOR_KEY_CONTEXT)),
+        KeyBinding::new("ctrl-/", ToggleLineComment, Some(EDITOR_KEY_CONTEXT)),
+        KeyBinding::new("shift-alt-a", ToggleBlockComment, Some(EDITOR_KEY_CONTEXT)),
+        KeyBinding::new("alt-up", MoveLinesUp, Some(EDITOR_KEY_CONTEXT)),
+        KeyBinding::new("alt-down", MoveLinesDown, Some(EDITOR_KEY_CONTEXT)),
+        KeyBinding::new("ctrl-shift-k", DeleteLines, Some(EDITOR_KEY_CONTEXT)),
+        KeyBinding::new("ctrl-shift-enter", InsertLineAbove, Some(EDITOR_KEY_CONTEXT)),
+        KeyBinding::new("ctrl-k ctrl-x", TrimTrailingWhitespace, Some(EDITOR_KEY_CONTEXT)),
         KeyBinding::new("ctrl-alt-up", AddCursorAbove, Some(EDITOR_KEY_CONTEXT)),
         KeyBinding::new("ctrl-alt-down", AddCursorBelow, Some(EDITOR_KEY_CONTEXT)),
         KeyBinding::new("shift-alt-right", ExpandSelection, Some(EDITOR_KEY_CONTEXT)),
