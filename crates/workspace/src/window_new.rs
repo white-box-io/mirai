@@ -183,6 +183,7 @@ impl MiraiWindow {
         }));
         let extensions = cx.new(|cx| extensions_view::ExtensionsView::new(window, cx));
         subscriptions.push(cx.subscribe(&extensions, |this: &mut Self, _, _: &extensions_view::CloseExtensions, cx| this.show_page(Page::Thread, cx)));
+        subscriptions.push(cx.subscribe(&extensions, |this: &mut Self, _, _: &extensions_view::ShowExtensionDetail, cx| this.show_extension_detail(cx)));
         let ext_host = ext_host_ui::ExtHost::global(cx);
         subscriptions.push(cx.subscribe_in(&ext_host, window, |this: &mut Self, _, event: &ext_host_ui::ExtHostEvent, window, cx| this.on_ext_host_event(event, window, cx)));
         subscriptions.push(cx.observe(&ext_host, |_, _, cx| cx.notify()));
@@ -222,6 +223,8 @@ impl MiraiWindow {
             ext_host,
             ext_panels: Vec::new(),
             ext_terminals: std::collections::HashMap::new(),
+            ext_places: crate::ext_places::load_places(),
+            dock_ext: None,
             seen_thread_states: Default::default(),
             page,
             search,

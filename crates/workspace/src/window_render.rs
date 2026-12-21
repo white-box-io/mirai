@@ -33,10 +33,15 @@ impl Render for MiraiWindow {
         let squeezed = |kind: PanelKind| fitted(kind).is_some_and(|width| f32::from(width) < panel_min_width(kind));
         let sidebar_width = fitted(PanelKind::Sidebar).unwrap_or(theme::sizes::SIDEBAR_WIDTH);
         let dock_width = fitted(PanelKind::Dock).unwrap_or(theme::sizes::CLAUDE_PANEL_WIDTH);
-        let middle = self.with_bottom_panel(middle, cx);
+        let middle = self.with_bottom_panel(middle, window, cx);
         self.sync_browser_visibility();
         // The chat panel: the open thread with its tabs (chats and terminal threads).
-        let dock = self.chat_open.then(|| self.render_thread_page(window, cx).into_any_element());
+        // An extension view moved to the right shows here instead, with a tab back to the chat.
+        let dock_ext = self.dock_ext.filter(|index| self.ext_containers(cx).iter().any(|(shown, _)| *shown == *index as usize));
+        let dock = self.chat_open.then(|| match dock_ext {
+            Some(index) => self.render_dock_ext(index, window, cx),
+            None => self.render_thread_page(window, cx).into_any_element(),
+        });
         let (mut sidebar, mut middle, mut dock) = (Some(sidebar), Some(middle), dock);
         // Panels already draw their own border; the handle stays invisible so the 3 px gap shows no extra line.
         let invisible_handle: std::rc::Rc<dyn Fn(&_, &mut Window, &mut App) -> Option<AnyElement>> = std::rc::Rc::new(|_, _, _| Some(div().into_any_element()));

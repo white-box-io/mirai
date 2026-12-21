@@ -13,10 +13,9 @@ use super::row::RowData;
 use super::vscode::VsCodeResults;
 use super::ExtensionsView;
 
-pub(super) const LIST_WIDTH: Pixels = px(340.);
-
 impl ExtensionsView {
-    pub(super) fn render_list(&mut self, cx: &mut Context<Self>) -> AnyElement {
+    /// The list as the side bar's Extensions view, like VS Code's: it fills the side bar.
+    pub(crate) fn render_list(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme().clone();
         let installing_file = self.is_installing_vsix_file();
         let title = h_flex()
@@ -72,12 +71,8 @@ impl ExtensionsView {
             sections.extend(self.render_market(cx));
         }
         v_flex()
-            .w(LIST_WIDTH)
-            .h_full()
-            .flex_none()
-            .border_r_1()
-            .border_color(theme.border)
-            .bg(ui::kit::tokens::surface(cx))
+            .size_full()
+            .min_w_0()
             .child(title)
             .child(search)
             .children(notice)

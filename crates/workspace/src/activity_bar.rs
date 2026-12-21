@@ -58,13 +58,17 @@ impl MiraiWindow {
                     .tooltip("Run and Debug")
                     .on_click(cx.listener(|this, _, _, cx| this.toggle_side_view(SideView::Debug, cx))),
             )
+            .child(
+                strip_button("side-extensions", ui::mirai_icon("extensions"), self.side_view_shown(SideView::Extensions), cx)
+                    .tooltip_with_action("Extensions", &OpenExtensions, Some(KEY_CONTEXT))
+                    .on_click(cx.listener(|this, _, window, cx| this.toggle_extensions(window, cx))),
+            )
             .children(self.ext_activity_buttons(cx))
             .child(self.page_button("accounts-page", ui::mirai_icon("workers"), "Accounts, quotas and limits", &OpenAccounts, Page::Settings(SettingsTab::Accounts), cx))
             .child(self.page_button("usage-page", ui::mirai_icon("usage"), "Usage: tokens and cost", &OpenUsage, Page::Usage, cx))
             .child(self.page_button("todo-page", ui::mirai_icon("checklist"), "Todo and notes", &OpenTodo, Page::Todo, cx))
             .child(self.page_button("brain-page", ui::mirai_icon("brain"), "Project brain: what agents read, changed and noted", &OpenBrain, Page::Brain, cx))
-            .child(self.page_button("database-page", ui::mirai_icon("database"), "Database: query, compare, pull, activity", &OpenDatabase, Page::Database, cx))
-            .child(self.page_button("extensions-page", ui::mirai_icon("extensions"), "Extensions: themes, icons, languages", &OpenExtensions, Page::Extensions, cx));
+            .child(self.page_button("database-page", ui::mirai_icon("database"), "Database: query, compare, pull, activity", &OpenDatabase, Page::Database, cx));
         let bottom = strip_group()
             .child(self.render_notification_bell(cx))
             .child(strip_button("theme-toggle", ui::mirai_icon(if dark { "sun" } else { "moon" }), false, cx).tooltip("Light or dark").on_click(cx.listener(move |this, _, _, cx| {
@@ -83,7 +87,7 @@ impl MiraiWindow {
     fn page_button(&self, id: &'static str, icon: Icon, tooltip: &'static str, action: &dyn Action, target: Page, cx: &mut Context<Self>) -> Button {
         let accounts_open = target == Page::Settings(SettingsTab::Accounts) && self.settings_modal.open == Some(SettingsTab::Accounts);
         let shown = self.page == target || accounts_open;
-        strip_button(id, icon, shown, cx).tooltip_with_action(tooltip, action, Some(KEY_CONTEXT)).on_click(cx.listener(move |this, _, window, cx| {
+        strip_button(id, icon, shown, cx).tooltip_with_action(tooltip, action, Some(KEY_CONTEXT)).on_click(cx.listener(move |this, _, _, cx| {
             agent::sounds::play(agent::sounds::Sound::TabSwitch);
             if accounts_open {
                 this.close_settings_modal(cx);
@@ -91,7 +95,6 @@ impl MiraiWindow {
                 this.show_page(Page::Thread, cx);
             } else {
                 match target {
-                    Page::Extensions => this.open_extensions(window, cx),
                     Page::Usage => this.open_usage(cx),
                     Page::Todo => this.open_todo(cx),
                     Page::Brain => this.open_brain(cx),

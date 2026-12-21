@@ -92,6 +92,7 @@ mod database;
 mod project_mcp_sheet;
 mod projects_view;
 mod extension_glue;
+mod ext_places;
 mod extension_terminals;
 mod extensions_view;
 mod notes_view;
@@ -167,7 +168,7 @@ pub use status_bar::set_app_version;
 /// The side-by-side panels, left to right. Only visible ones are added to the layout,
 /// so every drag handle belongs to a panel you can see.
 #[derive(Clone, Copy, PartialEq)]
-enum PanelKind {
+pub(crate) enum PanelKind {
     Sidebar,
     Middle,
     Dock,
@@ -234,6 +235,10 @@ pub struct MiraiWindow {
     ext_panels: Vec<String>,
     /// Terminals extensions opened, by the host's id: bottom panel tab and title.
     ext_terminals: std::collections::HashMap<String, (u32, String)>,
+    /// Where each extension view container lives, by container id (absent = the left side bar).
+    ext_places: std::collections::HashMap<String, ext_places::ExtPlace>,
+    /// The container the right panel shows instead of the chat, by index.
+    dock_ext: Option<u16>,
     seen_thread_states: std::collections::HashMap<String, (agent::thread::ThreadState, bool)>,
     /// The open thread; None = the empty "start a thread" page.
     selected_thread: Option<String>,

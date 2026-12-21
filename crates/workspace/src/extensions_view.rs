@@ -29,6 +29,11 @@ pub(crate) struct CloseExtensions;
 
 impl EventEmitter<CloseExtensions> for ExtensionsView {}
 
+/// Asks the window to show the Extensions page: a row in the side bar list was picked.
+pub(crate) struct ShowExtensionDetail;
+
+impl EventEmitter<ShowExtensionDetail> for ExtensionsView {}
+
 /// The tabs of the extension editor.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub(crate) enum DetailTab {
@@ -68,8 +73,27 @@ pub(crate) struct ExtensionsView {
 }
 
 impl MiraiWindow {
+    /// Ctrl+Shift+X: the Extensions view in the side bar, with its search box focused.
     pub(crate) fn open_extensions(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.show_side_view(crate::layout_regions::SideView::Extensions, cx);
+        self.focus_extensions(window, cx);
+    }
+
+    /// The activity bar button: shows or hides the Extensions view.
+    pub(crate) fn toggle_extensions(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.toggle_side_view(crate::layout_regions::SideView::Extensions, cx);
+        if self.side_view_shown(crate::layout_regions::SideView::Extensions) {
+            self.focus_extensions(window, cx);
+        }
+    }
+
+    /// The page with the selected extension's editor.
+    pub(crate) fn show_extension_detail(&mut self, cx: &mut Context<Self>) {
         self.page = Page::Extensions;
+        cx.notify();
+    }
+
+    fn focus_extensions(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.extensions.update(cx, |extensions, cx| extensions.shown(cx));
         let search_focus = self.extensions.read(cx).search.read(cx).focus_handle(cx);
         window.defer(cx, move |window, cx| window.focus(&search_focus, cx));
@@ -118,6 +142,7 @@ impl ExtensionsView {
 
     /// Opens extension `id` in the editor on the right.
     pub(crate) fn select(&mut self, id: String, cx: &mut Context<Self>) {
+        cx.emit(ShowExtensionDetail);
         if self.selected.as_ref().is_some_and(|detail| detail.id.eq_ignore_ascii_case(&id)) {
             return;
         }

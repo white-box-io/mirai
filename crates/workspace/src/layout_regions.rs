@@ -28,6 +28,8 @@ pub(crate) enum SideView {
     Problems,
     Testing,
     Debug,
+    /// The Extensions list, like VS Code's; the picked extension opens as a page.
+    Extensions,
     /// A view container an extension contributed, by its index in `ExtHost::contributions`.
     Extension(u16),
 }
@@ -42,13 +44,14 @@ impl SideView {
             SideView::Problems => "problems",
             SideView::Testing => "testing",
             SideView::Debug => "debug",
+            SideView::Extensions => "extensions",
             // Not restored: the extension may not be there next start.
             SideView::Extension(_) => "threads",
         }
     }
 
     pub(crate) fn from_key(key: &str) -> SideView {
-        [SideView::Threads, SideView::Explorer, SideView::Search, SideView::Git, SideView::Problems, SideView::Testing, SideView::Debug].into_iter().find(|view| view.key() == key).unwrap_or_default()
+        [SideView::Threads, SideView::Explorer, SideView::Search, SideView::Git, SideView::Problems, SideView::Testing, SideView::Debug, SideView::Extensions].into_iter().find(|view| view.key() == key).unwrap_or_default()
     }
 }
 
@@ -58,12 +61,15 @@ impl SideView {
 pub(crate) enum BottomTab {
     #[default]
     Terminal,
+    /// An extension view container moved to the bottom panel, by its index.
+    Extension(u16),
 }
 
 impl BottomTab {
     pub(crate) fn key(self) -> &'static str {
         match self {
-            BottomTab::Terminal => "terminal",
+            // An extension tab is not restored: the extension may not be there next start.
+            BottomTab::Terminal | BottomTab::Extension(_) => "terminal",
         }
     }
 }
@@ -114,6 +120,7 @@ impl MiraiWindow {
                 let state = window.use_keyed_state("debug-view-state", cx, |window, cx| crate::debugger::view::DebugViewState::new(window, cx));
                 self.render_debug_view(&state, cx)
             }
+            SideView::Extensions => self.extensions.update(cx, |extensions, cx| extensions.render_list(cx)),
             SideView::Extension(index) => self.render_ext_container(index, window, cx),
         }
     }
@@ -227,7 +234,7 @@ impl MiraiWindow {
     }
 
     /// The middle area with the bottom panel under it while it is open.
-    pub(crate) fn with_bottom_panel(&mut self, above: AnyElement, cx: &mut Context<Self>) -> AnyElement {
+    pub(crate) fn with_bottom_panel(&mut self, above: AnyElement, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         if !self.bottom_open {
             return above;
         }
@@ -235,19 +242,20 @@ impl MiraiWindow {
         v_resizable("mirai-bottom-layout")
             .on_resize(cx.listener(|this, state: &Entity<ResizableState>, _, cx| this.remember_bottom_height(state, cx)))
             .child(resizable_panel().child(above))
-            .child(resizable_panel().size(height).size_range(BOTTOM_HEIGHT_RANGE).child(self.render_bottom_panel(cx)))
+            .child(resizable_panel().size(height).size_range(BOTTOM_HEIGHT_RANGE).child(self.render_bottom_panel(window, cx)))
             .into_any_element()
     }
 
-    fn render_bottom_panel(&mut self, cx: &mut Context<Self>) -> AnyElement {
+    fn render_bottom_panel(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme().clone();
         let terminal = self.bottom_terminal_id().filter(|_| self.bottom_tab == BottomTab::Terminal);
-        let body = match terminal {
-            Some(id) => {
+        let body = match (self.bottom_tab, terminal) {
+            (BottomTab::Extension(index), _) => self.render_ext_container(index, window, cx),
+            (_, Some(id)) => {
                 let server_notice = self.render_server_notice(cx).map(|notice| div().absolute().left_0().right_0().bottom_0().child(notice));
                 div().relative().size_full().child(self.terminal_panel(id)).children(server_notice).into_any_element()
             }
-            None => div().size_full().flex().items_center().justify_center().child(ui::muted_row("No terminal open. Use + to start one.", cx)).into_any_element(),
+            (_, None) => div().size_full().flex().items_center().justify_center().child(ui::muted_row("No terminal open. Use + to start one.", cx)).into_any_element(),
         };
         v_flex()
             .size_full()
@@ -311,6 +319,23 @@ impl MiraiWindow {
                     .into_any_element()
             })
             .collect();
+        let mut tabs = tabs;
+        for (index, container) in self.ext_containers(cx) {
+            let index = index as u16;
+            if self.ext_place(index, cx) != crate::ext_places::ExtPlace::Bottom {
+                continue;
+            }
+            let active = self.bottom_tab == BottomTab::Extension(index);
+            tabs.push(
+                self.bottom_tab_button(ElementId::Name(format!("bottom-ext-{index}").into()), "extensions", container.title.clone(), active, cx)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        agent::sounds::play(agent::sounds::Sound::TabSwitch);
+                        this.bottom_tab = BottomTab::Extension(index);
+                        cx.notify();
+                    }))
+                    .into_any_element(),
+            );
+        }
         let shells = claude_panel::shell_choices();
         let view = cx.entity();
         h_flex()

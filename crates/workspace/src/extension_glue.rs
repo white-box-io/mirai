@@ -5,9 +5,9 @@ use std::path::PathBuf;
 
 use ext_host_ui::{ExtHostEvent, ViewContainer};
 use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenuItem};
 use gpui_kit::*;
 
-use crate::layout_regions::SideView;
 use crate::{MiraiWindow, Page};
 
 impl MiraiWindow {
@@ -20,9 +20,10 @@ impl MiraiWindow {
         let folders = self.project_folders();
         // Native webviews draw above everything, so they hide while something covers them.
         let covered = self.settings_modal_open() || self.drawer.is_some() || self.ext_host.read(cx).quick_input_open();
-        let views: Vec<String> = match (self.show_sidebar, self.side_view) {
-            (true, SideView::Extension(index)) if !covered => self.ext_container(index as usize, cx).map(|container| self.shown_view_ids(&container, cx)).unwrap_or_default(),
-            _ => Vec::new(),
+        let views: Vec<String> = if covered {
+            Vec::new()
+        } else {
+            self.ext_views_in_sight(cx).into_iter().filter_map(|index| self.ext_container(index as usize, cx)).flat_map(|container| self.shown_view_ids(&container, cx)).collect()
         };
         let panels: Vec<String> = match self.page {
             Page::ExtPanel(index) if !covered => self.ext_panels.get(index as usize).cloned().into_iter().collect(),
@@ -55,7 +56,10 @@ impl MiraiWindow {
         self.ext_containers(cx)
             .into_iter()
             .map(|(index, container)| {
-                let shown = self.side_view_shown(SideView::Extension(index as u16));
+                let index = index as u16;
+                let shown = self.ext_container_shown(index, cx);
+                let view = cx.entity();
+                let current = self.ext_place(index, cx);
                 let icon: AnyElement = match &container.icon {
                     Some(path) => img(path.clone()).size(px(18.)).into_any_element(),
                     None => ui::mirai_icon("extensions").into_any_element(),
@@ -73,28 +77,47 @@ impl MiraiWindow {
                     .hover(|button| button.opacity(1.))
                     .child(icon)
                     .tooltip({ let title = container.title.clone(); move |window, cx| gpui_kit::component::tooltip::Tooltip::new(title.clone()).build(window, cx) })
-                    .on_click(cx.listener(move |this, _, _, cx| this.toggle_side_view(SideView::Extension(index as u16), cx)))
+                    .on_click(cx.listener(move |this, _, _, cx| this.toggle_ext_container(index, cx)))
+                    .context_menu(move |menu, _, _| {
+                        let mut menu = menu;
+                        for place in [crate::ext_places::ExtPlace::Left, crate::ext_places::ExtPlace::Right, crate::ext_places::ExtPlace::Bottom] {
+                            let view = view.clone();
+                            menu = menu.item(PopupMenuItem::new(place.label()).checked(place == current).on_click(move |_, _, cx| view.update(cx, |this, cx| this.move_ext_container(index, place, cx))));
+                        }
+                        menu
+                    })
                     .into_any_element()
             })
             .collect()
     }
 
-    /// The side bar for a container: its title, then each view (the webview fills the rest).
+    /// A container in the side bar or the bottom panel: its title with the move menu, then each view.
     pub(crate) fn render_ext_container(&mut self, index: u16, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let Some(container) = self.ext_container(index as usize, cx) else { return div().into_any_element() };
-        let context = self.ext_host.read(cx).context_keys();
-        let views: Vec<_> = container.views.iter().filter(|view| ext_host_ui::when::holds(&view.when, &context)).cloned().collect();
         let theme = cx.theme().clone();
         let header = div()
             .h(px(32.))
-            .px_3()
+            .pl_3()
+            .pr_1()
             .flex()
             .items_center()
+            .justify_between()
             .flex_none()
             .text_xs()
             .font_weight(FontWeight::SEMIBOLD)
             .text_color(theme.muted_foreground)
-            .child(container.title.to_uppercase());
+            .child(container.title.to_uppercase())
+            .child(self.ext_place_menu(index, cx));
+        let body = self.render_ext_container_body(index, window, cx);
+        div().size_full().flex().flex_col().child(header).child(div().flex_1().min_h_0().child(body)).into_any_element()
+    }
+
+    /// Each view of a container, sharing the height (a webview fills its share).
+    pub(crate) fn render_ext_container_body(&mut self, index: u16, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let Some(container) = self.ext_container(index as usize, cx) else { return div().into_any_element() };
+        let context = self.ext_host.read(cx).context_keys();
+        let views: Vec<_> = container.views.iter().filter(|view| ext_host_ui::when::holds(&view.when, &context)).cloned().collect();
+        let theme = cx.theme().clone();
         let bodies: Vec<AnyElement> = views
             .iter()
             .map(|view| {
@@ -106,7 +129,7 @@ impl MiraiWindow {
                 div().flex_1().min_h_0().w_full().child(body).into_any_element()
             })
             .collect();
-        div().size_full().flex().flex_col().child(header).children(bodies).into_any_element()
+        div().size_full().flex().flex_col().children(bodies).into_any_element()
     }
 
     /// A webview panel's tab body.
@@ -141,7 +164,7 @@ impl MiraiWindow {
             ExtHostEvent::RevealContainer(id) => {
                 let index = self.ext_host.read(cx).contributions.containers.iter().position(|container| &container.id == id);
                 if let Some(index) = index {
-                    self.show_side_view(SideView::Extension(index as u16), cx);
+                    self.reveal_ext_container(index as u16, cx);
                 }
             }
             ExtHostEvent::OpenPanel(handle) => {
@@ -182,7 +205,7 @@ impl MiraiWindow {
             && let Some(index) = self.ext_host.read(cx).contributions.containers.iter().position(|container| container.id == id)
         {
             REVEALED.store(true, std::sync::atomic::Ordering::SeqCst);
-            self.show_side_view(SideView::Extension(index as u16), cx);
+            self.reveal_ext_container(index as u16, cx);
         }
         if let Ok(command) = std::env::var("MIRAI_EXT_RUN") {
             let registered = self.ext_host.read(cx).command_registered(&command);

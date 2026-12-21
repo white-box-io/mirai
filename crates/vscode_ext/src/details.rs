@@ -59,7 +59,13 @@ pub fn details(id: &str) -> Result<Details> {
 fn parse_details(answer: &Value) -> Details {
     let files = &answer["files"];
     let display_name = Some(text(answer, "displayName")).filter(|name| !name.is_empty()).unwrap_or_else(|| text(answer, "name"));
-    let publisher = answer["publishedBy"]["fullName"].as_str().or(answer["publishedBy"]["loginName"].as_str()).map(str::to_owned).unwrap_or_else(|| text(answer, "namespace"));
+    // The namespace's display name ("Anthropic") is the publisher VS Code shows; who uploaded it comes after.
+    let publisher = [&answer["namespaceDisplayName"], &answer["publishedBy"]["fullName"], &answer["publishedBy"]["loginName"]]
+        .into_iter()
+        .filter_map(Value::as_str)
+        .find(|name| !name.is_empty())
+        .map(str::to_owned)
+        .unwrap_or_else(|| text(answer, "namespace"));
     Details {
         id: format!("{}.{}", text(answer, "namespace"), text(answer, "name")),
         display_name,
