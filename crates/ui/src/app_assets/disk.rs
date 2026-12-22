@@ -1,4 +1,5 @@
-//! SVG icons read from the user's extensions folders (`~/.mirai/vscode-extensions`, `~/.mirai/exthost/app`) through `disk:<path>`.
+//! SVG icons read from the user's extensions folders (`~/.mirai/vscode-extensions`, `~/.mirai/exthost/app`) and the
+//! extension icon cache (`~/.mirai/cache/extension-icons`) through `disk:<path>`.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -32,7 +33,8 @@ fn allowed_roots() -> Vec<PathBuf> {
         return Vec::new();
     };
     let mirai_dir = PathBuf::from(home).join(".mirai");
-    vec![mirai_dir.join("vscode-extensions"), mirai_dir.join("exthost").join("app")]
+    // The icon cache holds the tinted masks made from extensions' PNG activity icons (workspace `ext_icon_mask.rs`).
+    vec![mirai_dir.join("vscode-extensions"), mirai_dir.join("exthost").join("app"), mirai_dir.join("cache").join("extension-icons")]
 }
 
 fn has_svg_extension(raw_path: &str) -> bool {
