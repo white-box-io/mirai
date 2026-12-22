@@ -1,4 +1,4 @@
-//! SVG icons read from the user's extensions folder (`~/.mirai/vscode-extensions`) through `disk:<path>`.
+//! SVG icons read from the user's extensions folders (`~/.mirai/vscode-extensions`, `~/.mirai/exthost/app`) through `disk:<path>`.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -19,8 +19,7 @@ pub(crate) fn allowed_disk_path(raw: &str, extensions_root: &Path) -> Option<Pat
 }
 
 pub(crate) fn load_disk_svg(raw: &str) -> Option<Vec<u8>> {
-    let root = extensions_root()?;
-    let path = allowed_disk_path(raw, &root)?;
+    let path = allowed_roots().into_iter().find_map(|root| allowed_disk_path(raw, &root))?;
     let size = fs::metadata(&path).ok()?.len();
     if size > MAX_SVG_BYTES {
         return None;
@@ -28,9 +27,12 @@ pub(crate) fn load_disk_svg(raw: &str) -> Option<Vec<u8>> {
     fs::read(&path).ok()
 }
 
-fn extensions_root() -> Option<PathBuf> {
-    let home = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME"))?;
-    Some(PathBuf::from(home).join(".mirai").join("vscode-extensions"))
+fn allowed_roots() -> Vec<PathBuf> {
+    let Some(home) = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")) else {
+        return Vec::new();
+    };
+    let mirai_dir = PathBuf::from(home).join(".mirai");
+    vec![mirai_dir.join("vscode-extensions"), mirai_dir.join("exthost").join("app")]
 }
 
 fn has_svg_extension(raw_path: &str) -> bool {

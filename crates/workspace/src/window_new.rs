@@ -224,6 +224,8 @@ impl MiraiWindow {
             ext_panels: Vec::new(),
             ext_terminals: std::collections::HashMap::new(),
             ext_places: crate::ext_places::load_places(),
+            pinned_ext: crate::ext_pins::load_pinned(),
+            activity_menus: crate::activity_bar::ActivityMenus::new(cx),
             dock_ext: None,
             ext_dragging: false,
             seen_thread_states: Default::default(),

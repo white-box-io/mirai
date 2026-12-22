@@ -95,6 +95,7 @@ mod projects_view;
 mod extension_glue;
 mod ext_drag;
 mod ext_places;
+mod ext_pins;
 mod extension_terminals;
 mod extensions_view;
 mod notes_view;
@@ -239,6 +240,10 @@ pub struct MiraiWindow {
     ext_terminals: std::collections::HashMap<String, (u32, String)>,
     /// Where each extension view container lives, by container id (absent = the left side bar).
     ext_places: std::collections::HashMap<String, ext_places::ExtPlace>,
+    /// Containers with a button on the activity bar, by id; None = never chosen, all of them (see `ext_pins.rs`).
+    pinned_ext: Option<Vec<String>>,
+    /// The activity bar's More and Extensions menus.
+    activity_menus: activity_bar::ActivityMenus,
     /// The container the right panel shows instead of the chat, by index.
     dock_ext: Option<u16>,
     /// An extension icon is being dragged: the drop zones show.

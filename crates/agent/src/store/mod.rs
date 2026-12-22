@@ -375,6 +375,10 @@ pub struct Preferences {
     /// Corner radius in px that overrides `ui_corners`; None = follow the corner choice.
     #[serde(default)]
     pub ui_radius: Option<f32>,
+    /// Extension view containers shown as activity bar buttons, by container id. None = never chosen: every
+    /// container counts as pinned, as before the Extensions menu existed.
+    #[serde(default)]
+    pub pinned_extensions: Option<Vec<String>>,
 }
 
 /// The loader drawn under a running thread.

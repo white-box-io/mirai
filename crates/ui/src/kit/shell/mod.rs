@@ -2,6 +2,7 @@
 //! the app keeps the state and the click handlers.
 
 pub mod activity_bar;
+pub mod launcher_menu;
 pub mod sidebar_chrome;
 pub mod tabs;
 pub mod thread_rows;

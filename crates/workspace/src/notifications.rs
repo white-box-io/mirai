@@ -183,7 +183,7 @@ impl MiraiWindow {
         div()
             .relative()
             .child(
-                crate::activity_bar::strip_button("notifications-toggle", ui::mirai_icon("bell"), self.notice_center.is_open(), cx)
+                crate::activity_bar::strip_button("notifications-toggle", ui::mirai_icon("zed-bell"), self.notice_center.is_open(), cx)
                     .tooltip("Notifications")
                     .on_click(cx.listener(|this, _, window, cx| this.toggle_notifications(window, cx))),
             )

@@ -51,30 +51,30 @@ impl MiraiWindow {
         container.views.iter().filter(|view| view.webview && ext_host_ui::when::holds(&view.when, &context)).map(|view| view.id.clone()).collect()
     }
 
-    /// One activity bar button per container, with the extension's own icon.
+    /// One activity bar button per pinned container, with the extension's own icon. The rest are in the
+    /// Extensions menu.
     pub(crate) fn ext_activity_buttons(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let primary = cx.theme().primary;
+        let muted_foreground = cx.theme().muted_foreground;
         self.ext_containers(cx)
             .into_iter()
+            .filter(|(_, container)| self.ext_pinned(&container.id))
             .map(|(index, container)| {
                 let index = index as u16;
                 let shown = self.ext_container_shown(index, cx);
+                let color = if shown { primary } else { muted_foreground };
                 let view = cx.entity();
                 let current = self.ext_place(index, cx);
-                let icon: AnyElement = match &container.icon {
-                    Some(path) => img(path.clone()).size(px(18.)).into_any_element(),
-                    None => ui::mirai_icon("extensions").into_any_element(),
-                };
+                let icon = ext_activity_icon(container.icon.as_deref(), color, ui::kit::tokens::ICON);
                 div()
                     .id(SharedString::from(format!("ext-container-{index}")))
-                    .size(px(32.))
+                    .size(px(34.))
                     .flex()
                     .items_center()
                     .justify_center()
-                    .rounded_md()
+                    .rounded(ui::kit::tokens::button_radius())
                     .cursor_pointer()
-                    .opacity(if shown { 1. } else { 0.7 })
-                    .when(shown, |button| button.bg(ui::kit::tokens::sidebar_selected(cx)))
-                    .hover(|button| button.opacity(1.))
+                    .when(shown, |button| button.bg(primary.opacity(0.12)))
                     .child(icon)
                     .tooltip({ let title = container.title.clone(); move |window, cx| gpui_kit::component::tooltip::Tooltip::new(title.clone()).build(window, cx) })
                     .on_click(cx.listener(move |this, _, _, cx| this.toggle_ext_container(index, cx)))
@@ -227,3 +227,21 @@ impl MiraiWindow {
 }
 
 use gpui_kit::prelude::FluentBuilder as _;
+
+/// An extension container's icon at `size`: its own SVG in `color`, its picture, or the blocks icon.
+pub(crate) fn ext_activity_icon(path: Option<&std::path::Path>, color: Hsla, size: Pixels) -> AnyElement {
+    match path {
+        Some(path) if is_svg(path) => svg()
+            .path(SharedString::from(format!("disk:{}", path.display())))
+            .size(size)
+            .text_color(color)
+            .flex_shrink_0()
+            .into_any_element(),
+        Some(path) => img(path.to_path_buf()).size(size).into_any_element(),
+        None => ui::mirai_icon("zed-blocks").size(size).text_color(color).into_any_element(),
+    }
+}
+
+fn is_svg(path: &std::path::Path) -> bool {
+    path.extension().and_then(|extension| extension.to_str()).is_some_and(|extension| extension.eq_ignore_ascii_case("svg"))
+}
