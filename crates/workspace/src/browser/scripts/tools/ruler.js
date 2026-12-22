@@ -3,8 +3,8 @@
   if (!kit || window.top !== window || window.__miraiTools.ruler) return;
   const NAME = 'ruler';
   const css = `
-    .box { position: fixed; border: 1px solid #58a6ff; background: rgba(88,166,255,0.15); pointer-events: none; }
-    .gap { position: fixed; background: #f85149; pointer-events: none; }
+    .box { position: fixed; border: 1px solid var(--accent); background: rgba(217,119,87,0.12); pointer-events: none; }
+    .gap { position: fixed; background: #b85c3e; pointer-events: none; }
   `;
   let root = null;
   let first = null;
@@ -82,6 +82,7 @@
     gapLabel.className = 'label';
     gapLabel.style.display = 'none';
     [firstBox, secondBox, gapLine, sizeLabel, gapLabel].forEach((node) => root.appendChild(node));
+    if (kit.hint) kit.hint(root, 'Measure spacing', 'Hover a box, hold Alt over another for the gap');
     document.addEventListener('mousemove', onMove, true);
     removeEscape = kit.onEscape(NAME, stop);
   };

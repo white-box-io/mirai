@@ -1,5 +1,6 @@
 //! The Browser pane's one-row toolbar: back, forward, reload or stop, the address, Bookmarks, Tools,
 //! then device size, Pick, errors, downloads and a "⋯" menu with everything else.
+//! Developer tools (F12) and the page tools live in the Tools menu (`browser/tools/menu.rs`).
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
@@ -208,7 +209,6 @@ impl MiraiWindow {
                     .item(act(format!("Max live tabs: {max_live_tabs}  (click to change)"), Box::new(|this, _, cx| this.browser_cycle_max_live_tabs(cx))))
                     .item(act("Reload when a project file is saved".into(), Box::new(|this, _, cx| this.browser_toggle_reload_on_save(cx))).checked(reload_on_save))
                     .item(act("Open in external browser".into(), Box::new(move |this, _, cx| this.browser_open_external(id, cx))))
-                    .item(act("Developer tools  (F12)".into(), Box::new(move |this, window, cx| this.on_browser_shortcut(id, "f12", window, cx))))
                     .separator()
                     .item(act("History  (Ctrl+H)".into(), Box::new(move |this, window, cx| this.on_browser_shortcut(id, "ctrl+h", window, cx))))
                     .item(act("Downloads  (Ctrl+J)".into(), Box::new(move |this, window, cx| this.on_browser_shortcut(id, "ctrl+j", window, cx))))

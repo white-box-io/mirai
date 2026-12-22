@@ -2,22 +2,22 @@
   if (window.top !== window) return;
   const kit = window.__miraiToolKit;
   const CSS = `
-    .json { position: fixed; inset: 0; background: #0d1117; color: #e6edf3; display: flex; flex-direction: column; pointer-events: auto; font-size: 13px; }
-    .bar { display: flex; gap: 6px; align-items: center; padding: 8px 12px; border-bottom: 1px solid #30363d; background: #161b22; }
-    .bar .grow { flex: 1; color: #8b949e; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .bar button { background: #21262d; color: #e6edf3; border: 1px solid #30363d; padding: 4px 10px; font-size: 12px; cursor: pointer; }
-    .bar button:hover { background: #30363d; }
-    .bar button.on { background: #1f6feb; border-color: #1f6feb; }
+    .json { position: fixed; inset: 0; background: #ffffff; color: var(--ink); display: flex; flex-direction: column; pointer-events: auto; font-size: 13px; }
+    .bar { display: flex; gap: 6px; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--paper); }
+    .bar .grow { flex: 1; color: var(--quiet); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .bar button { background: var(--soft); color: var(--ink); border: 1px solid var(--line); padding: 4px 10px; font-size: 12px; cursor: pointer; }
+    .bar button:hover { background: var(--line); }
+    .bar button.on { background: var(--accent); border-color: var(--accent); color: #ffffff; }
     .body { flex: 1; overflow: auto; padding: 12px 16px; font-family: ui-monospace, 'Cascadia Code', Consolas, monospace; line-height: 1.55; }
     pre { margin: 0; white-space: pre-wrap; word-break: break-all; }
     .row { white-space: pre-wrap; word-break: break-all; }
-    .kids { margin-left: 18px; border-left: 1px solid #21262d; padding-left: 8px; }
-    .toggle { cursor: pointer; display: inline-block; width: 14px; color: #8b949e; user-select: none; }
+    .kids { margin-left: 18px; border-left: 1px solid var(--line); padding-left: 8px; }
+    .toggle { cursor: pointer; display: inline-block; width: 14px; color: var(--quiet); user-select: none; }
     .collapsed > .kids { display: none; }
     .collapsed > .row .close-bracket { display: none; }
     .collapsed > .row .dots { display: inline; }
-    .dots { display: none; color: #8b949e; }
-    .key { color: #79c0ff; } .str { color: #a5d6ff; } .num { color: #ffa657; } .bool { color: #ff7b72; } .null { color: #8b949e; } .punct { color: #8b949e; }
+    .dots { display: none; color: var(--quiet); }
+    .key { color: #9a4a2b; } .str { color: #3d6b42; } .num { color: #b0601f; } .bool { color: #7a4fa0; } .null { color: var(--quiet); } .punct { color: var(--quiet); }
   `;
 
   const parseJson = () => {

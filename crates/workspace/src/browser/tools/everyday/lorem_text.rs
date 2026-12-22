@@ -1,7 +1,7 @@
 //! Lorem ipsum filler text of three sizes.
 
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub(super) enum LoremSize {
+pub(crate) enum LoremSize {
     Sentence,
     Paragraph,
     ThreeParagraphs,

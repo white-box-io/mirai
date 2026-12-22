@@ -10,8 +10,7 @@
   const LOUPE = ZOOM * CELLS;
   const MIDDLE = ((CELLS - 1) / 2) * ZOOM;
   const CSS = `
-    .hint { position: fixed; left: 50%; top: 12px; transform: translateX(-50%); background: #1f2428; color: #e1e4e8; border: 1px solid #444d56; font-size: 12px; padding: 4px 10px; white-space: nowrap; pointer-events: none; }
-    .loupe { position: fixed; display: none; width: ${LOUPE + 2}px; background: #1f2428; border: 1px solid #444d56; pointer-events: none; }
+    .loupe { position: fixed; display: none; width: ${LOUPE + 2}px; background: var(--paper); color: var(--ink); border: 1px solid var(--line); box-shadow: 0 6px 20px rgba(47,45,42,0.14); pointer-events: none; }
     .zoom { position: relative; width: ${LOUPE}px; height: ${LOUPE}px; }
     .zoom canvas { display: block; width: ${LOUPE}px; height: ${LOUPE}px; image-rendering: pixelated; }
     .centre { position: absolute; left: ${MIDDLE - 1}px; top: ${MIDDLE - 1}px; width: ${ZOOM + 2}px; height: ${ZOOM + 2}px; border: 1px solid #ffffff; outline: 1px solid #000000; }
@@ -65,7 +64,7 @@
     if (s.pixels) {
       const half = (CELLS - 1) / 2;
       s.view.imageSmoothingEnabled = false;
-      s.view.fillStyle = '#1f2428';
+      s.view.fillStyle = '#fbfaf8';
       s.view.fillRect(0, 0, LOUPE, LOUPE);
       s.view.drawImage(s.source, Math.floor(x * s.scale) - half, Math.floor(y * s.scale) - half, CELLS, CELLS, 0, 0, LOUPE, LOUPE);
     }

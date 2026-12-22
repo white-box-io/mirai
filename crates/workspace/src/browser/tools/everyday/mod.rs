@@ -1,9 +1,9 @@
-//! Everyday tools of the Tools menu: password generator, full-page screenshot, lorem ipsum filler, encode / decode.
+//! Helpers of the Tools menu: sample text and password fillers, full-page screenshot, encode / decode.
 
 mod encode;
 mod encoders;
 mod fill_field;
-mod lorem;
+pub(super) mod lorem;
 mod lorem_text;
 mod password;
 mod password_rules;

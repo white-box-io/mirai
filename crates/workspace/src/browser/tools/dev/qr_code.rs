@@ -1,5 +1,6 @@
-//! QR code for this page: scan it with a phone to open the same address, copy the address, or download
-//! the code as a PNG (saved in Downloads/Mirai, like full-page screenshots).
+//! Open on your phone: a QR code of this page to scan, copy the address, or download the code as a PNG
+//! (saved in Downloads/Mirai, like full-page screenshots). A localhost address becomes this PC's network
+//! address, so a local dev server opens on a phone on the same Wi-Fi.
 
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -9,6 +10,7 @@ use gpui_kit::component::{ActiveTheme as _, Disableable as _, WindowExt as _, h_
 use gpui_kit::*;
 
 use super::close_footer;
+use super::phone_url::{network_address, with_network_host};
 use super::qr_matrix::{QrRows, qr_rows};
 use crate::MiraiWindow;
 use crate::browser::tools::everyday::screenshot::saved_dialog;
@@ -54,6 +56,18 @@ fn save_qr_png(code: &QrRows, url: &str) -> Result<PathBuf, String> {
     Ok(path)
 }
 
+/// The address for the phone, and a note when localhost was swapped or could not be.
+fn phone_address(url: &str) -> (String, Option<String>) {
+    let loopback = with_network_host(url, std::net::IpAddr::from([127, 0, 0, 1])).is_some();
+    if !loopback {
+        return (url.to_string(), None);
+    }
+    match network_address().and_then(|address| with_network_host(url, address)) {
+        Some(phone_url) => (phone_url, Some("localhost is replaced with this PC's network address. The phone must be on the same Wi-Fi, and the server must listen on all addresses (0.0.0.0).".to_string())),
+        None => (url.to_string(), Some("This PC has no network address, so a phone cannot reach localhost.".to_string())),
+    }
+}
+
 fn qr_picture(code: &QrRows) -> Div {
     let modules = code.width + QUIET_ZONE * 2;
     let module_size = (PICTURE_SIZE / modules as f32).floor().clamp(3., 8.);
@@ -71,10 +85,11 @@ fn qr_picture(code: &QrRows) -> Div {
 
 impl MiraiWindow {
     pub(crate) fn browser_tool_qr_code(&mut self, id: u32, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(url) = self.browsers.get(&id).map(|browser| browser.url.clone()).filter(|url| url.starts_with("http") || url.starts_with("file")) else {
+        let Some(page_url) = self.browsers.get(&id).map(|browser| browser.url.clone()).filter(|url| url.starts_with("http")) else {
             self.hub.read_notice("Open a web page first".to_string());
             return;
         };
+        let (url, note) = phone_address(&page_url);
         let code = Rc::new(qr_rows(&url));
         let view = cx.entity();
         window.open_dialog(cx, move |dialog, _, cx| {
@@ -96,10 +111,11 @@ impl MiraiWindow {
                     Err(error) => notice_view.update(cx, |this, _| this.hub.read_notice(format!("Could not save the QR code: {error}"))),
                 }
             });
+            let note = note.clone().map(|note| div().w_full().text_xs().text_color(muted).child(note));
             dialog
-                .title("QR code for this page")
+                .title("Open on your phone")
                 .w(px(440.))
-                .child(v_flex().gap_3().items_center().child(body).child(div().w_full().text_xs().text_color(muted).child(url.clone())).child(h_flex().gap_2().child(download).child(copy)))
+                .child(v_flex().gap_3().items_center().child(body).child(div().w_full().text_xs().text_color(muted).child(url.clone())).children(note).child(h_flex().gap_2().child(download).child(copy)))
                 .footer(close_footer())
         });
     }

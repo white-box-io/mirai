@@ -1,12 +1,14 @@
-//! Developer tools of the Tools menu: JSON viewer, cookies and storage, user agent, JS/CSS switches, QR code.
+//! "Test this page" tools of the Tools menu: JSON viewer, cookies and storage, user agent, JavaScript / CSS
+//! switches, open on your phone (QR code).
 
 mod cookie_parts;
 mod cookies;
 mod json_viewer;
+mod phone_url;
 mod qr_code;
 mod qr_matrix;
-mod script_switches;
-mod user_agent;
+pub(super) mod script_switches;
+pub(super) mod user_agent;
 mod user_agent_list;
 
 use std::rc::Rc;

@@ -1,14 +1,12 @@
-//! User agent: pick how this tab introduces itself to sites. The page reloads with the new one.
+//! User agent: how this tab introduces itself to sites, picked from a submenu of the Tools menu.
+//! The page reloads with the new one; Default brings back the browser's own.
 
 use std::collections::HashMap;
 use std::sync::Mutex;
 
-use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{WindowExt as _, v_flex};
 use gpui_kit::*;
 
 use super::user_agent_list::{CHOICES, selected_index};
-use super::close_footer;
 use crate::MiraiWindow;
 use crate::window_notices::NoticeExt as _;
 
@@ -30,31 +28,24 @@ pub(super) fn forget(id: u32) {
     }
 }
 
+/// The names the submenu lists, Default first.
+pub(crate) fn user_agent_labels() -> Vec<&'static str> {
+    CHOICES.iter().map(|choice| choice.label).collect()
+}
+
 impl MiraiWindow {
-    pub(crate) fn browser_tool_user_agent(&mut self, id: u32, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(engine) = self.tool_engine(id) else { return };
+    /// Which entry of `user_agent_labels` this tab uses now (0 = Default).
+    pub(crate) fn browser_user_agent_index(&self, id: u32) -> usize {
+        let Some(engine) = self.tool_engine(id) else { return 0 };
         let current = engine.user_agent().unwrap_or_default();
         remember_original(id, &current);
-        let selected = original_of(id).filter(|original| *original == current).map_or_else(|| selected_index(&current), |_| 0);
-        let view = cx.entity();
-        window.open_dialog(cx, move |dialog, _, _| {
-            let rows = CHOICES.iter().enumerate().map(|(index, choice)| {
-                let view = view.clone();
-                let label = if index == selected { format!("\u{2713}  {}", choice.label) } else { format!("     {}", choice.label) };
-                let button = Button::new(("user-agent-choice", index)).label(label).w_full();
-                let button = if index == selected { button.primary() } else { button.outline() };
-                button.on_click(move |_, window, cx| {
-                    view.update(cx, |this, cx| this.apply_user_agent(id, index, cx));
-                    window.close_dialog(cx);
-                })
-            });
-            dialog.title("User agent").w(px(420.)).child(v_flex().gap_2().children(rows)).footer(close_footer())
-        });
+        if original_of(id).is_some_and(|original| original == current) { 0 } else { selected_index(&current) }
     }
 
-    fn apply_user_agent(&mut self, id: u32, index: usize, cx: &mut Context<Self>) {
+    pub(crate) fn browser_tool_set_user_agent(&mut self, id: u32, index: usize, cx: &mut Context<Self>) {
         let Some(engine) = self.tool_engine(id) else { return };
-        let choice = &CHOICES[index];
+        let Some(choice) = CHOICES.get(index) else { return };
+        remember_original(id, &engine.user_agent().unwrap_or_default());
         let text = if index == 0 { original_of(id).unwrap_or_default() } else { choice.text.to_string() };
         if text.is_empty() || !engine.set_user_agent(&text) {
             self.hub.read_notice("Could not change the user agent".to_string());

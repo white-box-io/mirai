@@ -59,6 +59,7 @@
     label = document.createElement('div');
     label.className = 'label';
     root.appendChild(label);
+    if (kit.hint) kit.hint(root, 'Identify fonts', 'Hover to read a font, click to pin its card');
     document.addEventListener('mousemove', onMove, true);
     document.addEventListener('click', pinCard, true);
     removeEscape = kit.onEscape(NAME, stop);

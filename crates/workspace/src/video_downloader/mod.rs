@@ -90,7 +90,7 @@ impl MiraiWindow {
         });
     }
 
-    /// Browser Tools menu, EVERYDAY: Video downloader. Starts with the address of the open tab when it is a video page.
+    /// Browser Tools menu, Helpers: Video downloader. Starts with the address of the open tab when it is a video page.
     pub(crate) fn browser_tool_video_downloader(&mut self, id: u32, window: &mut Window, cx: &mut Context<Self>) {
         let page_url = self.browsers.get(&id).map(|browser| browser.url.clone());
         self.open_video_downloader(page_url, window, cx);

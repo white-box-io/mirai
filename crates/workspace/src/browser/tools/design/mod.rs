@@ -1,10 +1,8 @@
-//! The Design tools. Each one is a page script in `scripts/tools/` that draws in a shadow-DOM overlay;
-//! a click on the menu item runs the script's `toggle()`.
+//! The "Inspect" tools that draw over the page: colour picker, font finder, ruler. Each one is a page script in
+//! `scripts/tools/` that draws in a shadow-DOM overlay; a click on the menu item runs the script's `toggle()`.
 
 mod colour_picker;
 mod font_finder;
-mod image_grabber;
-mod page_palette;
 mod ruler;
 
 use crate::MiraiWindow;
