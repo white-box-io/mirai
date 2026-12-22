@@ -4,6 +4,8 @@
 
 ### A native IDE for running AI coding agents side by side.
 
+**Mirai by WhiteBox** · Copyright © 2026 WhiteBox · [GPL-3.0](LICENSE)
+
 [Highlights](#highlights) · [Build](#build) · [Agents](#agents-and-accounts) · [Docs](docs/) · [License](LICENSE)
 
 </div>

@@ -12,6 +12,12 @@ impl MiraiWindow {
         if let Some(updater::UpdateEvent::Failed { reason }) = status { description = reason; }
         let rows = vec![
             setting_row("Current version", env!("CARGO_PKG_VERSION"), div().text_color(cx.theme().muted_foreground).child(env!("CARGO_PKG_VERSION")), cx),
+            setting_row(
+                "Made by",
+                "Mirai by WhiteBox. Open source under GPL-3.0: each release's source is at github.com/white-box-io/mirai.",
+                div().text_color(cx.theme().muted_foreground).child("WhiteBox"),
+                cx,
+            ),
             setting_row("Update mode", "Choose how Mirai checks for updates.", crate::settings_modal::dropdown_control("update.mode", &["auto", "notify", "off"], mode_text), cx),
             setting_row("Check now", "Look for an update immediately.", Button::new("updates-check-now").outline().label("Check now").on_click(|_, _, _| updater::check_now()), cx),
             setting_row("Status", &description, div().text_color(cx.theme().muted_foreground).child(" "), cx),
