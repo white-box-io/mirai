@@ -37,6 +37,7 @@ impl Render for MiraiWindow {
         self.sync_browser_visibility();
         // The chat panel: the open thread with its tabs (chats and terminal threads).
         // Extension views moved to the right open as more tabs in the same row; the active one shows here instead.
+        self.keep_dock_ext_tabs(cx);
         if let Some(index) = self.dock_ext
             && !self.open_dock_ext_tabs(cx).iter().any(|(open, _, _)| *open == index)
         {

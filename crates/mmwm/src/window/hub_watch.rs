@@ -1,4 +1,8 @@
-//! Follows the hub: every change (a turn's output, a new thread, a quota read) rebuilds the snapshot and redraws.
+//! Follows the hub: a change (a turn's output, a new thread, a quota read) rebuilds the snapshot and redraws.
+//! While a reply streams the hub changes many times a second; the rebuild walks every thread, so it runs at most
+//! once per `REBUILD_GAP` and the changes in between are taken together (the hub's change signal keeps only the latest).
+
+use std::time::Duration;
 
 use gpui_kit::*;
 use hub::HubHandle;
@@ -7,6 +11,8 @@ use super::MmwmWindow;
 use super::nav::Page;
 use crate::data::snapshot::Snapshot;
 
+const REBUILD_GAP: Duration = Duration::from_millis(120);
+
 pub(super) fn watch_hub(hub: HubHandle, cx: &mut Context<MmwmWindow>) -> Task<()> {
     let mut changes = hub;
     cx.spawn(async move |this, cx| {
@@ -14,6 +20,7 @@ pub(super) fn watch_hub(hub: HubHandle, cx: &mut Context<MmwmWindow>) -> Task<()
             if this.update(cx, |this, cx| this.on_hub_changed(cx)).is_err() {
                 break;
             }
+            cx.background_executor().timer(REBUILD_GAP).await;
         }
     })
 }

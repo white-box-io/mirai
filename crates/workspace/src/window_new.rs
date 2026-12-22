@@ -228,6 +228,8 @@ impl MiraiWindow {
             activity_menus: crate::activity_bar::ActivityMenus::new(cx),
             dock_ext: None,
             dock_ext_tabs: Vec::new(),
+            pending_dock_tabs: crate::ext_dock_tabs_saved::load_saved_dock_tabs(),
+            dock_tabs_written: None,
             ext_dragging: false,
             seen_thread_states: Default::default(),
             page,

@@ -169,15 +169,9 @@ impl MiraiWindow {
         let zoom_percent = self.browsers.get(&id).and_then(|browser| browser.engine.as_ref()).map(|engine| (engine.zoom() * 100.).round() as i32).unwrap_or(100);
         let can_reopen = !self.browser_shared.closed_urls.is_empty();
         let blocking_ads = crate::browser_engine::ad_block::is_blocking();
-        let has_chrome = browser_has_bookmarks(CHROME_NAME);
-        let has_edge = browser_has_bookmarks(EDGE_NAME);
-        let agents_use_my_logins = agent::store::load_preferences().browser_agents_use_my_logins;
         let site = self.browser_site(id);
         let has_site = site.is_some();
         let permissions_site = site.clone();
-        let save_passwords = crate::browser_engine::saved_passwords::passwords_wanted();
-        let site_allows_ads = site.is_some_and(|host| crate::browser_engine::ad_allowlist::site_allows_ads(&host));
-        let max_live_tabs = crate::browser_pane::max_live_tabs();
         Button::new("browser-more")
             .ghost()
             .with_size(ui::ICON_BUTTON)
@@ -185,6 +179,13 @@ impl MiraiWindow {
             .icon(ui::mirai_icon("browser-more").size(BROWSER_ICON).text_color(cx.theme().muted_foreground))
             .tooltip("More")
             .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, window, cx| {
+                // Read when the menu opens, not on every frame of the toolbar: these look at files on disk.
+                let has_chrome = browser_has_bookmarks(CHROME_NAME);
+                let has_edge = browser_has_bookmarks(EDGE_NAME);
+                let agents_use_my_logins = agent::store::load_preferences().browser_agents_use_my_logins;
+                let save_passwords = crate::browser_engine::saved_passwords::passwords_wanted();
+                let site_allows_ads = permissions_site.as_deref().is_some_and(crate::browser_engine::ad_allowlist::site_allows_ads);
+                let max_live_tabs = crate::browser_pane::max_live_tabs();
                 let act = |label: String, work: Box<dyn Fn(&mut MiraiWindow, &mut Window, &mut Context<MiraiWindow>)>| {
                     let view = view.clone();
                     PopupMenuItem::new(label).on_click(move |_, window, cx| view.update(cx, |this, cx| work(this, window, cx)))

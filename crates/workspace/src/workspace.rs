@@ -96,6 +96,7 @@ mod projects_view;
 mod extension_glue;
 mod ext_drag;
 mod ext_icon_mask;
+mod ext_dock_tabs_saved;
 mod ext_places;
 mod ext_pins;
 mod extension_terminals;
@@ -250,6 +251,10 @@ pub struct MiraiWindow {
     dock_ext: Option<u16>,
     /// The containers open as tabs in the right panel, in tab order. `dock_ext` is the active one, if any.
     dock_ext_tabs: Vec<u16>,
+    /// Right panel tabs saved last session, put back once extension contributions are read.
+    pending_dock_tabs: Option<ext_dock_tabs_saved::SavedDockTabs>,
+    /// `dock_ext_tabs` and `dock_ext` as last written to disk.
+    dock_tabs_written: Option<(Vec<u16>, Option<u16>)>,
     /// An extension icon is being dragged: the drop zones show.
     ext_dragging: bool,
     seen_thread_states: std::collections::HashMap<String, (agent::thread::ThreadState, bool)>,
