@@ -215,7 +215,10 @@ fn host_page_url(id: &str, origin: &str, extension_id: &str) -> String {
         ("origin", origin),
         ("swVersion", "1"),
         ("extensionId", extension_id),
-        ("platform", "electron"),
+        // Not "electron": there the host page blocks Ctrl+C/X/V and waits for the workbench to send `execCommand`
+        // back, and a WebView2 page may not run `execCommand('paste')`. As a browser page, copy, cut and paste
+        // are native. Undo and redo still come back as `execCommand` (see ext_host_ui render.rs `did-keydown`).
+        ("platform", "browser"),
         ("vscode-resource-base-authority", RESOURCE_AUTHORITY),
         ("parentOrigin", PARENT_ORIGIN),
         ("mountId", id),

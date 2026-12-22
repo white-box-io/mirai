@@ -143,6 +143,22 @@ impl ExtHost {
                     slot.state = event.data.clone();
                 }
             }
+            // The host page blocks the browser's own undo and redo and leaves them to the workbench, as VS Code does.
+            "did-keydown" => {
+                let data = &event.data;
+                let modifier = data["ctrlKey"] == true || data["metaKey"] == true;
+                let key = data["key"].as_str().unwrap_or_default().to_ascii_lowercase();
+                let command = match (modifier, key.as_str(), data["shiftKey"] == true) {
+                    (true, "z", false) => Some("undo"),
+                    (true, "z", true) | (true, "y", _) => Some("redo"),
+                    _ => None,
+                };
+                if let Some(command) = command
+                    && let Some(webview) = self.webviews.slot(&event.id).and_then(|slot| slot.webview.clone())
+                {
+                    webview.borrow_mut().send("execCommand", json!(command));
+                }
+            }
             "did-click-link" => {
                 let uri = event.data["uri"].as_str().or(event.data.as_str()).unwrap_or_default().to_owned();
                 self.open_link(&uri, cx);
