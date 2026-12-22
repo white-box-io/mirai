@@ -36,8 +36,13 @@ impl Render for MiraiWindow {
         let middle = self.with_bottom_panel(middle, window, cx);
         self.sync_browser_visibility();
         // The chat panel: the open thread with its tabs (chats and terminal threads).
-        // An extension view moved to the right shows here instead, with a tab back to the chat.
-        let dock_ext = self.dock_ext.filter(|index| self.ext_containers(cx).iter().any(|(shown, _)| *shown == *index as usize));
+        // Extension views moved to the right open as more tabs in the same row; the active one shows here instead.
+        if let Some(index) = self.dock_ext
+            && !self.open_dock_ext_tabs(cx).iter().any(|(open, _, _)| *open == index)
+        {
+            self.dock_ext = None;
+        }
+        let dock_ext = self.dock_ext;
         let dock = self.chat_open.then(|| match dock_ext {
             Some(index) => self.render_dock_ext(index, window, cx),
             None => self.render_thread_page(window, cx).into_any_element(),

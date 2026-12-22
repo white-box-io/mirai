@@ -227,6 +227,7 @@ impl MiraiWindow {
             pinned_ext: crate::ext_pins::load_pinned(),
             activity_menus: crate::activity_bar::ActivityMenus::new(cx),
             dock_ext: None,
+            dock_ext_tabs: Vec::new(),
             ext_dragging: false,
             seen_thread_states: Default::default(),
             page,

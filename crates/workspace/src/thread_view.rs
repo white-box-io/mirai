@@ -147,7 +147,9 @@ impl MiraiWindow {
             return self.render_terminal_thread_page(window, cx);
         }
         let Some(snapshot) = self.thread_snapshot() else {
-            return v_flex().size_full().bg(theme.background).child(self.render_welcome(cx)).child(self.render_composer(None, window, cx));
+            // No thread yet: the tab row still shows when extensions are open on the right, so they stay reachable.
+            let header = (!self.open_dock_ext_tabs(cx).is_empty()).then(|| self.render_terminal_header(cx));
+            return v_flex().size_full().bg(theme.background).children(header).child(self.render_welcome(cx)).child(self.render_composer(None, window, cx));
         };
         let thread = snapshot.as_ref();
         // Warm the worker thread's session proactively so models/modes load before

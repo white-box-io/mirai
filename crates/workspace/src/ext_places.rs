@@ -1,6 +1,9 @@
 //! Where each extension view container shows, like VS Code's "Move View": the left side bar, the right panel
 //! (beside the chat, with a tab back to it) or the bottom panel (beside the terminals). The choice is kept per
 //! container id in `~/.mirai/extension-view-places.json`.
+//!
+//! On the right, each container opens as a tab next to the chat tabs, so several (Claude Code, Antigravity, ...)
+//! stay open at once: `dock_ext_tabs` holds the open ones in order, `dock_ext` the one showing (None = the chat).
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -10,6 +13,8 @@ use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
 use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex};
 use gpui_kit::*;
 use serde::{Deserialize, Serialize};
+
+use ui::kit::shell::tabs::{tab_label, thread_tab_close_slot};
 
 use crate::MiraiWindow;
 use crate::layout_regions::{BottomTab, SideView};
@@ -97,6 +102,9 @@ impl MiraiWindow {
         match self.ext_place(index, cx) {
             ExtPlace::Left => self.show_side_view(SideView::Extension(index), cx),
             ExtPlace::Right => {
+                if !self.dock_ext_tabs.contains(&index) {
+                    self.dock_ext_tabs.push(index);
+                }
                 self.dock_ext = Some(index);
                 self.chat_open = true;
                 self.save_layout_now();
@@ -120,6 +128,7 @@ impl MiraiWindow {
         if self.dock_ext == Some(index) {
             self.dock_ext = None;
         }
+        self.dock_ext_tabs.retain(|&open| open != index);
         if self.bottom_tab == BottomTab::Extension(index) {
             self.bottom_tab = BottomTab::Terminal;
         }
@@ -174,42 +183,98 @@ impl MiraiWindow {
             })
     }
 
-    /// The right panel while a container lives there: a tab back to the chat, the container's tab, its body.
+    /// The containers open as tabs in the right panel that can show now: still contributed, still on the right.
+    pub(crate) fn open_dock_ext_tabs(&self, cx: &App) -> Vec<(u16, String, Option<PathBuf>)> {
+        let host = self.ext_host.read(cx);
+        let visible = host.visible_containers();
+        self.dock_ext_tabs
+            .iter()
+            .filter(|&&index| visible.contains(&(index as usize)) && self.ext_place(index, cx) == ExtPlace::Right)
+            .filter_map(|&index| host.contributions.containers.get(index as usize).map(|container| (index, container.title.clone(), container.icon.clone())))
+            .collect()
+    }
+
+    /// Shows the open container tab `index` in the right panel.
+    pub(crate) fn select_dock_ext(&mut self, index: u16, cx: &mut Context<Self>) {
+        self.dock_ext = Some(index);
+        self.chat_open = true;
+        cx.notify();
+    }
+
+    /// Closes the container tab `index`. When it was showing, the tab after it shows, else the one before,
+    /// else the chat. The extension keeps running, so opening it again finds it as it was.
+    pub(crate) fn close_dock_ext_tab(&mut self, index: u16, cx: &mut Context<Self>) {
+        let Some(position) = self.dock_ext_tabs.iter().position(|&open| open == index) else { return };
+        self.dock_ext_tabs.remove(position);
+        if self.dock_ext == Some(index) {
+            let shown: Vec<u16> = self.open_dock_ext_tabs(cx).into_iter().map(|(open, _, _)| open).collect();
+            let after = self.dock_ext_tabs[position..].iter().find(|open| shown.contains(open));
+            let before = self.dock_ext_tabs[..position].iter().rev().find(|open| shown.contains(open));
+            self.dock_ext = after.or(before).copied();
+        }
+        cx.notify();
+    }
+
+    /// The open container tabs, drawn like the thread tabs beside them: the extension's icon, its title, an x.
+    pub(crate) fn render_dock_ext_tabs(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let theme = cx.theme().clone();
+        let chat_shows = self.dock_ext.is_none();
+        self.open_dock_ext_tabs(cx)
+            .into_iter()
+            .map(|(index, title, icon)| {
+                let active = !chat_shows && self.dock_ext == Some(index);
+                let group = SharedString::from(format!("dock-ext-tab-{index}"));
+                let color = if active { theme.foreground } else { theme.muted_foreground };
+                let icon = crate::extension_glue::ext_activity_icon(icon.as_deref(), color, px(14.));
+                let view = cx.entity();
+                let on_close = Box::new(move |_: &mut Window, cx: &mut App| view.update(cx, |this, cx| this.close_dock_ext_tab(index, cx)));
+                let close = thread_tab_close_slot(DOCK_EXT_CLOSE_ID_BASE + index as usize, active, group.clone(), &theme, on_close);
+                crate::file_tabs::tab_shell(group.clone(), active, &theme)
+                    .group(group)
+                    .child(div().flex_none().child(icon))
+                    .child(tab_label(title.clone(), false))
+                    .child(close)
+                    .tooltip(move |window, cx| gpui_kit::component::tooltip::Tooltip::new(title.clone()).build(window, cx))
+                    .on_click(cx.listener(move |this, _, _, cx| this.select_dock_ext(index, cx)))
+                    .on_mouse_up(MouseButton::Middle, cx.listener(move |this, _, _, cx| this.close_dock_ext_tab(index, cx)))
+                    .into_any_element()
+            })
+            .collect()
+    }
+
+    /// A "Chat" tab for when the right panel has extension tabs but no thread tabs, so there is a way back.
+    pub(crate) fn render_dock_chat_tab(&self, cx: &mut Context<Self>) -> AnyElement {
+        let theme = cx.theme().clone();
+        crate::file_tabs::tab_shell(SharedString::from("dock-chat-tab"), self.dock_ext.is_none(), &theme)
+            .child(tab_label("Chat", false))
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.dock_ext = None;
+                this.chat_open = true;
+                cx.notify();
+            }))
+            .into_any_element()
+    }
+
+    /// The right panel while one of its container tabs shows: the same tab row as the chat (threads, then
+    /// extensions), the move menu at the end, then the container's views.
     pub(crate) fn render_dock_ext(&mut self, index: u16, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme().clone();
-        let title = self.ext_host.read(cx).contributions.containers.get(index as usize).map(|container| container.title.clone()).unwrap_or_default();
-        let tab = |id: &'static str, label: String, active: bool| {
-            h_flex()
-                .id(id)
-                .h(px(26.))
-                .px_2()
-                .items_center()
-                .cursor_pointer()
-                .rounded_md()
-                .text_xs()
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(if active { theme.foreground } else { theme.muted_foreground })
-                .when(active, |tab| tab.bg(ui::kit::tokens::sidebar_selected(cx)))
-                .child(label)
-        };
         let strip = h_flex()
             .h(px(32.))
-            .px_1()
-            .gap_0p5()
             .flex_none()
+            .pr_1()
+            .gap_1()
             .items_center()
+            .text_size(px(13.))
             .border_b_1()
-            .border_color(theme.border)
-            .child(tab("dock-chat-tab", "CHAT".to_string(), false).on_click(cx.listener(|this, _, _, cx| {
-                this.dock_ext = None;
-                cx.notify();
-            })))
-            .child(tab("dock-ext-tab", title.to_uppercase(), true))
-            .child(div().flex_1())
+            .border_color(ui::synara::inset_border(cx))
+            .bg(theme.tab_bar)
+            .child(self.render_thread_tabs(cx))
             .child(self.ext_place_menu(index, cx));
         let body = self.render_ext_container_body(index, window, cx);
         div().size_full().flex().flex_col().bg(theme.background).child(strip).child(div().flex_1().min_h_0().child(body)).into_any_element()
     }
 }
 
-use gpui_kit::prelude::FluentBuilder as _;
+/// Close buttons of container tabs get ids past the thread tabs' so the two never clash in one row.
+const DOCK_EXT_CLOSE_ID_BASE: usize = 100_000;

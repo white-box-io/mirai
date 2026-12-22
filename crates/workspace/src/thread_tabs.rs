@@ -114,6 +114,13 @@ impl MiraiWindow {
     }
 
     pub(crate) fn close_active_thread_tab(&mut self, cx: &mut Context<Self>) {
+        // An extension tab is the active one in the row: close that, not the thread hidden behind it.
+        if self.chat_open
+            && let Some(index) = self.dock_ext
+        {
+            self.close_dock_ext_tab(index, cx);
+            return;
+        }
         if let Some(active) = self.selected_thread.clone() {
             self.close_thread_tab(&active, cx);
         }
@@ -154,14 +161,19 @@ impl MiraiWindow {
             .collect()
     }
 
+    /// The chat panel's tab row: the thread tabs, then the extension containers opened on the right panel.
     pub(crate) fn render_thread_tabs(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let tabs: Vec<AnyElement> = self.tab_infos().into_iter().enumerate().map(|(index, info)| self.render_thread_tab(index, info, cx).into_any_element()).collect();
-        tab_strip_row("thread-tabs").children(tabs)
+        let mut tabs: Vec<AnyElement> = self.tab_infos().into_iter().enumerate().map(|(index, info)| self.render_thread_tab(index, info, cx).into_any_element()).collect();
+        let ext_tabs = self.render_dock_ext_tabs(cx);
+        if tabs.is_empty() && !ext_tabs.is_empty() {
+            tabs.push(self.render_dock_chat_tab(cx));
+        }
+        tab_strip_row("thread-tabs").children(tabs).children(ext_tabs)
     }
 
     fn render_thread_tab(&self, index: usize, info: TabInfo, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let theme = cx.theme().clone();
-        let active = self.selected_thread.as_deref() == Some(info.id.as_str());
+        let active = self.dock_ext.is_none() && self.selected_thread.as_deref() == Some(info.id.as_str());
         let group = SharedString::from(format!("thread-tab-{index}"));
         let open_id = info.id.clone();
         let middle_id = info.id.clone();

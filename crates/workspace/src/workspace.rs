@@ -246,6 +246,8 @@ pub struct MiraiWindow {
     activity_menus: activity_bar::ActivityMenus,
     /// The container the right panel shows instead of the chat, by index.
     dock_ext: Option<u16>,
+    /// The containers open as tabs in the right panel, in tab order. `dock_ext` is the active one, if any.
+    dock_ext_tabs: Vec<u16>,
     /// An extension icon is being dragged: the drop zones show.
     ext_dragging: bool,
     seen_thread_states: std::collections::HashMap<String, (agent::thread::ThreadState, bool)>,
