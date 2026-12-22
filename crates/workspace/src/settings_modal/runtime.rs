@@ -19,6 +19,7 @@ pub(super) struct RuntimeSettings {
     minimap_on: bool,
     inline_blame: bool,
     sticky_scroll: bool,
+    error_lens: bool,
     files_exclude: Vec<String>,
     search_exclude: Vec<String>,
     terminal_font_size: f32,
@@ -52,6 +53,7 @@ impl RuntimeSettings {
             minimap_on: !preferences.editor_minimap_off,
             inline_blame: !preferences.editor_inline_blame_off,
             sticky_scroll: !preferences.editor_sticky_scroll_off,
+            error_lens: preferences.editor_error_lens,
             files_exclude: preferences.files_exclude.clone(),
             search_exclude: preferences.search_exclude.clone(),
             terminal_font_size: preferences.terminal_font_size,
@@ -59,7 +61,7 @@ impl RuntimeSettings {
             corner_base: ui::kit::tokens::corner_base_px(&preferences.ui_corners, preferences.ui_radius),
             cursor_blinks: !preferences.editor_cursor_blink_off,
             chat_on_left: preferences.dock_on_left,
-            sounds: (preferences.ui_sounds, preferences.ui_volume.unwrap_or(agent::user_settings::defs_app::DEFAULT_SOUND_VOLUME as u8)),
+            sounds: (!preferences.ui_sounds_off, preferences.ui_volume.unwrap_or(agent::user_settings::defs_app::DEFAULT_SOUND_VOLUME as u8)),
         }
     }
 }
@@ -116,6 +118,9 @@ impl MiraiWindow {
             }
             if changed(&|settings| settings.inline_blame) || changed(&|settings| settings.sticky_scroll) {
                 pane.set_git_options(next.inline_blame, next.sticky_scroll, cx);
+            }
+            if changed(&|settings| settings.error_lens) {
+                pane.set_error_lens(next.error_lens, cx);
             }
         });
     }

@@ -7,7 +7,7 @@ use super::rows::schema_row;
 const EDITOR_SECTIONS: [(&str, &[&str]); 6] = [
     ("Font", &["editor.fontSize", "editor.fontFamily", "editor.lineHeight", "editor.mouseWheelZoom"]),
     ("Indentation", &["editor.tabSize", "editor.insertSpaces", "editor.renderWhitespace"]),
-    ("Cursor and guides", &["editor.cursorStyle", "editor.cursorBlinking", "editor.indentGuides", "editor.bracketGuides", "editor.stickyScroll"]),
+    ("Cursor and guides", &["editor.cursorStyle", "editor.cursorBlinking", "editor.indentGuides", "editor.bracketGuides", "editor.stickyScroll", "editor.errorLens"]),
     ("On save", &["files.trimTrailingWhitespace", "files.insertFinalNewline", "editor.formatOnPaste"]),
     ("New files", &["files.eol", "files.encoding"]),
     ("Files and search", &["files.exclude", "search.exclude"]),

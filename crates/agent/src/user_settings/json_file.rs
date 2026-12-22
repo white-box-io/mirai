@@ -131,10 +131,25 @@ pub fn ensure_file() -> PathBuf {
     path
 }
 
+/// True when `settings` was written before `preferences`: it is an old copy (a write of it was missed), not a hand edit.
+fn is_older_than(settings: &Path, preferences: &Path) -> bool {
+    let modified = |path: &Path| std::fs::metadata(path).and_then(|meta| meta.modified()).ok();
+    match (modified(settings), modified(preferences)) {
+        (Some(settings_time), Some(preferences_time)) => settings_time < preferences_time,
+        _ => false,
+    }
+}
+
 /// Reads the file when it changed on disk since we last wrote or read it. Cheap: one stat when nothing changed.
+/// A file older than preferences.json (seen at start, or after a missed write) is not read back, because that
+/// would put every newer choice, like UI sounds switched on, back to its default; it is rewritten instead.
 pub fn sync_from_file() -> SyncResult {
     let path = settings_file();
     if take_changed_fingerprint(&path, &SEEN_STAMP).is_none() {
+        return SyncResult::Unchanged;
+    }
+    if is_older_than(&path, &crate::store::preferences_path()) {
+        write_to(&path, &crate::store::load_preferences());
         return SyncResult::Unchanged;
     }
     let mut preferences = crate::store::load_preferences();
@@ -226,6 +241,34 @@ mod tests {
         assert!(take_changed_fingerprint(&path, &seen).is_none());
         std::fs::write(&path, r#"{ "editor.fontSize": 18, "editor.lineHeight": 1.5 }"#).unwrap();
         assert!(take_changed_fingerprint(&path, &seen).is_some());
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn a_settings_file_older_than_the_preferences_is_seen_as_an_old_copy() {
+        let settings = scratch_file("older");
+        let preferences = settings.with_file_name("preferences.json");
+        std::fs::write(&settings, "{}").unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(30));
+        std::fs::write(&preferences, "{}").unwrap();
+        assert!(is_older_than(&settings, &preferences));
+        std::thread::sleep(std::time::Duration::from_millis(30));
+        std::fs::write(&settings, r#"{ "sounds.enabled": false }"#).unwrap();
+        assert!(!is_older_than(&settings, &preferences));
+        let _ = std::fs::remove_dir_all(settings.parent().unwrap());
+    }
+
+    #[test]
+    fn sounds_are_on_by_default_and_off_is_written_to_the_file() {
+        let path = scratch_file("sounds");
+        let mut preferences = Preferences::default();
+        assert!(changed_settings(&preferences).get("sounds.enabled").is_none());
+        preferences.ui_sounds_off = true;
+        write_to(&path, &preferences);
+        let written: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(written, json!({ "sounds.enabled": false }));
+        let old: Preferences = serde_json::from_str(r#"{ "ui_sounds": false }"#).unwrap();
+        assert!(!old.ui_sounds_off, "the old off value is ignored, so sounds start on");
         let _ = std::fs::remove_dir_all(path.parent().unwrap());
     }
 

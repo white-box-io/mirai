@@ -23,7 +23,7 @@ const DEVICE_CHECK_GAP: Duration = Duration::from_secs(2);
 /// With no sound for this long the speaker is closed (an open stream keeps Windows from sleeping).
 const IDLE_CLOSE: Duration = Duration::from_secs(300);
 
-static ENABLED: AtomicBool = AtomicBool::new(false);
+static ENABLED: AtomicBool = AtomicBool::new(true);
 static VOLUME: AtomicU8 = AtomicU8::new(DEFAULT_VOLUME);
 static LOADED: AtomicBool = AtomicBool::new(false);
 static PLAYER: OnceLock<Mutex<Sender<(Sound, u8)>>> = OnceLock::new();
@@ -94,7 +94,7 @@ impl Sound {
 fn load_once() {
     if !LOADED.swap(true, Ordering::Relaxed) {
         let preferences = crate::store::load_preferences();
-        ENABLED.store(preferences.ui_sounds, Ordering::Relaxed);
+        ENABLED.store(!preferences.ui_sounds_off, Ordering::Relaxed);
         VOLUME.store(preferences.ui_volume.unwrap_or(DEFAULT_VOLUME).min(100), Ordering::Relaxed);
     }
 }
@@ -118,7 +118,7 @@ pub fn volume() -> u8 {
 pub fn set_enabled(on: bool) {
     load_once();
     let mut preferences = crate::store::load_preferences();
-    preferences.ui_sounds = on;
+    preferences.ui_sounds_off = !on;
     crate::store::save_preferences(&preferences);
     ENABLED.store(on, Ordering::Relaxed);
 }

@@ -38,6 +38,7 @@ pub fn editor_defs() -> Vec<SettingDef> {
         switch_def("editor.wordWrap", |p| !p.editor_no_wrap, |p, on| p.editor_no_wrap = !on),
         switch_def("editor.renderWhitespace", |p| p.editor_show_whitespace, |p, on| p.editor_show_whitespace = on),
         switch_def("editor.stickyScroll", |p| !p.editor_sticky_scroll_off, |p, on| p.editor_sticky_scroll_off = !on),
+        switch_def("editor.errorLens", |p| p.editor_error_lens, |p, on| p.editor_error_lens = on),
         switch_def("editor.minimap", |p| !p.editor_minimap_off, |p, on| p.editor_minimap_off = !on),
         switch_def("editor.inlineBlame", |p| !p.editor_inline_blame_off, |p, on| p.editor_inline_blame_off = !on),
         switch_def("editor.previewTabs", |p| !p.editor_preview_tabs_off, |p, on| p.editor_preview_tabs_off = !on),

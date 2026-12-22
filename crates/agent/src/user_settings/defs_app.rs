@@ -38,7 +38,7 @@ pub fn app_defs() -> Vec<SettingDef> {
         switch_def("workbench.threadBackdrop", |p| !p.hide_thread_backdrop, |p, on| p.hide_thread_backdrop = !on),
         choice_def("workbench.workingAnimation", &WORKING_ANIMATIONS, |p| animation_name(p.working_animation), |p, value| p.working_animation = animation_from_name(&value)),
         choice_def("update.mode", &UPDATE_MODES, |p| if p.update_mode.is_empty() { "auto".to_string() } else { p.update_mode.clone() }, |p, value| p.update_mode = value),
-        switch_def("sounds.enabled", |p| p.ui_sounds, |p, on| p.ui_sounds = on),
+        switch_def("sounds.enabled", |p| !p.ui_sounds_off, |p, on| p.ui_sounds_off = !on),
         number_def("sounds.volume", VOLUME_RANGE, |p| p.ui_volume.map_or(DEFAULT_SOUND_VOLUME, |volume| volume as f64), |p, value| p.ui_volume = Some(value as u8)),
         choice_def("team.growth", &TEAM_GROWTH_CHOICES, |p| if p.team_growth.is_empty() { "ask".to_string() } else { p.team_growth.clone() }, |p, value| p.team_growth = value),
         number_def("team.maxSize", TEAM_SIZE_RANGE, |p| p.team_max_size.map_or(DEFAULT_TEAM_SIZE, |size| size as f64), |p, value| p.team_max_size = Some(value as u8)),

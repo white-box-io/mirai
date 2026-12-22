@@ -17,6 +17,7 @@ pub(crate) const ROW_TEXT: &[(&str, &str, &str)] = &[
     ("editor.fontSize", "Font size", "Size of the code text, in pixels."),
     ("editor.fontFamily", "Font family", "Name of an installed font. Empty uses JetBrains Mono."),
     ("editor.lineHeight", "Line height", "Times the font size. 0 uses the editor's own."),
+    ("editor.errorLens", "Show problems after the line", "Also write a line's error or warning at its end. Off: the text shows when you hover the underline."),
     ("editor.mouseWheelZoom", "Zoom with mouse wheel", "Hold Ctrl and scroll in the editor to change the font size."),
     ("editor.tabSize", "Tab size", "Spaces per indent."),
     ("editor.insertSpaces", "Insert spaces", "The Tab key adds spaces. Off adds a tab character."),

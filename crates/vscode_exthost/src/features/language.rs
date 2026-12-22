@@ -15,6 +15,8 @@ use crate::session::CallResult;
 use crate::supervisor::HostHandle;
 
 pub const FEATURE_TIMEOUT: Duration = Duration::from_secs(3);
+/// References and rename may search the whole project, so they get longer.
+pub const PROJECT_FEATURE_TIMEOUT: Duration = Duration::from_secs(15);
 
 pub type FeatureReply = Receiver<anyhow::Result<Value>>;
 
@@ -46,7 +48,21 @@ impl LanguageFeatures {
         self.call(uri, "$provideDefinition", json!([handle, uri_json(uri), position(line, character)]))
     }
 
+    /// `$provideReferences(handle, resource, position, context)`: an array of `{ uri, range }`.
+    pub fn references(&self, handle: u64, uri: &DocUri, line: u32, character: u32) -> FeatureReply {
+        self.call_within(uri, "$provideReferences", json!([handle, uri_json(uri), position(line, character), { "includeDeclaration": true }]), PROJECT_FEATURE_TIMEOUT)
+    }
+
+    /// `$provideRenameEdits(handle, resource, position, newName)`: `{ edits: [{ resource, textEdit }], rejectReason? }`.
+    pub fn rename(&self, handle: u64, uri: &DocUri, line: u32, character: u32, new_name: &str) -> FeatureReply {
+        self.call_within(uri, "$provideRenameEdits", json!([handle, uri_json(uri), position(line, character), new_name]), PROJECT_FEATURE_TIMEOUT)
+    }
+
     fn call(&self, uri: &DocUri, method: &'static str, args: Value) -> FeatureReply {
+        self.call_within(uri, method, args, FEATURE_TIMEOUT)
+    }
+
+    fn call_within(&self, uri: &DocUri, method: &'static str, args: Value, timeout: Duration) -> FeatureReply {
         let (sender, receiver) = channel();
         let key = uri.key();
         if self.docs.version_id(&key).is_none() {
@@ -63,7 +79,7 @@ impl LanguageFeatures {
             };
             let _ = sender.send(answer);
         });
-        self.host.send_call(id, "ExtHostLanguageFeatures", method, serde_json::to_vec(&args).unwrap_or_default(), FEATURE_TIMEOUT, finish);
+        self.host.send_call(id, "ExtHostLanguageFeatures", method, serde_json::to_vec(&args).unwrap_or_default(), timeout, finish);
         receiver
     }
 }

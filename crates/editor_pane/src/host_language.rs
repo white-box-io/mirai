@@ -30,13 +30,23 @@ struct HostProvider {
 
 /// Asks every extension provider of `kind` for the file; each answer that came back in time.
 fn ask_host(path: &PathBuf, kind: ProviderKind, ask: impl Fn(&vscode_exthost::features::language::LanguageFeatures, u64, &vscode_exthost::docs::uri::DocUri) -> FeatureReply) -> Vec<Value> {
+    ask_host_within(path, kind, WAIT, ask)
+}
+
+/// `ask_host` with its own wait, for requests that search the whole project.
+pub(crate) fn ask_host_within(
+    path: &PathBuf,
+    kind: ProviderKind,
+    wait: std::time::Duration,
+    ask: impl Fn(&vscode_exthost::features::language::LanguageFeatures, u64, &vscode_exthost::docs::uri::DocUri) -> FeatureReply,
+) -> Vec<Value> {
     let Some(linked) = app_host().linked().filter(|linked| linked.is_running()) else { return Vec::new() };
     let uri = doc_uri(path);
     let handles: Vec<u64> = linked.registry.lock().map(|registry| registry.providers_for(kind, &host_language_id(path), "file", &uri.path).into_iter().map(|provider| provider.handle).collect()).unwrap_or_default();
     let receivers: Vec<FeatureReply> = handles.into_iter().map(|handle| ask(&linked.language, handle, &uri)).collect();
     receivers
         .into_iter()
-        .filter_map(|receiver| match receiver.recv_timeout(WAIT) {
+        .filter_map(|receiver| match receiver.recv_timeout(wait) {
             Ok(Ok(value)) if !value.is_null() => Some(value),
             Ok(_) | Err(RecvTimeoutError::Timeout) | Err(RecvTimeoutError::Disconnected) => None,
         })

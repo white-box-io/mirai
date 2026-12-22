@@ -431,7 +431,7 @@ impl Session {
             | ("MainThreadChatAgents2", "$provideCustomAgents" | "$provideInstructions" | "$provideSkills" | "$provideSlashCommands" | "$provideHooks" | "$providePlugins") => {
                 return Reply::Json(json!([]));
             }
-            ("MainThreadLanguageFeatures", "$registerDocumentFormattingSupport" | "$registerRangeFormattingSupport" | "$registerCompletionsProvider" | "$registerHoverProvider" | "$registerDefinitionSupport" | "$unregister") => {
+            ("MainThreadLanguageFeatures", "$registerDocumentFormattingSupport" | "$registerRangeFormattingSupport" | "$registerCompletionsProvider" | "$registerHoverProvider" | "$registerDefinitionSupport" | "$registerReferenceSupport" | "$registerRenameSupport" | "$unregister") => {
                 self.registry.lock().unwrap().apply_host_call(method, args);
             }
             _ => {}

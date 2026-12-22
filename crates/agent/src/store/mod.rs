@@ -26,9 +26,13 @@ pub struct Preferences {
     /// Dev MCP (UI control server on 127.0.0.1:10131 for UI tests). Off by default.
     #[serde(default)]
     pub dev_mcp: bool,
-    /// Short UI sounds. Off by default.
+    /// Short UI sounds are on unless this is set (a new default-on switch). The old `ui_sounds` key is
+    /// ignored on purpose, so everyone starts with sounds on once; the next save drops it.
     #[serde(default)]
-    pub ui_sounds: bool,
+    pub ui_sounds_off: bool,
+    /// Error lens: a line's problem text also drawn after the line. Off by default (the text shows on hover).
+    #[serde(default)]
+    pub editor_error_lens: bool,
     /// UI sound volume 0-100; None = 60.
     #[serde(default)]
     pub ui_volume: Option<u8>,

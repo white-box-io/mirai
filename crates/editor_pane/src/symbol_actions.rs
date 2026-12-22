@@ -1,5 +1,7 @@
 //! Language server commands on the symbol under the cursor: references, rename, code actions, workspace edits.
+//! References and rename ask a VS Code extension first when one provides them for the file (`host_symbols`).
 
+use crate::host_symbols::{host_reference_rows, host_rename, host_serves};
 use crate::references::{self, MAX_REFERENCES, ReferenceList, ReferenceRow};
 use crate::rename_preview::{MAX_PREVIEW_LINES, build_preview, limit_lines, preview_body};
 use crate::text_edits::{FileEdit, apply_text_edits, file_edits, offset_to_position_rope};
@@ -11,6 +13,7 @@ use gpui_kit::component::{ActiveTheme as _, WindowExt as _, v_flex};
 use gpui_kit::*;
 use lsp_client::{LspClient, normalize_path};
 use lsp_types::{Position, TextEdit, WorkspaceEdit};
+use vscode_exthost::features::registry::ProviderKind;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -34,7 +37,10 @@ impl SymbolRequest {
 
 pub struct RenameBox {
     pub input: Entity<InputState>,
-    request: SymbolRequest,
+    word: String,
+    /// The file and position, when an extension renames in this file.
+    host: Option<(PathBuf, Position)>,
+    server: Option<SymbolRequest>,
     _events: Subscription,
 }
 
@@ -53,7 +59,7 @@ pub fn render_rename_box(rename: &RenameBox, cx: &App) -> impl IntoElement + use
         .border_color(theme.border)
         .bg(theme.popover)
         .shadow_md()
-        .child(div().text_xs().text_color(theme.muted_foreground).child(format!("Rename {}: Enter to apply, Esc to cancel", rename.request.word)))
+        .child(div().text_xs().text_color(theme.muted_foreground).child(format!("Rename {}: Enter to apply, Esc to cancel", rename.word)))
         .child(Input::new(&rename.input))
 }
 
@@ -67,6 +73,18 @@ impl EditorPane {
         let word = word_at_rope(text, offset)?;
         let position = offset_to_position_rope(text, offset);
         Some(SymbolRequest { client: server.client.clone(), path: file.server_path.borrow().clone(), text: text.clone(), position, word })
+    }
+
+    /// The shown file, cursor position and word, when a running extension provides `kind` for the file.
+    fn host_symbol_target(&self, kind: ProviderKind, cx: &App) -> Option<(PathBuf, Position, String)> {
+        let file = self.files.get(self.active).filter(|file| !file.read_only && file.host_doc.is_some())?;
+        if !host_serves(&file.path, kind) {
+            return None;
+        }
+        let state = file.editor.read(cx);
+        let (text, offset) = (state.text(), state.cursor());
+        let word = word_at_rope(text, offset)?;
+        Some((file.path.clone(), offset_to_position_rope(text, offset), word))
     }
 
     pub(crate) fn say(&mut self, message: impl Into<String>, cx: &mut Context<Self>) {
@@ -84,9 +102,10 @@ impl EditorPane {
         cx.notify();
     }
 
-    /// Runs one of the editor's own actions (go to definition, quick fix) on the shown file, if a server is running for it.
+    /// Runs one of the editor's own actions (go to definition, quick fix) on the shown file, if a server or an
+    /// extension serves it.
     fn run_editor_action(&mut self, action: Box<dyn Action>, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(file) = self.files.get(self.active).filter(|file| file.server.is_some() && !file.read_only) else { return };
+        let Some(file) = self.files.get(self.active).filter(|file| (file.server.is_some() || file.host_features) && !file.read_only) else { return };
         file.editor.update(cx, |editor, cx| editor.focus(window, cx));
         window.dispatch_action(action, cx);
     }
@@ -101,11 +120,30 @@ impl EditorPane {
     }
 
     pub fn find_references(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(request) = self.symbol_request(cx) else { return };
+        let host = self.host_symbol_target(ProviderKind::References, cx);
+        let server = self.symbol_request(cx);
+        let symbol = match (&host, &server) {
+            (Some((_, _, word)), _) => word.clone(),
+            (None, Some(request)) => request.word.clone(),
+            (None, None) => return,
+        };
         let root = self.project_root.clone();
-        let symbol = request.word.clone();
         self.symbol_task = Some(cx.spawn_in(window, async move |this, cx| {
-            let found = cx.background_executor().spawn(async move { reference_rows(&request, &root) }).await;
+            let found = cx
+                .background_executor()
+                .spawn(async move {
+                    if let Some((path, position, _)) = host {
+                        let (count, rows) = host_reference_rows(&path, position, &root);
+                        if count > 0 || server.is_none() {
+                            return Ok((count, rows));
+                        }
+                    }
+                    match server {
+                        Some(request) => reference_rows(&request, &root),
+                        None => Ok((0, Vec::new())),
+                    }
+                })
+                .await;
             this.update_in(cx, |pane, _, cx| pane.show_references(symbol, found, cx)).ok();
         }));
     }
@@ -122,10 +160,17 @@ impl EditorPane {
     }
 
     pub fn start_rename(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(request) = self.symbol_request(cx) else { return };
+        let host = self.host_symbol_target(ProviderKind::Rename, cx);
+        let server = self.symbol_request(cx);
+        let word = match (&host, &server) {
+            (Some((_, _, word)), _) => word.clone(),
+            (None, Some(request)) => request.word.clone(),
+            (None, None) => return,
+        };
+        let host = host.map(|(path, position, _)| (path, position));
         let input = cx.new(|cx| InputState::new(window, cx));
         input.update(cx, |input, cx| {
-            input.set_value(request.word.clone(), window, cx);
+            input.set_value(word.clone(), window, cx);
             input.select_all(window, cx);
         });
         let focus_input = input.clone();
@@ -138,49 +183,37 @@ impl EditorPane {
             }
             _ => {}
         });
-        self.overlay = Some(Overlay::Rename(RenameBox { input, request, _events: events }));
+        self.overlay = Some(Overlay::Rename(RenameBox { input, word, host, server, _events: events }));
         cx.notify();
     }
 
     fn finish_rename(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(Overlay::Rename(rename)) = self.overlay.take() else { return };
         let new_name = rename.input.read(cx).value().trim().to_string();
-        let request = rename.request;
+        let RenameBox { word, host, server, .. } = rename;
         if let Some(file) = self.files.get(self.active) {
             file.editor.update(cx, |editor, cx| editor.focus(window, cx));
         }
         cx.notify();
-        if new_name.is_empty() || new_name == request.word {
+        if new_name.is_empty() || new_name == word {
             return;
         }
-        let old_name = request.word.clone();
-        let renamed_to = new_name.clone();
+        let names = (word, new_name.clone());
         self.symbol_task = Some(cx.spawn_in(window, async move |this, cx| {
-            let reply = cx
-                .background_executor()
-                .spawn(async move {
-                    request.sync();
-                    request.client.rename(&request.path, request.position, &new_name)
-                })
-                .await;
-            this.update_in(cx, |pane, window, cx| pane.apply_rename_reply(reply, (old_name, renamed_to), window, cx)).ok();
+            let reply = cx.background_executor().spawn(async move { rename_edits(host, server, &new_name) }).await;
+            this.update_in(cx, |pane, window, cx| pane.apply_rename_reply(reply, names, window, cx)).ok();
         }));
     }
 
-    fn apply_rename_reply(&mut self, reply: Result<Option<WorkspaceEdit>, String>, names: (String, String), window: &mut Window, cx: &mut Context<Self>) {
+    fn apply_rename_reply(&mut self, reply: Result<Vec<FileEdit>, String>, names: (String, String), window: &mut Window, cx: &mut Context<Self>) {
         match reply {
-            Ok(Some(edit)) => self.preview_rename(edit, names, window, cx),
-            Ok(None) => self.say("The server has nothing to rename here", cx),
+            Ok(files) if files.is_empty() => self.say("Nothing to rename here", cx),
+            Ok(files) => self.preview_rename(files, names, window, cx),
             Err(message) => self.say(format!("Rename failed: {message}"), cx),
         }
     }
 
-    fn preview_rename(&mut self, edit: WorkspaceEdit, names: (String, String), window: &mut Window, cx: &mut Context<Self>) {
-        let files = file_edits(&edit);
-        if files.is_empty() {
-            self.say("The server sent no changes", cx);
-            return;
-        }
+    fn preview_rename(&mut self, files: Vec<FileEdit>, names: (String, String), window: &mut Window, cx: &mut Context<Self>) {
         let mut texts: HashMap<PathBuf, String> = HashMap::new();
         let mut closed_paths = Vec::new();
         for file in &files {
@@ -301,6 +334,20 @@ impl EditorPane {
         self.refresh_dirty(editor_id, cx);
         self.schedule_server_sync(editor_id, cx);
     }
+}
+
+/// Rename edits from the extension first (its refusal is shown when no server can try), else from the server.
+fn rename_edits(host: Option<(PathBuf, Position)>, server: Option<SymbolRequest>, new_name: &str) -> Result<Vec<FileEdit>, String> {
+    if let Some((path, position)) = &host {
+        match host_rename(path, *position, new_name) {
+            Ok(files) if !files.is_empty() => return Ok(files),
+            Err(reason) if server.is_none() => return Err(reason),
+            _ => {}
+        }
+    }
+    let Some(request) = server else { return Ok(Vec::new()) };
+    request.sync();
+    Ok(request.client.rename(&request.path, request.position, new_name)?.map(|edit| file_edits(&edit)).unwrap_or_default())
 }
 
 /// Where the symbol is used, grouped by file; the count is the number of places.

@@ -58,6 +58,8 @@ pub enum ProviderKind {
     Completion,
     Hover,
     Definition,
+    References,
+    Rename,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -96,6 +98,9 @@ impl FormatterRegistry {
             "$registerCompletionsProvider" => Some((ProviderKind::Completion, json(4))),
             "$registerHoverProvider" => Some((ProviderKind::Hover, Value::Null)),
             "$registerDefinitionSupport" => Some((ProviderKind::Definition, Value::Null)),
+            // `$registerReferenceSupport(handle, selector)`, `$registerRenameSupport(handle, selector, supportsResolveLocation)`
+            "$registerReferenceSupport" => Some((ProviderKind::References, Value::Null)),
+            "$registerRenameSupport" => Some((ProviderKind::Rename, Value::Null)),
             _ => None,
         };
         if let Some((kind, extension_id)) = provider {
@@ -249,6 +254,10 @@ mod tests {
         assert!(registry.has_providers_for("php", "file", "/a.php"));
         call(&mut registry, "$unregister", vec![json!(10)]);
         assert!(registry.providers_for(ProviderKind::Hover, "php", "file", "/a.php").is_empty());
+        call(&mut registry, "$registerReferenceSupport", vec![json!(11), json!([{ "language": "php" }])]);
+        call(&mut registry, "$registerRenameSupport", vec![json!(12), json!([{ "language": "php" }]), json!(true)]);
+        assert_eq!(registry.providers_for(ProviderKind::References, "php", "file", "/a.php")[0].handle, 11);
+        assert_eq!(registry.providers_for(ProviderKind::Rename, "php", "file", "/a.php")[0].handle, 12);
     }
 
     #[test]

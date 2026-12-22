@@ -27,6 +27,7 @@ mod host_edits;
 mod host_format;
 mod host_language;
 mod host_language_convert;
+mod host_symbols;
 mod host_link;
 mod host_start;
 mod host_sync;
@@ -335,6 +336,8 @@ pub struct EditorPane {
     breakpoints: breakpoint_gutter::BreakpointGutter,
     /// A font size a Ctrl + wheel zoom chose; the window saves it as the setting.
     requested_font_size: Option<f32>,
+    /// Error lens: a line's problem text also shown after the line. Off by default; the text shows on hover.
+    error_lens: bool,
 }
 
 fn modified_time(path: &Path) -> Option<std::time::SystemTime> {
@@ -357,6 +360,7 @@ impl EditorPane {
             options: Default::default(),
             breakpoints: Default::default(),
             requested_font_size: None,
+            error_lens: false,
             signature: None,
             inline_blame: true,
             text_area: Rc::new(std::cell::Cell::new(Bounds::default())),

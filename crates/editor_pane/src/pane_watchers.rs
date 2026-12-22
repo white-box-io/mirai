@@ -117,6 +117,18 @@ impl EditorPane {
         }));
     }
 
+    /// Turns the error lens on or off and redraws every open file's problems.
+    pub fn set_error_lens(&mut self, on: bool, cx: &mut Context<Self>) {
+        if self.error_lens == on {
+            return;
+        }
+        self.error_lens = on;
+        for file in &mut self.files {
+            file.shown_diagnostics = u64::MAX;
+        }
+        self.show_new_diagnostics(cx);
+    }
+
     pub(super) fn show_new_diagnostics(&mut self, cx: &mut Context<Self>) {
         // Extensions report problems and register providers on their own time too.
         self.sync_host_documents(cx);
@@ -138,7 +150,8 @@ impl EditorPane {
             changed = true;
             let mut items = file.server.as_ref().map(|server| server.client.diagnostics(&file.path)).unwrap_or_default();
             items.extend(vscode_exthost::features::diagnostics::for_path(&file.path.to_string_lossy()).iter().map(crate::host_language_convert::diagnostic));
-            let lens = crate::diagnostic_lens::lens_hints(&items, &file.editor.read(cx).text().to_string(), cx);
+            // Off (the default): problem text shows only in the hover popup, never after the line.
+            let lens = if self.error_lens { crate::diagnostic_lens::lens_hints(&items, &file.editor.read(cx).text().to_string(), cx) } else { Vec::new() };
             file.editor.update(cx, |editor, cx| {
                 editor.set_diagnostic_lens(lens, cx);
                 if let Some(set) = editor.diagnostics_mut() {
