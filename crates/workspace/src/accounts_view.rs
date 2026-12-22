@@ -16,6 +16,8 @@ pub(crate) struct AccountsUi {
     pub provider_filter: Option<String>,
     /// The provider tile chosen in the Add account dialog.
     pub add_provider: Option<&'static str>,
+    /// How logins open: a terminal kind, or a command to copy.
+    pub login_method: agent::login_launch::LoginMethod,
     /// Providers whose section shows every card, not just the first few.
     pub expanded_providers: std::collections::BTreeSet<String>,
     scorecard_by_provider: Vec<Value>,

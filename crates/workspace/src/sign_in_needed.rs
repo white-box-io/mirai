@@ -24,7 +24,7 @@ pub(crate) fn start_sign_in(agent_id: &str, hub: &HubHandle, window: &mut Window
         window.dispatch_action(Box::new(crate::keymap::OpenAccounts), cx);
         return;
     }
-    let notice = match agent::accounts::login_for(agent_id).and_then(|account| agent::accounts::open_login(&account)) {
+    let notice = match agent::accounts::login_for(agent_id).and_then(|account| agent::accounts::open_login(&account, agent::login_launch::LoginMethod::Automatic)) {
         Ok(()) => format!("{agent_id} · log in in the new tab, then press Restart in Accounts"),
         Err(error) => format!("{agent_id} login failed: {error:#}"),
     };

@@ -232,31 +232,10 @@ pub fn has_login(agent_id: &str) -> bool {
     provider_and_number(agent_id).is_some()
 }
 
-/// Open the provider's login in a new Windows Terminal tab, with the account's data folder set.
-pub fn open_login(account: &NewAccount) -> Result<()> {
+/// Open the provider's login with the chosen method, with the account's data folder set.
+pub fn open_login(account: &NewAccount, method: crate::login_launch::LoginMethod) -> Result<()> {
     if !crate::settings::program_exists(&account.login_program) {
         anyhow::bail!("{} was not found on this PC. Install it first (for npm tools: npm install -g <package>), then try again.", account.login_program);
     }
-    let mut command_text = String::new();
-    let runs_as_own_user = account.environment.iter().any(|(name, _)| name == "AGY_WINDOWS_USER");
-    if runs_as_own_user {
-        command_text.push_str("set \"PSModulePath=\" && ");
-    }
-    for (name, value) in &account.environment {
-        if runs_as_own_user {
-            continue;
-        }
-        command_text.push_str(&format!("set \"{name}={value}\" && "));
-    }
-    command_text.push_str(&format!("\"{}\"", account.login_program));
-    for arg in &account.login_args {
-        command_text.push_str(&format!(" \"{arg}\""));
-    }
-    let title = format!("login {}", account.id);
-    let in_windows_terminal = std::process::Command::new("wt.exe").args(["-w", "0", "new-tab", "--title", &title, "cmd", "/k", &command_text]).spawn();
-    if in_windows_terminal.is_err() {
-        // Windows 10 often has no Windows Terminal: open a plain console window instead.
-        std::process::Command::new("cmd.exe").args(["/c", "start", &title, "cmd", "/k", &command_text]).spawn().context("open a console window for the login")?;
-    }
-    Ok(())
+    crate::login_launch::open_login_with(account, method)
 }

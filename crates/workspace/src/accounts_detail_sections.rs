@@ -107,13 +107,18 @@ impl MiraiWindow {
     pub(crate) fn render_sign_in_section(&self, row: &AccountRow, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let (_, identity) = row.title_and_identity();
         let signed_in_as = if identity.is_empty() { row.id.clone() } else { identity };
-        let control = if agent::accounts::has_login(&row.id) {
+        let has_login = agent::accounts::has_login(&row.id);
+        let control = if has_login {
             let login_id = row.id.clone();
-            Button::new("account-login").outline().label("Log in again").on_click(cx.listener(move |this, _, _, _| this.open_account_login(&login_id))).into_any_element()
+            Button::new("account-login").outline().label("Log in again").on_click(cx.listener(move |this, _, _, cx| this.open_account_login(&login_id, cx))).into_any_element()
         } else {
             div().into_any_element()
         };
-        let rows = vec![settings_row("Signed in as", signed_in_as, control, cx).into_any_element()];
+        let mut rows = vec![settings_row("Signed in as", signed_in_as, control, cx).into_any_element()];
+        if has_login {
+            let view = cx.entity();
+            rows.push(crate::accounts_sign_in_methods::method_picker(&view, self.accounts_ui.login_method, cx).into_any_element());
+        }
         titled_section("Sign-in.", "The login behind it.", section_card(rows, cx), cx)
     }
 

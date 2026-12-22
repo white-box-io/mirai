@@ -172,7 +172,7 @@ impl MiraiWindow {
         let right = if stopped && !row.needs_sign_in() {
             Button::new(SharedString::from(format!("account-retry-{}", row.id))).outline().label("Retry").on_click(cx.listener(move |this, _, _, _| this.hub.send(HubCall::RestartAgent { agent_id: retry_id.clone() }))).into_any_element()
         } else if row.needs_sign_in() {
-            Button::new(SharedString::from(format!("account-signin-{}", row.id))).outline().label("Log in again").on_click(cx.listener(move |this, _, _, _| this.open_account_login(&sign_in_id))).into_any_element()
+            Button::new(SharedString::from(format!("account-signin-{}", row.id))).outline().label("Log in again").on_click(cx.listener(move |this, _, _, cx| this.open_account_login(&sign_in_id, cx))).into_any_element()
         } else {
             mono(format!("{} turns today", row.turns_today), theme.muted_foreground.opacity(0.8), cx).into_any_element()
         };

@@ -36,6 +36,8 @@ impl MiraiWindow {
         let view = cx.entity();
         window.open_sheet(cx, move |sheet, _, cx| {
             let chosen = view.read(cx).accounts_ui.add_provider;
+            let method = view.read(cx).accounts_ui.login_method;
+            let install = chosen.and_then(|provider| crate::accounts_sign_in_methods::install_row(provider, cx));
             let body = v_flex()
                 .w_full()
                 .child(header_band(cx))
@@ -47,7 +49,9 @@ impl MiraiWindow {
                         .gap(px(6.))
                         .child(div().text_sm().font_weight(FontWeight::MEDIUM).child("Email"))
                         .child(Input::new(&email))
-                        .child(div().text_xs().text_color(cx.theme().muted_foreground).child("A login tab opens in Windows Terminal. Mirai picks up the new account by itself.")),
+                        .child(crate::accounts_sign_in_methods::method_picker(&view, method, cx))
+                        .children(install)
+                        .child(div().text_xs().text_color(cx.theme().muted_foreground).child("Mirai picks up the new account by itself.")),
                 );
             let email = email.clone();
             let view = view.clone();
@@ -65,7 +69,7 @@ impl MiraiWindow {
                         }
                         let Some(provider) = view.read(cx).accounts_ui.add_provider else { return };
                         agent::sounds::play(agent::sounds::Sound::Confirm);
-                        view.update(cx, |this, _| this.add_account(provider, &typed));
+                        view.update(cx, |this, cx| this.add_account(provider, &typed, cx));
                         window.close_sheet(cx);
                     })),
             )

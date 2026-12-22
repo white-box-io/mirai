@@ -90,22 +90,32 @@ impl MiraiWindow {
         .detach();
     }
 
-    pub(crate) fn open_account_login(&mut self, agent_id: &str) {
-        let notice = match agent::accounts::login_for(agent_id).and_then(|account| agent::accounts::open_login(&account)) {
-            Ok(()) => format!("{agent_id} · log in in the new tab, then press Restart"),
+    pub(crate) fn open_account_login(&mut self, agent_id: &str, cx: &mut App) {
+        let notice = match agent::accounts::login_for(agent_id) {
+            Ok(account) => self.launch_login(&account, cx, "then press Restart"),
             Err(error) => format!("{agent_id} login failed: {error:#}"),
         };
         self.hub.read().notice.replace(notice);
     }
 
-    pub(crate) fn add_account(&mut self, provider: &str, email: &str) {
+    pub(crate) fn add_account(&mut self, provider: &str, email: &str, cx: &mut App) {
         let notice = match agent::accounts::add_account(provider, email) {
-            Ok(account) => match agent::accounts::open_login(&account) {
-                Ok(()) => format!("{} added · log in in the new tab", account.id),
-                Err(error) => format!("{} added · login tab failed: {error}", account.id),
-            },
+            Ok(account) => format!("{} added · {}", account.id, self.launch_login(&account, cx, "Mirai picks it up")),
             Err(error) => format!("could not add account: {error}"),
         };
         self.hub.read().notice.replace(notice);
+    }
+
+    /// Opens the login the chosen way, or copies its command; returns the notice text.
+    fn launch_login(&self, account: &agent::accounts::NewAccount, cx: &mut App, after: &str) -> String {
+        let method = self.accounts_ui.login_method;
+        if let Some(command) = agent::login_launch::command_to_copy(account, method) {
+            cx.write_to_clipboard(ClipboardItem::new_string(command));
+            return format!("{} copied · paste it in a terminal, log in, {after}", method.label());
+        }
+        match agent::accounts::open_login(account, method) {
+            Ok(()) => format!("log in in the new {} window, {after}", method.label()),
+            Err(error) => format!("login failed: {error:#}"),
+        }
     }
 }

@@ -7,6 +7,7 @@ mod accounts_add;
 mod accounts_detail;
 mod accounts_detail_sections;
 mod accounts_list;
+mod accounts_sign_in_methods;
 mod accounts_view;
 mod auto_save;
 mod command_line_open;
