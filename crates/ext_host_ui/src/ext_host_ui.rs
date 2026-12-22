@@ -79,6 +79,9 @@ pub struct ExtHost {
     pub(crate) page_events: UnboundedSender<WebviewEvent>,
     /// Per window, Mirai's popups, menus and tooltips last frame: webviews cut these out so they show above.
     pub(crate) covers: render::Covers,
+    /// Windows where something Mirai draws above everything (settings, a drawer, a quick pick, a drag) hides every
+    /// webview. Read when a webview paints, so a pane that still draws doesn't show its webview again.
+    pub(crate) hidden_in: render::HiddenIn,
     folders: Vec<PathBuf>,
     /// The `ExtensionState` version last drawn, to redraw when extensions set context keys.
     seen_state: u64,
@@ -123,6 +126,7 @@ impl ExtHost {
             visible_containers: Vec::new(),
             page_events,
             covers: render::Covers::default(),
+            hidden_in: render::HiddenIn::default(),
             folders: Vec::new(),
             seen_state: 0,
             watching: false,

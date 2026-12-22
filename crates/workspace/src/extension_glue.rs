@@ -16,21 +16,21 @@ impl MiraiWindow {
     }
 
     /// Each render: the host runs for the open project, and only the webviews in sight show.
-    pub(crate) fn sync_ext_webviews(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn sync_ext_webviews(&mut self, window: &Window, cx: &mut Context<Self>) {
         let folders = self.project_folders();
-        // Native webviews draw above everything, so they hide while something covers them.
+        // Native webviews draw above everything, so they hide while something covers them. They stay "visible" to
+        // their extensions meanwhile (as in VS Code, where the settings or a quick pick don't hide an editor); the
+        // hidden flag only keeps the native window down when its pane paints.
         let covered = self.settings_modal_open() || self.drawer.is_some() || self.ext_host.read(cx).quick_input_open() || self.ext_drag_active(cx);
-        let views: Vec<String> = if covered {
-            Vec::new()
-        } else {
-            self.ext_views_in_sight(cx).into_iter().filter_map(|index| self.ext_container(index as usize, cx)).flat_map(|container| self.shown_view_ids(&container, cx)).collect()
-        };
+        let views: Vec<String> = self.ext_views_in_sight(cx).into_iter().filter_map(|index| self.ext_container(index as usize, cx)).flat_map(|container| self.shown_view_ids(&container, cx)).collect();
         let panels: Vec<String> = match self.page {
-            Page::ExtPanel(index) if !covered => self.ext_panels.get(index as usize).cloned().into_iter().collect(),
+            Page::ExtPanel(index) => self.ext_panels.get(index as usize).filter(|handle| !handle.is_empty()).cloned().into_iter().collect(),
             _ => Vec::new(),
         };
+        let window_id = window.window_handle().window_id();
         self.ext_host.update(cx, |host, cx| {
             host.ensure_started(folders, cx);
+            host.set_hidden(window_id, covered);
             host.keep_showing(&views, &panels);
         });
     }
@@ -228,16 +228,16 @@ impl MiraiWindow {
 
 use gpui_kit::prelude::FluentBuilder as _;
 
-/// An extension container's icon at `size`: its own SVG in `color`, its picture, or the blocks icon.
+/// An extension container's icon at `size`: its own SVG in `color`, its picture as a mask in `color` (as VS Code
+/// draws activity bar icons), the picture itself when it has no transparency, or the blocks icon.
 pub(crate) fn ext_activity_icon(path: Option<&std::path::Path>, color: Hsla, size: Pixels) -> AnyElement {
+    let tinted = |path: &std::path::Path| svg().path(SharedString::from(format!("disk:{}", path.display()))).size(size).text_color(color).flex_shrink_0().into_any_element();
     match path {
-        Some(path) if is_svg(path) => svg()
-            .path(SharedString::from(format!("disk:{}", path.display())))
-            .size(size)
-            .text_color(color)
-            .flex_shrink_0()
-            .into_any_element(),
-        Some(path) => img(path.to_path_buf()).size(size).into_any_element(),
+        Some(path) if is_svg(path) => tinted(path),
+        Some(path) => match crate::ext_icon_mask::mask_for(path) {
+            Some(mask) => tinted(&mask),
+            None => img(path.to_path_buf()).size(size).into_any_element(),
+        },
         None => ui::mirai_icon("zed-blocks").size(size).text_color(color).into_any_element(),
     }
 }

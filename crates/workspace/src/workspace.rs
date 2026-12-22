@@ -94,6 +94,7 @@ mod project_mcp_sheet;
 mod projects_view;
 mod extension_glue;
 mod ext_drag;
+mod ext_icon_mask;
 mod ext_places;
 mod ext_pins;
 mod extension_terminals;

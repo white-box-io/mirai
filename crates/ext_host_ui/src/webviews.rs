@@ -130,12 +130,19 @@ impl ExtHost {
                 }
             }
             "$postMessage" => answer = json!(self.post_to_page(&handle, &request)),
+            // `$createWebviewPanel(extension, handle, viewType, initData, showOptions)`: unlike the other calls the
+            // handle is the SECOND argument. Taking the first left every panel with an empty handle, so its HTML
+            // (`$setHtml` with the real handle) never arrived and panels such as Kilo Code's settings stayed blank.
             "$createWebviewPanel" => {
-                let (extension, init) = (arg(0), arg(3));
+                let (extension, handle, init) = (arg(0), arg(1).as_str().unwrap_or_default().to_owned(), arg(3));
                 let view_type = arg(2).as_str().unwrap_or_default().to_owned();
                 let title = init["title"].as_str().unwrap_or_default().to_owned();
                 let options = init["webviewOptions"].clone();
-                self.webviews.slots.push(Slot::new(handle.clone(), SlotKind::Panel { view_type }, title, extension_id(&extension), options));
+                let mut slot = Slot::new(handle.clone(), SlotKind::Panel { view_type }, title, extension_id(&extension), options);
+                // extHostWebviewPanels.ts starts a panel visible and active; the window tells it when that changes.
+                slot.visible = true;
+                self.webviews.slots.retain(|slot| slot.handle != handle);
+                self.webviews.slots.push(slot);
                 cx.emit(ExtHostEvent::OpenPanel(handle));
             }
             "$disposeWebview" => {

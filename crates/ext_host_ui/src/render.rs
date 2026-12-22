@@ -15,6 +15,8 @@ use crate::webviews::SlotKind;
 
 /// Per window, the areas Mirai draws above everything this frame (popups, menus, tooltips, dialogs).
 pub(crate) type Covers = Rc<RefCell<HashMap<WindowId, Vec<Bounds<Pixels>>>>>;
+/// Windows whose webviews all hide this frame (see `ExtHost::set_hidden`).
+pub(crate) type HiddenIn = Rc<RefCell<std::collections::HashSet<WindowId>>>;
 
 impl ExtHost {
     /// The window's floating areas this frame. Returns whether they changed, so the window can redraw and the
@@ -29,10 +31,28 @@ impl ExtHost {
         had_webviews
     }
 
+    /// Hides every webview of `window` while something covers the whole window (the settings, a drawer, a quick
+    /// pick, a drag). Panes that still draw under it keep their webviews hidden instead of showing them each paint,
+    /// which made them flicker above the settings.
+    pub fn set_hidden(&mut self, window: WindowId, hidden: bool) {
+        let mut all = self.hidden_in.borrow_mut();
+        if hidden {
+            all.insert(window);
+        } else {
+            all.remove(&window);
+        }
+    }
+
+    fn hidden(&self, window: &Window) -> bool {
+        self.hidden_in.borrow().contains(&window.window_handle().window_id())
+    }
+
     /// The body of a webview view in the side bar. Until its extension registered a provider, a short note.
     pub fn render_view_body(&mut self, view_id: &str, view_name: &str, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         self.ensure_view_resolved(view_id, view_name, cx);
-        self.set_view_visible(view_id, true);
+        if !self.hidden(window) {
+            self.set_view_visible(view_id, true);
+        }
         let Some(handle) = self.webviews.view_slot(view_id).map(|slot| slot.handle.clone()) else {
             let text = if self.linked.is_some() { format!("Loading {view_name}…") } else { "Extensions are not running.".to_string() };
             return note(text, cx);
@@ -54,9 +74,14 @@ impl ExtHost {
             return note("Webviews need the Microsoft Edge WebView2 runtime.".to_string(), cx);
         };
         let covers = self.covers.clone();
+        let hidden_in = self.hidden_in.clone();
         let probe = canvas(
             move |bounds, window, _| {
                 let id = window.window_handle().window_id();
+                if hidden_in.borrow().contains(&id) {
+                    webview.borrow().hide();
+                    return;
+                }
                 let covers = covers.borrow();
                 webview.borrow().place_under(window, bounds, covers.get(&id).map(Vec::as_slice).unwrap_or_default());
             },
@@ -119,7 +144,27 @@ impl ExtHost {
             }
             self.set_view_visible(&view_id, shown);
         }
+        self.set_panels_visible(panel_handles);
         self.webviews.hide_except(&keep);
+    }
+
+    /// mainThreadWebviewPanels.ts `updateWebviewViewStates`: panels hear when their tab shows or goes to the back
+    /// (`onDidChangeViewState`, `panel.visible`, `panel.active`). Only one panel tab shows at a time here.
+    fn set_panels_visible(&mut self, shown: &[String]) {
+        let mut states = serde_json::Map::new();
+        for slot in &mut self.webviews.slots {
+            if !matches!(slot.kind, SlotKind::Panel { .. }) {
+                continue;
+            }
+            let visible = shown.contains(&slot.handle);
+            if slot.visible != visible {
+                slot.visible = visible;
+                states.insert(slot.handle.clone(), json!({ "active": visible, "visible": visible, "position": 0 }));
+            }
+        }
+        if !states.is_empty() {
+            self.send("ExtHostWebviewPanels", "$onDidChangeWebviewPanelViewStates", vec![Value::Object(states)]);
+        }
     }
 
     pub(crate) fn handle_page_event(&mut self, event: WebviewEvent, cx: &mut Context<Self>) {

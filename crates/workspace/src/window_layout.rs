@@ -171,7 +171,7 @@ impl MiraiWindow {
     /// than the editor to switch to).
     pub(super) fn middle(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         self.note_open_page();
-        self.sync_ext_webviews(cx);
+        self.sync_ext_webviews(window, cx);
         let body = match self.page {
             Page::Thread => self.render_right_dock(window, cx),
             Page::Usage => self.render_usage_page(cx).into_any_element(),
