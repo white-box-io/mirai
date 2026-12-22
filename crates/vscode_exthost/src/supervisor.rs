@@ -81,6 +81,8 @@ pub(crate) enum Command {
     Reply { req: u32, result: Result<Reply, Value> },
     Call(CallRequest),
     Cancel(CallId),
+    /// The window opened another project: the running host gets the new workspace folders (no restart).
+    SetFolders(Vec<PathBuf>),
 }
 
 /// A cloneable way to reach the host from any thread. Nothing here waits for the host.
@@ -122,6 +124,12 @@ impl HostHandle {
     /// Activates the extensions listening to `event` (`onLanguage:php`).
     pub fn activate_by_event(&self, event: &str) {
         self.send(Command::ActivateByEvent(event.to_owned()));
+    }
+
+    /// Another project opened: extensions keep running and see the new folders (`onDidChangeWorkspaceFolders`).
+    /// A crash restart after this starts in these folders too.
+    pub fn set_folders(&self, folders: Vec<PathBuf>) {
+        self.send(Command::SetFolders(folders));
     }
 
     pub fn allocate_call_id(&self) -> CallId {
@@ -278,7 +286,7 @@ struct RunContext {
 }
 
 /// The supervisor thread: start, serve until the host exits or Stop comes, restart within the policy.
-fn run(config: Config, mut inbox: Inbox, commands: Receiver<Command>, context: RunContext) {
+fn run(mut config: Config, mut inbox: Inbox, commands: Receiver<Command>, context: RunContext) {
     let state = &context.state;
     let mut crashes: Vec<Instant> = Vec::new();
     loop {
@@ -301,7 +309,7 @@ fn run(config: Config, mut inbox: Inbox, commands: Receiver<Command>, context: R
         }
 
         let mut pending = PendingCalls::default();
-        let stopped = serve(&mut session, &commands, &mut pending);
+        let stopped = serve(&mut session, &commands, &mut pending, &mut config.folders);
         pending.fail_all("the extension host stopped");
         if stopped {
             session.host.shut_down(STOP_GRACE);
@@ -317,18 +325,19 @@ fn run(config: Config, mut inbox: Inbox, commands: Receiver<Command>, context: R
         let attempt = crashes.len() as u32;
         if attempt > MAX_RESTARTS {
             set(state, State::Failed { error: format!("the extension host stopped {attempt} times in 5 minutes (last exit code {code:?})") });
-            drain_commands(&commands);
+            drain_commands(&commands, &mut config.folders);
             return;
         }
         set(state, State::Restarting { attempt });
         // 1 s, 2 s, 4 s; a Stop during the pause ends the thread.
         match commands.recv_timeout(Duration::from_secs(1 << (attempt - 1))) {
             Ok(Command::Stop) | Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => return,
+            Ok(Command::SetFolders(folders)) => config.folders = folders,
             Ok(other) => fail_command(other, "the extension host is restarting"),
             Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
         }
         // Commands queued while it was down describe documents the new host does not have.
-        if drain_commands(&commands) {
+        if drain_commands(&commands, &mut config.folders) {
             return;
         }
         set(state, State::Starting);
@@ -338,11 +347,12 @@ fn run(config: Config, mut inbox: Inbox, commands: Receiver<Command>, context: R
     }
 }
 
-/// Drops every queued command; true when one of them was Stop.
-fn drain_commands(commands: &Receiver<Command>) -> bool {
+/// Drops every queued command (a folder change is kept for the next start); true when one of them was Stop.
+fn drain_commands(commands: &Receiver<Command>, folders: &mut Vec<PathBuf>) -> bool {
     loop {
         match commands.try_recv() {
             Ok(Command::Stop) => return true,
+            Ok(Command::SetFolders(new_folders)) => *folders = new_folders,
             Ok(other) => fail_command(other, "the extension host is not running"),
             Err(TryRecvError::Empty) => return false,
             Err(TryRecvError::Disconnected) => return true,
@@ -357,12 +367,12 @@ fn activate(session: &mut Session, event: &str) {
 }
 
 /// Serves commands and host messages until the host exits (false) or Mirai asks to stop (true).
-fn serve(session: &mut Session, commands: &Receiver<Command>, pending: &mut PendingCalls) -> bool {
+fn serve(session: &mut Session, commands: &Receiver<Command>, pending: &mut PendingCalls, folders: &mut Vec<PathBuf>) -> bool {
     loop {
         loop {
             match commands.try_recv() {
                 Ok(Command::Stop) | Err(TryRecvError::Disconnected) => return true,
-                Ok(command) => run_command(session, pending, command),
+                Ok(command) => run_command(session, pending, command, folders),
                 Err(TryRecvError::Empty) => break,
             }
         }
@@ -383,9 +393,17 @@ fn serve(session: &mut Session, commands: &Receiver<Command>, pending: &mut Pend
     }
 }
 
-fn run_command(session: &mut Session, pending: &mut PendingCalls, command: Command) {
+fn run_command(session: &mut Session, pending: &mut PendingCalls, command: Command, folders: &mut Vec<PathBuf>) {
     match command {
         Command::Stop => {}
+        Command::SetFolders(new_folders) => {
+            if *folders != new_folders {
+                // Workspace storage stays on the project this host started in: activated extensions hold its
+                // workspaceState in memory, and writing it into another project's file would mix the two.
+                session.notify("ExtHostWorkspace", "$acceptWorkspaceData", vec![crate::session::workspace_data(&new_folders)]);
+                *folders = new_folders;
+            }
+        }
         Command::ActivateByEvent(event) => activate(session, &event),
         Command::Notify { proxy, method, args_json } => session.notify_raw(proxy, method, &args_json),
         Command::NotifyValues { proxy, method, args } => session.notify(&proxy, &method, args),
@@ -436,6 +454,16 @@ mod tests {
         drop(receiver);
         let (_, reply) = handle.call("ExtHostLanguageFeatures", "$x", b"[]".to_vec(), Duration::from_secs(1));
         assert!(matches!(reply.try_recv(), Ok(CallResult::Err(_))));
+    }
+
+    #[test]
+    fn a_project_switch_while_the_host_is_down_is_kept_for_the_next_start() {
+        let (handle, receiver) = HostHandle::detached();
+        handle.set_folders(vec![PathBuf::from("second")]);
+        let mut folders = vec![PathBuf::from("first")];
+        assert!(!drain_commands(&receiver, &mut folders));
+        assert_eq!(folders, vec![PathBuf::from("second")]);
+        drop(handle);
     }
 
     #[test]

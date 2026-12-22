@@ -129,11 +129,22 @@ impl ExtHost {
         }
     }
 
-    /// Starts the host for `folders` (the open project) unless it already runs for them. Cheap to call often.
+    /// Starts the host for `folders` (the open project) unless it already runs. Cheap to call often.
+    /// A host that runs for another project keeps running: it gets the new folders, so extensions, their webviews and
+    /// status bar items stay as they were across a project switch.
     pub fn ensure_started(&mut self, folders: Vec<PathBuf>, cx: &mut Context<Self>) {
-        let running_here = matches!(self.status, HostStatus::Running | HostStatus::Starting) && self.folders == folders;
+        if matches!(self.status, HostStatus::Running | HostStatus::Starting) {
+            if self.folders != folders {
+                self.folders = folders.clone();
+                // While starting, `finish_start` sends the folders once the host is linked.
+                if let (HostStatus::Running, Some(linked)) = (&self.status, &self.linked) {
+                    linked.handle.set_folders(folders);
+                }
+            }
+            return;
+        }
         let off_for_good = matches!(&self.status, HostStatus::Off(reason) if reason != "not started") && self.folders == folders;
-        if running_here || off_for_good {
+        if off_for_good {
             return;
         }
         self.restart(folders, cx);
@@ -148,7 +159,7 @@ impl ExtHost {
         }
     }
 
-    /// Starts (again) with what is installed now: after an install, uninstall or a project change.
+    /// Starts (again) with what is installed now: the first start, or after an install or uninstall.
     pub fn restart(&mut self, folders: Vec<PathBuf>, cx: &mut Context<Self>) {
         self.folders = folders.clone();
         self.status = HostStatus::Starting;
@@ -174,6 +185,7 @@ impl ExtHost {
                 return;
             }
         };
+        let started_folders = config.folders.clone();
         self.extensions = config.extensions.clone();
         self.contributions = contributions::read(&self.extensions);
         self.refresh_visible_containers();
@@ -191,6 +203,10 @@ impl ExtHost {
         cx.spawn(async move |this, cx| {
             let linked = cx.background_executor().spawn(async move { app_host().start(config) }).await;
             this.update(cx, |this, cx| {
+                // The project changed while the host was starting.
+                if this.folders != started_folders {
+                    linked.handle.set_folders(this.folders.clone());
+                }
                 this.linked = Some(linked);
                 this.status = HostStatus::Running;
                 this.watch_state(cx);
