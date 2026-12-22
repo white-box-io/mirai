@@ -87,6 +87,7 @@ mod race_setup;
 mod race_store;
 mod race_view;
 mod mirai_mark;
+mod mmwm_bridge;
 mod notifications;
 mod onboarding;
 mod database;

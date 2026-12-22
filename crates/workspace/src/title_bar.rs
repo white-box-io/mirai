@@ -122,8 +122,24 @@ impl MiraiWindow {
             .child(div().flex_1())
             .children(render_recording_badge(cx))
             .children(self.render_running_status(cx))
+            .child(self.render_mmwm_button(cx))
             .child(self.render_layout_toggles(cx));
         title_bar_frame(row, cx)
+    }
+
+    /// Opens multi work mode, the window for agents on many projects at once (Ctrl+Alt+M).
+    fn render_mmwm_button(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        use gpui_kit::component::ActiveTheme as _;
+        use gpui_kit::component::button::{Button, ButtonVariants as _};
+        Button::new("open-mmwm")
+            .ghost()
+            .w(px(28.))
+            .h(px(28.))
+            .rounded(ui::kit::tokens::button_radius())
+            .icon(ui::mirai_icon("workers").text_color(cx.theme().muted_foreground))
+            .tooltip("Multi work mode (Ctrl+Alt+M)")
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .on_click(cx.listener(|this, _, _, cx| this.open_multi_work_mode(cx)))
     }
 
     /// Side bar, bottom panel and chat panel toggles, each filled while its panel is open.

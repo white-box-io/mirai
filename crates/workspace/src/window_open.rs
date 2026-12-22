@@ -1,5 +1,8 @@
 use super::*;
 
+/// Keys are bound once per run; the main window can open again after it was closed while mmwm stayed open.
+static KEYS_BOUND: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 /// Opens Mirai's main window. Call after `gpui_kit::init` and `theme::init`.
 pub fn open_main_window(hub: HubHandle, cx: &mut App) {
     project_panel::set_icon_theme(&agent::store::load_preferences().icon_theme_name, cx);
@@ -9,10 +12,14 @@ pub fn open_main_window(hub: HubHandle, cx: &mut App) {
         app_id: Some("mirai".into()),
         ..TitleBar::window_options()
     };
-    keymap::bind_keys(cx);
+    if !KEYS_BOUND.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        keymap::bind_keys(cx);
+    }
+    let bridge_hub = hub.clone();
     let opened = gpui_kit::open_window(options, cx, |window, cx| {
         window.set_window_title("Mirai");
         let view = cx.new(|cx| MiraiWindow::new(hub, window, cx));
+        mmwm_bridge::register_main_window(window.window_handle(), &view, bridge_hub, cx);
         let close_view = view.clone();
         window.on_window_should_close(cx, move |window, cx| {
             save_window_bounds(window.window_bounds());

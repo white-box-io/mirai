@@ -27,6 +27,7 @@ mirai_dev_mcp = { path = "crates/mirai_dev_mcp" }
 mirai_mcp = { path = "crates/mirai_mcp" }
 hub = { path = "crates/hub" }
 mcp_http = { path = "crates/mcp_http" }
+mmwm = { path = "crates/mmwm" }
 ui_probe = { path = "crates/ui_probe" }
 lsp_client = { path = "crates/lsp_client" }
 office = { path = "crates/office" }

@@ -32,6 +32,7 @@ vscode_fuzzy.workspace = true
 vscode_tasks.workspace = true
 mirai_dev_mcp.workspace = true
 mirai_mcp.workspace = true
+mmwm.workspace = true
 hub.workspace = true
 team.workspace = true
 team_avatars.workspace = true

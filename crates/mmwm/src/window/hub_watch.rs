@@ -1,0 +1,39 @@
+//! Follows the hub: every change (a turn's output, a new thread, a quota read) rebuilds the snapshot and redraws.
+
+use gpui_kit::*;
+use hub::HubHandle;
+
+use super::MmwmWindow;
+use super::nav::Page;
+use crate::data::snapshot::Snapshot;
+
+pub(super) fn watch_hub(hub: HubHandle, cx: &mut Context<MmwmWindow>) -> Task<()> {
+    let mut changes = hub;
+    cx.spawn(async move |this, cx| {
+        while changes.changed().await {
+            if this.update(cx, |this, cx| this.on_hub_changed(cx)).is_err() {
+                break;
+            }
+        }
+    })
+}
+
+impl MmwmWindow {
+    fn on_hub_changed(&mut self, cx: &mut Context<Self>) {
+        let gone_thread = {
+            let hub = self.hub.read();
+            self.snapshot = Snapshot::read(&hub);
+            match self.page() {
+                Page::Thread(thread_id) if hub.thread(thread_id).is_none() => Some(thread_id.clone()),
+                _ => None,
+            }
+        };
+        if let Some(thread_id) = gone_thread {
+            self.nav.forget_thread(&thread_id);
+            let shown = self.page().thread_id().map(String::from);
+            self.timeline.show(shown.as_deref());
+        }
+        self.sync_timeline();
+        cx.notify();
+    }
+}

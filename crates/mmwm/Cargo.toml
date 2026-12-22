@@ -1,0 +1,20 @@
+[package]
+name = "mmwm"
+version = "0.1.0"
+description = "Mirai multi work mode: a second window for running agents on many projects at once (threads, chat, details, review)."
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lib]
+path = "src/mmwm.rs"
+
+[dependencies]
+agent.workspace = true
+chat_transcript.workspace = true
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+composer_input.workspace = true
+gpui-kit.workspace = true
+hub.workspace = true
+serde_json.workspace = true
+ui.workspace = true

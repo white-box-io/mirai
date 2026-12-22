@@ -4900,6 +4900,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "mmwm"
+version = "0.1.0"
+dependencies = [
+ "agent",
+ "chat_transcript",
+ "chrono",
+ "composer_input",
+ "gpui-kit",
+ "hub",
+ "serde_json",
+ "ui",
+]
+
+[[package]]
 name = "moxcms"
 version = "0.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -10679,6 +10693,7 @@ dependencies = [
  "lsp_client",
  "mirai_dev_mcp",
  "mirai_mcp",
+ "mmwm",
  "notify",
  "office",
  "paths",

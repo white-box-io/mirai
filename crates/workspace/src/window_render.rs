@@ -78,6 +78,7 @@ impl Render for MiraiWindow {
             .on_action(cx.listener(Self::on_record_window))
             .on_action(cx.listener(Self::on_stop_window_recording))
             .on_action(cx.listener(Self::on_open_todo))
+            .on_action(cx.listener(Self::on_open_multi_work_mode))
             .on_action(cx.listener(Self::on_open_brain))
             .on_action(cx.listener(Self::on_open_extensions))
             .on_action(cx.listener(Self::on_queue_prompt))

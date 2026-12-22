@@ -14,7 +14,7 @@ use crate::{MiraiWindow, SettingsTab};
 
 actions!(
     mirai,
-    [NewThread, OpenSettings, OpenAccounts, OpenUsage, OpenDatabase, OpenTodo, OpenBrain, OpenExtensions, QueuePrompt, ImprovePrompt, OpenCommandPalette, ShowShortcuts, FocusSearch, FocusComposer, ToggleClaudePanel, ToggleChatPanel, ShowSourceControl, ToggleTheme, ShowThread, ToggleProjectPanel, ToggleSidebar, SaveFile, CloseFile, ReopenClosedTab, OpenFileFinder, FocusProjectSearch, ProjectReplace, GoToSymbol, ToggleOutline, GoToLine, ToggleProblems, OpenRecentProjects, GoToDefinitionAtCursor, FindReferences, RenameSymbol, QuickFix, FormatDocument, CycleRecentFile, PreviousThreadTab, ToggleSplit, SplitDown, OpenServerTerminal, DeployChanges, RecordWindow, StopWindowRecording, ReloadKeybindings, OpenKeybindingsFile, RunTask, RunBuildTask, StopTask, StartFromIssue, GoToWorkspaceSymbol]
+    [NewThread, OpenSettings, OpenAccounts, OpenUsage, OpenDatabase, OpenTodo, OpenBrain, OpenExtensions, QueuePrompt, ImprovePrompt, OpenCommandPalette, ShowShortcuts, FocusSearch, FocusComposer, ToggleClaudePanel, ToggleChatPanel, ShowSourceControl, ToggleTheme, ShowThread, ToggleProjectPanel, ToggleSidebar, SaveFile, CloseFile, ReopenClosedTab, OpenFileFinder, FocusProjectSearch, ProjectReplace, GoToSymbol, ToggleOutline, GoToLine, ToggleProblems, OpenRecentProjects, GoToDefinitionAtCursor, FindReferences, RenameSymbol, QuickFix, FormatDocument, CycleRecentFile, PreviousThreadTab, ToggleSplit, SplitDown, OpenServerTerminal, DeployChanges, RecordWindow, StopWindowRecording, ReloadKeybindings, OpenKeybindingsFile, RunTask, RunBuildTask, StopTask, StartFromIssue, GoToWorkspaceSymbol, OpenMultiWorkMode]
 );
 
 pub const KEY_CONTEXT: &str = "Mirai";
@@ -127,6 +127,7 @@ commands!(
     ("Run build task", Some("ctrl-shift-b"), KEY_CONTEXT, RunBuildTask),
     ("Stop running task", None, KEY_CONTEXT, StopTask),
     ("Start from GitHub issue…", None, KEY_CONTEXT, StartFromIssue),
+    ("Multi work mode: agents on many projects", Some("ctrl-alt-m"), KEY_CONTEXT, OpenMultiWorkMode),
 );
 
 /// What the last load of keybindings.json gave: the keys in force for each command id, and what could not be used.
@@ -264,6 +265,7 @@ fn mirai_bindings(cx: &App) -> (Vec<KeyBinding>, Loaded) {
 }
 
 pub fn bind_keys(cx: &mut App) {
+    mmwm::bind_keys(cx);
     project_panel::bind_keys(cx);
     editor_pane::bind_keys(cx);
     claude_panel::bind_keys(cx);
