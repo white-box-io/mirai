@@ -15,6 +15,7 @@ pub mod main_thread;
 #[cfg(windows)]
 mod job;
 pub mod node;
+pub mod node_pty_shim;
 pub mod pending;
 #[cfg(windows)]
 pub mod pipe;

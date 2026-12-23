@@ -326,7 +326,7 @@ impl ExtHost {
 
     /// Context keys extensions set, for `when` clauses.
     pub fn context_keys(&self) -> HashMap<String, Value> {
-        self.linked.as_ref().map(|linked| linked.shared.lock().unwrap().context.clone()).unwrap_or_default()
+        self.linked.as_ref().map(|linked| linked.shared.lock().unwrap().when_context()).unwrap_or_default()
     }
 
     fn handle_request(&mut self, request: UiRequest, cx: &mut Context<Self>) {

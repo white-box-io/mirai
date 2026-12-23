@@ -425,6 +425,9 @@ fn start_session(config: &Config, inbox: Inbox, registry: &SharedRegistry, share
     let init = crate::session::init_data(&paths, &config.extensions, &config.version);
     let entry = config.app_root.join("out-exthost").join("bootstrap-exthost.js");
     anyhow::ensure!(entry.is_file(), "the extension host bundle is missing: {}", entry.display());
+    if let Err(error) = crate::node_pty_shim::ensure(&config.app_root) {
+        eprintln!("[exthost] could not write the node-pty stand-in: {error}");
+    }
     let options = HostOptions {
         runtime: config.runtime,
         executable: &config.executable,
@@ -439,6 +442,7 @@ fn start_session(config: &Config, inbox: Inbox, registry: &SharedRegistry, share
     session.registry = registry.clone();
     let workspace_id = (!config.folders.is_empty()).then(|| crate::session::workspace_id(&config.folders));
     session.main = MainThread::new(&config.user_data, workspace_id.as_deref(), &config.settings, shared.clone(), config.ui_sink.clone());
+    shared.lock().unwrap().set_config(crate::config::context_keys(&config.extensions, session.main.settings.values()));
     let configuration = crate::config::init_data(&config.extensions, session.main.settings.values());
     session.start(&config.extensions, configuration, crate::session::workspace_data(&config.folders), HANDSHAKE_TIMEOUT)?;
     Ok(session)

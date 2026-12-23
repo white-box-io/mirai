@@ -85,6 +85,7 @@ fn main() -> anyhow::Result<()> {
     let paths = SessionPaths { app_root: &app, user_data: &user_data, folders: &folders };
     let init = init_data(&paths, &extensions, vscode_exthost::VSCODE_API_VERSION);
     let entry = app.join("out-exthost").join("bootstrap-exthost.js");
+    vscode_exthost::node_pty_shim::ensure(&app)?;
     let timeout = Duration::from_secs(30);
 
     let started = Instant::now();

@@ -12,6 +12,9 @@ pub struct ExtensionState {
     pub commands: BTreeSet<String>,
     /// Context keys extensions set (`setContext`), read by `when` clauses.
     pub context: HashMap<String, Value>,
+    /// `config.<section.key>` for every setting (defaults and the user's values), read by `when` clauses such as
+    /// Gemini Code Assist's `config.geminicodeassist.enable`. Kept apart from `context` so a host restart keeps it.
+    pub config: HashMap<String, Value>,
     /// `$registerTextContentProvider(handle, scheme)`: scheme by handle.
     pub content_providers: HashMap<u32, String>,
     /// Bumped on every change, so the UI knows when to read again.
@@ -42,6 +45,21 @@ impl ExtensionState {
             self.context.insert(key.to_owned(), value);
         }
         self.changed();
+    }
+
+    /// Replaces the `config.*` keys (see `crate::config::context_keys`).
+    pub fn set_config(&mut self, config: HashMap<String, Value>) {
+        if self.config != config {
+            self.config = config;
+            self.changed();
+        }
+    }
+
+    /// Context keys and `config.*` keys together, for evaluating `when` clauses.
+    pub fn when_context(&self) -> HashMap<String, Value> {
+        let mut keys = self.config.clone();
+        keys.extend(self.context.iter().map(|(key, value)| (key.clone(), value.clone())));
+        keys
     }
 
     /// The handle of the provider for `scheme`, if one is registered.

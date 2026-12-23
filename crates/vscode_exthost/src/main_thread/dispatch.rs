@@ -52,6 +52,8 @@ impl Session {
                 let key = str_arg(args, 1);
                 let value = (method == "$updateConfigurationOption").then(|| json_arg(args, 2)).filter(|value| !value.is_null());
                 let change = self.main.settings.update(&key, value, &self.scanned);
+                let keys = crate::config::context_keys(&self.scanned, self.main.settings.values());
+                self.main.shared.lock().unwrap().set_config(keys);
                 self.notify("ExtHostConfiguration", "$acceptConfigurationChanged", change);
                 empty
             }
