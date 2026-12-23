@@ -1,11 +1,10 @@
 //! The left sidebar on the shell: New thread, Needs you, History, the projects with their threads,
-//! the quota meters and the footer.
+//! and the footer. Quota lives in Settings, not here.
 
 mod footer;
 mod hover_card;
 mod nav_rows;
 mod project_group;
-mod quota_meter;
 mod thread_row;
 
 use gpui_kit::component::v_flex;
@@ -26,7 +25,6 @@ impl MmwmWindow {
             .child(self.render_nav_rows(cx))
             .child(self.render_projects_heading(cx))
             .child(div().id("mmwm-projects").flex_1().min_h_0().overflow_y_scroll().child(projects))
-            .child(self.render_quota(cx))
             .child(self.render_footer(cx))
     }
 }

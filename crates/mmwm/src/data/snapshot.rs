@@ -4,13 +4,11 @@ use hub::Hub;
 
 use super::needs_you::{NeedItem, needs_you_items};
 use super::projects::{ProjectData, ThreadRowData, project_name, projects, row_of, running_agents};
-use super::quota::{QuotaRow, quota_rows};
 
 #[derive(Clone, Debug, Default)]
 pub struct Snapshot {
     pub projects: Vec<ProjectData>,
     pub needs_you: Vec<NeedItem>,
-    pub quota: Vec<QuotaRow>,
     pub running_agents: usize,
     /// Every thread you started, archived ones too, newest first (History page).
     pub history: Vec<(ThreadRowData, bool)>,
@@ -18,7 +16,7 @@ pub struct Snapshot {
 
 impl Snapshot {
     pub fn read(hub: &Hub) -> Self {
-        Self { projects: projects(hub), needs_you: needs_you_items(hub), quota: quota_rows(hub), running_agents: running_agents(hub), history: history(hub) }
+        Self { projects: projects(hub), needs_you: needs_you_items(hub), running_agents: running_agents(hub), history: history(hub) }
     }
 
     pub fn thread_row(&self, thread_id: &str) -> Option<&ThreadRowData> {

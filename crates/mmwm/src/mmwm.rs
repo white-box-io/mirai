@@ -46,6 +46,22 @@ pub(crate) fn open_settings(cx: &mut App) {
     }
 }
 
+/// Draws the main window's model picker chip for a thread (logo, model, effort; opens its three-column picker).
+pub type ModelChip = std::rc::Rc<dyn Fn(String, &App) -> AnyElement>;
+
+struct ModelChipHook(ModelChip);
+
+impl Global for ModelChipHook {}
+
+/// The main window calls this once at start, so both windows pick models the same way.
+pub fn set_model_chip(model_chip: ModelChip, cx: &mut App) {
+    cx.set_global(ModelChipHook(model_chip));
+}
+
+pub(crate) fn model_chip(thread_id: &str, cx: &App) -> Option<AnyElement> {
+    cx.try_global::<ModelChipHook>().map(|ModelChipHook(model_chip)| model_chip(thread_id.to_string(), cx))
+}
+
 struct MmwmWindowHandle(AnyWindowHandle);
 
 impl Global for MmwmWindowHandle {}

@@ -54,33 +54,87 @@ fn model_pill_content(provider: &str, model: String, loading: bool, effort: Opti
         .child(ui::mirai_icon("chevron-down").text_color(theme.muted_foreground))
 }
 
+/// What the model chip shows, copied out of the thread.
+pub(crate) struct ChipFacts<'a> {
+    pub thread_id: &'a str,
+    pub agent_name: &'a str,
+    pub provider: &'a str,
+    pub models: &'a [(String, String)],
+    pub model: Option<&'a str>,
+    pub has_efforts: bool,
+    pub effort: Option<&'a str>,
+    pub session_opening: bool,
+    pub needs_sign_in: bool,
+}
+
+/// The model + effort chip that opens the three-column picker. `id` keeps two windows' pickers apart.
+pub(crate) fn model_chip(id: &'static str, facts: ChipFacts, hub: hub::HubHandle, theme: &gpui_kit::component::theme::Theme) -> AnyElement {
+    let account_name = short_account_name(facts.agent_name);
+    // "Loading" only while a session is really opening; an old thread without a session shows its saved model.
+    let loading = facts.models.is_empty() && facts.session_opening && !facts.needs_sign_in;
+    let model_name = facts
+        .models
+        .iter()
+        .find(|(id, _)| Some(id.as_str()) == facts.model)
+        .map(|(id, name)| model_label(facts.provider, id, name))
+        .or_else(|| facts.model.map(|id| model_label(facts.provider, id, id)))
+        .unwrap_or_else(|| "Model".into());
+    // A known model name stays visible while the session opens; only the spinner shows the wait.
+    let shown_model = match (facts.needs_sign_in, loading && facts.model.is_none()) {
+        (true, _) => "Sign in".to_string(),
+        (false, true) => "Loading".to_string(),
+        (false, false) => model_name.clone(),
+    };
+    let tooltip = if facts.needs_sign_in { format!("{account_name} · sign in needed") } else { format!("{account_name} · {}", facts.model.unwrap_or(&model_name)) };
+    let effort_word = (!loading && facts.has_efforts).then_some(facts.effort).flatten();
+    let content = model_pill_content(facts.provider, shown_model, loading, effort_word, theme);
+    let chip = composer_kit::pill(SharedString::from(format!("{id}-pill")), true, theme).child(content).tooltip(tooltip);
+    // The merged model + effort pill is the one that gives way in a narrow panel.
+    let model_popover = crate::model_picker::model_picker_popover(id, chip, hub, facts.thread_id.to_string());
+    div().min_w_0().flex_shrink(1.).overflow_hidden().child(model_popover).into_any_element()
+}
+
+/// The same chip for any thread, read from the hub: multi work mode's composer uses it.
+pub(crate) fn model_chip_for_thread(id: &'static str, hub: &hub::HubHandle, thread_id: &str, cx: &App) -> AnyElement {
+    let theme = cx.theme().clone();
+    let owned = {
+        let state = hub.read();
+        state.thread(thread_id).map(|thread| {
+            let slot = state.pool.agent(thread.agent_index);
+            let needs_sign_in = crate::sign_in_needed::thread_needs_sign_in(thread, &slot);
+            (
+                slot.spec.display_name.clone(),
+                slot.spec.provider.clone(),
+                thread.models.clone(),
+                thread.model.clone().or_else(|| thread.wanted_model.clone()),
+                !thread.efforts.is_empty(),
+                thread.effort.clone(),
+                thread.session_opening,
+                needs_sign_in,
+            )
+        })
+    };
+    let Some((agent_name, provider, models, model, has_efforts, effort, session_opening, needs_sign_in)) = owned else { return div().into_any_element() };
+    let facts = ChipFacts { thread_id, agent_name: &agent_name, provider: &provider, models: &models, model: model.as_deref(), has_efforts, effort: effort.as_deref(), session_opening, needs_sign_in };
+    model_chip(id, facts, hub.clone(), &theme)
+}
+
 impl MiraiWindow {
     /// The model + effort chip. It opens the picker, which also holds account and thinking level.
     pub(crate) fn render_session_controls(&self, thread: &ThreadSnapshot, cx: &App) -> Vec<AnyElement> {
         let theme = cx.theme().clone();
-        let account_name = short_account_name(&thread.agent_name);
-        // "Loading" only while a session is really opening; an old thread without a session shows its saved model.
-        let loading = thread.models.is_empty() && thread.session_opening && !thread.needs_sign_in;
-        let model_name = thread
-            .models
-            .iter()
-            .find(|(id, _)| Some(id) == thread.model.as_ref())
-            .map(|(id, name)| model_label(&thread.provider, id, name))
-            .or_else(|| thread.model.as_deref().map(|id| model_label(&thread.provider, id, id)))
-            .unwrap_or_else(|| "Model".into());
-        // A known model name stays visible while the session opens; only the spinner shows the wait.
-        let shown_model = match (thread.needs_sign_in, loading && thread.model.is_none()) {
-            (true, _) => "Sign in".to_string(),
-            (false, true) => "Loading".to_string(),
-            (false, false) => model_name.clone(),
+        let facts = ChipFacts {
+            thread_id: &thread.id,
+            agent_name: &thread.agent_name,
+            provider: &thread.provider,
+            models: &thread.models,
+            model: thread.model.as_deref(),
+            has_efforts: !thread.efforts.is_empty(),
+            effort: thread.effort.as_deref(),
+            session_opening: thread.session_opening,
+            needs_sign_in: thread.needs_sign_in,
         };
-        let tooltip = if thread.needs_sign_in { format!("{account_name} · sign in needed") } else { format!("{account_name} · {}", thread.model.as_deref().unwrap_or(&model_name)) };
-        let effort_word = (!loading && !thread.efforts.is_empty()).then_some(thread.effort.as_deref()).flatten();
-        let content = model_pill_content(&thread.provider, shown_model, loading, effort_word, &theme);
-        let chip = composer_kit::pill("model-pill", true, &theme).child(content).tooltip(tooltip);
-        // The merged model + effort pill is the one that gives way in a narrow panel.
-        let model_popover = crate::model_picker::model_picker_popover("model-picker", chip, self.hub.clone(), thread.id.clone());
-        vec![div().min_w_0().flex_shrink(1.).overflow_hidden().child(model_popover).into_any_element()]
+        vec![model_chip("model-picker", facts, self.hub.clone(), &theme)]
     }
 }
 

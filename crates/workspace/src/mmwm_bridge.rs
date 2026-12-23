@@ -19,6 +19,8 @@ pub(crate) fn register_main_window(handle: AnyWindowHandle, view: &Entity<MiraiW
     cx.set_global(MainWindowRef(handle, view.downgrade()));
     let open_hub = hub.clone();
     mmwm::set_open_ide(Rc::new(move |folder, thread_id, cx| show_in_main_window(open_hub.clone(), Shown::Thread { folder, thread_id }, cx)), cx);
+    let chip_hub = hub.clone();
+    mmwm::set_model_chip(Rc::new(move |thread_id, cx| crate::session_chips::model_chip_for_thread("mmwm-model-picker", &chip_hub, &thread_id, cx)), cx);
     mmwm::set_open_settings(Rc::new(move |cx| show_in_main_window(hub.clone(), Shown::Settings, cx)), cx);
 }
 

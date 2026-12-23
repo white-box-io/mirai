@@ -34,6 +34,8 @@ pub struct MmwmWindow {
     /// Account the Home page starts a new chat on; None = the default account.
     pub(crate) home_agent: Option<String>,
     pub(crate) composer: Entity<TextareaState>,
+    /// Unsent text per composer page (thread id, or "" for Home), so a draft stays with its thread.
+    drafts: std::collections::HashMap<String, String>,
     pub(crate) timeline: Timeline,
     /// Review tab: the file shown, and the note for the worker.
     pub(crate) review_file: Option<String>,
@@ -71,6 +73,7 @@ impl MmwmWindow {
             home_project: None,
             home_agent: None,
             composer,
+            drafts: std::collections::HashMap::new(),
             timeline: Timeline::new(),
             review_file: None,
             review_note,
@@ -88,21 +91,45 @@ impl MmwmWindow {
     }
 
     pub(crate) fn go_to(&mut self, page: Page, window: &mut Window, cx: &mut Context<Self>) {
+        let before = draft_key(self.page());
         self.nav.go(page);
-        self.after_page_change(window, cx);
+        self.after_page_change(before, window, cx);
     }
 
     pub(crate) fn go_back(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let before = draft_key(self.page());
         self.nav.back();
-        self.after_page_change(window, cx);
+        self.after_page_change(before, window, cx);
     }
 
     pub(crate) fn go_forward(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let before = draft_key(self.page());
         self.nav.forward();
-        self.after_page_change(window, cx);
+        self.after_page_change(before, window, cx);
     }
 
-    fn after_page_change(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    /// Keeps the box text for the page left and shows the draft of the page shown now.
+    fn switch_draft(&mut self, before: Option<String>, window: &mut Window, cx: &mut Context<Self>) {
+        let after = draft_key(self.page());
+        if before == after {
+            return;
+        }
+        if let Some(before) = before {
+            let text = self.composer.read(cx).value().to_string();
+            if text.trim().is_empty() {
+                self.drafts.remove(&before);
+            } else {
+                self.drafts.insert(before, text);
+            }
+        }
+        if let Some(after) = after {
+            let draft = self.drafts.remove(&after).unwrap_or_default();
+            self.composer.update(cx, |composer, cx| composer.set_value(draft, window, cx));
+        }
+    }
+
+    fn after_page_change(&mut self, before: Option<String>, window: &mut Window, cx: &mut Context<Self>) {
+        self.switch_draft(before, window, cx);
         self.quick_switch = None;
         self.review_file = None;
         let shown = self.page().thread_id().map(String::from);
@@ -164,6 +191,15 @@ impl MmwmWindow {
     pub(crate) fn sync_timeline(&mut self) {
         let hub = self.hub.read();
         self.timeline.sync(&hub);
+    }
+}
+
+/// The draft a page's composer keeps: a thread's own, "" for Home; pages without a composer keep none.
+fn draft_key(page: &Page) -> Option<String> {
+    match page {
+        Page::Home => Some(String::new()),
+        Page::Thread(thread_id) => Some(thread_id.clone()),
+        Page::NeedsYou | Page::History => None,
     }
 }
 

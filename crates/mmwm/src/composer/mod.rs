@@ -22,9 +22,19 @@ const FIELD_RADIUS: Pixels = px(14.);
 impl MmwmWindow {
     pub(crate) fn render_composer(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let has_text = !self.composer.read(cx).value().trim().is_empty();
+        let running = self.shown_thread_running();
         let plus = look::icon_button("mmwm-attach", "plus", 26., cx).rounded_full().on_click(cx.listener(|this, _, window, cx| this.attach_files(window, cx)));
         let mic = composer_input::composer_mic::mic_button(&self.composer, cx.theme());
-        let send = send_button::send_button(has_text, cx).on_click(cx.listener(|this, _, window, cx| this.send_from_composer(window, cx)));
+        let send = send_button::send_button(has_text, running, cx).on_click(cx.listener(move |this, _, window, cx| {
+            // While the agent works, typed text joins the queue; an empty box means Stop.
+            if running && !this.composer.read(cx).value().trim().is_empty() {
+                this.send_from_composer(window, cx);
+            } else if running {
+                this.stop_shown_thread();
+            } else {
+                this.send_from_composer(window, cx);
+            }
+        }));
         let row = h_flex()
             .gap(px(4.))
             .items_center()
@@ -46,7 +56,47 @@ impl MmwmWindow {
             .gap(px(14.))
             .child(div().text_size(px(14.)).child(Textarea::new(&self.composer).appearance(false)))
             .child(row);
-        v_flex().w_full().p(px(4.)).gap(px(4.)).rounded(OUTER_RADIUS).bg(look::ring_fill(cx)).child(self.render_strip(cx)).child(field)
+        let queued = self.render_queued(running, cx);
+        let frame = v_flex()
+            .w_full()
+            .p(px(4.))
+            .gap(px(4.))
+            .rounded(OUTER_RADIUS)
+            .bg(look::ring_fill(cx))
+            .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
+                if event.keystroke.key == "escape" && this.composer.read(cx).value().is_empty() && this.stop_shown_thread() {
+                    cx.stop_propagation();
+                }
+            }))
+            .child(self.render_strip(cx))
+            .child(field);
+        v_flex().w_full().gap(px(6.)).children(queued).child(frame)
+    }
+
+    /// The shown thread runs a turn (or waits for its session to run one).
+    pub(crate) fn shown_thread_running(&self) -> bool {
+        let hub = self.hub.read();
+        self.page().thread_id().and_then(|thread_id| hub.thread(thread_id)).is_some_and(|thread| thread.state == agent::thread::ThreadState::Running || thread.queued_prompt.is_some())
+    }
+
+    /// Stops the shown thread's turn; true when one was running.
+    pub(crate) fn stop_shown_thread(&self) -> bool {
+        let Some(thread_id) = self.page().thread_id().map(String::from) else { return false };
+        if !self.shown_thread_running() {
+            return false;
+        }
+        agent::sounds::play(agent::sounds::Sound::Cancelled);
+        self.hub.send(HubCall::StopThread { thread_id });
+        true
+    }
+
+    /// Messages typed while the agent works wait above the box, as in the main window: edit, remove, send now.
+    fn render_queued(&self, running: bool, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let thread_id = self.page().thread_id()?.to_string();
+        let follow_ups = self.hub.read().thread(&thread_id).map(|thread| thread.follow_ups.clone()).unwrap_or_default();
+        let composer = self.composer.clone();
+        let edit: composer_input::follow_ups::EditFollowUp = std::rc::Rc::new(move |text, window, cx| composer.update(cx, |composer, cx| composer.set_value(text, window, cx)));
+        composer_input::follow_ups::render_follow_ups("mmwm", &thread_id, &follow_ups, running, &self.hub, edit, cx)
     }
 
     /// Takes the draft out of the box; None when it is empty.
