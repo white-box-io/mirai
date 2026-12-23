@@ -7,6 +7,8 @@ mod nav_rows;
 mod project_group;
 mod thread_row;
 
+pub(crate) use thread_row::status_ring;
+
 use gpui_kit::component::v_flex;
 use gpui_kit::*;
 

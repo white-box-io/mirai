@@ -7,7 +7,6 @@ use gpui_kit::*;
 use ui::kit::shell::title_bar::{brand_block, title_bar_frame, title_bar_row};
 
 use super::MmwmWindow;
-use super::nav::Page;
 use crate::look;
 
 const MARK_PATH: &str = "logo/mirai-mark.svg";
@@ -44,34 +43,7 @@ impl MmwmWindow {
             this.show_right_panel = !this.show_right_panel;
             cx.notify();
         }));
-        let row = title_bar_row().child(left).child(self.render_breadcrumb(cx)).child(div().flex_1()).child(open_ide).child(right_toggle).child(div().w(px(6.)));
+        let row = title_bar_row().child(left).child(self.render_tabs(cx)).child(open_ide).child(right_toggle).child(div().w(px(6.)));
         title_bar_frame(row, cx)
-    }
-
-    /// `project / thread` on a thread, the page name elsewhere.
-    fn render_breadcrumb(&self, cx: &App) -> Div {
-        let (project, title) = match self.page() {
-            Page::Thread(thread_id) => match self.snapshot.thread_row(thread_id) {
-                Some(row) => (Some(row.project_name.clone()), row.title.clone()),
-                None => (None, self.thread_title_from_hub(thread_id)),
-            },
-            Page::Home => (None, String::new()),
-            Page::NeedsYou => (None, "Needs you".into()),
-            Page::History => (None, "History".into()),
-        };
-        h_flex()
-            .pl(px(12.))
-            .gap(px(6.))
-            .items_center()
-            .text_size(px(13.))
-            .min_w_0()
-            .children(project.map(|project| div().text_color(look::muted(cx)).child(project)))
-            .when(!title.is_empty() && matches!(self.page(), Page::Thread(_)), |row| row.child(div().text_color(look::faint(cx)).child("/")))
-            .child(div().truncate().font_weight(FontWeight::MEDIUM).text_color(look::ink(cx)).child(title))
-    }
-
-    /// A worker thread is not in the sidebar data; its title comes straight from the hub.
-    pub(crate) fn thread_title_from_hub(&self, thread_id: &str) -> String {
-        self.hub.read().thread(thread_id).map(crate::data::projects::thread_title).unwrap_or_default()
     }
 }

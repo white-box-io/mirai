@@ -19,8 +19,8 @@ impl Render for MmwmWindow {
         let card = self.render_card(window, cx);
         let body = h_flex().flex_1().min_h_0().w_full().children(sidebar).child(div().flex_1().min_w_0().h_full().pr(CARD_GAP).pb(CARD_GAP).when(!self.show_sidebar, |area| area.pl(CARD_GAP)).child(card));
         let overlay = self.render_quick_switch(window, cx);
-        v_flex()
-            .id("mmwm-root")
+        let root = v_flex().id("mmwm-root");
+        on_tab_actions(root, cx)
             .key_context(KEY_CONTEXT)
             .track_focus(&self.focus_handle)
             .on_action(cx.listener(Self::on_new_chat))

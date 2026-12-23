@@ -4,6 +4,7 @@ pub mod actions;
 mod hub_watch;
 pub mod nav;
 mod render;
+mod tabs;
 mod title_bar;
 
 use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
@@ -42,6 +43,8 @@ pub struct MmwmWindow {
     pub(crate) review_note: Entity<InputState>,
     /// The sidebar thread under the mouse, for its hover card.
     pub(crate) hovered_thread: Option<String>,
+    /// Open threads, in tab order.
+    pub(crate) tabs: Vec<String>,
     pub(crate) quick_switch: Option<QuickSwitch>,
     pub(crate) mark: AsciiMark,
     pub(crate) focus_handle: FocusHandle,
@@ -78,6 +81,7 @@ impl MmwmWindow {
             review_file: None,
             review_note,
             hovered_thread: None,
+            tabs: Vec::new(),
             quick_switch: None,
             mark: AsciiMark::default(),
             focus_handle: cx.focus_handle(),
@@ -135,6 +139,7 @@ impl MmwmWindow {
         let shown = self.page().thread_id().map(String::from);
         if let Some(thread_id) = &shown {
             self.warm_thread(thread_id);
+            self.remember_tab(thread_id);
         }
         self.timeline.show(shown.as_deref());
         self.sync_timeline();

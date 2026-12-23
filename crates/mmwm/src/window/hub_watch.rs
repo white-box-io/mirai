@@ -30,6 +30,7 @@ impl MmwmWindow {
         let gone_thread = {
             let hub = self.hub.read();
             self.snapshot = Snapshot::read(&hub);
+            self.tabs.retain(|thread_id| hub.thread(thread_id).is_some());
             match self.page() {
                 Page::Thread(thread_id) if hub.thread(thread_id).is_none() => Some(thread_id.clone()),
                 _ => None,
