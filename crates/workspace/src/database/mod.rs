@@ -15,6 +15,7 @@ mod pull;
 mod query;
 mod shell;
 mod sidebar;
+mod sql_schema;
 mod state;
 mod table_list;
 mod table_menu;
@@ -23,4 +24,5 @@ mod templates;
 pub(crate) use templates::keys::bind_keys;
 #[cfg(test)]
 pub(crate) use templates::keys::default_bindings;
+pub(crate) use sql_schema::register_editor_schema_loader;
 pub(crate) use inputs::{MysqlInputs, subscribe_database_pickers};

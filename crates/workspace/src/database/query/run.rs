@@ -12,6 +12,18 @@ impl MiraiWindow {
         self.start_query(sql, 0, cx);
     }
 
+    /// SQL sent from the editor (Ctrl+Enter in a .sql file, or "Run SQL"): a new query tab on the Database page,
+    /// run at once when a connection is picked.
+    pub(crate) fn run_sql_from_editor(&mut self, sql: String, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_database(cx);
+        let connected = connection_by_id(&self.mysql.main.connection).is_some();
+        self.open_query_tab(sql, connected, window, cx);
+        if !connected {
+            self.mysql.tool_output = "Pick a connection above, then press Run.".to_string();
+            cx.notify();
+        }
+    }
+
     /// Loads another page of the SQL the result was made from.
     pub(crate) fn load_page(&mut self, page: usize, cx: &mut Context<Self>) {
         let Some(result) = self.mysql.grid.as_ref() else { return };

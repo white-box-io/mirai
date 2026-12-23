@@ -289,7 +289,7 @@ impl EditorPane {
     }
 
     pub(super) fn attach_server(&mut self, path: &Path, text: &str, editor: &Entity<EditorState>, server_path: &SharedPath, cx: &mut Context<Self>) -> Option<ServerLink> {
-        match self.servers.attach(path, &self.project_root) {
+        let link = match self.servers.attach(path, &self.project_root) {
             Ok(Some(attached)) => {
                 attached.client.open_document(path, attached.language_id, text);
                 let html = self.attach_html_companion(path, text);
@@ -307,7 +307,9 @@ impl EditorPane {
                 lsp_bridge::install_path_links(editor, server_path.clone(), self.project_root.clone(), cx.weak_entity(), cx);
                 None
             }
-        }
+        };
+        crate::sql_completion::install(editor, path, cx);
+        link
     }
 
     /// A .php template also gets the HTML server, for HTML, CSS and JS completion and hover outside its PHP blocks.

@@ -26,5 +26,7 @@ impl EditorPane {
             .on_action(cx.listener(|this, _: &crate::PreviousBookmark, _, cx| this.jump_to_bookmark(false, cx)))
             .on_action(cx.listener(|this, _: &crate::ClearBookmarks, _, cx| this.clear_bookmarks(cx)))
             .on_action(cx.listener(|this, _: &crate::PeekDefinition, window, cx| this.peek_definition(window, cx)))
+            .on_action(cx.listener(|this, _: &crate::RunSql, _, cx| this.run_sql(cx)))
+            .capture_action(cx.listener(Self::run_sql_on_ctrl_enter))
     }
 }

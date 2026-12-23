@@ -100,8 +100,9 @@ impl MiraiWindow {
             this.reveal_active_file(cx);
             cx.notify();
         }));
-        subscriptions.push(cx.subscribe(&editor_pane, |this, _, event: &editor_pane::EditorPaneEvent, cx| match event {
+        subscriptions.push(cx.subscribe_in(&editor_pane, window, |this, _, event: &editor_pane::EditorPaneEvent, window, cx| match event {
             editor_pane::EditorPaneEvent::ToggleBreakpoint { path, line } => this.on_toggle_breakpoint(path.clone(), *line, cx),
+            editor_pane::EditorPaneEvent::RunSql { sql } => this.run_sql_from_editor(sql.clone(), window, cx),
         }));
         let todo = cx.new(|cx| todo_view::TodoView::new(hub.clone(), window, cx));
         subscriptions.push(cx.subscribe_in(&todo, window, |this, _, event: &todo_view::TodoEvent, window, cx| match event {

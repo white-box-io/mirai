@@ -27,10 +27,12 @@ const PAUSED_OPACITY: f32 = 0.12;
 /// Hidden lines to walk past (a fold) before giving up on the rows below.
 const FOLD_SKIP: usize = 256;
 
-/// What the pane asks the debugger to do. The debugger answers with the new state.
+/// What the pane asks the window to do: the debugger answers a breakpoint toggle with the new state, and the
+/// Database page runs SQL sent from the editor.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum EditorPaneEvent {
     ToggleBreakpoint { path: PathBuf, line: u32 },
+    RunSql { sql: String },
 }
 
 impl EventEmitter<EditorPaneEvent> for EditorPane {}

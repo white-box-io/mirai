@@ -102,6 +102,7 @@ commands!(
     ("Go to definition", Some("f12"), EDITOR_CONTEXT, GoToDefinitionAtCursor),
     ("Find references", Some("shift-f12"), EDITOR_CONTEXT, FindReferences),
     ("Peek definition", None, EDITOR_CONTEXT, editor_pane::PeekDefinition),
+    ("Run SQL (selection or statement)", None, EDITOR_CONTEXT, editor_pane::RunSql),
     ("Show callers", Some("shift-alt-h"), EDITOR_CONTEXT, editor_pane::ShowCallers),
     ("Show type hierarchy", None, EDITOR_CONTEXT, editor_pane::ShowTypeHierarchy),
     ("Rename symbol", Some("f2"), EDITOR_CONTEXT, RenameSymbol),
@@ -289,6 +290,7 @@ pub fn bind_keys(cx: &mut App) {
     mmwm::bind_keys(cx);
     project_panel::bind_keys(cx);
     editor_pane::bind_keys(cx);
+    crate::database::register_editor_schema_loader();
     claude_panel::bind_keys(cx);
     crate::diff_view::bind_keys(cx);
     crate::drawer::bind_keys(cx);
