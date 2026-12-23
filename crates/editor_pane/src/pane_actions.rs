@@ -20,5 +20,10 @@ impl EditorPane {
             .on_action(cx.listener(|this, _: &crate::SelectToBracket, _, cx| this.go_to_bracket(true, cx)))
             .on_action(cx.listener(|this, _: &crate::FormatSelection, window, cx| this.format_selection(window, cx)))
             .capture_action(cx.listener(Self::format_after_paste))
+            .on_action(cx.listener(|this, _: &crate::WrapWithAbbreviation, window, cx| this.start_wrap_with_abbreviation(window, cx)))
+            .on_action(cx.listener(|this, _: &crate::ToggleBookmark, _, cx| this.toggle_bookmark(cx)))
+            .on_action(cx.listener(|this, _: &crate::NextBookmark, _, cx| this.jump_to_bookmark(true, cx)))
+            .on_action(cx.listener(|this, _: &crate::PreviousBookmark, _, cx| this.jump_to_bookmark(false, cx)))
+            .on_action(cx.listener(|this, _: &crate::ClearBookmarks, _, cx| this.clear_bookmarks(cx)))
     }
 }

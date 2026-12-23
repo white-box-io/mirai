@@ -8,6 +8,7 @@ mod breakpoint_gutter;
 mod open_external;
 mod process_limit;
 mod text_encoding;
+mod bookmarks;
 mod bracket_colors;
 mod bracket_jump;
 mod breadcrumbs;
@@ -20,6 +21,7 @@ mod select_all_occurrences;
 mod emmet;
 mod embedded_regions;
 mod emmet_abbreviation;
+mod emmet_wrap;
 mod fold_commands;
 mod format_selection;
 mod formatter;
@@ -75,7 +77,9 @@ pub use line_commands::{
     CopyLinesDown, CopyLinesUp, DeleteLines, InsertLineAbove, JoinLines, MoveLinesDown, MoveLinesUp, SortLinesAscending, SortLinesDescending, ToggleBlockComment, ToggleLineComment, TransformToLowercase,
     TransformToUppercase, TrimTrailingWhitespace,
 };
+pub use bookmarks::{ClearBookmarks, NextBookmark, PreviousBookmark, ToggleBookmark};
 pub use bracket_jump::{GoToBracket, SelectToBracket};
+pub use emmet_wrap::WrapWithAbbreviation;
 pub use format_selection::FormatSelection;
 pub use fold_commands::{Fold, FoldAll, FoldLevel1, FoldLevel2, FoldLevel3, FoldLevel4, FoldLevel5, FoldRecursively, Unfold, UnfoldAll, UnfoldRecursively};
 pub use split_view::SplitDirection;
@@ -157,6 +161,10 @@ pub fn default_bindings() -> Vec<KeyBinding> {
         KeyBinding::new("shift-alt-f3", ShowPreviousChange, Some(EDITOR_KEY_CONTEXT)),
         KeyBinding::new("ctrl-shift-\\", GoToBracket, Some(EDITOR_KEY_CONTEXT)),
         KeyBinding::new("ctrl-k ctrl-f", FormatSelection, Some(EDITOR_KEY_CONTEXT)),
+        // Bookmarks, as in VS Code's Bookmarks extension.
+        KeyBinding::new("ctrl-alt-k", ToggleBookmark, Some(EDITOR_KEY_CONTEXT)),
+        KeyBinding::new("ctrl-alt-l", NextBookmark, Some(EDITOR_KEY_CONTEXT)),
+        KeyBinding::new("ctrl-alt-j", PreviousBookmark, Some(EDITOR_KEY_CONTEXT)),
         // Folding, as in VS Code.
         KeyBinding::new("ctrl-shift-[", Fold, Some(EDITOR_KEY_CONTEXT)),
         KeyBinding::new("ctrl-shift-]", Unfold, Some(EDITOR_KEY_CONTEXT)),
@@ -200,6 +208,7 @@ enum Overlay {
     Rename(RenameBox),
     References(ReferenceList),
     AiPrompt(inline_ai::AiPromptBox),
+    Wrap(emmet_wrap::WrapBox),
 }
 
 struct ServerLink {
@@ -226,6 +235,8 @@ pub struct OpenFile {
     bracket_guide: bracket_guide::BracketGuide,
     /// Soft marks on the other uses of the word under the caret.
     occurrences: occurrence_highlight::Occurrences,
+    /// Bookmarked lines (Ctrl+Alt+K).
+    bookmarks: bookmarks::Bookmarks,
     /// Linked tag editing: the HTML tag name being renamed and its partner.
     linked_tag: Option<linked_tags::LinkedSession>,
     git: git_marks::GitState,

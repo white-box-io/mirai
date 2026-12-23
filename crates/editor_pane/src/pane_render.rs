@@ -11,6 +11,7 @@ impl Render for EditorPane {
             Some(Overlay::Rename(rename)) => Some(symbol_actions::render_rename_box(rename, cx).into_any_element()),
             Some(Overlay::References(list)) => Some(render_references(list, cx).into_any_element()),
             Some(Overlay::AiPrompt(prompt)) => Some(inline_ai::render_ai_prompt(prompt, cx)),
+            Some(Overlay::Wrap(prompt)) => Some(emmet_wrap::render_wrap_box(prompt, cx)),
             None => None,
         };
         let active = self.active;

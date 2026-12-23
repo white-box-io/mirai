@@ -260,6 +260,7 @@ impl EditorPane {
             bracket_colors: None,
             bracket_guide: Default::default(),
             occurrences: Default::default(),
+            bookmarks: Default::default(),
             linked_tag: None,
             git: Default::default(),
             agent_flash: Default::default(),

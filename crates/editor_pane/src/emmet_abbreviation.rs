@@ -14,8 +14,7 @@ pub(crate) fn expand_abbreviation(abbreviation: &str, indent: &str, jsx: bool) -
     Some(output)
 }
 
-/// Wraps selected text in an Emmet abbreviation (not bound to a key yet).
-#[allow(dead_code)]
+/// Wraps selected text in an Emmet abbreviation (Wrap with Abbreviation, emmet_wrap.rs).
 pub(crate) fn wrap(abbreviation: &str, selected: &str, indent: &str) -> Option<String> {
     let mut parser = Parser::new(abbreviation);
     let mut elements = parser.parse_list()?;
