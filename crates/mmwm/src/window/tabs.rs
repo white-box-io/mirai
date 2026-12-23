@@ -10,7 +10,7 @@ use super::MmwmWindow;
 use super::nav::Page;
 use crate::data::thread_status::{RowPhase, row_phase};
 use crate::look;
-use crate::sidebar::status_ring;
+use crate::sidebar::{status_ring, unread_dot};
 
 const TAB_MAX_WIDTH: Pixels = px(210.);
 const TAB_HEIGHT: Pixels = px(30.);
@@ -95,6 +95,7 @@ impl MmwmWindow {
 
     fn render_tab(&self, index: usize, facts: TabFacts, shown: Option<&str>, cx: &mut Context<Self>) -> AnyElement {
         let active = shown == Some(facts.id.as_str());
+        let unread = !active && self.is_unread(&facts.id);
         let hover = look::hover_fill(cx);
         let (muted, ink, faint, card, edge) = (look::muted(cx), look::ink(cx), look::faint(cx), look::card_bg(cx), look::hairline(cx));
         let (open_id, close_id) = (facts.id.clone(), facts.id.clone());
@@ -132,7 +133,8 @@ impl MmwmWindow {
             .when(!active, move |tab| tab.text_color(muted).hover(move |style| style.bg(hover)))
             .child(div().flex_none().child(status_ring(&format!("tab-{}", facts.id), facts.phase, cx)))
             .child(div().flex_none().max_w(px(80.)).truncate().text_color(faint).child(facts.project))
-            .child(div().flex_1().min_w_0().truncate().when(active, |title| title.font_weight(FontWeight::MEDIUM)).child(facts.title))
+            .child(div().flex_1().min_w_0().truncate().when(active, |title| title.font_weight(FontWeight::MEDIUM)).when(unread, |title| title.font_weight(FontWeight::SEMIBOLD).text_color(ink)).child(facts.title))
+            .when(unread, |tab| tab.child(unread_dot(cx)))
             .child(close)
             .when_some(shortcut, |tab, shortcut| tab.tooltip(move |window, cx| gpui_kit::component::tooltip::Tooltip::new(shortcut.clone()).build(window, cx)))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())

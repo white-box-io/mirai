@@ -48,14 +48,32 @@ pub(crate) fn status_ring(key: &str, phase: RowPhase, cx: &App) -> AnyElement {
     svg().path("icons/circle.svg").size(RING).flex_none().text_color(color).into_any_element()
 }
 
+/// The small dot beside an unread thread's title.
+pub(crate) fn unread_dot(cx: &App) -> Div {
+    div().size(px(6.)).flex_none().rounded_full().bg(look::ink(cx))
+}
+
 impl MmwmWindow {
     pub(super) fn render_thread_row(&mut self, row: &ThreadRowData, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let selected = self.page().thread_id() == Some(row.id.as_str());
         let hovered = self.hovered_thread.as_deref() == Some(row.id.as_str());
         let hover = look::hover_fill(cx);
         let (open_id, hover_id) = (row.id.clone(), row.id.clone());
-        let title = div().flex_1().min_w_0().truncate().text_size(px(13.5)).text_color(look::ink(cx)).child(row.title.clone());
-        let right = if hovered { self.render_row_actions(row, cx).into_any_element() } else { div().flex_none().text_size(px(12.)).text_color(look::muted(cx)).child(row.age.clone()).into_any_element() };
+        let unread = self.is_unread(&row.id) && !selected;
+        let title = div().flex_1().min_w_0().truncate().text_size(px(13.5)).text_color(look::ink(cx)).when(unread, |title| title.font_weight(FontWeight::SEMIBOLD)).child(row.title.clone());
+        let right = if hovered {
+            self.render_row_actions(row, cx).into_any_element()
+        } else {
+            h_flex()
+                .flex_none()
+                .gap(px(6.))
+                .items_center()
+                .text_size(px(12.))
+                .text_color(look::muted(cx))
+                .when(unread, |right| right.child(unread_dot(cx)))
+                .child(row.age.clone())
+                .into_any_element()
+        };
         let second_line = h_flex()
             .min_w_0()
             .gap(px(4.))

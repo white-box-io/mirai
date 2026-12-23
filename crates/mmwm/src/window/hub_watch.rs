@@ -31,6 +31,8 @@ impl MmwmWindow {
             let hub = self.hub.read();
             self.snapshot = Snapshot::read(&hub);
             self.tabs.retain(|thread_id| hub.thread(thread_id).is_some());
+            let shown = self.nav.current().thread_id().map(String::from);
+            self.unread = super::unread::unread_threads(&hub, &mut self.seen_turns, shown.as_deref());
             match self.page() {
                 Page::Thread(thread_id) if hub.thread(thread_id).is_none() => Some(thread_id.clone()),
                 _ => None,

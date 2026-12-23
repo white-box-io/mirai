@@ -6,6 +6,7 @@ pub mod nav;
 mod render;
 mod tabs;
 mod title_bar;
+mod unread;
 
 use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
 use gpui_kit::*;
@@ -49,6 +50,9 @@ pub struct MmwmWindow {
     pub(crate) hovered_thread: Option<String>,
     /// Open threads, in tab order.
     pub(crate) tabs: Vec<String>,
+    /// Turns each thread had when last seen, and the threads that finished one since.
+    seen_turns: std::collections::HashMap<String, usize>,
+    pub(crate) unread: std::collections::HashSet<String>,
     pub(crate) quick_switch: Option<QuickSwitch>,
     pub(crate) mark: AsciiMark,
     pub(crate) focus_handle: FocusHandle,
@@ -88,6 +92,8 @@ impl MmwmWindow {
             review_note,
             hovered_thread: None,
             tabs: Vec::new(),
+            seen_turns: std::collections::HashMap::new(),
+            unread: std::collections::HashSet::new(),
             quick_switch: None,
             mark: AsciiMark::default(),
             focus_handle: cx.focus_handle(),
@@ -149,6 +155,7 @@ impl MmwmWindow {
         }
         self.timeline.show(shown.as_deref());
         self.sync_timeline();
+        self.refresh_unread();
         if matches!(self.page(), Page::Home | Page::Thread(_)) {
             self.focus_composer(window, cx);
         }
