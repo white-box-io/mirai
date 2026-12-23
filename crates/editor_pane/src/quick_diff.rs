@@ -101,7 +101,7 @@ impl EditorPane {
     /// The shown file's changes, when they match its current text.
     fn current_hunks(&self) -> Option<(usize, &[Hunk])> {
         let file = self.files.get(self.active)?;
-        if file.read_only || file.markdown_view || file.image_view || file.is_pdf || file.is_audio {
+        if file.read_only || file.markdown_view || file.is_media() {
             return None;
         }
         (file.git.hunks_revision == file.revision && !file.git.hunks.is_empty()).then_some((self.active, file.git.hunks.as_slice()))

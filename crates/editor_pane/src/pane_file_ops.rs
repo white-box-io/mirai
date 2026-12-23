@@ -3,6 +3,14 @@ use super::*;
 impl EditorPane {
     /// Re-reads an open file from disk (after a download), dropping unsaved edits.
     pub fn reload_path(&mut self, path: &Path, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(file) = self.files.iter_mut().find(|file| file.is_media() && file.path == path) {
+            file.seen_modified = modified_time(path);
+            if let Some(media) = file.media.clone() {
+                media.update(cx, |media, cx| media.reload(window, cx));
+            }
+            cx.notify();
+            return;
+        }
         let Some(file) = self.files.iter_mut().find(|file| !file.read_only && file.path == path) else { return };
         let loaded = match load_text_file(path) {
             Ok(loaded) => loaded,
@@ -116,6 +124,9 @@ impl EditorPane {
             return;
         }
         let closed = self.files.remove(index);
+        if let Some(media) = closed.media.clone() {
+            media.update(cx, |media, cx| media.close(cx));
+        }
         if remember && !closed.read_only {
             self.remember_closed(closed.path.clone());
         }

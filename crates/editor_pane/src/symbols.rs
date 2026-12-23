@@ -151,14 +151,14 @@ fn identifier_at_start(text: &str) -> String {
 impl crate::EditorPane {
     /// The shown file's text and server, copied so symbols can be listed in the background.
     pub fn symbol_job(&self, cx: &gpui_kit::App) -> Option<SymbolJob> {
-        let file = self.files.get(self.active).filter(|file| !file.read_only && !file.image_view && !file.is_pdf && !file.is_audio)?;
+        let file = self.files.get(self.active).filter(|file| !file.read_only && !file.is_media())?;
         let client = file.server.as_ref().filter(|server| server.client.is_alive()).map(|server| server.client.clone());
         Some(SymbolJob { client, path: file.path.clone(), server_path: file.server_path.borrow().clone(), text: file.editor.read(cx).value().to_string() })
     }
 
     /// (file, text length, 1-based cursor line) of the shown file: cheap to compare between frames.
     pub fn outline_stamp(&self, cx: &gpui_kit::App) -> Option<(PathBuf, usize, u32)> {
-        let file = self.files.get(self.active).filter(|file| !file.read_only && !file.image_view && !file.is_pdf && !file.is_audio)?;
+        let file = self.files.get(self.active).filter(|file| !file.read_only && !file.is_media())?;
         let editor = file.editor.read(cx);
         Some((file.path.clone(), editor.value().len(), editor.cursor_position().line + 1))
     }

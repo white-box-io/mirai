@@ -121,7 +121,7 @@ impl EditorPane {
     }
 
     fn can_split(file: &crate::OpenFile) -> bool {
-        !file.read_only && !file.markdown_view && !file.image_view && !file.is_pdf && !file.is_audio
+        !file.read_only && !file.markdown_view && !file.is_media()
     }
 
     fn drag_divider(&mut self, position: Point<Pixels>, cx: &mut Context<Self>) {

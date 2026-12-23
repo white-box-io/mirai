@@ -72,7 +72,7 @@ impl EditorPane {
 
     /// Path and last seen modified time of each open file the watch looks at.
     fn watched_files(&self) -> Vec<(PathBuf, Option<std::time::SystemTime>)> {
-        self.files.iter().filter(|file| !file.read_only).map(|file| (file.path.clone(), file.seen_modified)).collect()
+        self.files.iter().filter(|file| !file.read_only || file.is_media()).map(|file| (file.path.clone(), file.seen_modified)).collect()
     }
 
     /// Clean files that changed on disk are reloaded; files with unsaved edits get the conflict bar.
@@ -81,7 +81,7 @@ impl EditorPane {
         let mut still_changed: Vec<PathBuf> = Vec::new();
         let mut conflicts: Vec<PathBuf> = Vec::new();
         for (path, seen) in changed {
-            let Some(file) = self.files.iter().find(|file| file.path == path && !file.read_only && file.seen_modified == seen) else { continue };
+            let Some(file) = self.files.iter().find(|file| file.path == path && (!file.read_only || file.is_media()) && file.seen_modified == seen) else { continue };
             if file.dirty {
                 conflicts.push(path);
             } else {

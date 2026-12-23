@@ -3,9 +3,7 @@
 mod ai_actions;
 mod agent_flash;
 mod atomic_write;
-mod audio_view;
 mod breakpoint_gutter;
-mod open_external;
 mod process_limit;
 mod text_encoding;
 mod bookmarks;
@@ -40,7 +38,6 @@ mod host_start;
 mod host_sync;
 mod quick_diff;
 mod sticky_scroll;
-mod image_view;
 mod indent_detect;
 mod inlay_requests;
 mod inline_ai;
@@ -55,7 +52,6 @@ mod occurrence_highlight;
 mod diagnostic_jump;
 mod path_links;
 mod peek_definition;
-mod pdf_view;
 mod prettier;
 pub mod recovery;
 mod hierarchy;
@@ -80,6 +76,7 @@ mod text_edits;
 pub mod workspace_symbols;
 
 pub use ai_actions::{FORMAT_GROUPS, format_group};
+pub use media_view::set_covers as set_media_covers;
 pub use breakpoint_gutter::EditorPaneEvent;
 pub use inline_ai::AiEditRequest;
 pub use line_commands::{
@@ -284,22 +281,16 @@ pub struct OpenFile {
     edited_at: Option<Instant>,
     /// Markdown shown rendered instead of as text (plan files start this way).
     markdown_view: bool,
-    /// Image shown as preview instead of trying to open as text.
-    image_view: bool,
-    /// PDF file (shows preview card, opens in default viewer).
-    is_pdf: bool,
-    /// Audio file (shows preview card, plays in default player).
-    is_audio: bool,
-    /// File size for media previews.
-    file_size: u64,
+    /// Non-text media or hex preview entity (`crates/media_view`).
+    media: Option<Entity<media_view::MediaView>>,
+    /// Keeps the `MediaEvent` subscription alive for the tab's lifetime.
+    _media_sub: Option<Subscription>,
     /// The file's modified time when last read, so a rendered plan picks up an agent's edits.
     seen_modified: Option<std::time::SystemTime>,
     /// How the file is encoded on disk (BOM, UTF-16), so a save writes it back the same way.
     encoding: TextEncoding,
     /// Counts every edit, so caches (the minimap) notice changes that keep the text length.
     revision: u64,
-    /// Size and dimensions of an image tab: None while being read on a background thread.
-    image_info: Option<Result<image_view::ImageInfo, String>>,
     agent_flash: agent_flash::AgentFlash,
     /// This file in the extension host; None until the host runs, or when the file is not synced.
     host_doc: Option<host_link::HostDoc>,
@@ -318,6 +309,10 @@ impl OpenFile {
 
     pub fn is_dirty(&self) -> bool {
         self.dirty
+    }
+
+    pub(crate) fn is_media(&self) -> bool {
+        self.media.is_some()
     }
 }
 
@@ -592,6 +587,15 @@ impl EditorPane {
 
     pub fn has_files(&self) -> bool {
         !self.files.is_empty()
+    }
+
+    /// Hides native WebView2 child windows (PDF/video) when the editor pane is not visible.
+    pub fn hide_media_overlays(&mut self, cx: &mut Context<Self>) {
+        for file in &self.files {
+            if let Some(media) = &file.media {
+                media.update(cx, |media, _| media.set_inactive());
+            }
+        }
     }
 }
 

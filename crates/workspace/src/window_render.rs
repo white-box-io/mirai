@@ -35,6 +35,9 @@ impl Render for MiraiWindow {
         let dock_width = fitted(PanelKind::Dock).unwrap_or(theme::sizes::CLAUDE_PANEL_WIDTH);
         let middle = self.with_bottom_panel(middle, window, cx);
         self.sync_browser_visibility();
+        if !panels.contains(&PanelKind::Middle) || !self.showing_file(cx) || self.drawer.is_some() {
+            self.editor_pane.update(cx, |pane, cx| pane.hide_media_overlays(cx));
+        }
         // The chat panel: the open thread with its tabs (chats and terminal threads).
         // Extension views moved to the right open as more tabs in the same row; the active one shows here instead.
         self.keep_dock_ext_tabs(cx);

@@ -356,7 +356,7 @@ impl EditorPane {
             return;
         }
         let Some(file) = self.files.get_mut(self.active) else { return };
-        if file.read_only || file.image_view || file.is_pdf || file.is_audio || file.markdown_view {
+        if file.read_only || file.is_media() || file.markdown_view {
             return;
         }
         let line = file.editor.read(cx).cursor_position().line;

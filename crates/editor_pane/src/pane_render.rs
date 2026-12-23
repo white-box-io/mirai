@@ -27,15 +27,7 @@ impl Render for EditorPane {
                 });
                 self.render_markdown_view("markdown-view", &text)
             }
-            Some(file) if file.image_view => {
-                image_view::render_image(&file.path, file.image_info.as_ref(), cx).into_any_element()
-            }
-            Some(file) if file.is_pdf => {
-                pdf_view::render_pdf(&file.path, file.file_size, cx).into_any_element()
-            }
-            Some(file) if file.is_audio => {
-                audio_view::render_audio(&file.path, file.file_size, cx).into_any_element()
-            }
+            Some(file) if let Some(media) = &file.media => media.clone().into_any_element(),
             Some(file) => {
                 let lines = if file.heavy || !self.minimap_on { Default::default() } else { self.minimap.lines_for(file.editor.entity_id().as_u64(), file.revision, file.editor.read(cx)) };
                 let font_size = self.options.effective_font_size();

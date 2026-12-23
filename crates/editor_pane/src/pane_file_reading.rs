@@ -32,6 +32,32 @@ pub(super) struct LoadedFile {
     pub modified: Option<std::time::SystemTime>,
 }
 
+pub(super) enum TabLoad {
+    Text(LoadedFile),
+    Binary,
+}
+
+pub(super) fn load_tab_file(path: &Path) -> Result<TabLoad, String> {
+    let metadata = std::fs::metadata(path).map_err(|error| format!("could not open {}: {error}", path.display()))?;
+    let size = metadata.len();
+    if size > HARD_FILE_LIMIT {
+        // Check the header first: large binary files open in the paged hex viewer without reading everything.
+        use std::io::Read as _;
+        let mut head = Vec::new();
+        let file = std::fs::File::open(path).map_err(|error| format!("could not read {}: {error}", path.display()))?;
+        file.take(4096).read_to_end(&mut head).map_err(|error| format!("could not read {}: {error}", path.display()))?;
+        if text_encoding::decode(head).is_none() {
+            return Ok(TabLoad::Binary);
+        }
+        return Err(format!("{} is larger than {} MB, not opened", path.display(), HARD_FILE_LIMIT / (1024 * 1024)));
+    }
+    let bytes = std::fs::read(path).map_err(|error| format!("could not read {}: {error}", path.display()))?;
+    match text_encoding::decode(bytes) {
+        Some((text, encoding)) => Ok(TabLoad::Text(LoadedFile { text, encoding, size, modified: metadata.modified().ok() })),
+        None => Ok(TabLoad::Binary),
+    }
+}
+
 pub(super) fn load_text_file(path: &Path) -> Result<LoadedFile, String> {
     let metadata = std::fs::metadata(path).map_err(|error| format!("could not open {}: {error}", path.display()))?;
     let size = metadata.len();

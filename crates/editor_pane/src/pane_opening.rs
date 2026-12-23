@@ -12,6 +12,13 @@ impl EditorPane {
             self.overlay = None;
         }
         self.active = index;
+        for (idx, other) in self.files.iter().enumerate() {
+            if idx != index
+                && let Some(media) = &other.media
+            {
+                media.update(cx, |media, _| media.set_inactive());
+            }
+        }
         file.editor.update(cx, |editor, cx| editor.focus(window, cx));
         cx.notify();
     }
@@ -24,16 +31,13 @@ impl EditorPane {
         }
         self.record_nav_position(cx);
 
-        // Check if it's an image - open as image preview
-        if image_view::is_image(&path) || image_view::is_svg(&path) {
-            // Create empty editor for the image (we'll render it differently)
-            self.push_file(path.clone(), String::new(), "text", false, window, cx);
-            if let Some(file) = self.files.last_mut() {
-                file.image_view = true;
-                file.preview = self.preview_tabs;
-                file.read_only = true;
+        if let Some(kind) = media_view::detect(&path) {
+            if self.preview_tabs {
+                if let Some(old_preview) = self.files.iter().position(|file| file.preview && !file.dirty) {
+                    self.close_inner(old_preview, false, cx);
+                }
             }
-            self.read_image_info(path, window, cx);
+            self.open_media_tab(path, kind, window, cx);
             return Ok(());
         }
 
@@ -50,20 +54,35 @@ impl EditorPane {
         Ok(())
     }
 
-    /// Reads an image's size on a background thread; the tab shows the picture meanwhile.
-    fn read_image_info(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
-        let info_path = path.clone();
-        cx.spawn_in(window, async move |this, cx| {
-            let info = cx.background_spawn(async move { image_view::read_info(&info_path) }).await;
-            this.update(cx, |pane, cx| {
-                if let Some(file) = pane.files.iter_mut().find(|file| file.image_view && file.path == path) {
-                    file.image_info = Some(info);
-                    cx.notify();
-                }
-            })
-            .ok();
-        })
-        .detach();
+    /// Opens a media or hex preview tab, subscribing to source-view requests (e.g. SVG "Source").
+    fn open_media_tab(&mut self, path: PathBuf, kind: media_view::MediaKind, window: &mut Window, cx: &mut Context<Self>) {
+        self.push_file(path.clone(), String::new(), "text", true, window, cx);
+        let media = cx.new(|cx| media_view::MediaView::new(path.clone(), kind, window, cx));
+        let sub = cx.subscribe_in(&media, window, |this, _, event: &media_view::MediaEvent, window, cx| {
+            let media_view::MediaEvent::OpenAsText(path) = event;
+            this.open_as_text(path.clone(), window, cx);
+        });
+        if let Some(file) = self.files.last_mut() {
+            file.media = Some(media);
+            file._media_sub = Some(sub);
+            file.preview = self.preview_tabs;
+            file.read_only = true;
+        }
+        if matches!(kind, media_view::MediaKind::Image | media_view::MediaKind::Svg) {
+            self.start_file_watch(cx);
+        }
+        cx.notify();
+    }
+
+    /// Switches an SVG media tab into its text editor tab in place.
+    fn open_as_text(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(index) = self.files.iter().position(|file| file.path == path && file.is_media()) {
+            self.close_inner(index, false, cx);
+        }
+        self.push_loading_file(path, window, cx);
+        if let Some(file) = self.files.last_mut() {
+            file.preview = false;
+        }
     }
 
     /// A "Loading…" tab shown at once; the file is read on a background thread (size check included).
@@ -75,7 +94,7 @@ impl EditorPane {
         self.show_loading_note_when_slow(path.clone(), cx);
         let read_path = path.clone();
         cx.spawn_in(window, async move |this, cx| {
-            let result = cx.background_spawn(async move { load_text_file(&read_path) }).await;
+            let result = cx.background_spawn(async move { load_tab_file(&read_path) }).await;
             this.update_in(cx, |pane, window, cx| pane.finish_loading(path, result, window, cx)).ok();
         })
         .detach();
@@ -94,8 +113,8 @@ impl EditorPane {
         .detach();
     }
 
-    /// Swaps the "Loading…" tab for the real editor, in the same place, and applies a waiting caret.
-    pub(super) fn finish_loading(&mut self, path: PathBuf, result: Result<LoadedFile, String>, window: &mut Window, cx: &mut Context<Self>) {
+    /// Swaps the "Loading…" tab for the real editor (or Hex media viewer), in the same place, and applies a waiting caret.
+    pub(super) fn finish_loading(&mut self, path: PathBuf, result: Result<TabLoad, String>, window: &mut Window, cx: &mut Context<Self>) {
         let Some(index) = self.files.iter().position(|file| file.path == path && file.loading) else { return };
         let was_active = self.active == index;
         let (preview, pinned, position) = (self.files[index].preview, self.files[index].pinned, self.files[index].pending_position);
@@ -104,7 +123,19 @@ impl EditorPane {
             self.active -= 1;
         }
         let loaded = match result {
-            Ok(loaded) => loaded,
+            Ok(TabLoad::Text(loaded)) => loaded,
+            Ok(TabLoad::Binary) => {
+                let previous_active = self.active;
+                self.open_media_tab(path, media_view::MediaKind::Hex, window, cx);
+                let file = self.files.pop().expect("media tab just pushed");
+                self.files.insert(index, file);
+                self.files[index].preview = preview;
+                self.files[index].pinned = pinned;
+                let shown = if was_active { index } else if previous_active >= index { previous_active + 1 } else { previous_active };
+                self.set_active(shown, window, cx);
+                cx.notify();
+                return;
+            }
             Err(message) => {
                 self.active = self.active.min(self.files.len().saturating_sub(1));
                 self.notice = Some(message);
@@ -236,17 +267,12 @@ impl EditorPane {
             // Also picks up extension problems and providers once the extension host runs.
             self.start_diagnostics_poll(cx);
         }
-        let is_pdf = pdf_view::is_pdf(&path);
-        let is_audio = audio_view::is_audio(&path);
         self.files.push(OpenFile {
             markdown_view: false,
-            image_view: false,
+            media: None,
+            _media_sub: None,
             encoding: TextEncoding::default(),
             revision: 0,
-            image_info: None,
-            is_pdf,
-            is_audio,
-            file_size,
             seen_modified,
             path,
             server_path,

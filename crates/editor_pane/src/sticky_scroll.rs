@@ -47,7 +47,7 @@ impl EditorPane {
             return None;
         }
         let file = self.files.get(self.active)?;
-        if file.read_only || file.heavy || file.markdown_view || file.image_view || file.is_pdf || file.is_audio {
+        if file.read_only || file.heavy || file.markdown_view || file.is_media() {
             return None;
         }
         let state = file.editor.read(cx);

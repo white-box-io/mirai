@@ -20,6 +20,7 @@ similar = "2.7.0"
 lsp-types = "0.97"
 lsp_client.workspace = true
 live_edits.workspace = true
+media_view.workspace = true
 paths.workspace = true
 serde_json.workspace = true
 suggest.workspace = true

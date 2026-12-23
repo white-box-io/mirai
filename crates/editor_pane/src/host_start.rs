@@ -11,7 +11,7 @@ use crate::host_link::{HostDoc, LinkState, RunningHost, open_snapshot};
 
 /// A real text file the user can edit, small enough to sync.
 pub(crate) fn is_host_eligible(file: &OpenFile) -> bool {
-    !file.read_only && !file.loading && !file.large_readonly && !file.very_large && !file.image_view && !file.is_pdf && !file.is_audio && !file.markdown_view
+    !file.read_only && !file.loading && !file.large_readonly && !file.very_large && !file.is_media() && !file.markdown_view
 }
 
 /// Every editable file goes to the host, as in VS Code: linters, language servers and AI extensions read them.

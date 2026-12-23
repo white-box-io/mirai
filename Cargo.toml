@@ -21,6 +21,7 @@ context = { path = "crates/context" }
 anyhow = "1"
 editor_pane = { path = "crates/editor_pane" }
 live_edits = { path = "crates/live_edits" }
+media_view = { path = "crates/media_view" }
 icon_theme = { path = "crates/icon_theme" }
 git_panel = { path = "crates/git_panel" }
 mirai_dev_mcp = { path = "crates/mirai_dev_mcp" }
