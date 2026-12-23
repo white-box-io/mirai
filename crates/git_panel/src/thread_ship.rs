@@ -19,12 +19,24 @@ pub struct RepoFacts {
     pub has_upstream: bool,
     /// Changed files (relative to the folder) git sees as not yet committed.
     pub uncommitted: Vec<String>,
+    /// When the folder is a linked worktree: the main project's folder and the branch checked out there.
+    pub main_folder: Option<String>,
+    pub main_branch: String,
+}
+
+/// The main project of a linked worktree (the folder that holds the shared `.git`); None for a normal checkout.
+pub fn main_project_of(folder: &Path) -> Option<std::path::PathBuf> {
+    let own = run(folder, ["rev-parse", "--path-format=absolute", "--git-dir"]).ok()?;
+    let common = run(folder, ["rev-parse", "--path-format=absolute", "--git-common-dir"]).ok()?;
+    let (own, common) = (std::path::PathBuf::from(own.trim()), std::path::PathBuf::from(common.trim()));
+    (own != common).then(|| common.parent().map(Path::to_path_buf)).flatten()
 }
 
 pub fn repo_facts(folder: &Path) -> RepoFacts {
     if run(folder, ["rev-parse", "--is-inside-work-tree"]).is_err() {
         return RepoFacts::default();
     }
+    let main = main_project_of(folder);
     let uncommitted = run(folder, ["status", "--porcelain", "--untracked-files=all", "--", "."])
         .unwrap_or_default()
         .lines()
@@ -38,6 +50,43 @@ pub fn repo_facts(folder: &Path) -> RepoFacts {
         github: git_assist::remote_is_github(folder),
         has_upstream: run(folder, ["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"]).is_ok(),
         uncommitted,
+        main_branch: main.as_deref().map(git_assist::current_branch).unwrap_or_default(),
+        main_folder: main.map(|main| main.to_string_lossy().into_owned()),
+    }
+}
+
+/// `mirai/fix-the-tabs-3fa1`: the first words of the task and a short random part, so two never clash.
+pub fn worktree_branch_name(task: &str) -> String {
+    let slug: String = task.to_lowercase().chars().map(|letter| if letter.is_ascii_alphanumeric() { letter } else { ' ' }).collect();
+    let words: Vec<&str> = slug.split_whitespace().take(4).collect();
+    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|elapsed| elapsed.subsec_nanos()).unwrap_or_default();
+    let suffix = format!("{:04x}", nanos & 0xffff);
+    if words.is_empty() { format!("mirai/{suffix}") } else { format!("mirai/{}-{suffix}", words.join("-")) }
+}
+
+/// A new worktree for a thread, made the same way as the main window's New worktree.
+pub fn new_worktree(project: &Path, task: &str) -> Result<(std::path::PathBuf, String), String> {
+    let branch = worktree_branch_name(task);
+    crate::add_worktree(project, &branch).map(|folder| (folder, branch))
+}
+
+/// Merges a worktree's branch into the branch checked out in the main project (`merge --no-ff`). Refuses when
+/// the main project has uncommitted changes in the same files. Never pushes.
+pub fn merge_into_main(main_folder: &Path, main_branch: &str, branch: &str, title: &str) -> Result<String, String> {
+    let message = format!("Merge {branch}: {title}");
+    crate::race_git::apply_candidate(main_folder, main_branch, branch, &message).map_err(|error| match error {
+        crate::race_git::ApplyError::UncommittedOverlap(files) => format!("{} has uncommitted changes in {}; commit or stash them first", main_branch, files.join(", ")),
+        crate::race_git::ApplyError::Git(message) => message,
+    })
+}
+
+/// Removes the worktree folder (git refuses while it has uncommitted changes) and its branch when merged.
+pub fn remove_worktree(main_folder: &Path, worktree: &Path, branch: &str) -> Result<String, String> {
+    let worktree_text = worktree.to_string_lossy().into_owned();
+    run(main_folder, ["worktree", "remove", worktree_text.as_str()])?;
+    match run(main_folder, ["branch", "-d", branch]) {
+        Ok(_) => Ok(format!("Removed the worktree and {branch}")),
+        Err(_) => Ok(format!("Removed the worktree; kept {branch} because it is not merged")),
     }
 }
 
@@ -63,7 +112,14 @@ pub fn pr_number(url: &str) -> Option<u64> {
 
 #[cfg(test)]
 mod tests {
-    use super::pr_number;
+    use super::{pr_number, worktree_branch_name};
+
+    #[::core::prelude::v1::test]
+    fn branch_names_come_from_the_task() {
+        let name = worktree_branch_name("Fix the tabs, closing!");
+        assert!(name.starts_with("mirai/fix-the-tabs-closing-"), "{name}");
+        assert!(worktree_branch_name("???").starts_with("mirai/"));
+    }
 
     #[::core::prelude::v1::test]
     fn reads_the_pull_request_number() {

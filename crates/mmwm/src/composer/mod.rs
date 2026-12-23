@@ -22,6 +22,19 @@ use crate::window::nav::Page;
 const OUTER_RADIUS: Pixels = px(18.);
 const FIELD_RADIUS: Pixels = px(14.);
 
+/// Makes a worktree beside the project (as the main window's New worktree does) and adds it as a project, so
+/// both windows see it. Returns its folder.
+async fn start_worktree(hub: &hub::HubHandle, project: &str, task: &str, cx: &mut AsyncWindowContext) -> Result<String, String> {
+    let (project, task) = (std::path::PathBuf::from(project), task.to_string());
+    let (folder, _) = cx.background_executor().spawn(async move { git_panel::thread_ship::new_worktree(&project, &task) }).await?;
+    let folder = hub::windows_folder(&folder.to_string_lossy());
+    let created = hub.call(HubCall::Project(hub::ProjectCall::Create { folder: folder.clone() })).await.map_err(|error| error.to_string())?;
+    if let Some(problem) = created.get("error").and_then(|error| error.as_str()) {
+        return Err(problem.to_string());
+    }
+    Ok(folder)
+}
+
 impl MmwmWindow {
     pub(crate) fn render_composer(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let has_text = !self.composer.read(cx).value().trim().is_empty();
@@ -44,6 +57,7 @@ impl MmwmWindow {
             .child(plus)
             .child(self.render_model_picker(cx))
             .child(div().flex_1())
+            .children(self.render_place_picker(cx))
             .child(self.render_access_picker(cx))
             .children(mic)
             .child(send);
@@ -125,11 +139,25 @@ impl MmwmWindow {
         let folder = self.current_folder();
         let existing = self.page().thread_id().map(String::from);
         let agent_id = self.home_agent.clone();
+        let own_worktree = existing.is_none() && self.home_worktree;
+        // A worktree is picked for one thread at a time, never left on.
+        self.home_worktree = false;
         cx.spawn_in(window, async move |this, cx| {
             let text = composer_input::mention_expand::expand_in_background(cx, text, folder.clone()).await;
             let thread_id = match existing {
                 Some(thread_id) => thread_id,
                 None => {
+                    let folder = if own_worktree {
+                        match start_worktree(&hub, &folder, &text, cx).await {
+                            Ok(worktree) => worktree,
+                            Err(problem) => {
+                                hub.read().notice.replace(format!("Worktree failed: {problem}"));
+                                return;
+                            }
+                        }
+                    } else {
+                        folder
+                    };
                     chat_transcript::empty_chat_backdrop::next_picture();
                     let Ok(answer) = hub.call(HubCall::NewThread { agent_id, cwd: Some(folder) }).await else { return };
                     let Some(thread_id) = answer.get("threadId").and_then(|id| id.as_str()).map(String::from) else {

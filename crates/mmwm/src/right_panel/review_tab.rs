@@ -287,6 +287,16 @@ impl MmwmWindow {
             }
             None => None,
         };
+        let worktree = facts.main_folder.clone().map(|main_folder| {
+            let merge = to_commit.is_empty().then(|| {
+                let (thread, branch, main_branch, title, main) = (thread_id.to_string(), facts.branch.clone(), facts.main_branch.clone(), data.title.clone(), main_folder.clone());
+                let label = if busy == Some("Merging") { "Merging…".to_string() } else { format!("Merge into {main_branch}") };
+                look::ink_button("mmwm-review-merge", label, cx).flex_1().on_click(cx.listener(move |this, _, _, cx| this.merge_worktree(thread.clone(), main.clone(), main_branch.clone(), branch.clone(), title.clone(), cx)))
+            });
+            let (thread, branch, folder) = (thread_id.to_string(), facts.branch.clone(), data.folder.clone());
+            let remove = look::outline_button("mmwm-review-remove-worktree", "Remove worktree", cx).flex_1().on_click(cx.listener(move |this, _, _, cx| this.remove_worktree(thread.clone(), main_folder.clone(), folder.clone(), branch.clone(), cx)));
+            h_flex().gap(px(8.)).children(merge).child(remove)
+        });
         let result = self.review.result.clone().map(|result| {
             let (text, color) = match result {
                 Ok(text) => (text, look::green(cx)),
@@ -294,10 +304,10 @@ impl MmwmWindow {
             };
             div().text_size(px(12.)).text_color(color).child(text)
         });
-        if commit.is_none() && pr.is_none() && result.is_none() {
+        if commit.is_none() && pr.is_none() && worktree.is_none() && result.is_none() {
             return div().into_any_element();
         }
-        v_flex().pt(px(10.)).gap(px(8.)).border_t_1().border_color(look::hairline(cx)).children(commit).children(pr).children(result).into_any_element()
+        v_flex().pt(px(10.)).gap(px(8.)).border_t_1().border_color(look::hairline(cx)).children(commit).children(worktree).children(pr).children(result).into_any_element()
     }
 
     fn commit_thread(&mut self, thread_id: String, title: String, paths: Vec<String>, window: &mut Window, cx: &mut Context<Self>) {
@@ -321,6 +331,43 @@ impl MmwmWindow {
             });
         })
         .detach();
+    }
+
+    /// Runs one git step in the background and shows its result under the buttons.
+    fn run_ship_step(&mut self, label: &'static str, step: impl FnOnce() -> Result<String, String> + Send + 'static, after: impl FnOnce(&mut Self, &Result<String, String>) + 'static, cx: &mut Context<Self>) {
+        if self.review.busy.is_some() {
+            return;
+        }
+        self.review.busy = Some(label);
+        self.review.result = None;
+        cx.notify();
+        cx.spawn(async move |this, cx| {
+            let done = cx.background_executor().spawn(async move { step() }).await;
+            let _ = this.update(cx, |this, cx| {
+                this.review.busy = None;
+                this.review.forget_facts();
+                after(this, &done);
+                this.review.result = Some(done);
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn merge_worktree(&mut self, _thread_id: String, main_folder: String, main_branch: String, branch: String, title: String, cx: &mut Context<Self>) {
+        self.run_ship_step("Merging", move || thread_ship::merge_into_main(Path::new(&main_folder), &main_branch, &branch, &title), |_, _| {}, cx);
+    }
+
+    /// Removes the worktree; the thread carries on in the main project, and the worktree leaves the project list.
+    fn remove_worktree(&mut self, thread_id: String, main_folder: String, folder: String, branch: String, cx: &mut Context<Self>) {
+        let (main, worktree) = (main_folder.clone(), folder.clone());
+        let after = move |this: &mut Self, done: &Result<String, String>| {
+            if done.is_ok() {
+                this.hub.send(HubCall::ThreadSetCwd { thread_id, cwd: hub::windows_folder(&main_folder) });
+                this.hub.send(HubCall::Project(hub::ProjectCall::Remove { folder }));
+            }
+        };
+        self.run_ship_step("Removing", move || thread_ship::remove_worktree(Path::new(&main), Path::new(&worktree), &branch), after, cx);
     }
 
     fn open_pr(&mut self, thread_id: String, folder: String, facts: RepoFacts, title: String, body: String, cx: &mut Context<Self>) {

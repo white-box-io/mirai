@@ -156,6 +156,7 @@ mod tests {
             age: String::new(),
             updated_unix: updated,
             agent: String::new(),
+            worktree: None,
         };
         Snapshot {
             projects: vec![ProjectData { folder: "F:\\mirai".into(), name: "mirai".into(), folded: false, threads: vec![row("a", "Activity bar redesign", 2), row("b", "Release notes", 1)] }],

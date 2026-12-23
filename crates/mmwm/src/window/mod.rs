@@ -35,6 +35,8 @@ pub struct MmwmWindow {
     pub(crate) home_project: Option<String>,
     /// Account the Home page starts a new chat on; None = the default account.
     pub(crate) home_agent: Option<String>,
+    /// Home: the next thread gets a worktree of its own (picked each time; off by default).
+    pub(crate) home_worktree: bool,
     pub(crate) composer: Entity<TextareaState>,
     /// The `/` commands and `@` files lists above the composer.
     pub(crate) suggest: crate::composer::Suggest,
@@ -93,6 +95,7 @@ impl MmwmWindow {
             right_tab: RightTab::Details,
             home_project: None,
             home_agent: None,
+            home_worktree: false,
             composer,
             suggest: Default::default(),
             drafts: std::collections::HashMap::new(),

@@ -101,6 +101,32 @@ impl MmwmWindow {
         })
     }
 
+    /// Home only: where the new thread works. Off by default; a worktree is made only when you pick it.
+    pub(super) fn render_place_picker(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if self.page().thread_id().is_some() {
+            return None;
+        }
+        let theme = cx.theme().clone();
+        let own = self.home_worktree;
+        let label = if own { "New worktree" } else { "This folder" };
+        let content = h_flex().gap(px(6.)).items_center().child(ui::mirai_icon(if own { "branch" } else { "folder" }).size(px(14.)).text_color(look::muted(cx))).child(composer_kit::mode_chip_content(label.into(), &theme));
+        let view = cx.entity();
+        let pill = composer_kit::pill("mmwm-place", false, &theme).child(content).tooltip("Where the new thread works").dropdown_menu_with_anchor(Anchor::BottomRight, move |menu, _, _| {
+            let (here, worktree) = (view.clone(), view.clone());
+            ui::picker_menu(
+                menu.item(PopupMenuItem::new("This folder").checked(!own).on_click(move |_, _, cx| here.update(cx, |this, cx| {
+                    this.home_worktree = false;
+                    cx.notify();
+                })))
+                .item(PopupMenuItem::new("New worktree (own branch and folder)").checked(own).on_click(move |_, _, cx| worktree.update(cx, |this, cx| {
+                    this.home_worktree = true;
+                    cx.notify();
+                }))),
+            )
+        });
+        Some(pill.into_any_element())
+    }
+
     pub(super) fn render_access_picker(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let theme = cx.theme().clone();
         let AccessChoice { label, modes } = self.access_choice();

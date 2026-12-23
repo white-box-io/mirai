@@ -78,6 +78,15 @@ impl MmwmWindow {
             .min_w_0()
             .gap(px(4.))
             .text_size(px(12.))
+            .children(row.worktree.clone().map(|branch| {
+                h_flex()
+                    .flex_none()
+                    .max_w(px(90.))
+                    .gap(px(3.))
+                    .items_center()
+                    .child(ui::mirai_icon("branch").size(px(11.)).text_color(look::muted(cx)))
+                    .child(div().min_w_0().truncate().font_family(look::mono(cx)).text_size(px(11.)).text_color(look::muted(cx)).child(branch))
+            }))
             .child(div().flex_none().text_color(phase_color(row.phase, cx)).child(row.phase.label()))
             .child(div().flex_none().text_color(look::faint(cx)).child("·"))
             .child(div().flex_1().min_w_0().truncate().text_color(look::muted(cx)).child(row.last_step.clone()));
