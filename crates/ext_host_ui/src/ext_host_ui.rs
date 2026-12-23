@@ -2,7 +2,9 @@
 //! window can answer (webviews, status bar, messages, editors, terminals), and draws what extensions contribute
 //! (view containers with webview views, webview panels, status bar items, notifications).
 //!
-//! One `ExtHost` entity per process (`ExtHost::global`). The workspace embeds its elements and reacts to its events.
+//! One shared `ExtHost` entity per process (`ExtHost::global`) runs every extension; each extension tab of the right
+//! panel has one of its own (`ExtHost::for_tab`) that runs only its extension, in the project it was opened in.
+//! The workspace embeds their elements and reacts to their events.
 
 mod commands;
 pub mod config;
@@ -10,6 +12,7 @@ pub mod contributions;
 mod editors;
 mod messages;
 pub mod palette;
+mod process;
 mod quick_input;
 mod quick_input_view;
 mod render;
@@ -24,13 +27,16 @@ use futures::StreamExt as _;
 use futures::channel::mpsc::{UnboundedSender, unbounded};
 use gpui_kit::*;
 use serde_json::Value;
-use vscode_exthost::app_host::{Linked, app_host};
+use vscode_exthost::app_host::Linked;
 use vscode_exthost::main_thread::UiRequest;
 use vscode_exthost::rpc::Reply;
 use vscode_exthost::scan::ScannedExtension;
 
 pub use contributions::{ContributedCommand, Contributions, ViewContainer};
 pub use ext_webview::WebviewEvent;
+pub use messages::notice_stack;
+
+use process::HostProcess;
 
 /// What the workspace does for extensions.
 #[derive(Debug, Clone)]
@@ -63,6 +69,9 @@ pub enum HostStatus {
 }
 
 pub struct ExtHost {
+    process: HostProcess,
+    /// The one extension an extension tab runs; `None` runs them all.
+    only: Option<String>,
     pub(crate) linked: Option<Linked>,
     pub status: HostStatus,
     pub(crate) extensions: Vec<ScannedExtension>,
@@ -98,12 +107,27 @@ impl ExtHost {
         if let Some(existing) = cx.try_global::<GlobalExtHost>() {
             return existing.0.clone();
         }
-        let entity = cx.new(ExtHost::new);
+        let entity = cx.new(|cx| ExtHost::new(HostProcess::Shared, None, cx));
         cx.set_global(GlobalExtHost(entity.clone()));
         entity
     }
 
-    fn new(cx: &mut Context<Self>) -> Self {
+    /// A host of its own for one extension tab. Dropping the entity stops it. It shares `shared`'s covers, so its
+    /// webviews step aside for popups and hide under the settings like all others.
+    pub fn for_tab(shared: &Entity<ExtHost>, extension_id: String, cx: &mut App) -> Entity<ExtHost> {
+        let (covers, hidden_in) = {
+            let shared = shared.read(cx);
+            (shared.covers.clone(), shared.hidden_in.clone())
+        };
+        cx.new(|cx| {
+            let mut host = ExtHost::new(HostProcess::own(), Some(extension_id), cx);
+            host.covers = covers;
+            host.hidden_in = hidden_in;
+            host
+        })
+    }
+
+    fn new(process: HostProcess, only: Option<String>, cx: &mut Context<Self>) -> Self {
         let (page_events, mut receiver) = unbounded::<WebviewEvent>();
         cx.spawn(async move |this, cx| {
             while let Some(event) = receiver.next().await {
@@ -114,6 +138,8 @@ impl ExtHost {
         })
         .detach();
         ExtHost {
+            process,
+            only,
             linked: None,
             status: HostStatus::Off("not started".into()),
             extensions: Vec::new(),
@@ -170,8 +196,9 @@ impl ExtHost {
         self.webviews.clear_all();
         self.status_bar.clear();
         self.quick = None;
+        let only = self.only.clone();
         cx.spawn(async move |this, cx| {
-            let prepared = cx.background_executor().spawn(async move { config::prepare(folders) }).await;
+            let prepared = cx.background_executor().spawn(async move { config::prepare(folders, only.as_deref()) }).await;
             this.update(cx, |this, cx| this.finish_start(prepared, cx)).ok();
         })
         .detach();
@@ -182,7 +209,7 @@ impl ExtHost {
         let mut config = match prepared {
             Ok(config) => config,
             Err(reason) => {
-                app_host().stop();
+                self.process.host().stop();
                 self.linked = None;
                 self.status = HostStatus::Off(reason);
                 cx.emit(ExtHostEvent::Changed);
@@ -204,8 +231,9 @@ impl ExtHost {
         })
         .detach();
         // Stopping a host that already runs waits for it to exit, so the start happens off the UI thread.
+        let process = self.process.clone();
         cx.spawn(async move |this, cx| {
-            let linked = cx.background_executor().spawn(async move { app_host().start(config) }).await;
+            let linked = cx.background_executor().spawn(async move { process.start(config) }).await;
             this.update(cx, |this, cx| {
                 // The project changed while the host was starting.
                 if this.folders != started_folders {
@@ -255,12 +283,12 @@ impl ExtHost {
         .detach();
     }
 
-    /// Answers host request `req` (once).
-    /// The running host. Requests can come in before `finish_start` stored it, so the app's host is asked too.
+    /// The running host. Requests can come in before `finish_start` stored it, so the process is asked too.
     pub(crate) fn link(&self) -> Option<Linked> {
-        self.linked.clone().or_else(|| app_host().linked())
+        self.linked.clone().or_else(|| self.process.host().linked())
     }
 
+    /// Answers host request `req` (once).
     pub(crate) fn reply(&self, req: Option<u32>, value: Value) {
         let (Some(req), Some(linked)) = (req, self.link()) else { return };
         let reply = if value.is_null() { Reply::Empty } else { Reply::Json(value) };

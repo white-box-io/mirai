@@ -3,7 +3,7 @@
 
 use std::path::PathBuf;
 
-use ext_host_ui::{ExtHostEvent, ViewContainer};
+use ext_host_ui::{ExtHost, ExtHostEvent, ViewContainer};
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenuItem};
 use gpui_kit::*;
@@ -15,18 +15,28 @@ impl MiraiWindow {
         if self.project_root.is_empty() { Vec::new() } else { vec![PathBuf::from(&self.project_root)] }
     }
 
-    /// Each render: the host runs for the open project, and only the webviews in sight show.
+    /// Each render: the shared host runs for the open project, and only the webviews in sight show, of every host.
     pub(crate) fn sync_ext_webviews(&mut self, window: &Window, cx: &mut Context<Self>) {
         let folders = self.project_folders();
         // Native webviews draw above everything, so they hide while something covers them. They stay "visible" to
         // their extensions meanwhile (as in VS Code, where the settings or a quick pick don't hide an editor); the
         // hidden flag only keeps the native window down when its pane paints.
-        let covered = self.settings_modal_open() || self.drawer.is_some() || self.ext_host.read(cx).quick_input_open() || self.ext_drag_active(cx);
-        let views: Vec<String> = self.ext_views_in_sight(cx).into_iter().filter_map(|index| self.ext_container(index as usize, cx)).flat_map(|container| self.shown_view_ids(&container, cx)).collect();
-        let panels: Vec<String> = match self.page {
-            Page::ExtPanel(index) => self.ext_panels.get(index as usize).filter(|handle| !handle.is_empty()).cloned().into_iter().collect(),
-            _ => Vec::new(),
+        let covered = self.settings_modal_open() || self.drawer.is_some() || self.all_ext_hosts().iter().any(|host| host.read(cx).quick_input_open()) || self.ext_drag_active(cx);
+        let views: Vec<String> = self.ext_views_in_sight(cx).into_iter().filter_map(|index| self.ext_container(index as usize, cx)).flat_map(|container| shown_view_ids(&self.ext_host, &container, cx)).collect();
+        let panel = match self.page {
+            Page::ExtPanel(index) => self.ext_panel(index).cloned(),
+            _ => None,
         };
+        let panels_of = |host: &Entity<ExtHost>| -> Vec<String> { panel.iter().filter(|(owner, _)| owner == host).map(|(_, handle)| handle.clone()).collect() };
+        let dock_shows = self.visible_panels().contains(&crate::PanelKind::Dock);
+        for tab in &self.dock_ext_tabs {
+            let Some(host) = &tab.host else { continue };
+            let in_sight = dock_shows && self.dock_ext == Some(tab.id);
+            let container = host.read(cx).contributions.containers.iter().find(|container| in_sight && container.id == tab.container).cloned();
+            let views = container.map(|container| shown_view_ids(host, &container, cx)).unwrap_or_default();
+            host.update(cx, |host_state, _| host_state.keep_showing(&views, &panels_of(host)));
+        }
+        let panels = panels_of(&self.ext_host);
         let window_id = window.window_handle().window_id();
         self.ext_host.update(cx, |host, cx| {
             host.ensure_started(folders, cx);
@@ -44,11 +54,6 @@ impl MiraiWindow {
 
     fn ext_container(&self, index: usize, cx: &App) -> Option<ViewContainer> {
         self.ext_host.read(cx).contributions.containers.get(index).cloned()
-    }
-
-    fn shown_view_ids(&self, container: &ViewContainer, cx: &App) -> Vec<String> {
-        let context = self.ext_host.read(cx).context_keys();
-        container.views.iter().filter(|view| view.webview && ext_host_ui::when::holds(&view.when, &context)).map(|view| view.id.clone()).collect()
     }
 
     /// One activity bar button per pinned container, with the extension's own icon. The rest are in the
@@ -122,17 +127,30 @@ impl MiraiWindow {
         div().size_full().flex().flex_col().child(header).child(div().flex_1().min_h_0().child(body)).into_any_element()
     }
 
-    /// Each view of a container, sharing the height (a webview fills its share).
     pub(crate) fn render_ext_container_body(&mut self, index: u16, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let Some(container) = self.ext_container(index as usize, cx) else { return div().into_any_element() };
-        let context = self.ext_host.read(cx).context_keys();
+        let host = self.ext_host.clone();
+        self.render_container_views(&host, &container, window, cx)
+    }
+
+    /// Each view of a container in `host`, sharing the height (a webview fills its share).
+    pub(crate) fn render_container_views(&self, host: &Entity<ExtHost>, container: &ViewContainer, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let context = host.read(cx).context_keys();
         let views: Vec<_> = container.views.iter().filter(|view| ext_host_ui::when::holds(&view.when, &context)).cloned().collect();
         let theme = cx.theme().clone();
+        if views.is_empty() {
+            // The extension sets the context its views wait for once it runs.
+            let text = match &host.read(cx).status {
+                ext_host_ui::HostStatus::Off(reason) => format!("{} is not running: {reason}.", container.title),
+                _ => format!("Loading {}…", container.title),
+            };
+            return div().p_3().text_sm().text_color(theme.muted_foreground).child(text).into_any_element();
+        }
         let bodies: Vec<AnyElement> = views
             .iter()
             .map(|view| {
                 let body = if view.webview {
-                    self.ext_host.update(cx, |host, cx| host.render_view_body(&view.id, &view.name, window, cx))
+                    host.update(cx, |host, cx| host.render_view_body(&view.id, &view.name, window, cx))
                 } else {
                     div().p_3().text_sm().text_color(theme.muted_foreground).child(format!("{} (tree views come later)", view.name)).into_any_element()
                 };
@@ -142,25 +160,52 @@ impl MiraiWindow {
         div().size_full().flex().flex_col().children(bodies).into_any_element()
     }
 
+    /// The open webview panel `index`: its host and handle.
+    fn ext_panel(&self, index: u32) -> Option<&(Entity<ExtHost>, String)> {
+        self.ext_panels.get(index as usize)?.as_ref()
+    }
+
     /// A webview panel's tab body.
     pub(crate) fn render_ext_panel(&mut self, index: u32, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let Some(handle) = self.ext_panels.get(index as usize).cloned() else { return div().into_any_element() };
-        self.ext_host.update(cx, |host, cx| host.render_panel_body(&handle, window, cx))
+        let Some((host, handle)) = self.ext_panel(index).cloned() else { return div().into_any_element() };
+        host.update(cx, |host, cx| host.render_panel_body(&handle, window, cx))
     }
 
     /// The title of a panel's tab.
     pub(crate) fn ext_panel_title(&self, index: u32, cx: &App) -> String {
-        self.ext_panels.get(index as usize).and_then(|handle| self.ext_host.read(cx).panel_title(handle)).filter(|title| !title.is_empty()).unwrap_or_else(|| "Extension".to_string())
+        self.ext_panel(index).and_then(|(host, handle)| host.read(cx).panel_title(handle)).filter(|title| !title.is_empty()).unwrap_or_else(|| "Extension".to_string())
     }
 
     /// The user closed a panel's tab.
     pub(crate) fn close_ext_panel(&mut self, index: u32, cx: &mut Context<Self>) {
-        if let Some(handle) = self.ext_panels.get(index as usize).cloned() {
-            self.ext_host.update(cx, |host, cx| host.close_panel(&handle, cx));
+        if let Some((host, handle)) = self.ext_panel(index).cloned() {
+            host.update(cx, |host, cx| host.close_panel(&handle, cx));
         }
     }
 
-    pub(crate) fn on_ext_host_event(&mut self, event: &ExtHostEvent, window: &mut Window, cx: &mut Context<Self>) {
+    /// An extension tab closed: its panels' tabs go with it.
+    pub(crate) fn close_panels_of(&mut self, host: &Entity<ExtHost>, cx: &mut Context<Self>) {
+        for index in 0..self.ext_panels.len() {
+            if self.ext_panels[index].as_ref().is_some_and(|(owner, _)| owner == host) {
+                self.drop_ext_panel(index, cx);
+            }
+        }
+    }
+
+    fn drop_ext_panel(&mut self, index: usize, cx: &mut Context<Self>) {
+        self.open_pages.retain(|page| *page != Page::ExtPanel(index as u32));
+        if self.page == Page::ExtPanel(index as u32) {
+            self.show_page(Page::Thread, cx);
+        }
+        // Keep the index taken, so other panel tabs keep theirs.
+        self.ext_panels[index] = None;
+    }
+
+    fn ext_panel_index(&self, host: &Entity<ExtHost>, handle: &str) -> Option<usize> {
+        self.ext_panels.iter().position(|panel| panel.as_ref().is_some_and(|(owner, open)| owner == host && open == handle))
+    }
+
+    pub(crate) fn on_ext_host_event(&mut self, host: &Entity<ExtHost>, event: &ExtHostEvent, window: &mut Window, cx: &mut Context<Self>) {
         if self.on_ext_terminal_event(event, window, cx) {
             return;
         }
@@ -178,23 +223,18 @@ impl MiraiWindow {
                 }
             }
             ExtHostEvent::OpenPanel(handle) => {
-                let index = match self.ext_panels.iter().position(|open| open == handle) {
+                let index = match self.ext_panel_index(host, handle) {
                     Some(index) => index,
                     None => {
-                        self.ext_panels.push(handle.clone());
+                        self.ext_panels.push(Some((host.clone(), handle.clone())));
                         self.ext_panels.len() - 1
                     }
                 };
                 self.show_page(Page::ExtPanel(index as u32), cx);
             }
             ExtHostEvent::ClosePanel(handle) => {
-                if let Some(index) = self.ext_panels.iter().position(|open| open == handle) {
-                    self.open_pages.retain(|page| *page != Page::ExtPanel(index as u32));
-                    if self.page == Page::ExtPanel(index as u32) {
-                        self.show_page(Page::Thread, cx);
-                    }
-                    // Keep the index taken, so other panel tabs keep theirs.
-                    self.ext_panels[index].clear();
+                if let Some(index) = self.ext_panel_index(host, handle) {
+                    self.drop_ext_panel(index, cx);
                 }
             }
             ExtHostEvent::CreateTerminal { .. } | ExtHostEvent::TerminalSendText { .. } | ExtHostEvent::TerminalShow(_) | ExtHostEvent::TerminalDispose(_) => {}
@@ -227,6 +267,12 @@ impl MiraiWindow {
 }
 
 use gpui_kit::prelude::FluentBuilder as _;
+
+/// The webview views of `container` whose `when` holds in `host`.
+fn shown_view_ids(host: &Entity<ExtHost>, container: &ViewContainer, cx: &App) -> Vec<String> {
+    let context = host.read(cx).context_keys();
+    container.views.iter().filter(|view| view.webview && ext_host_ui::when::holds(&view.when, &context)).map(|view| view.id.clone()).collect()
+}
 
 /// An extension container's icon at `size`: its own SVG in `color`, its picture as a mask in `color` (as VS Code
 /// draws activity bar icons), the picture itself when it has no transparency, or the blocks icon.

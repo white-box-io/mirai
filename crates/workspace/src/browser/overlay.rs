@@ -119,7 +119,8 @@ fn report_frame(view: &WeakEntity<MiraiWindow>, window: &mut Window, cx: &mut Ap
     window.defer(cx, move |window, cx| {
         let _ = view.update(cx, |this, cx| {
             let covers: Vec<Bounds<Pixels>> = overlays.iter().map(|area| Bounds::new(point(px(area.x), px(area.y)), size(px(area.width), px(area.height)))).collect();
-            if this.ext_host.update(cx, |host, _| host.set_covers(window.window_handle().window_id(), covers)) {
+            let covers_changed = this.ext_host.update(cx, |host, _| host.set_covers(window.window_handle().window_id(), covers));
+            if covers_changed && this.all_ext_hosts().iter().any(|host| host.read(cx).has_webviews()) {
                 cx.notify();
             }
             this.sync_browser_overlays(overlays, cx);

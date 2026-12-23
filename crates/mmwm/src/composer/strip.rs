@@ -21,7 +21,7 @@ impl MmwmWindow {
         if let Some(thread) = self.page().thread_id().and_then(|thread_id| hub.thread(thread_id)) {
             return (worker_count(&hub, &thread.id), thread.changes.len());
         }
-        let folder = self.current_folder();
+        let folder = self.folder_in(&hub);
         let in_project = || hub.threads.iter().filter(|thread| agent::projects::same_folder(&thread.cwd, &folder));
         let running = in_project().filter(|thread| crate::data::thread_status::status_of(thread) == crate::data::thread_status::ThreadStatus::Working).count();
         let files = in_project().filter(|thread| thread.review == Review::Waiting).map(|thread| thread.changes.len()).sum();

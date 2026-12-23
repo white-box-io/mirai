@@ -116,9 +116,9 @@ impl MiraiWindow {
     pub(crate) fn close_active_thread_tab(&mut self, cx: &mut Context<Self>) {
         // An extension tab is the active one in the row: close that, not the thread hidden behind it.
         if self.chat_open
-            && let Some(index) = self.dock_ext
+            && let Some(id) = self.dock_ext
         {
-            self.close_dock_ext_tab(index, cx);
+            self.close_dock_ext_tab(id, cx);
             return;
         }
         if let Some(active) = self.selected_thread.clone() {
@@ -161,7 +161,7 @@ impl MiraiWindow {
             .collect()
     }
 
-    /// The chat panel's tab row: the thread tabs, then the extension containers opened on the right panel.
+    /// The chat panel's tab row: the thread tabs, then the project's extension tabs.
     pub(crate) fn render_thread_tabs(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let mut tabs: Vec<AnyElement> = self.tab_infos().into_iter().enumerate().map(|(index, info)| self.render_thread_tab(index, info, cx).into_any_element()).collect();
         let ext_tabs = self.render_dock_ext_tabs(cx);

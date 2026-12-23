@@ -38,14 +38,10 @@ impl Render for MiraiWindow {
         // The chat panel: the open thread with its tabs (chats and terminal threads).
         // Extension views moved to the right open as more tabs in the same row; the active one shows here instead.
         self.keep_dock_ext_tabs(cx);
-        if let Some(index) = self.dock_ext
-            && !self.open_dock_ext_tabs(cx).iter().any(|(open, _, _)| *open == index)
-        {
-            self.dock_ext = None;
-        }
+        self.follow_dock_project(cx);
         let dock_ext = self.dock_ext;
         let dock = self.chat_open.then(|| match dock_ext {
-            Some(index) => self.render_dock_ext(index, window, cx),
+            Some(id) => self.render_dock_ext(id, window, cx),
             None => self.render_thread_page(window, cx).into_any_element(),
         });
         let (mut sidebar, mut middle, mut dock) = (Some(sidebar), Some(middle), dock);
@@ -67,6 +63,9 @@ impl Render for MiraiWindow {
             .size_range(if squeezed(*kind) { px(SQUEEZED_PANEL_WIDTH)..Self::panel_size_range(*kind).end } else { Self::panel_size_range(*kind) });
             layout = layout.child(panel);
         }
+        let ext_hosts = self.all_ext_hosts();
+        let ext_notices: Vec<AnyElement> = ext_hosts.iter().flat_map(|host| host.update(cx, |host, cx| host.notice_cards(cx))).collect();
+        let ext_quick_input = ext_hosts.iter().find_map(|host| host.update(cx, |host, cx| host.render_quick_input(window, cx)));
         v_flex()
             .id("mirai-window")
             .key_context(keymap::KEY_CONTEXT)
@@ -151,8 +150,8 @@ impl Render for MiraiWindow {
             .children(super::agent_cursor::render_agent_cursor())
             .when(self.notice_center.is_open(), |root| root.child(self.render_notification_panel(cx)))
             .children(self.render_mention_toast(cx))
-            .children(self.ext_host.update(cx, |host, cx| host.render_notices(cx)))
-            .children(self.ext_host.update(cx, |host, cx| host.render_quick_input(window, cx)))
+            .children(ext_host_ui::notice_stack(ext_notices))
+            .children(ext_quick_input)
             .children(self.render_drawer(window, cx))
             .children(self.render_settings_modal(window, cx))
             .children(self.render_onboarding(window, cx))

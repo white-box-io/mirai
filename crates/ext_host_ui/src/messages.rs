@@ -2,6 +2,7 @@
 //! kin show as notices in the window's corner, with the extension's buttons; the button pressed is the answer.
 
 use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -23,10 +24,12 @@ pub struct Notice {
     pub req: Option<u32>,
 }
 
+/// Notice ids are unique across hosts: the notices of all of them show in one stack.
+static NEXT_NOTICE: AtomicU64 = AtomicU64::new(1);
+
 #[derive(Default)]
 pub(crate) struct Notices {
     pub list: Vec<Notice>,
-    next_id: u64,
     /// Progress shown in the status bar: title and message by handle.
     pub progress: BTreeMap<u64, String>,
     next_output: u64,
@@ -81,9 +84,8 @@ impl ExtHost {
             .flatten()
             .map(|command| (command["title"].as_str().unwrap_or_default().to_owned(), command["handle"].clone()))
             .collect::<Vec<_>>();
-        self.notices.next_id += 1;
         let notice = Notice {
-            id: self.notices.next_id,
+            id: NEXT_NOTICE.fetch_add(1, Ordering::Relaxed),
             severity: request.json(0).as_u64().unwrap_or(1) as u8,
             text: request.str(1),
             detail: options["detail"].as_str().unwrap_or_default().to_owned(),
@@ -139,13 +141,11 @@ impl ExtHost {
         self.notices.progress.values().filter(|text| !text.is_empty()).cloned().collect()
     }
 
-    /// The open notices, newest last, drawn in the window's bottom right corner.
-    pub fn render_notices(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        if self.notices.list.is_empty() {
-            return None;
-        }
+    /// This host's open notices as cards for `notice_stack`.
+    pub fn notice_cards(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let theme = cx.theme().clone();
-        let cards = self.notices.list.iter().rev().take(4).map(|notice| {
+        let mut cards = Vec::new();
+        for notice in self.notices.list.iter().rev().take(4) {
             let id = notice.id;
             let color = match notice.severity {
                 3 => theme.danger,
@@ -166,7 +166,7 @@ impl ExtHost {
                     .child(title.clone())
                     .on_click(cx.listener(move |this, _, _, cx| this.dismiss_notice(id, Some(handle.clone()), cx)))
             });
-            div()
+            let card = div()
                 .w(px(360.))
                 .p_3()
                 .rounded_md()
@@ -195,11 +195,20 @@ impl ExtHost {
                         ),
                 )
                 .when(!notice.detail.is_empty(), |card| card.child(div().text_xs().text_color(theme.muted_foreground).child(notice.detail.clone())))
-                .when(!notice.buttons.is_empty(), |card| card.child(div().flex().flex_wrap().gap_1().justify_end().children(buttons)))
-        });
-        // The probe records the stack, so extension webviews under it step aside.
-        Some(div().absolute().bottom(px(36.)).right(px(12.)).flex().flex_col().gap_2().children(cards).child(gpui_kit::base::overlay::probe()).into_any_element())
+                .when(!notice.buttons.is_empty(), |card| card.child(div().flex().flex_wrap().gap_1().justify_end().children(buttons)));
+            cards.push(card.into_any_element());
+        }
+        cards
     }
+}
+
+/// The notices of every host, drawn in the window's bottom right corner.
+pub fn notice_stack(cards: Vec<AnyElement>) -> Option<AnyElement> {
+    if cards.is_empty() {
+        return None;
+    }
+    // The probe records the stack, so extension webviews under it step aside.
+    Some(div().absolute().bottom(px(36.)).right(px(12.)).flex().flex_col().gap_2().children(cards).child(gpui_kit::base::overlay::probe()).into_any_element())
 }
 
 /// A path as `UriComponents` JSON.

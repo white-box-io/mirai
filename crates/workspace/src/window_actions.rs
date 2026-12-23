@@ -6,7 +6,7 @@ impl MiraiWindow {
         self.selected_thread = Some(thread_id);
         self.chat_open = true;
         // A thread tab clicked while an extension tab was active: the chat shows again, the extension tab stays.
-        self.dock_ext = None;
+        self.show_chat_over_dock_ext();
         self.show_changes = false;
         self.last_item_count = 0;
         cx.notify();

@@ -1,6 +1,6 @@
-//! The one extension host of the Mirai process. The window starts it (when an installed extension has code); the
-//! editor reaches the same host through `app_host().linked()` for documents and formatting, so extensions never run
-//! twice.
+//! The shared extension host of the Mirai process. The window starts it (when an installed extension has code); the
+//! editor reaches the same host through `app_host().linked()` for documents and formatting. Extension tabs in the
+//! right panel own an `AppHost` each, so one extension can be open several times.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -63,7 +63,6 @@ impl AppHost {
     /// Starts the host with `config`, stopping one that already runs (a new extension was installed).
     pub fn start(&self, config: Config) -> Linked {
         self.stop();
-        crate::features::diagnostics::clear_all();
         let docs_cell: Arc<OnceLock<DocumentSync>> = Arc::new(OnceLock::new());
         let mut supervisor = Supervisor::default();
         supervisor.on_host_started(resend_after_restart(docs_cell.clone()));

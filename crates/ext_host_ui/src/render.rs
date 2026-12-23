@@ -19,16 +19,19 @@ pub(crate) type Covers = Rc<RefCell<HashMap<WindowId, Vec<Bounds<Pixels>>>>>;
 pub(crate) type HiddenIn = Rc<RefCell<std::collections::HashSet<WindowId>>>;
 
 impl ExtHost {
-    /// The window's floating areas this frame. Returns whether they changed, so the window can redraw and the
-    /// webviews under them step aside.
+    /// The window's floating areas this frame, shared by every host. Returns whether they changed, so the window can
+    /// redraw and the webviews under them step aside.
     pub fn set_covers(&mut self, window: WindowId, covers: Vec<Bounds<Pixels>>) -> bool {
         let mut all = self.covers.borrow_mut();
         if all.get(&window) == Some(&covers) {
             return false;
         }
-        let had_webviews = self.webviews.slots.iter().any(|slot| slot.webview.is_some());
         all.insert(window, covers);
-        had_webviews
+        true
+    }
+
+    pub fn has_webviews(&self) -> bool {
+        self.webviews.slots.iter().any(|slot| slot.webview.is_some())
     }
 
     /// Hides every webview of `window` while something covers the whole window (the settings, a drawer, a quick

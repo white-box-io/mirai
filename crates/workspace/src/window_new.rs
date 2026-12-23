@@ -186,7 +186,7 @@ impl MiraiWindow {
         subscriptions.push(cx.subscribe(&extensions, |this: &mut Self, _, _: &extensions_view::CloseExtensions, cx| this.show_page(Page::Thread, cx)));
         subscriptions.push(cx.subscribe(&extensions, |this: &mut Self, _, _: &extensions_view::ShowExtensionDetail, cx| this.show_extension_detail(cx)));
         let ext_host = ext_host_ui::ExtHost::global(cx);
-        subscriptions.push(cx.subscribe_in(&ext_host, window, |this: &mut Self, _, event: &ext_host_ui::ExtHostEvent, window, cx| this.on_ext_host_event(event, window, cx)));
+        subscriptions.push(cx.subscribe_in(&ext_host, window, |this: &mut Self, host, event: &ext_host_ui::ExtHostEvent, window, cx| this.on_ext_host_event(host, event, window, cx)));
         subscriptions.push(cx.observe(&ext_host, |_, _, cx| cx.notify()));
         let mut dock = right_dock::RightDock::from_preferences(&preferences);
         // The dock's tabs now fill the middle (editor and browser) and the bottom panel (terminals); the middle never closes.
@@ -229,8 +229,7 @@ impl MiraiWindow {
             activity_menus: crate::activity_bar::ActivityMenus::new(cx),
             dock_ext: None,
             dock_ext_tabs: Vec::new(),
-            pending_dock_tabs: crate::ext_dock_tabs_saved::load_saved_dock_tabs(),
-            dock_tabs_written: None,
+            dock_ext_memory: crate::ext_dock_tabs::DockExtMemory::load(),
             ext_dragging: false,
             seen_thread_states: Default::default(),
             page,

@@ -158,7 +158,7 @@ mod tests {
             agent: String::new(),
         };
         Snapshot {
-            projects: vec![ProjectData { folder: "F:\\mirai".into(), name: "mirai".into(), threads: vec![row("a", "Activity bar redesign", 2), row("b", "Release notes", 1)] }],
+            projects: vec![ProjectData { folder: "F:\\mirai".into(), name: "mirai".into(), folded: false, threads: vec![row("a", "Activity bar redesign", 2), row("b", "Release notes", 1)] }],
             ..Snapshot::default()
         }
     }

@@ -142,8 +142,12 @@ impl MmwmWindow {
     }
 
     /// The folder the shown page is about: the thread's, else the Home pick, else the hub's working folder.
+    /// Locks the hub: with the hub already locked, call `folder_in` instead, or the window freezes.
     pub(crate) fn current_folder(&self) -> String {
-        let hub = self.hub.read();
+        self.folder_in(&self.hub.read())
+    }
+
+    pub(crate) fn folder_in(&self, hub: &hub::Hub) -> String {
         if let Some(thread) = self.page().thread_id().and_then(|thread_id| hub.thread(thread_id)) {
             return thread.cwd.clone();
         }

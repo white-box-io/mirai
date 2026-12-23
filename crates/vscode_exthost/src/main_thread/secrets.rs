@@ -3,9 +3,13 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 use base64::Engine;
 use serde_json::{Map, Value};
+
+/// Several hosts (one per extension tab) share the file: one writes at a time.
+static WRITING: Mutex<()> = Mutex::new(());
 
 pub struct Secrets {
     file: PathBuf,
@@ -19,10 +23,22 @@ fn entry_key(extension_id: &str, key: &str) -> String {
     format!("{}/{key}", extension_id.to_lowercase())
 }
 
+fn read_sealed(file: &Path) -> Option<Map<String, Value>> {
+    let bytes = std::fs::read(file).ok()?;
+    serde_json::from_slice::<Value>(&bytes).ok()?.as_object().cloned()
+}
+
 impl Secrets {
+    /// Takes what other hosts saved since, before a change is written.
+    fn reload(&mut self) {
+        if let Some(sealed) = read_sealed(&self.file) {
+            self.sealed = sealed;
+        }
+    }
+
     pub fn load(user_data: &Path) -> Self {
         let file = user_data.join("User").join("secrets.json");
-        let sealed = std::fs::read(&file).ok().and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok()).and_then(|value| value.as_object().cloned()).unwrap_or_default();
+        let sealed = read_sealed(&file).unwrap_or_default();
         Secrets { file, sealed, memory: HashMap::new() }
     }
 
@@ -42,6 +58,8 @@ impl Secrets {
         let entry = entry_key(extension_id, key);
         match dpapi::seal(value.as_bytes()) {
             Some(sealed) => {
+                let _writing = WRITING.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+                self.reload();
                 self.sealed.insert(entry, Value::String(base64::engine::general_purpose::STANDARD.encode(sealed)));
                 self.save();
             }
@@ -55,6 +73,8 @@ impl Secrets {
     pub fn delete(&mut self, extension_id: &str, key: &str) {
         let entry = entry_key(extension_id, key);
         self.memory.remove(&entry);
+        let _writing = WRITING.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        self.reload();
         if self.sealed.remove(&entry).is_some() {
             self.save();
         }

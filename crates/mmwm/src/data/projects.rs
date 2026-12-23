@@ -28,6 +28,7 @@ pub struct ThreadRowData {
 pub struct ProjectData {
     pub folder: String,
     pub name: String,
+    pub folded: bool,
     pub threads: Vec<ThreadRowData>,
 }
 
@@ -75,7 +76,8 @@ pub fn projects(hub: &Hub) -> Vec<ProjectData> {
                 .filter(|thread| thread.parent_thread_id.is_none())
                 .map(|thread| row_of(hub, thread, &group.title))
                 .collect();
-            ProjectData { folder: group.folder, name: group.title, threads }
+            let folded = hub.is_folded(&group.folder);
+            ProjectData { folder: group.folder, name: group.title, folded, threads }
         })
         .collect()
 }

@@ -71,7 +71,10 @@ impl MiraiWindow {
             })
         };
         match newest_thread {
-            Some(thread_id) => self.open_thread(thread_id, cx),
+            Some(thread_id) => {
+                self.open_thread(thread_id, cx);
+                self.return_to_dock_ext();
+            }
             None => {
                 self.selected_thread = None;
                 cx.notify();

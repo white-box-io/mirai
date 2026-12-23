@@ -2,10 +2,14 @@
 //! `<userData>/User/globalStorage/extension-state.json` and `<userData>/User/workspaceStorage/<id>/extension-state.json`.
 
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 use serde_json::{Map, Value};
 
 const FILE_NAME: &str = "extension-state.json";
+
+/// Several hosts (one per extension tab) share these files: one writes at a time.
+static WRITING: Mutex<()> = Mutex::new(());
 
 /// One storage file, loaded on first use and written after each change.
 #[derive(Default)]
@@ -25,6 +29,13 @@ impl Store {
             self.values = Some(loaded.and_then(|value| value.as_object().cloned()).unwrap_or_default());
         }
         self.values.as_mut().expect("loaded above")
+    }
+
+    /// Forgets the loaded values when the file can be read again.
+    fn reload(&mut self) {
+        if self.file.as_ref().is_some_and(|file| file.is_file()) {
+            self.values = None;
+        }
     }
 
     fn save(&mut self) {
@@ -67,7 +78,10 @@ impl Storage {
 
     /// `$setValue(shared, extensionId, value)`.
     pub fn set_value(&mut self, shared: bool, extension_id: &str, value: Value) {
+        let _writing = WRITING.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let store = self.store(shared);
+        // Read again: another host may have saved its own extension's state since.
+        store.reload();
         store.values().insert(extension_id.to_lowercase(), value);
         store.save();
     }
@@ -77,6 +91,21 @@ impl Storage {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn two_hosts_keep_each_others_values() {
+        let folder = std::env::temp_dir().join(format!("mirai-storage-shared-test-{}", std::process::id()));
+        let (mut first, mut second) = (Storage::new(&folder, None), Storage::new(&folder, None));
+        first.initial_value(true, "pub.one");
+        second.initial_value(true, "pub.two");
+        first.set_value(true, "pub.one", json!(1));
+        second.set_value(true, "pub.two", json!(2));
+        first.set_value(true, "pub.one", json!(3));
+        let mut again = Storage::new(&folder, None);
+        let values = (again.initial_value(true, "pub.one"), again.initial_value(true, "pub.two"));
+        std::fs::remove_dir_all(&folder).ok();
+        assert_eq!(values, (Some("3".to_string()), Some("2".to_string())));
+    }
 
     #[test]
     fn values_survive_a_new_storage() {

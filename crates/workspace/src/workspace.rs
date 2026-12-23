@@ -96,6 +96,7 @@ mod projects_view;
 mod extension_glue;
 mod ext_drag;
 mod ext_icon_mask;
+mod ext_dock_tabs;
 mod ext_dock_tabs_saved;
 mod ext_places;
 mod ext_pins;
@@ -235,10 +236,10 @@ pub struct MiraiWindow {
     notice_center: notifications::NoticeCenter,
     todo: Entity<todo_view::TodoView>,
     extensions: Entity<extensions_view::ExtensionsView>,
-    /// The app's VS Code extensions (one per process).
+    /// The app's shared host of VS Code extensions (one per process); extension tabs have their own.
     ext_host: Entity<ext_host_ui::ExtHost>,
-    /// Webview panel handles, by `Page::ExtPanel` number; a closed one is left empty.
-    ext_panels: Vec<String>,
+    /// Webview panels (host and handle), by `Page::ExtPanel` number; a closed one is left empty.
+    ext_panels: Vec<Option<(Entity<ext_host_ui::ExtHost>, String)>>,
     /// Terminals extensions opened, by the host's id: bottom panel tab and title.
     ext_terminals: std::collections::HashMap<String, (u32, String)>,
     /// Where each extension view container lives, by container id (absent = the left side bar).
@@ -247,14 +248,11 @@ pub struct MiraiWindow {
     pinned_ext: Option<Vec<String>>,
     /// The activity bar's More and Extensions menus.
     activity_menus: activity_bar::ActivityMenus,
-    /// The container the right panel shows instead of the chat, by index.
-    dock_ext: Option<u16>,
-    /// The containers open as tabs in the right panel, in tab order. `dock_ext` is the active one, if any.
-    dock_ext_tabs: Vec<u16>,
-    /// Right panel tabs saved last session, put back once extension contributions are read.
-    pending_dock_tabs: Option<ext_dock_tabs_saved::SavedDockTabs>,
-    /// `dock_ext_tabs` and `dock_ext` as last written to disk.
-    dock_tabs_written: Option<(Vec<u16>, Option<u16>)>,
+    /// The extension tab the right panel shows instead of the chat, by tab id.
+    dock_ext: Option<u32>,
+    /// The extension tabs of every project, in tab order (see `ext_dock_tabs.rs`).
+    dock_ext_tabs: Vec<ext_dock_tabs::DockExtTab>,
+    dock_ext_memory: ext_dock_tabs::DockExtMemory,
     /// An extension icon is being dragged: the drop zones show.
     ext_dragging: bool,
     seen_thread_states: std::collections::HashMap<String, (agent::thread::ThreadState, bool)>,
