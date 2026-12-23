@@ -181,11 +181,14 @@ impl EditorPane {
             })
             .collect();
         drop(registry);
+        let pane = cx.weak_entity();
         for (editor, path) in wanted {
+            let pane = pane.clone();
             editor.update(cx, |state, cx| {
                 let lsp = state.lsp_mut();
                 // Installed once: the provider finds the running host on each request, so a restarted host needs no
                 // new one. The language server's providers stay under it.
+                lsp.code_action_providers.push(Rc::new(crate::host_actions::HostCodeActions { path: path.clone(), pane }));
                 let provider = Rc::new(HostProvider { path, completion: lsp.completion_provider.take(), hover: lsp.hover_provider.take(), definition: lsp.definition_provider.take() });
                 lsp.completion_provider = Some(provider.clone());
                 lsp.hover_provider = Some(provider.clone());

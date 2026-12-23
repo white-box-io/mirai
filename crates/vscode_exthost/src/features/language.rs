@@ -58,6 +58,22 @@ impl LanguageFeatures {
         self.call_within(uri, "$provideRenameEdits", json!([handle, uri_json(uri), position(line, character), new_name]), PROJECT_FEATURE_TIMEOUT)
     }
 
+    /// `$provideSignatureHelp(handle, resource, position, context)`: `{ signatures, activeSignature, activeParameter }`.
+    pub fn signature_help(&self, handle: u64, uri: &DocUri, line: u32, character: u32, trigger: Option<char>) -> FeatureReply {
+        let context = match trigger {
+            Some(character) => json!({ "triggerKind": 2, "triggerCharacter": character.to_string(), "isRetrigger": false }),
+            None => json!({ "triggerKind": 1, "isRetrigger": false }),
+        };
+        self.call(uri, "$provideSignatureHelp", json!([handle, uri_json(uri), position(line, character), context]))
+    }
+
+    /// `$provideCodeActions(handle, resource, range, context)`: `{ cacheId, actions: [{ title, edit?, command?, kind? }] }`.
+    /// Lines and characters are zero-based, the end exclusive.
+    pub fn code_actions(&self, handle: u64, uri: &DocUri, start: (u32, u32), end: (u32, u32)) -> FeatureReply {
+        let range = json!({ "startLineNumber": start.0 + 1, "startColumn": start.1 + 1, "endLineNumber": end.0 + 1, "endColumn": end.1 + 1 });
+        self.call(uri, "$provideCodeActions", json!([handle, uri_json(uri), range, { "trigger": 1 }]))
+    }
+
     fn call(&self, uri: &DocUri, method: &'static str, args: Value) -> FeatureReply {
         self.call_within(uri, method, args, FEATURE_TIMEOUT)
     }

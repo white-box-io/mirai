@@ -72,8 +72,13 @@ impl EditorPane {
                 }
             }
             Some(trigger) => {
-                let Some(server) = file.server.as_ref() else { return };
-                let (client, path) = (server.client.clone(), file.server_path.borrow().clone());
+                let client = file.server.as_ref().map(|server| server.client.clone());
+                // Extensions (Intelephense, ...) are asked when the server has nothing, or there is no server.
+                let host_path = file.host_features.then(|| file.path.clone());
+                if client.is_none() && host_path.is_none() {
+                    return;
+                }
+                let path = file.server_path.borrow().clone();
                 let text = state.text().clone();
                 cx.spawn(async move |this, cx| {
                     let help = cx
@@ -81,11 +86,14 @@ impl EditorPane {
                         .spawn(async move {
                             let text = text.to_string();
                             let position = offset_to_position(&text, cursor);
-                            client.sync_document(&path, &text);
-                            client.signature_help(&path, position, Some(trigger))
+                            let from_server = client.and_then(|client| {
+                                client.sync_document(&path, &text);
+                                client.signature_help(&path, position, Some(trigger)).ok().flatten()
+                            });
+                            from_server.or_else(|| host_path.and_then(|host_path| crate::host_actions::host_signature_help(&host_path, position, Some(trigger))))
                         })
                         .await;
-                    let view = help.ok().flatten().as_ref().and_then(view_of);
+                    let view = help.as_ref().and_then(view_of);
                     let _ = this.update(cx, |pane, cx| {
                         pane.signature = view.map(|view| (editor_id, view));
                         cx.notify();

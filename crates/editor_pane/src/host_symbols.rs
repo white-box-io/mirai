@@ -90,7 +90,7 @@ fn reference_places(answer: &Value) -> Vec<(PathBuf, Position)> {
 
 /// `{ edits: [{ resource, textEdit: { range, text } }], rejectReason? }` as per-file edits, sorted by path.
 /// File operations (create, rename, delete a file) are left out, as for language servers.
-fn rename_file_edits(answer: &Value) -> Result<Vec<FileEdit>, String> {
+pub(crate) fn rename_file_edits(answer: &Value) -> Result<Vec<FileEdit>, String> {
     if let Some(reason) = answer["rejectReason"].as_str() {
         return Err(reason.to_owned());
     }

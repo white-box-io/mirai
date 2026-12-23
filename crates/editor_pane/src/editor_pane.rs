@@ -29,6 +29,7 @@ mod stdin_formatters;
 mod tree_symbols;
 mod code_action_bulb;
 mod git_marks;
+mod host_actions;
 mod host_edits;
 mod host_format;
 mod host_language;

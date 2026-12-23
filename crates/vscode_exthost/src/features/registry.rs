@@ -60,6 +60,8 @@ pub enum ProviderKind {
     Definition,
     References,
     Rename,
+    SignatureHelp,
+    CodeActions,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -101,6 +103,11 @@ impl FormatterRegistry {
             // `$registerReferenceSupport(handle, selector)`, `$registerRenameSupport(handle, selector, supportsResolveLocation)`
             "$registerReferenceSupport" => Some((ProviderKind::References, Value::Null)),
             "$registerRenameSupport" => Some((ProviderKind::Rename, Value::Null)),
+            // `$registerSignatureHelpProvider(handle, selector, metadata)`
+            "$registerSignatureHelpProvider" => Some((ProviderKind::SignatureHelp, Value::Null)),
+            // `$registerCodeActionSupport(handle, selector, metadata, displayName, extensionId, supportsResolve)`
+            // (`$registerQuickFixSupport` in older hosts).
+            "$registerCodeActionSupport" | "$registerQuickFixSupport" => Some((ProviderKind::CodeActions, json(4))),
             _ => None,
         };
         if let Some((kind, extension_id)) = provider {
@@ -258,6 +265,10 @@ mod tests {
         call(&mut registry, "$registerRenameSupport", vec![json!(12), json!([{ "language": "php" }]), json!(true)]);
         assert_eq!(registry.providers_for(ProviderKind::References, "php", "file", "/a.php")[0].handle, 11);
         assert_eq!(registry.providers_for(ProviderKind::Rename, "php", "file", "/a.php")[0].handle, 12);
+        call(&mut registry, "$registerSignatureHelpProvider", vec![json!(13), json!([{ "language": "php" }]), json!({ "triggerCharacters": ["("] })]);
+        call(&mut registry, "$registerQuickFixSupport", vec![json!(14), json!([{ "language": "php" }]), json!({}), json!("ESLint"), json!("dbaeumer.vscode-eslint"), json!(false)]);
+        assert_eq!(registry.providers_for(ProviderKind::SignatureHelp, "php", "file", "/a.php")[0].handle, 13);
+        assert_eq!(registry.providers_for(ProviderKind::CodeActions, "php", "file", "/a.php")[0].extension_id, "dbaeumer.vscode-eslint");
     }
 
     #[test]
