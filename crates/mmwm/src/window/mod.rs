@@ -46,6 +46,8 @@ pub struct MmwmWindow {
     /// Review tab: the file shown, and the note for the worker.
     pub(crate) review_file: Option<String>,
     pub(crate) review_note: Entity<InputState>,
+    /// Review tab: line notes, Commit and PR, and what was read for them in the background.
+    pub(crate) review: crate::right_panel::ReviewState,
     /// The sidebar thread under the mouse, for its hover card.
     pub(crate) hovered_thread: Option<String>,
     /// Open threads, in tab order.
@@ -72,6 +74,7 @@ impl MmwmWindow {
             }
             _ => {}
         })];
+        let review = crate::right_panel::ReviewState::new(window, cx);
         let snapshot = Snapshot::read(&hub.read());
         let tasks = vec![hub_watch::watch_hub(hub.clone(), cx), crate::home::ascii_mark::run_mark(cx)];
         Self {
@@ -90,6 +93,7 @@ impl MmwmWindow {
             open_steps: std::collections::HashSet::new(),
             review_file: None,
             review_note,
+            review,
             hovered_thread: None,
             tabs: Vec::new(),
             seen_turns: std::collections::HashMap::new(),
@@ -148,6 +152,7 @@ impl MmwmWindow {
         self.switch_draft(before, window, cx);
         self.quick_switch = None;
         self.review_file = None;
+        self.review.reset();
         let shown = self.page().thread_id().map(String::from);
         if let Some(thread_id) = &shown {
             self.warm_thread(thread_id);

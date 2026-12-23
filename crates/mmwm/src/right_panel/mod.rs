@@ -2,7 +2,10 @@
 
 mod details_tab;
 mod diff_lines;
+mod review_state;
 mod review_tab;
+
+pub(crate) use review_state::ReviewState;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};

@@ -20,6 +20,7 @@ mod history_view;
 pub mod github_issues;
 mod quick_commit;
 pub mod race_git;
+pub mod thread_ship;
 mod sections;
 mod status_style;
 mod top_bar;

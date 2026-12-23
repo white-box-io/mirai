@@ -45,9 +45,15 @@ pub struct DetailsData {
     pub activity: Vec<ActivityRow>,
 }
 
-/// "main" from `.git/HEAD`, or the short hash of a detached HEAD.
+/// "main" from `.git/HEAD`, or the short hash of a detached HEAD. In a worktree `.git` is a file that
+/// points at the worktree's own git folder ("gitdir: ...").
 pub fn read_branch(folder: &str) -> Option<String> {
-    let head = std::fs::read_to_string(std::path::Path::new(folder).join(".git").join("HEAD")).ok()?;
+    let dot_git = std::path::Path::new(folder).join(".git");
+    let git_dir = match std::fs::read_to_string(&dot_git) {
+        Ok(pointer) => std::path::PathBuf::from(pointer.trim().strip_prefix("gitdir:")?.trim()),
+        Err(_) => dot_git,
+    };
+    let head = std::fs::read_to_string(git_dir.join("HEAD")).ok()?;
     let head = head.trim();
     match head.strip_prefix("ref: refs/heads/") {
         Some(branch) => Some(branch.to_string()),
