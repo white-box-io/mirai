@@ -44,6 +44,7 @@ mod image_view;
 mod indent_detect;
 mod inlay_requests;
 mod inline_ai;
+mod inline_diff;
 mod language;
 mod line_commands;
 mod lsp_bridge;
@@ -93,6 +94,7 @@ pub use peek_definition::PeekDefinition;
 pub use sql_completion::{SqlSchema, set_sql_schema_loader};
 pub use sql_run::RunSql;
 pub use search_editor::SearchResultFile;
+pub use inline_diff::ShowChangesInline;
 pub use fold_commands::{Fold, FoldAll, FoldLevel1, FoldLevel2, FoldLevel3, FoldLevel4, FoldLevel5, FoldRecursively, Unfold, UnfoldAll, UnfoldRecursively};
 pub use split_view::SplitDirection;
 pub use pane_encoding::{EncodingChoice, encoding_choices};
@@ -213,6 +215,7 @@ fn editor_menu(menu: PopupMenu, focus_handle: FocusHandle, read_only: bool) -> P
         .separator()
         .menu_with_disabled("Show Change", Box::new(ShowChange), read_only)
         .menu_with_disabled("Revert Change", Box::new(RevertChange), read_only)
+        .menu_with_disabled("Show All Changes Inline", Box::new(ShowChangesInline), read_only)
         .separator()
         .menu("Select All", Box::new(SelectAll))
 }
@@ -360,6 +363,8 @@ pub struct EditorPane {
     overwrite_armed: Option<(PathBuf, Instant)>,
     /// Search result tabs: what each result line read when the tab was made.
     search_docs: HashMap<PathBuf, search_editor::SearchDoc>,
+    /// The red and green tints of open "changes" tabs.
+    inline_diffs: HashMap<EntityId, inline_diff::DiffTints>,
     last_recovery_save: HashMap<PathBuf, Instant>,
     /// Hot exit: unsaved text from the last session, put back into its tab once the file finishes loading.
     recovered: HashMap<PathBuf, String>,
@@ -452,6 +457,7 @@ impl EditorPane {
             disk_conflicts: Vec::new(),
             overwrite_armed: None,
             search_docs: HashMap::new(),
+            inline_diffs: HashMap::new(),
             last_recovery_save: HashMap::new(),
             recovered: HashMap::new(),
         }

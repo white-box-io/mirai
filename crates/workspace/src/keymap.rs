@@ -103,6 +103,7 @@ commands!(
     ("Find references", Some("shift-f12"), EDITOR_CONTEXT, FindReferences),
     ("Peek definition", None, EDITOR_CONTEXT, editor_pane::PeekDefinition),
     ("Run SQL (selection or statement)", None, EDITOR_CONTEXT, editor_pane::RunSql),
+    ("Show changes inline", None, EDITOR_CONTEXT, editor_pane::ShowChangesInline),
     ("Show callers", Some("shift-alt-h"), EDITOR_CONTEXT, editor_pane::ShowCallers),
     ("Show type hierarchy", None, EDITOR_CONTEXT, editor_pane::ShowTypeHierarchy),
     ("Rename symbol", Some("f2"), EDITOR_CONTEXT, RenameSymbol),
