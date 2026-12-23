@@ -52,6 +52,7 @@ mod nav_history;
 mod occurrence_highlight;
 mod diagnostic_jump;
 mod path_links;
+mod peek_definition;
 mod pdf_view;
 mod prettier;
 pub mod recovery;
@@ -84,6 +85,7 @@ pub use bookmarks::{ClearBookmarks, NextBookmark, PreviousBookmark, ToggleBookma
 pub use bracket_jump::{GoToBracket, SelectToBracket};
 pub use emmet_wrap::WrapWithAbbreviation;
 pub use format_selection::FormatSelection;
+pub use peek_definition::PeekDefinition;
 pub use fold_commands::{Fold, FoldAll, FoldLevel1, FoldLevel2, FoldLevel3, FoldLevel4, FoldLevel5, FoldRecursively, Unfold, UnfoldAll, UnfoldRecursively};
 pub use split_view::SplitDirection;
 pub use pane_encoding::{EncodingChoice, encoding_choices};
@@ -164,6 +166,7 @@ pub fn default_bindings() -> Vec<KeyBinding> {
         KeyBinding::new("shift-alt-f3", ShowPreviousChange, Some(EDITOR_KEY_CONTEXT)),
         KeyBinding::new("ctrl-shift-\\", GoToBracket, Some(EDITOR_KEY_CONTEXT)),
         KeyBinding::new("ctrl-k ctrl-f", FormatSelection, Some(EDITOR_KEY_CONTEXT)),
+        KeyBinding::new("alt-f12", PeekDefinition, Some(EDITOR_KEY_CONTEXT)),
         // Bookmarks, as in VS Code's Bookmarks extension.
         KeyBinding::new("ctrl-alt-k", ToggleBookmark, Some(EDITOR_KEY_CONTEXT)),
         KeyBinding::new("ctrl-alt-l", NextBookmark, Some(EDITOR_KEY_CONTEXT)),
@@ -188,6 +191,7 @@ fn editor_menu(menu: PopupMenu, focus_handle: FocusHandle, read_only: bool) -> P
     ui::picker_menu(menu)
         .action_context(focus_handle)
         .menu("Go to Definition", Box::new(GoToDefinition))
+        .menu("Peek Definition", Box::new(PeekDefinition))
         .menu("Find All References", Box::new(FindAllReferences))
         .menu("Show Callers", Box::new(ShowCallers))
         .menu("Show Type Hierarchy", Box::new(ShowTypeHierarchy))

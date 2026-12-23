@@ -4,6 +4,7 @@ use crate::EditorPane;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use lsp_types::Position;
 use std::ops::Range;
@@ -20,6 +21,8 @@ pub enum ReferenceRow {
     Section(String),
     File { name: String, folder: String },
     Line { path: PathBuf, position: Position, preview: String },
+    /// A line of code shown as it stands, indent kept (Peek Definition); `focus` marks the definition's own line.
+    Code { path: PathBuf, position: Position, text: String, focus: bool },
 }
 
 pub struct ReferenceList {
@@ -58,11 +61,11 @@ pub fn group_references(mut places: Vec<(PathBuf, Position)>, root: &Path, mut l
     rows
 }
 
-fn relative_text(path: &Path, root: &Path) -> String {
+pub(crate) fn relative_text(path: &Path, root: &Path) -> String {
     path.strip_prefix(root).unwrap_or(path).to_string_lossy().replace('\\', "/")
 }
 
-fn split_name(relative: &str) -> (String, String) {
+pub(crate) fn split_name(relative: &str) -> (String, String) {
     match relative.rsplit_once('/') {
         Some((folder, name)) => (name.to_string(), folder.to_string()),
         None => (relative.to_string(), String::new()),
@@ -118,6 +121,24 @@ fn render_row(index: usize, row: &ReferenceRow, cx: &mut Context<EditorPane>) ->
             .child(div().min_w_0().truncate().text_sm().font_weight(FontWeight::SEMIBOLD).child(name.clone()))
             .child(div().flex_1().min_w_0().truncate().text_xs().text_color(theme.muted_foreground).child(folder.clone()))
             .into_any_element(),
+        ReferenceRow::Code { path, position, text, focus } => {
+            let (path, position) = (path.clone(), *position);
+            h_flex()
+                .id(("reference-code", index))
+                .h(theme::sizes::ROW_HEIGHT)
+                .w_full()
+                .pl_2()
+                .pr_2()
+                .gap_2()
+                .items_center()
+                .cursor_pointer()
+                .when(*focus, |row| row.bg(theme.list_active))
+                .hover(|style| style.bg(theme.list_hover))
+                .child(div().flex_none().w(LINE_NUMBER_WIDTH).text_xs().text_right().text_color(theme.muted_foreground).child((position.line + 1).to_string()))
+                .child(div().flex_1().min_w_0().overflow_hidden().whitespace_nowrap().text_xs().font_family(theme::CODE_FONT).child(text.replace('\t', "    ")))
+                .on_click(cx.listener(move |pane, _, window, cx| pane.open_at(path.clone(), Some(position), window, cx)))
+                .into_any_element()
+        }
         ReferenceRow::Line { path, position, preview } => {
             let (path, position) = (path.clone(), *position);
             h_flex()
@@ -158,6 +179,7 @@ mod tests {
                 ReferenceRow::Section(label) => format!("section {label}"),
                 ReferenceRow::File { name, folder } => format!("file {name} [{folder}]"),
                 ReferenceRow::Line { position, preview, .. } => format!("{} {preview}", position.line),
+                ReferenceRow::Code { position, text, .. } => format!("{} {text}", position.line),
             })
             .collect();
         assert_eq!(labels, ["file a.rs []", "9 line 9", "file b.rs [src]", "1 line 1", "4 line 4"]);
