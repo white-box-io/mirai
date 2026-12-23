@@ -65,11 +65,6 @@ pub fn ring_fill(cx: &App) -> Hsla {
     cx.theme().foreground.opacity(0.045)
 }
 
-/// Links, file paths and times in the chat.
-pub fn accent(cx: &App) -> Hsla {
-    ui::kit::tokens::accent(cx)
-}
-
 pub fn amber(cx: &App) -> Hsla {
     cx.theme().warning
 }

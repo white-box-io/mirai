@@ -7,7 +7,6 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use hub::HubCall;
 
-use super::rows::rail_row;
 use crate::MmwmWindow;
 use crate::data::needs_you::AnswerOption;
 use crate::data::thread_status::plan_waits;
@@ -44,6 +43,20 @@ pub fn needs_you_head(text: &str, cx: &App) -> Div {
     h_flex().gap(px(8.)).items_baseline().child(look::mono_text("needs you", 11., look::amber(cx), cx).flex_none()).child(div().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).child(text.to_string()))
 }
 
+/// A question that waits on you: a box with an amber edge on its left.
+fn waiting_box(content: impl IntoElement, cx: &App) -> Div {
+    div()
+        .relative()
+        .mb(px(12.))
+        .pl(px(14.))
+        .pr(px(10.))
+        .py(px(10.))
+        .border_1()
+        .border_color(look::box_edge(cx))
+        .child(div().absolute().top_0().bottom_0().left_0().w(px(2.)).bg(look::amber(cx)))
+        .child(content)
+}
+
 impl MmwmWindow {
     pub(super) fn render_trailing(&self, thread_id: &str, trailing: Trailing, cx: &mut Context<Self>) -> AnyElement {
         match trailing {
@@ -54,15 +67,15 @@ impl MmwmWindow {
                         .when(index == 0, |button| button.child(look::mono_text("recommended", 10., look::faint(cx), cx)))
                         .on_click(move |_, _, _| hub.send(HubCall::PermissionAnswer { thread_id: thread_id.clone(), request_id, option_id: Some(option_id.clone()) }))
                 });
-                rail_row(look::amber(cx), v_flex().gap(px(8.)).child(needs_you_head(&text, cx)).child(h_flex().flex_wrap().gap(px(6.)).children(buttons)), cx).into_any_element()
+                waiting_box(v_flex().gap(px(8.)).child(needs_you_head(&text, cx)).child(h_flex().flex_wrap().gap(px(6.)).children(buttons)), cx).into_any_element()
             }
             Trailing::Plan { steps } => {
                 let (hub, thread_id) = (self.hub.clone(), thread_id.to_string());
                 let approve = look::outline_button("mmwm-approve-plan", "Approve plan", cx).on_click(move |_, _, _| hub.send(HubCall::RoadmapApprove { thread_id: thread_id.clone() }));
                 let question = format!("Approve the plan ({steps} steps)? Or type a change below.");
-                rail_row(look::amber(cx), v_flex().gap(px(8.)).child(needs_you_head(&question, cx)).child(h_flex().child(approve)), cx).into_any_element()
+                waiting_box(v_flex().gap(px(8.)).child(needs_you_head(&question, cx)).child(h_flex().child(approve)), cx).into_any_element()
             }
-            Trailing::Working { seconds } => div().pl(px(22.)).pb(px(12.)).child(ui::working_line(seconds, cx)).into_any_element(),
+            Trailing::Working { seconds } => div().pb(px(12.)).child(ui::working_line(seconds, cx)).into_any_element(),
             Trailing::Nothing => div().h(px(24.)).into_any_element(),
         }
     }

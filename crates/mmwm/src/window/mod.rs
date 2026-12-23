@@ -38,6 +38,10 @@ pub struct MmwmWindow {
     /// Unsent text per composer page (thread id, or "" for Home), so a draft stays with its thread.
     drafts: std::collections::HashMap<String, String>,
     pub(crate) timeline: Timeline,
+    /// Step groups you opened or closed ("thread:key"); the rest follow running (open) or done (closed).
+    pub(crate) open_groups: std::collections::HashMap<String, bool>,
+    /// Steps opened to show their IN/OUT or diff (tool call ids).
+    pub(crate) open_steps: std::collections::HashSet<String>,
     /// Review tab: the file shown, and the note for the worker.
     pub(crate) review_file: Option<String>,
     pub(crate) review_note: Entity<InputState>,
@@ -78,6 +82,8 @@ impl MmwmWindow {
             composer,
             drafts: std::collections::HashMap::new(),
             timeline: Timeline::new(),
+            open_groups: std::collections::HashMap::new(),
+            open_steps: std::collections::HashSet::new(),
             review_file: None,
             review_note,
             hovered_thread: None,
