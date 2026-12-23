@@ -36,6 +36,8 @@ pub struct MmwmWindow {
     /// Account the Home page starts a new chat on; None = the default account.
     pub(crate) home_agent: Option<String>,
     pub(crate) composer: Entity<TextareaState>,
+    /// The `/` commands and `@` files lists above the composer.
+    pub(crate) suggest: crate::composer::Suggest,
     /// Unsent text per composer page (thread id, or "" for Home), so a draft stays with its thread.
     drafts: std::collections::HashMap<String, String>,
     pub(crate) timeline: Timeline,
@@ -67,9 +69,14 @@ impl MmwmWindow {
         let composer = cx.new(|cx| TextareaState::new(window, cx).auto_grow(1, 10).submit_on_enter(true).placeholder("Ask anything, @ to mention, / for actions"));
         let review_note = cx.new(|cx| InputState::new(window, cx).placeholder("Note for the worker (optional)"));
         let subscriptions = vec![cx.subscribe_in(&composer, window, |this, _, event: &InputEvent, window, cx| match event {
-            InputEvent::PressEnter { shift: false, .. } => this.send_from_composer(window, cx),
+            InputEvent::PressEnter { shift: false, .. } => {
+                if !this.pick_suggestion(window, cx) {
+                    this.send_from_composer(window, cx);
+                }
+            }
             InputEvent::Change => {
                 this.mark.note_typing();
+                this.update_suggestions(cx);
                 cx.notify();
             }
             _ => {}
@@ -87,6 +94,7 @@ impl MmwmWindow {
             home_project: None,
             home_agent: None,
             composer,
+            suggest: Default::default(),
             drafts: std::collections::HashMap::new(),
             timeline: Timeline::new(),
             open_groups: std::collections::HashMap::new(),

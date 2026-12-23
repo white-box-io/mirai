@@ -5,6 +5,9 @@
 mod pickers;
 mod send_button;
 mod strip;
+mod suggest;
+
+pub(crate) use suggest::Suggest;
 
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::input::Textarea;
@@ -63,14 +66,20 @@ impl MmwmWindow {
             .gap(px(4.))
             .rounded(OUTER_RADIUS)
             .bg(look::ring_fill(cx))
-            .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
-                if event.keystroke.key == "escape" && this.composer.read(cx).value().is_empty() && this.stop_shown_thread() {
+            .capture_action(cx.listener(Self::on_suggest_up))
+            .capture_action(cx.listener(Self::on_suggest_down))
+            .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                let key = event.keystroke.key.as_str();
+                if this.on_suggest_key(key, window, cx) {
+                    cx.stop_propagation();
+                } else if key == "escape" && this.composer.read(cx).value().is_empty() && this.stop_shown_thread() {
                     cx.stop_propagation();
                 }
             }))
             .child(self.render_strip(cx))
             .child(field);
-        v_flex().w_full().gap(px(6.)).children(queued).child(frame)
+        let suggestions = self.render_suggestions(cx);
+        v_flex().w_full().gap(px(6.)).children(queued).children(suggestions).child(frame)
     }
 
     /// The shown thread runs a turn (or waits for its session to run one).
