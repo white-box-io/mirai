@@ -62,6 +62,15 @@ impl Formatting {
     /// Formats the document with the formatter registered as `provider_handle`. `version_id` is the editor's version
     /// of the text; an older or newer copy in the host fails the request.
     pub fn format_document(&self, provider_handle: u64, uri: &DocUri, options: FormattingOptions, version_id: u64) -> FormatReply {
+        self.call("$provideDocumentFormattingEdits", format_arguments(provider_handle, uri, None, options), uri, version_id)
+    }
+
+    /// Formats only `range` (Format Selection, format on paste) with a range formatter.
+    pub fn format_range(&self, provider_handle: u64, uri: &DocUri, range: Range, options: FormattingOptions, version_id: u64) -> FormatReply {
+        self.call("$provideDocumentRangeFormattingEdits", format_arguments(provider_handle, uri, Some(range), options), uri, version_id)
+    }
+
+    fn call(&self, method: &'static str, arguments: Vec<u8>, uri: &DocUri, version_id: u64) -> FormatReply {
         let (sender, receiver) = channel();
         let key = uri.key();
         if self.docs.version_id(&key) != Some(version_id) {
@@ -75,7 +84,7 @@ impl Formatting {
         }
         let started = Instant::now();
         let finish = self.finisher(key, id, sender, started);
-        self.host.send_call(id, "ExtHostLanguageFeatures", "$provideDocumentFormattingEdits", format_arguments(provider_handle, uri, options), FORMAT_TIMEOUT, finish);
+        self.host.send_call(id, "ExtHostLanguageFeatures", method, arguments, FORMAT_TIMEOUT, finish);
         receiver
     }
 
@@ -98,12 +107,23 @@ impl Formatting {
     }
 }
 
-fn format_arguments(provider_handle: u64, uri: &DocUri, options: FormattingOptions) -> Vec<u8> {
+fn format_arguments(provider_handle: u64, uri: &DocUri, range: Option<Range>, options: FormattingOptions) -> Vec<u8> {
     let mut out = Vec::with_capacity(256);
     out.push(b'[');
     out.extend_from_slice(provider_handle.to_string().as_bytes());
     out.push(b',');
     uri.write_json(&mut out);
+    if let Some(range) = range {
+        // An `IRange`: 1-based lines and columns.
+        let dto = format!(
+            ",{{\"startLineNumber\":{},\"startColumn\":{},\"endLineNumber\":{},\"endColumn\":{}}}",
+            range.start.line + 1,
+            range.start.character + 1,
+            range.end.line + 1,
+            range.end.character + 1
+        );
+        out.extend_from_slice(dto.as_bytes());
+    }
     let indent = format!(",{{\"tabSize\":{0},\"indentSize\":{0},\"insertSpaces\":{1}}}]", options.tab_size, options.insert_spaces);
     out.extend_from_slice(indent.as_bytes());
     out

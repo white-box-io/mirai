@@ -9,6 +9,7 @@ mod open_external;
 mod process_limit;
 mod text_encoding;
 mod bracket_colors;
+mod bracket_jump;
 mod breadcrumbs;
 mod cursor_lines;
 mod diagnostic_lens;
@@ -18,6 +19,8 @@ mod syntax_selection;
 mod select_all_occurrences;
 mod emmet;
 mod emmet_abbreviation;
+mod fold_commands;
+mod format_selection;
 mod formatter;
 mod stdin_formatters;
 mod tree_symbols;
@@ -42,6 +45,7 @@ mod lsp_bridge;
 mod markdown_view;
 mod minimap;
 mod nav_history;
+mod occurrence_highlight;
 mod diagnostic_jump;
 mod pdf_view;
 mod prettier;
@@ -70,6 +74,9 @@ pub use line_commands::{
     CopyLinesDown, CopyLinesUp, DeleteLines, InsertLineAbove, JoinLines, MoveLinesDown, MoveLinesUp, SortLinesAscending, SortLinesDescending, ToggleBlockComment, ToggleLineComment, TransformToLowercase,
     TransformToUppercase, TrimTrailingWhitespace,
 };
+pub use bracket_jump::{GoToBracket, SelectToBracket};
+pub use format_selection::FormatSelection;
+pub use fold_commands::{Fold, FoldAll, FoldLevel1, FoldLevel2, FoldLevel3, FoldLevel4, FoldLevel5, FoldRecursively, Unfold, UnfoldAll, UnfoldRecursively};
 pub use split_view::SplitDirection;
 pub use pane_encoding::{EncodingChoice, encoding_choices};
 pub use vscode_languages::register_language_settings as register_vscode_language_settings;
@@ -147,6 +154,20 @@ pub fn default_bindings() -> Vec<KeyBinding> {
         KeyBinding::new("shift-alt-f5", PreviousChange, Some(EDITOR_KEY_CONTEXT)),
         KeyBinding::new("alt-f3", ShowNextChange, Some(EDITOR_KEY_CONTEXT)),
         KeyBinding::new("shift-alt-f3", ShowPreviousChange, Some(EDITOR_KEY_CONTEXT)),
+        KeyBinding::new("ctrl-shift-\\", GoToBracket, Some(EDITOR_KEY_CONTEXT)),
+        KeyBinding::new("ctrl-k ctrl-f", FormatSelection, Some(EDITOR_KEY_CONTEXT)),
+        // Folding, as in VS Code.
+        KeyBinding::new("ctrl-shift-[", Fold, Some(EDITOR_KEY_CONTEXT)),
+        KeyBinding::new("ctrl-shift-]", Unfold, Some(EDITOR_KEY_CONTEXT)),
+        KeyBinding::new("ctrl-k ctrl-[", FoldRecursively, Some(EDITOR_KEY_CONTEXT)),
+        KeyBinding::new("ctrl-k ctrl-]", UnfoldRecursively, Some(EDITOR_KEY_CONTEXT)),
+        KeyBinding::new("ctrl-k ctrl-0", FoldAll, Some(EDITOR_KEY_CONTEXT)),
+        KeyBinding::new("ctrl-k ctrl-j", UnfoldAll, Some(EDITOR_KEY_CONTEXT)),
+        KeyBinding::new("ctrl-k ctrl-1", FoldLevel1, Some(EDITOR_KEY_CONTEXT)),
+        KeyBinding::new("ctrl-k ctrl-2", FoldLevel2, Some(EDITOR_KEY_CONTEXT)),
+        KeyBinding::new("ctrl-k ctrl-3", FoldLevel3, Some(EDITOR_KEY_CONTEXT)),
+        KeyBinding::new("ctrl-k ctrl-4", FoldLevel4, Some(EDITOR_KEY_CONTEXT)),
+        KeyBinding::new("ctrl-k ctrl-5", FoldLevel5, Some(EDITOR_KEY_CONTEXT)),
     ]
 }
 
@@ -200,6 +221,8 @@ pub struct OpenFile {
     bracket_colors: Option<gpui_component::input::TextDecorationCollection>,
     /// Matched bracket pairs from the last bracket scan, and the pair whose guide is showing.
     bracket_guide: bracket_guide::BracketGuide,
+    /// Soft marks on the other uses of the word under the caret.
+    occurrences: occurrence_highlight::Occurrences,
     /// Linked tag editing: the HTML tag name being renamed and its partner.
     linked_tag: Option<linked_tags::LinkedSession>,
     git: git_marks::GitState,
@@ -546,6 +569,7 @@ mod hot_exit;
 mod bracket_guide;
 mod linked_tags;
 mod pane_render;
+mod pane_actions;
 use pane_file_reading::*;
 use pane_watchers::is_outside_change;
 use text_encoding::TextEncoding;

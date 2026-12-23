@@ -164,6 +164,20 @@ impl DisplayMap {
         self.fold_map.folded_ranges()
     }
 
+    /// Every range that can fold (from the highlighter or LSP), sorted by start line.
+    #[inline]
+    pub fn fold_candidates(&self) -> &[FoldRange] {
+        self.fold_map.fold_candidates()
+    }
+
+    /// Fold or unfold many ranges at once, with one projection rebuild.
+    pub fn set_folded_many(&mut self, start_lines: &[usize], folded: bool) {
+        for &start_line in start_lines {
+            self.fold_map.set_folded(start_line, folded);
+        }
+        self.rebuild_fold_projection();
+    }
+
     /// Clear all folds
     pub fn clear_folds(&mut self) {
         self.fold_map.clear_folds();

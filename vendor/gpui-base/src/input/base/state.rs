@@ -13572,6 +13572,39 @@ impl InputBaseState<crate::input::EditorMode> {
         true
     }
 
+    /// Every foldable range, sorted by start line (0-based lines).
+    pub fn fold_candidates(&self) -> Vec<crate::input::FoldRange> {
+        self.display_map.fold_candidates().to_vec()
+    }
+
+    /// The ranges folded now.
+    pub fn folded_ranges(&self) -> Vec<crate::input::FoldRange> {
+        self.display_map.folded_ranges().to_vec()
+    }
+
+    /// Fold (or unfold) the candidates starting on `start_lines` in one step. Lines that are not
+    /// candidates are ignored. A cursor left inside a new fold moves to the fold's first line.
+    pub fn set_folds(&mut self, start_lines: &[usize], folded: bool, cx: &mut Context<Self>) {
+        if start_lines.is_empty() {
+            return;
+        }
+        self.display_map.set_folded_many(start_lines, folded);
+        if folded {
+            let cursor_line = self.text.offset_to_point(self.cursor()).row;
+            if let Some(fold) = self
+                .display_map
+                .folded_ranges()
+                .iter()
+                .find(|fold| cursor_line > fold.start_line && cursor_line < fold.end_line)
+                .copied()
+            {
+                let offset = self.text.line_start_offset(fold.start_line);
+                self.set_selected_range(offset..offset, cx);
+            }
+        }
+        cx.notify();
+    }
+
     /// Horizontal offset from the content area's left edge to unscrolled source text.
     ///
     /// Includes the laid-out gap, line numbers, folding controls, and gutter

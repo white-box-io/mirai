@@ -48,8 +48,8 @@ impl Render for EditorPane {
                     .when(self.options.line_height > 0., |editor| editor.line_height(px(font_size * self.options.line_height)));
                 let focus_handle = file.editor.read(cx).focus_handle(cx);
                 let read_only = file.read_only;
-                div()
-                    .id("editor-body")
+                let body = div().id("editor-body");
+                self.with_daily_actions(body, cx)
                     .flex()
                     .flex_row()
                     .flex_1()
