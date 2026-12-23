@@ -23,6 +23,27 @@ struct ServerProvider {
     client: Arc<LspClient>,
     path: SharedPath,
     pane: WeakEntity<EditorPane>,
+    /// A .php template's HTML server and the path it keeps the template's HTML under.
+    html: Option<HtmlCompanion>,
+}
+
+/// The HTML language server's view of a PHP template: its PHP blocks blanked out, under a path of its own.
+#[derive(Clone)]
+pub struct HtmlCompanion {
+    pub client: Arc<LspClient>,
+    pub path: PathBuf,
+}
+
+impl HtmlCompanion {
+    /// When `offset` is in the template's HTML, CSS or JS: syncs the HTML view and gives the client and path to ask.
+    fn for_offset(&self, file: &std::path::Path, text: &str, offset: usize) -> Option<(Arc<LspClient>, PathBuf)> {
+        let region = crate::embedded_regions::region_at(file, text, offset)?;
+        if region == crate::embedded_regions::Region::Php || !self.client.is_alive() {
+            return None;
+        }
+        self.client.sync_document(&self.path, &crate::embedded_regions::html_view(text));
+        Some((self.client.clone(), self.path.clone()))
+    }
 }
 
 /// Everything a background task needs; the editor's rope is cloned on the UI thread and
@@ -50,10 +71,16 @@ impl CompletionProvider for ServerProvider {
     fn completions(&self, text: &Rope, offset: usize, trigger: CompletionContext, _: &mut Window, cx: &mut App) -> Task<anyhow::Result<CompletionResponse>> {
         let query = self.query(text, offset);
         let trigger_character = symbol_trigger(&trigger);
+        let html = self.html.clone();
         cx.background_spawn(async move {
             let text = query.text.to_string();
-            query.sync_text(&text);
-            let response = query.client.completion(&query.path, query.position, trigger_character).map_err(anyhow::Error::msg)?;
+            let response = match html.as_ref().and_then(|html| html.for_offset(&query.path, &text, offset)) {
+                Some((client, path)) => client.completion(&path, query.position, trigger_character).map_err(anyhow::Error::msg)?,
+                None => {
+                    query.sync_text(&text);
+                    query.client.completion(&query.path, query.position, trigger_character).map_err(anyhow::Error::msg)?
+                }
+            };
             let items = match response {
                 Some(CompletionResponse::Array(items)) => items,
                 Some(CompletionResponse::List(list)) => list.items,
@@ -85,8 +112,13 @@ impl CompletionProvider for ServerProvider {
 impl HoverProvider for ServerProvider {
     fn hover(&self, text: &Rope, offset: usize, _: &mut Window, cx: &mut App) -> Task<anyhow::Result<Option<Hover>>> {
         let query = self.query(text, offset);
+        let html = self.html.clone();
         cx.background_spawn(async move {
-            query.sync_text(&query.text.to_string());
+            let text = query.text.to_string();
+            if let Some((client, path)) = html.as_ref().and_then(|html| html.for_offset(&query.path, &text, offset)) {
+                return client.hover(&path, query.position).map_err(anyhow::Error::msg);
+            }
+            query.sync_text(&text);
             query.client.hover(&query.path, query.position).map_err(anyhow::Error::msg)
         })
     }
@@ -232,8 +264,8 @@ fn symbol_trigger(context: &CompletionContext) -> Option<char> {
     (characters.next().is_none() && !first.is_alphanumeric() && first != '_').then_some(first)
 }
 
-pub fn install_providers(editor: &Entity<EditorState>, client: Arc<LspClient>, path: SharedPath, pane: WeakEntity<EditorPane>, cx: &mut App) {
-    let provider = Rc::new(ServerProvider { client, path: path.clone(), pane: pane.clone() });
+pub fn install_providers(editor: &Entity<EditorState>, client: Arc<LspClient>, path: SharedPath, html: Option<HtmlCompanion>, pane: WeakEntity<EditorPane>, cx: &mut App) {
+    let provider = Rc::new(ServerProvider { client, path: path.clone(), pane: pane.clone(), html });
     let show_document = show_document_handler(path, pane);
     editor.update(cx, |state, cx| {
         let lsp = state.lsp_mut();

@@ -73,6 +73,17 @@ pub(crate) fn comment_tokens(path: &Path) -> (Option<&'static str>, Option<(&'st
     }
 }
 
+/// The comment tokens where the caret is: a template's PHP, HTML, `<style>` or `<script>` part has its own.
+pub(crate) fn comment_tokens_at(path: &Path, text: &str, offset: usize) -> (Option<&'static str>, Option<(&'static str, &'static str)>) {
+    // Like VS Code, the language at the line's first character that is not a space decides.
+    let line_start = text[..offset.min(text.len())].rfind('\n').map(|at| at + 1).unwrap_or(0);
+    let first = line_start + text[line_start..].find(|c: char| c != ' ' && c != '\t').unwrap_or(0);
+    match crate::embedded_regions::region_at(path, text, first) {
+        Some(region) => region.comment_tokens(),
+        None => comment_tokens(path),
+    }
+}
+
 /// Ctrl+/: comments every touched line, or uncomments them when all (non-blank) already are.
 pub(crate) fn toggle_line_comment(text: &str, selection: Range<usize>, token: &str) -> LineEdit {
     let span = line_span(text, &selection);
@@ -245,14 +256,14 @@ impl EditorPane {
     pub(crate) fn run_line_command(&mut self, command: LineCommand, window: &mut Window, cx: &mut Context<Self>) {
         self.apply_line_edit(window, cx, move |text, selection, path| match command {
             LineCommand::LineComment => {
-                let (line, block) = comment_tokens(path);
+                let (line, block) = comment_tokens_at(path, text, selection.start);
                 match (line, block) {
                     (Some(token), _) => Some(toggle_line_comment(text, selection, token)),
                     (None, Some(pair)) => Some(toggle_block_comment(text, line_span(text, &selection), pair)),
                     _ => None,
                 }
             }
-            LineCommand::BlockComment => comment_tokens(path).1.map(|pair| toggle_block_comment(text, selection, pair)),
+            LineCommand::BlockComment => comment_tokens_at(path, text, selection.start).1.map(|pair| toggle_block_comment(text, selection, pair)),
             LineCommand::Move(up) => move_lines(text, selection, up),
             LineCommand::Copy(up) => Some(copy_lines(text, selection, up)),
             LineCommand::Delete => Some(delete_lines(text, selection)),

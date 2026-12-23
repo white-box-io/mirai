@@ -175,6 +175,25 @@ impl<M: crate::input::overlay::OverlayMode> SearchPanel<M> {
         cx.notify();
     }
 
+    /// Find in selection and preserve case: each flips one switch on the editor's session.
+    fn toggle_in_selection(&mut self, cx: &mut Context<Self>) {
+        let on = !self.session.in_selection;
+        let editor = self.editor.clone();
+        let _ = editor.update(cx, |state, cx| state.set_search_in_selection(on, cx));
+        if let Ok(session) = editor.read_with(cx, |state, _| state.search_session().clone()) {
+            self.session = session;
+        }
+        cx.notify();
+    }
+
+    fn toggle_preserve_case(&mut self, cx: &mut Context<Self>) {
+        let on = !self.session.preserve_case;
+        let editor = self.editor.clone();
+        let _ = editor.update(cx, |state, cx| state.set_search_preserve_case(on, cx));
+        self.session.preserve_case = on;
+        cx.notify();
+    }
+
     fn set_modes(&mut self, whole_word: bool, regex: bool, cx: &mut Context<Self>) {
         let editor = self.editor.clone();
         let _ = editor.update(cx, |state, cx| state.set_search_modes(whole_word, regex, cx));
@@ -418,6 +437,16 @@ impl<M: crate::input::overlay::OverlayMode> Render for SearchPanel<M> {
                                                         let regex = !this.session.regex;
                                                         this.set_modes(this.session.whole_word, regex, cx);
                                                     })),
+                                            )
+                                            .child(
+                                                Button::new("in-selection")
+                                                    .selected(self.session.in_selection)
+                                                    .toggled(self.session.in_selection)
+                                                    .xsmall()
+                                                    .compact()
+                                                    .text()
+                                                    .icon(gpui_kit_assets::IconName::TextCursorInput)
+                                                    .on_click(cx.listener(|this, _, _, cx| this.toggle_in_selection(cx))),
                                             ),
                                     )
                                     .small()
@@ -491,6 +520,16 @@ impl<M: crate::input::overlay::OverlayMode> Render for SearchPanel<M> {
                         .child(
                             Input::new(&self.replace_input)
                                 .focus_bordered(false)
+                                .suffix(
+                                    Button::new("preserve-case")
+                                        .selected(self.session.preserve_case)
+                                        .toggled(self.session.preserve_case)
+                                        .xsmall()
+                                        .compact()
+                                        .text()
+                                        .icon(gpui_kit_assets::IconName::ALargeSmall)
+                                        .on_click(cx.listener(|this, _, _, cx| this.toggle_preserve_case(cx))),
+                                )
                                 .small()
                                 .w(self.input_width)
                                 .shadow_none(),

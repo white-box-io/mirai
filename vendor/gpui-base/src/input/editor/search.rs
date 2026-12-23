@@ -18,6 +18,33 @@ pub struct SearchMatcher {
     matched_ranges: Rc<Vec<Range<usize>>>,
     current_match_ix: usize,
     replacing: bool,
+    /// Find in selection: only matches inside this byte range count.
+    scope: Option<Range<usize>>,
+    /// Replace keeps the case of what it replaces (`foo` / `Foo` / `FOO`).
+    preserve_case: bool,
+}
+
+/// `replacement` in the case pattern of `matched`: all capitals, a capital first letter, or all small letters.
+/// Anything else (mixed case, no letters) keeps the replacement as typed.
+pub(crate) fn preserve_case(matched: &str, replacement: &str) -> String {
+    let letters: Vec<char> = matched.chars().filter(|c| c.is_alphabetic()).collect();
+    if letters.is_empty() {
+        return replacement.to_string();
+    }
+    if letters.len() > 1 && letters.iter().all(|c| c.is_uppercase()) {
+        return replacement.to_uppercase();
+    }
+    if letters.iter().all(|c| c.is_lowercase()) {
+        return replacement.to_lowercase();
+    }
+    if letters[0].is_uppercase() && letters[1..].iter().all(|c| c.is_lowercase()) {
+        let mut chars = replacement.chars();
+        return match chars.next() {
+            Some(first) => first.to_uppercase().chain(chars).collect(),
+            None => String::new(),
+        };
+    }
+    replacement.to_string()
 }
 
 /// How a query is read: letter case, whole words only, or as a regular expression.
@@ -69,6 +96,10 @@ pub struct SearchSession {
     pub replacement: String,
     pub anchor_offset: Option<usize>,
     pub matcher: SearchMatcher,
+    /// Find in selection is on.
+    pub in_selection: bool,
+    /// Replace keeps the case of each match.
+    pub preserve_case: bool,
     /// A search is in progress and its matches are highlighted: the panel is
     /// open, or a query was set without it and not closed since.
     active: bool,
@@ -87,6 +118,8 @@ impl Default for SearchSession {
             replacement: String::new(),
             anchor_offset: None,
             matcher: SearchMatcher::new(),
+            in_selection: false,
+            preserve_case: false,
         }
     }
 }
@@ -212,6 +245,34 @@ impl<M: InputModeKind> InputBaseState<M> {
         }
     }
 
+    /// Find in selection: limit the matches to the current selection (whole lines when it spans several), or
+    /// search the whole text again.
+    pub fn set_search_in_selection(&mut self, on: bool, cx: &mut Context<Self>) {
+        let scope = if on {
+            let range = self.selected_range();
+            let range = range.start.min(range.end)..range.start.max(range.end);
+            if range.is_empty() {
+                // Nothing selected: the caret's line, as VS Code does.
+                let row = self.text.offset_to_point(range.start).row;
+                Some(self.text.line_start_offset(row)..self.text.line_end_offset(row))
+            } else {
+                Some(range)
+            }
+        } else {
+            None
+        };
+        self.search_session.in_selection = scope.is_some();
+        self.search_session.matcher.set_scope(scope);
+        cx.notify();
+    }
+
+    /// Replace keeps the case of each match (`foo` / `Foo` / `FOO`).
+    pub fn set_search_preserve_case(&mut self, on: bool, cx: &mut Context<Self>) {
+        self.search_session.preserve_case = on;
+        self.search_session.matcher.preserve_case = on;
+        cx.notify();
+    }
+
     #[doc(hidden)]
     pub fn set_search_replace_mode(&mut self, replace_mode: bool, cx: &mut Context<Self>) {
         self.search_session.replace_mode = replace_mode && self.is_replaceable();
@@ -266,6 +327,10 @@ impl<M: InputModeKind> InputBaseState<M> {
     /// query is kept so the next [`InputBaseState::open_search`] resumes it.
     pub fn close_search(&mut self, cx: &mut Context<Self>) {
         self.search_session.close();
+        if self.search_session.in_selection {
+            self.search_session.in_selection = false;
+            self.search_session.matcher.set_scope(None);
+        }
         cx.notify();
     }
 
@@ -408,7 +473,15 @@ impl SearchMatcher {
             matched_ranges: Rc::new(Vec::new()),
             current_match_ix: 0,
             replacing: false,
+            scope: None,
+            preserve_case: false,
         }
+    }
+
+    /// Find in selection: only matches inside `scope` count. None searches everything.
+    pub fn set_scope(&mut self, scope: Option<Range<usize>>) {
+        self.scope = scope;
+        self.update_matches();
     }
 
     /// Update the source text and recompute matches.
@@ -416,6 +489,11 @@ impl SearchMatcher {
         if self.text.eq(text) {
             self.replacing = false;
             return;
+        }
+        // An edit (a replacement) inside the scope grows or shrinks it by the change in length.
+        if let Some(scope) = &mut self.scope {
+            let delta = text.len() as isize - self.text.len() as isize;
+            scope.end = ((scope.end as isize + delta).max(scope.start as isize) as usize).min(text.len());
         }
         self.text = text.clone();
         self.update_matches();
@@ -449,13 +527,17 @@ impl SearchMatcher {
             .as_ref()
             .filter(|_| self.regex_mode)
             .and_then(|query| query.captures_at(haystack, range.start));
-        match captures {
+        let expanded = match captures {
             Some(captures) => {
                 let mut expanded = String::new();
                 captures.expand(replacement, &mut expanded);
                 expanded
             }
             None => replacement.to_string(),
+        };
+        match haystack.get(range.clone()).filter(|_| self.preserve_case) {
+            Some(matched) => preserve_case(matched, &expanded),
+            None => expanded,
         }
     }
 
@@ -535,7 +617,8 @@ impl SearchMatcher {
                 query
                     .find_iter(&text)
                     .filter(|found| !found.is_empty())
-                    .map(|found| found.range()),
+                    .map(|found| found.range())
+                    .filter(|range| self.scope.as_ref().is_none_or(|scope| scope.start <= range.start && range.end <= scope.end)),
             );
         }
         self.matched_ranges = Rc::new(ranges);
@@ -574,6 +657,23 @@ impl DoubleEndedIterator for SearchMatcher {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn scope_and_preserved_case() {
+        let mut matcher = SearchMatcher::new();
+        matcher.update(&Rope::from("foo foo foo"));
+        matcher.update_query("foo", true);
+        matcher.set_scope(Some(4..11));
+        assert_eq!(&*matcher.matched_ranges(), &[4..7, 8..11]);
+        matcher.update(&Rope::from("foo foox foo"));
+        assert_eq!(&*matcher.matched_ranges(), &[4..7, 9..12]);
+        assert_eq!(preserve_case("Foo", "bar"), "Bar");
+        assert_eq!(preserve_case("FOO", "bar"), "BAR");
+        assert_eq!(preserve_case("foo", "Bar"), "bar");
+        assert_eq!(preserve_case("fooBar", "bazQux"), "bazQux");
+        matcher.preserve_case = true;
+        assert_eq!(matcher.expand_replacement("Foo", &(0..3), "bar"), "Bar");
+    }
 
     #[test]
     fn finds_navigates_and_preserves_replacement_position() {

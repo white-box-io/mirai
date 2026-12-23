@@ -289,10 +289,11 @@ impl EditorPane {
         match self.servers.attach(path, &self.project_root) {
             Ok(Some(attached)) => {
                 attached.client.open_document(path, attached.language_id, text);
-                lsp_bridge::install_providers(editor, attached.client.clone(), server_path.clone(), cx.weak_entity(), cx);
+                let html = self.attach_html_companion(path, text);
+                lsp_bridge::install_providers(editor, attached.client.clone(), server_path.clone(), html.clone(), cx.weak_entity(), cx);
                 self.start_diagnostics_poll(cx);
                 self.start_idle_check(cx);
-                Some(ServerLink { client: attached.client, language_id: attached.language_id })
+                Some(ServerLink { client: attached.client, language_id: attached.language_id, html })
             }
             Ok(None) => None,
             Err(note) => {
@@ -300,6 +301,17 @@ impl EditorPane {
                 None
             }
         }
+    }
+
+    /// A .php template also gets the HTML server, for HTML, CSS and JS completion and hover outside its PHP blocks.
+    fn attach_html_companion(&mut self, path: &Path, text: &str) -> Option<lsp_bridge::HtmlCompanion> {
+        if !crate::embedded_regions::is_php(path) {
+            return None;
+        }
+        let companion_path = crate::embedded_regions::html_companion_path(path);
+        let attached = self.servers.attach(&companion_path, &self.project_root).ok().flatten()?;
+        attached.client.open_document(&companion_path, "html", &crate::embedded_regions::html_view(text));
+        Some(lsp_bridge::HtmlCompanion { client: attached.client, path: companion_path })
     }
 
     /// Sends the new text to the server once typing pauses.

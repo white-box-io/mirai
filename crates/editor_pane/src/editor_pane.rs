@@ -18,6 +18,7 @@ mod disk_snippets;
 mod syntax_selection;
 mod select_all_occurrences;
 mod emmet;
+mod embedded_regions;
 mod emmet_abbreviation;
 mod fold_commands;
 mod format_selection;
@@ -204,6 +205,8 @@ enum Overlay {
 struct ServerLink {
     client: Arc<LspClient>,
     language_id: &'static str,
+    /// A .php template's HTML server (see embedded_regions.rs).
+    html: Option<lsp_bridge::HtmlCompanion>,
 }
 
 pub struct OpenFile {
@@ -292,6 +295,9 @@ impl Drop for OpenFile {
     fn drop(&mut self) {
         if let Some(server) = &self.server {
             server.client.close_document(&self.path);
+            if let Some(html) = &server.html {
+                html.client.close_document(&html.path);
+            }
         }
     }
 }
