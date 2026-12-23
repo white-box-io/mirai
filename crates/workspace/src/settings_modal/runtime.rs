@@ -44,6 +44,8 @@ impl RuntimeSettings {
                 insert_final_newline: preferences.insert_final_newline,
                 format_on_paste: preferences.format_on_paste,
                 mouse_wheel_zoom: preferences.mouse_wheel_zoom,
+                detect_indentation: !preferences.editor_detect_indentation_off,
+                rulers: preferences.editor_rulers.iter().filter_map(|column| column.trim().parse().ok()).filter(|column| *column > 0).collect(),
             },
             soft_wrap: !preferences.editor_no_wrap,
             tab_size: if preferences.editor_tab_size == 0 { 4 } else { preferences.editor_tab_size },

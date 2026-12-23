@@ -47,6 +47,7 @@ impl Render for EditorPane {
                     .font_family(self.options.effective_font_family())
                     .text_size(px(font_size))
                     .when(self.options.line_height > 0., |editor| editor.line_height(px(font_size * self.options.line_height)));
+                let rulers = self.render_rulers(window, cx);
                 let focus_handle = file.editor.read(cx).focus_handle(cx);
                 let read_only = file.read_only;
                 let body = div().id("editor-body");
@@ -108,6 +109,7 @@ impl Render for EditorPane {
                             .h_full()
                             .capture_any_mouse_down(cx.listener(|this, event: &MouseDownEvent, _, cx| this.on_gutter_mouse_down(event, cx)))
                             .child(editor)
+                            .children(rulers)
                             .children(self.render_paused_line(cx))
                             .children(self.render_breakpoint_dots(cx))
                             .children(self.render_breakpoint_gutter_input(cx))

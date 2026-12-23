@@ -30,6 +30,8 @@ pub(crate) const ROW_TEXT: &[(&str, &str, &str)] = &[
     ("files.trimTrailingWhitespace", "Trim trailing whitespace", "Remove spaces at the end of lines when saving."),
     ("files.insertFinalNewline", "Insert final newline", "End the file with one empty line when saving."),
     ("editor.formatOnPaste", "Format on paste", "Format code you paste."),
+    ("editor.detectIndentation", "Detect indentation", "Use each file's own tabs or spaces and indent size."),
+    ("editor.rulers", "Rulers", "Columns for a thin vertical line, like 80, 120."),
     ("files.eol", "Line endings", "For new files. Auto follows the system."),
     ("files.encoding", "Encoding", "For new files."),
     ("files.exclude", "Hide files", "Comma-separated patterns like **/node_modules or *.log. Hidden from the file tree and Ctrl+P."),

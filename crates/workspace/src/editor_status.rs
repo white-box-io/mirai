@@ -62,7 +62,7 @@ impl MiraiWindow {
                 .h_full()
                 .items_center()
                 .child(status_item("status-cursor", cx).child(format!("Ln {}, Col {}", status.line, status.column)).on_click(cx.listener(|this, _, window, cx| this.on_go_to_line(&GoToLine, window, cx))))
-                .child(div().px_2().child(format!("Spaces: {}", status.tab_size)))
+                .child(div().px_2().child(status.indent_label()))
                 .child(status_item("status-encoding", cx).child(status.encoding).tooltip(|window, cx| gpui_kit::component::tooltip::Tooltip::new("Reopen or save with another encoding").build(window, cx)).on_click(cx.listener(|this, _, window, cx| this.open_encoding_picker(window, cx))))
                 .child(status_item("status-line-ending", cx).child(status.line_ending).tooltip(|window, cx| gpui_kit::component::tooltip::Tooltip::new("Click to convert line endings").build(window, cx)).on_click(cx.listener(|this, _, window, cx| this.toggle_editor_line_ending(window, cx))))
                 .child(div().px_2().text_color(cx.theme().foreground.opacity(0.75)).child(language))

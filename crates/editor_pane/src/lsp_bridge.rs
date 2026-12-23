@@ -25,6 +25,21 @@ struct ServerProvider {
     pane: WeakEntity<EditorPane>,
     /// A .php template's HTML server and the path it keeps the template's HTML under.
     html: Option<HtmlCompanion>,
+    /// For Ctrl+click on a path written in the code (path_links.rs).
+    root: PathBuf,
+}
+
+/// Ctrl+click on written paths for a file with no language server.
+struct PathLinkProvider {
+    path: SharedPath,
+    root: PathBuf,
+}
+
+impl DefinitionProvider for PathLinkProvider {
+    fn definitions(&self, text: &Rope, offset: usize, _: &mut Window, cx: &mut App) -> Task<anyhow::Result<Vec<LocationLink>>> {
+        let (text, path, root) = (text.clone(), self.path.borrow().clone(), self.root.clone());
+        cx.background_spawn(async move { Ok(crate::path_links::link_for(&text.to_string(), offset, &path, &root).into_iter().collect()) })
+    }
 }
 
 /// The HTML language server's view of a PHP template: its PHP blocks blanked out, under a path of its own.
@@ -127,9 +142,15 @@ impl HoverProvider for ServerProvider {
 impl DefinitionProvider for ServerProvider {
     fn definitions(&self, text: &Rope, offset: usize, _: &mut Window, cx: &mut App) -> Task<anyhow::Result<Vec<LocationLink>>> {
         let query = self.query(text, offset);
+        let root = self.root.clone();
         cx.background_spawn(async move {
-            query.sync_text(&query.text.to_string());
-            query.client.definition(&query.path, query.position).map_err(anyhow::Error::msg)
+            let text = query.text.to_string();
+            query.sync_text(&text);
+            let links = query.client.definition(&query.path, query.position).map_err(anyhow::Error::msg)?;
+            if links.is_empty() {
+                return Ok(crate::path_links::link_for(&text, offset, &query.path, &root).into_iter().collect());
+            }
+            Ok(links)
         })
     }
 }
@@ -264,8 +285,20 @@ fn symbol_trigger(context: &CompletionContext) -> Option<char> {
     (characters.next().is_none() && !first.is_alphanumeric() && first != '_').then_some(first)
 }
 
-pub fn install_providers(editor: &Entity<EditorState>, client: Arc<LspClient>, path: SharedPath, html: Option<HtmlCompanion>, pane: WeakEntity<EditorPane>, cx: &mut App) {
-    let provider = Rc::new(ServerProvider { client, path: path.clone(), pane: pane.clone(), html });
+/// A file with no language server still gets Ctrl+click on the paths written in it.
+pub fn install_path_links(editor: &Entity<EditorState>, path: SharedPath, root: PathBuf, pane: WeakEntity<EditorPane>, cx: &mut App) {
+    let provider = Rc::new(PathLinkProvider { path: path.clone(), root });
+    let show_document = show_document_handler(path, pane);
+    editor.update(cx, |state, cx| {
+        let lsp = state.lsp_mut();
+        lsp.definition_provider = Some(provider);
+        lsp.show_document = Some(show_document);
+        state.refresh(cx);
+    });
+}
+
+pub fn install_providers(editor: &Entity<EditorState>, client: Arc<LspClient>, path: SharedPath, html: Option<HtmlCompanion>, root: PathBuf, pane: WeakEntity<EditorPane>, cx: &mut App) {
+    let provider = Rc::new(ServerProvider { client, path: path.clone(), pane: pane.clone(), html, root });
     let show_document = show_document_handler(path, pane);
     editor.update(cx, |state, cx| {
         let lsp = state.lsp_mut();

@@ -40,6 +40,7 @@ mod host_sync;
 mod quick_diff;
 mod sticky_scroll;
 mod image_view;
+mod indent_detect;
 mod inlay_requests;
 mod inline_ai;
 mod language;
@@ -50,11 +51,13 @@ mod minimap;
 mod nav_history;
 mod occurrence_highlight;
 mod diagnostic_jump;
+mod path_links;
 mod pdf_view;
 mod prettier;
 pub mod recovery;
 mod hierarchy;
 mod references;
+mod rulers;
 mod rename_preview;
 mod side_preview;
 mod signature_help;
@@ -235,6 +238,8 @@ pub struct OpenFile {
     bracket_guide: bracket_guide::BracketGuide,
     /// Soft marks on the other uses of the word under the caret.
     occurrences: occurrence_highlight::Occurrences,
+    /// The file's own indentation (size, tabs), when it shows one.
+    indent: Option<(usize, bool)>,
     /// Bookmarked lines (Ctrl+Alt+K).
     bookmarks: bookmarks::Bookmarks,
     /// Linked tag editing: the HTML tag name being renamed and its partner.
@@ -501,10 +506,7 @@ impl EditorPane {
 
     pub fn set_tab_size(&mut self, tab_size: usize, cx: &mut Context<Self>) {
         self.tab_size = tab_size;
-        let tab = self.tab_size_setting();
-        for file in &self.files {
-            file.editor.update(cx, |editor, cx| editor.set_tab_size(tab, cx));
-        }
+        self.apply_tab_size(cx);
         cx.notify();
     }
 

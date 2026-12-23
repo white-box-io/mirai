@@ -365,6 +365,12 @@ pub struct Preferences {
     pub default_encoding: String,
     #[serde(default)]
     pub format_on_paste: bool,
+    /// Off: every file uses the tab size setting, even when its own lines are indented another way.
+    #[serde(default)]
+    pub editor_detect_indentation_off: bool,
+    /// Columns where the editor draws a thin vertical line, like "80" or "120".
+    #[serde(default)]
+    pub editor_rulers: Vec<String>,
     /// Ctrl + mouse wheel changes the editor font size.
     #[serde(default)]
     pub mouse_wheel_zoom: bool,

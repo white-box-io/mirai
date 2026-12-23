@@ -35,6 +35,8 @@ pub fn editor_defs() -> Vec<SettingDef> {
         number_def("editor.lineHeight", LINE_HEIGHT_RANGE, |p| p.editor_line_height as f64, |p, value| p.editor_line_height = value as f32),
         number_def("editor.tabSize", TAB_SIZE_RANGE, |p| number_or(p.editor_tab_size as f64, DEFAULT_TAB_SIZE), |p, value| p.editor_tab_size = value as usize),
         switch_def("editor.insertSpaces", |p| !p.editor_use_tabs, |p, on| p.editor_use_tabs = !on),
+        switch_def("editor.detectIndentation", |p| !p.editor_detect_indentation_off, |p, on| p.editor_detect_indentation_off = !on),
+        list_def("editor.rulers", |p| p.editor_rulers.clone(), |p, value| p.editor_rulers = value),
         switch_def("editor.wordWrap", |p| !p.editor_no_wrap, |p, on| p.editor_no_wrap = !on),
         switch_def("editor.renderWhitespace", |p| p.editor_show_whitespace, |p, on| p.editor_show_whitespace = on),
         switch_def("editor.stickyScroll", |p| !p.editor_sticky_scroll_off, |p, on| p.editor_sticky_scroll_off = !on),

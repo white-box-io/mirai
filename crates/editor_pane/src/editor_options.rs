@@ -23,6 +23,10 @@ pub struct EditorOptions {
     pub insert_final_newline: bool,
     pub format_on_paste: bool,
     pub mouse_wheel_zoom: bool,
+    /// A file indented another way than the tab size setting keeps its own way.
+    pub detect_indentation: bool,
+    /// Columns where a thin vertical line is drawn.
+    pub rulers: Vec<usize>,
 }
 
 impl Default for EditorOptions {
@@ -38,6 +42,8 @@ impl Default for EditorOptions {
             insert_final_newline: false,
             format_on_paste: false,
             mouse_wheel_zoom: false,
+            detect_indentation: true,
+            rulers: Vec::new(),
         }
     }
 }
@@ -64,7 +70,7 @@ impl EditorPane {
 
     /// Takes new options: the tab character applies to open files at once, the rest on the next frame or save.
     pub fn set_options(&mut self, options: EditorOptions, cx: &mut Context<Self>) {
-        let tab_changed = options.use_tabs != self.options.use_tabs;
+        let tab_changed = options.use_tabs != self.options.use_tabs || options.detect_indentation != self.options.detect_indentation;
         self.options = options;
         if tab_changed {
             self.apply_tab_size(cx);
@@ -76,9 +82,18 @@ impl EditorPane {
         TabSize { tab_size: self.tab_size, hard_tabs: self.options.use_tabs }
     }
 
-    fn apply_tab_size(&mut self, cx: &mut Context<Self>) {
-        let tab = self.tab_size_setting();
+    /// The tab a file uses: its own detected indentation when detection is on, else the setting.
+    pub(super) fn tab_for(&self, indent: Option<(usize, bool)>) -> TabSize {
+        match indent.filter(|_| self.options.detect_indentation) {
+            Some((_, true)) => TabSize { tab_size: self.tab_size, hard_tabs: true },
+            Some((size, false)) => TabSize { tab_size: size, hard_tabs: false },
+            None => self.tab_size_setting(),
+        }
+    }
+
+    pub(super) fn apply_tab_size(&mut self, cx: &mut Context<Self>) {
         for file in &self.files {
+            let tab = self.tab_for(file.indent);
             file.editor.update(cx, |editor, cx| editor.set_tab_size(tab, cx));
         }
     }

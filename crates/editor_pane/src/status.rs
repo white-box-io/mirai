@@ -13,10 +13,19 @@ pub struct EditorStatus {
     /// 1-based, in characters.
     pub column: usize,
     pub tab_size: usize,
+    /// The file is indented with tabs.
+    pub hard_tabs: bool,
     pub line_ending: &'static str,
     pub language: &'static str,
     /// The file's encoding as VS Code names it ("UTF-8", "Japanese (Shift JIS)").
     pub encoding: &'static str,
+}
+
+impl EditorStatus {
+    /// "Spaces: 2" or "Tab Size: 4", as VS Code's status bar says it.
+    pub fn indent_label(&self) -> String {
+        if self.hard_tabs { format!("Tab Size: {}", self.tab_size) } else { format!("Spaces: {}", self.tab_size) }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -117,10 +126,12 @@ impl EditorPane {
     pub fn active_status(&self, cx: &App) -> Option<EditorStatus> {
         let file = self.files.get(self.active).filter(|file| !file.read_only)?;
         let position = file.editor.read(cx).cursor_position();
+        let tab = self.tab_for(file.indent);
         Some(EditorStatus {
             line: position.line as usize + 1,
             column: position.character as usize + 1,
-            tab_size: self.tab_size,
+            tab_size: tab.tab_size,
+            hard_tabs: tab.hard_tabs,
             line_ending: line_ending_of(&file.saved_text),
             language: crate::language::name_for(&file.path),
             encoding: file.encoding.label(),

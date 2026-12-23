@@ -180,7 +180,8 @@ impl EditorPane {
     /// `stamp` is the file's size and modified time, taken by whoever read the file.
     pub(super) fn push_stamped_file(&mut self, path: PathBuf, text: String, language: &'static str, read_only: bool, stamp: (u64, Option<std::time::SystemTime>), window: &mut Window, cx: &mut Context<Self>) {
         let (file_size, seen_modified) = stamp;
-        let (soft_wrap, tab, show_whitespace) = (self.soft_wrap, self.tab_size_setting(), self.show_whitespace);
+        let indent = if is_heavy(&text) { None } else { crate::indent_detect::detect(&text) };
+        let (soft_wrap, tab, show_whitespace) = (self.soft_wrap, self.tab_for(indent), self.show_whitespace);
         let indent_guides = self.options.indent_guides;
         let large = !read_only && text.len() as u64 > MAX_FILE_BYTES;
         let very_large = large && (text.len() as u64).max(file_size) > VERY_LARGE_FILE_BYTES;
@@ -261,6 +262,7 @@ impl EditorPane {
             bracket_guide: Default::default(),
             occurrences: Default::default(),
             bookmarks: Default::default(),
+            indent,
             linked_tag: None,
             git: Default::default(),
             agent_flash: Default::default(),
@@ -291,14 +293,18 @@ impl EditorPane {
             Ok(Some(attached)) => {
                 attached.client.open_document(path, attached.language_id, text);
                 let html = self.attach_html_companion(path, text);
-                lsp_bridge::install_providers(editor, attached.client.clone(), server_path.clone(), html.clone(), cx.weak_entity(), cx);
+                lsp_bridge::install_providers(editor, attached.client.clone(), server_path.clone(), html.clone(), self.project_root.clone(), cx.weak_entity(), cx);
                 self.start_diagnostics_poll(cx);
                 self.start_idle_check(cx);
                 Some(ServerLink { client: attached.client, language_id: attached.language_id, html })
             }
-            Ok(None) => None,
+            Ok(None) => {
+                lsp_bridge::install_path_links(editor, server_path.clone(), self.project_root.clone(), cx.weak_entity(), cx);
+                None
+            }
             Err(note) => {
                 self.notice = Some(note);
+                lsp_bridge::install_path_links(editor, server_path.clone(), self.project_root.clone(), cx.weak_entity(), cx);
                 None
             }
         }

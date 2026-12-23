@@ -6,8 +6,8 @@ use super::rows::schema_row;
 /// The editor page's sections of settings with keys, in the order they show: title and the keys in it.
 const EDITOR_SECTIONS: [(&str, &[&str]); 6] = [
     ("Font", &["editor.fontSize", "editor.fontFamily", "editor.lineHeight", "editor.mouseWheelZoom"]),
-    ("Indentation", &["editor.tabSize", "editor.insertSpaces", "editor.renderWhitespace"]),
-    ("Cursor and guides", &["editor.cursorStyle", "editor.cursorBlinking", "editor.indentGuides", "editor.bracketGuides", "editor.stickyScroll", "editor.errorLens"]),
+    ("Indentation", &["editor.tabSize", "editor.insertSpaces", "editor.detectIndentation", "editor.renderWhitespace"]),
+    ("Cursor and guides", &["editor.cursorStyle", "editor.cursorBlinking", "editor.indentGuides", "editor.bracketGuides", "editor.stickyScroll", "editor.errorLens", "editor.rulers"]),
     ("On save", &["files.trimTrailingWhitespace", "files.insertFinalNewline", "editor.formatOnPaste"]),
     ("New files", &["files.eol", "files.encoding"]),
     ("Files and search", &["files.exclude", "search.exclude"]),
