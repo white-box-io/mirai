@@ -92,7 +92,7 @@ impl MmwmWindow {
                 .justify_center()
                 .pt(px(110.))
                 .on_mouse_down(MouseButton::Left, cx.listener(|this, _, window, cx| this.close_quick_switch(window, cx)))
-                .child(palette)
+                .child(ui::motion::pop_enter(palette, "mmwm-quick-switch-in"))
                 .into_any_element(),
         )
     }

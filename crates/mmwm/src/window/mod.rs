@@ -54,6 +54,8 @@ pub struct MmwmWindow {
     pub(crate) review: crate::right_panel::ReviewState,
     /// The sidebar thread under the mouse, for its hover card.
     pub(crate) hovered_thread: Option<String>,
+    /// The row whose hover card shows: set once the mouse has rested on it for a moment.
+    pub(crate) hover_card_for: Option<String>,
     /// Open threads, in tab order.
     pub(crate) tabs: Vec<String>,
     /// Turns each thread had when last seen, and the threads that finished one since.
@@ -106,6 +108,7 @@ impl MmwmWindow {
             review_note,
             review,
             hovered_thread: None,
+            hover_card_for: None,
             tabs: Vec::new(),
             seen_turns: std::collections::HashMap::new(),
             unread: std::collections::HashSet::new(),

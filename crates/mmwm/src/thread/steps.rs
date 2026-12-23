@@ -124,7 +124,11 @@ impl MmwmWindow {
                 this.timeline.remeasure(row);
                 cx.notify();
             }));
-        let steps = open.then(|| v_flex().pl(px(14.)).pb(px(4.)).gap(px(1.)).children(group.steps.into_iter().enumerate().map(|(position, step)| self.render_step(row, key, position, step, cx))));
+        let thread_id = self.page().thread_id().unwrap_or_default().to_string();
+        let steps = open.then(|| {
+            let list = v_flex().pl(px(14.)).pb(px(4.)).gap(px(1.)).children(group.steps.into_iter().enumerate().map(|(position, step)| self.render_step(row, key, position, step, cx)));
+            ui::motion::enter(list, SharedString::from(format!("mmwm-steps-{thread_id}-{key}")), ui::motion::POP_ENTER, ui::motion::Easing::EaseOutCubic, ui::motion::Start::Below(3.))
+        });
         v_flex().pb(px(6.)).child(header).children(steps).into_any_element()
     }
 

@@ -37,6 +37,6 @@ impl MmwmWindow {
             .child(detail_line("folder", row.project_name.clone(), cx))
             .child(detail_line("clock", format!("Updated {}", ages::date_and_clock(row.updated_unix)), cx))
             .child(status);
-        div().absolute().top_0().left(relative(1.)).child(deferred(anchored().snap_to_window_with_margin(px(8.)).child(div().ml(px(10.)).child(card))).with_priority(1)).into_any_element()
+        div().absolute().top_0().left(relative(1.)).child(deferred(anchored().snap_to_window_with_margin(px(8.)).child(div().ml(px(10.)).child(ui::motion::pop_enter(card, SharedString::from(format!("mmwm-hover-card-{}", row.id)))))).with_priority(1)).into_any_element()
     }
 }

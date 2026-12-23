@@ -99,6 +99,8 @@ impl MmwmWindow {
             RowData::Trailing(summary, trailing) => v_flex().child(self.render_turn_summary(summary, cx)).child(self.render_trailing(&thread_id, trailing, cx)).into_any_element(),
             RowData::Gone => div().into_any_element(),
         };
+        // New rows at the end rise into place as the reply grows; older rows stay still.
+        let content = if row + 2 >= self.timeline.blocks.len() + 1 { ui::motion::row_enter(div().w_full().child(content), SharedString::from(format!("mmwm-row-{thread_id}-{row}"))) } else { content };
         // A list row takes the list's width, so the reading column is centred inside a full-width row.
         h_flex().w_full().justify_center().child(div().w_full().max_w(look::CHAT_WIDTH + px(48.)).px(px(24.)).pt(if row == 0 { px(20.) } else { px(0.) }).child(content)).into_any_element()
     }

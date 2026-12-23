@@ -24,7 +24,7 @@ pub(crate) fn phase_color(phase: RowPhase, cx: &App) -> Hsla {
     match phase {
         RowPhase::Question => look::amber(cx),
         RowPhase::Review | RowPhase::Done => look::green(cx),
-        RowPhase::Working => look::blue(cx),
+        RowPhase::Working => look::working(cx),
         RowPhase::Failed => look::red(cx),
         RowPhase::New => look::muted(cx),
     }
@@ -91,7 +91,8 @@ impl MmwmWindow {
             .child(div().flex_none().text_color(look::faint(cx)).child("·"))
             .child(div().flex_1().min_w_0().truncate().text_color(look::muted(cx)).child(row.last_step.clone()));
         let text = v_flex().flex_1().min_w_0().gap(px(2.)).child(h_flex().gap(px(8.)).items_center().child(title).child(right)).child(second_line);
-        let card = hovered.then(|| self.render_hover_card(row, window, cx));
+        // The card waits until the mouse rests on the row, so moving down the list does not flash cards.
+        let card = (hovered && self.hover_card_for.as_deref() == Some(row.id.as_str())).then(|| self.render_hover_card(row, window, cx));
         h_flex()
             .id(SharedString::from(format!("mmwm-thread-{}", row.id)))
             .relative()
@@ -110,8 +111,20 @@ impl MmwmWindow {
             .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
                 if *hovered {
                     this.hovered_thread = Some(hover_id.clone());
+                    let waiting_for = hover_id.clone();
+                    cx.spawn(async move |this, cx| {
+                        cx.background_executor().timer(ui::motion::HOVER_DELAY).await;
+                        let _ = this.update(cx, |this, cx| {
+                            if this.hovered_thread.as_deref() == Some(waiting_for.as_str()) {
+                                this.hover_card_for = Some(waiting_for);
+                                cx.notify();
+                            }
+                        });
+                    })
+                    .detach();
                 } else if this.hovered_thread.as_deref() == Some(hover_id.as_str()) {
                     this.hovered_thread = None;
+                    this.hover_card_for = None;
                 }
                 cx.notify();
             }))

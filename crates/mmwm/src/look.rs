@@ -69,8 +69,9 @@ pub fn amber(cx: &App) -> Hsla {
     cx.theme().warning
 }
 
-pub fn blue(cx: &App) -> Hsla {
-    cx.theme().info
+/// Work in progress: ink, softened. Mirai's look has no blue.
+pub fn working(cx: &App) -> Hsla {
+    cx.theme().foreground.opacity(0.65)
 }
 
 pub fn green(cx: &App) -> Hsla {
@@ -85,11 +86,11 @@ pub fn mono(cx: &App) -> SharedString {
     cx.theme().mono_font_family.clone()
 }
 
-/// Amber waits on you, blue works, red failed; idle has no dot.
+/// Amber waits on you, soft ink works, red failed; idle has no dot.
 pub fn status_color(status: ThreadStatus, cx: &App) -> Option<Hsla> {
     match status {
         ThreadStatus::NeedsYou => Some(amber(cx)),
-        ThreadStatus::Working => Some(blue(cx)),
+        ThreadStatus::Working => Some(working(cx)),
         ThreadStatus::Failed => Some(red(cx)),
         ThreadStatus::Idle => None,
     }

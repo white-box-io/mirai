@@ -50,8 +50,20 @@ impl MmwmWindow {
             Page::NeedsYou => self.render_needs_you(window, cx).into_any_element(),
             Page::History => self.render_history(window, cx).into_any_element(),
         };
+        // Each page fades in with a short rise when it changes; the panel slides in from the right.
+        let page_key = match self.page() {
+            Page::Home => "home".to_string(),
+            Page::Thread(thread_id) => format!("thread-{thread_id}"),
+            Page::NeedsYou => "needs-you".to_string(),
+            Page::History => "history".to_string(),
+        };
+        let page = ui::motion::page_enter(div().size_full().child(page), SharedString::from(format!("mmwm-page-{page_key}")));
+        let tab_key = format!("{:?}", self.right_tab);
         let right_panel = match self.page().clone() {
-            Page::Thread(thread_id) if self.show_right_panel => Some(self.render_right_panel(&thread_id, window, cx)),
+            Page::Thread(thread_id) if self.show_right_panel => {
+                let panel = self.render_right_panel(&thread_id, window, cx);
+                Some(ui::motion::pane_enter(div().size_full().child(panel), SharedString::from(format!("mmwm-panel-{thread_id}-{tab_key}"))))
+            }
             _ => None,
         };
         h_flex()

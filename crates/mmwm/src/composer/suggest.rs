@@ -209,7 +209,8 @@ impl MmwmWindow {
                     this.pick_suggestion(window, cx);
                 }))
         }));
-        Some(list.into_any_element())
+        let key = if self.suggest.commands.is_empty() { "mmwm-suggest-files" } else { "mmwm-suggest-commands" };
+        Some(ui::motion::pop_enter(list, key))
     }
 }
 
