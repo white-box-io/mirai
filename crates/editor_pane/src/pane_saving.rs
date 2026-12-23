@@ -41,6 +41,9 @@ impl EditorPane {
     }
 
     fn save_file(&mut self, index: usize, may_confirm: bool, window: &mut Window, cx: &mut Context<Self>) -> Result<Option<PathBuf>, String> {
+        if let Some(result) = self.save_search_tab(index, may_confirm, window, cx) {
+            return result;
+        }
         let Some(file) = self.files.get(index) else { return Ok(None) };
         if file.read_only || file.large_readonly {
             return Err("this tab is read-only".to_string());

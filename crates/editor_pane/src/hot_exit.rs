@@ -7,7 +7,7 @@ use super::*;
 impl EditorPane {
     /// Writes every unsaved file's text to its recovery copy now (window close, quit).
     pub fn back_up_unsaved_now(&mut self, cx: &App) {
-        for file in self.files.iter().filter(|file| file.dirty && !file.read_only && !file.very_large) {
+        for file in self.files.iter().filter(|file| file.dirty && !file.read_only && !file.very_large && !crate::search_editor::is_search_tab(&file.path)) {
             recovery::save(&file.path, &file.editor.read(cx).text().to_string());
         }
     }

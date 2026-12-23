@@ -180,7 +180,8 @@ impl EditorPane {
             }
             cx.notify();
         }
-        if file.dirty {
+        // A search results tab is no file, so it has no recovery copy.
+        if file.dirty && !crate::search_editor::is_search_tab(&file.path) {
             let path = file.path.clone();
             let now = Instant::now();
             let should_save = self.last_recovery_save.get(&path).map_or(true, |&last| now.duration_since(last) >= Duration::from_secs(2));

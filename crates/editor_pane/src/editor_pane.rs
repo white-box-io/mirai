@@ -64,6 +64,7 @@ mod rename_preview;
 mod side_preview;
 mod signature_help;
 mod split_sync;
+mod search_editor;
 mod sql_completion;
 mod sql_run;
 mod split_view;
@@ -91,6 +92,7 @@ pub use format_selection::FormatSelection;
 pub use peek_definition::PeekDefinition;
 pub use sql_completion::{SqlSchema, set_sql_schema_loader};
 pub use sql_run::RunSql;
+pub use search_editor::SearchResultFile;
 pub use fold_commands::{Fold, FoldAll, FoldLevel1, FoldLevel2, FoldLevel3, FoldLevel4, FoldLevel5, FoldRecursively, Unfold, UnfoldAll, UnfoldRecursively};
 pub use split_view::SplitDirection;
 pub use pane_encoding::{EncodingChoice, encoding_choices};
@@ -356,6 +358,8 @@ pub struct EditorPane {
     disk_conflicts: Vec<PathBuf>,
     /// A manual save stopped by a change on disk: saving that file again before this time overwrites it.
     overwrite_armed: Option<(PathBuf, Instant)>,
+    /// Search result tabs: what each result line read when the tab was made.
+    search_docs: HashMap<PathBuf, search_editor::SearchDoc>,
     last_recovery_save: HashMap<PathBuf, Instant>,
     /// Hot exit: unsaved text from the last session, put back into its tab once the file finishes loading.
     recovered: HashMap<PathBuf, String>,
@@ -447,6 +451,7 @@ impl EditorPane {
             files_changed_on_disk: Vec::new(),
             disk_conflicts: Vec::new(),
             overwrite_armed: None,
+            search_docs: HashMap::new(),
             last_recovery_save: HashMap::new(),
             recovered: HashMap::new(),
         }

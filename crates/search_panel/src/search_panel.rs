@@ -29,6 +29,8 @@ pub enum SearchPanelEvent {
     Notice(String),
     /// Files rewritten on disk, so open editors can reload them.
     Replaced(Vec<PathBuf>),
+    /// The results as an editable tab: the query, and each file with its project-relative name and matching lines.
+    OpenInEditor { query: String, files: Vec<(PathBuf, String, Vec<usize>)> },
 }
 
 pub struct SearchPanel {
@@ -387,6 +389,13 @@ impl SearchPanel {
             .children(filters)
     }
 
+    fn open_in_editor(&mut self, cx: &mut Context<Self>) {
+        let Some(outcome) = self.outcome.as_ref().filter(|outcome| outcome.match_count > 0) else { return };
+        let query = self.query.read(cx).value().to_string();
+        let files = outcome.files.iter().map(|file| (file.path.clone(), file.relative.clone(), file.lines.iter().map(|line| line.line_number).collect())).collect();
+        cx.emit(SearchPanelEvent::OpenInEditor { query, files });
+    }
+
     fn status_line(&self) -> Option<String> {
         if let Some(message) = &self.error {
             return Some(message.clone());
@@ -431,9 +440,19 @@ impl Render for SearchPanel {
         if self.root.is_none() {
             return root.child(ui::muted_row("Open a thread in a project folder to search it.", cx)).into_any_element();
         }
+        let can_open = !self.searching && self.error.is_none() && self.outcome.as_ref().is_some_and(|outcome| outcome.match_count > 0);
         let status = self.status_line().map(|line| {
             let color = if self.error.is_some() { theme.danger } else { theme.muted_foreground };
-            div().flex_none().px_2().py_1().text_xs().text_color(color).child(line)
+            h_flex()
+                .flex_none()
+                .px_2()
+                .py_1()
+                .gap_2()
+                .items_center()
+                .child(div().flex_1().min_w_0().text_xs().text_color(color).child(line))
+                .children(can_open.then(|| {
+                    Button::new("search-open-in-editor").xsmall().ghost().label("Open in editor").tooltip("Edit every result line in one tab, then save to write them back").on_click(cx.listener(|this, _, _, cx| this.open_in_editor(cx)))
+                }))
         });
         root.child(self.render_inputs(cx)).children(status).child(self.render_results(cx)).into_any_element()
     }
