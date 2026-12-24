@@ -135,6 +135,7 @@ mod session_chips;
 mod sign_in_needed;
 mod chat_branch;
 mod go_back;
+mod paused_chains;
 mod settings_kit;
 mod saved_prompts;
 mod prompt_presets;

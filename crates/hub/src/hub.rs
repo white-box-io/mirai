@@ -5,6 +5,7 @@
 mod cached_answers;
 mod calls;
 mod chains;
+mod chains_store;
 mod compact;
 mod delta_attach;
 mod family;
@@ -293,7 +294,7 @@ impl Hub {
             save_pending: Default::default(),
             hidden_accounts: agent::settings::hidden_agents(),
             disk_diff_at: HashMap::new(),
-            chains: Vec::new(),
+            chains: chains_store::after_restart(chains_store::load(&chains_store::default_path())),
             delta_tracker: context::DeltaTracker::default(),
             delta_sessions: HashMap::new(),
             pending_answer_keys: HashMap::new(),

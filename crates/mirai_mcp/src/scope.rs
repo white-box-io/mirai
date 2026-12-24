@@ -63,7 +63,7 @@ pub async fn prepare(hub: &HubHandle, name: &str, arguments: &Value, scope: &str
                 }
             }
         }
-        "chain_cancel" => {
+        "chain_cancel" | "chain_resume" => {
             if let Some(chain_id) = text_of(&arguments, "chain_id") {
                 chain_is_inside(hub, chain_id, scope).await?;
             }

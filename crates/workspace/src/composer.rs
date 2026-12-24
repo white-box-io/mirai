@@ -97,6 +97,7 @@ impl MiraiWindow {
         let edit: crate::follow_ups::EditFollowUp = std::rc::Rc::new(move |text, window, cx| composer.update(cx, |composer, cx| composer.set_value(text, window, cx)));
         let queued = thread.and_then(|thread| crate::follow_ups::render_follow_ups("thread", &thread.id, &thread.follow_ups, running, &self.hub, edit, cx));
         let went_back = thread.and_then(|thread| self.render_went_back(&thread.id, cx));
+        let paused_chains = thread.map(|thread| self.render_paused_chains(&thread.id, cx)).unwrap_or_default();
         let placeholder_hint = (!hint.is_empty()).then(|| div().flex_1().min_w_0().truncate().text_xs().text_color(theme.muted_foreground).child(hint));
         let control_gap = if composer_kit::is_compact() { px(4.) } else { px(8.) };
         div().w_full().px_4().pb_2().pt_2().child(
@@ -107,6 +108,7 @@ impl MiraiWindow {
                 .gap_1()
                 .children(permission)
                 .children(went_back)
+                .children(paused_chains)
                 .children(compact_offer)
                 .when(!commands.is_empty(), |column| column.child(thread_extras::render_commands(&commands, self.command_highlight, Self::set_composer_text, cx)))
                 .when(commands.is_empty() && !self.file_suggestions.is_empty(), |column| column.child(self.render_file_suggestions(cx)))

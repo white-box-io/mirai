@@ -353,6 +353,8 @@ impl Hub {
             HubCall::StartChain { cwd, steps, parent_thread_id } => self.start_chain(cwd, steps, parent_thread_id),
             HubCall::ListChains => self.chains_json(),
             HubCall::CancelChain { chain_id } => self.cancel_chain(&chain_id),
+            HubCall::ResumeChain { chain_id } => self.resume_chain(&chain_id),
+            HubCall::DropChain { chain_id } => self.cancel_chain(&chain_id),
             HubCall::ClearNotice => {
                 self.notice = None;
                 json!({ "ok": true })

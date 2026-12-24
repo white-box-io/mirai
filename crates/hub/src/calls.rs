@@ -125,6 +125,8 @@ pub enum HubCall {
     StartChain { cwd: Option<String>, steps: Vec<crate::ChainStep>, parent_thread_id: Option<String> },
     ListChains,
     CancelChain { chain_id: String },
+    ResumeChain { chain_id: String },
+    DropChain { chain_id: String },
     ClearNotice,
     /// A new agent team: a leader thread on `leader_agent` (None = default) with the first members as its workers.
     TeamStart { task: String, cwd: Option<String>, leader_agent: Option<String>, leader_model: Option<String>, members: Vec<team::MemberSpec>, growth: team::Growth, max_size: usize },

@@ -75,6 +75,7 @@ pub(super) fn mirai_tools() -> Value {
         ),
         tool("chain_list", "Task chains still going: current thread and the steps waiting.", &[], none()),
         tool("chain_cancel", "Drop the steps of a chain that have not started (the running step goes on).", &["chain_id"], json!({ "chain_id": text("Chain id") })),
+        tool("chain_resume", "Start the next waiting step of a chain that was paused when Mirai restarted (chain_list shows paused: true).", &["chain_id"], json!({ "chain_id": text("Chain id") })),
         tool("thread_new", "Open an empty thread (no message yet). agent_id empty = the default agent.", &[], json!({ "agent_id": text("Agent id, provider or 'auto'"), "cwd": text("Project folder") })),
         tool("threads_list", "Newest threads first with state. Default limit 15; reply has total and hasMore.", &[], json!({ "limit": { "type": "number" } })),
         tool("thread_send", "Send a follow-up message to a thread. While it runs, the message is queued (queued: true) and sent, joined with any other queued ones, when the turn ends.", &["thread_id", "prompt"], json!({ "thread_id": text("Thread id"), "prompt": text("Message") })),

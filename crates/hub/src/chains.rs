@@ -1,7 +1,7 @@
 //! Task chains: steps that run one after another in the same project, each on its own thread.
 //! The next step starts when the one before finishes well, and gets the previous step's last reply
 //! as context. A failed step stops the chain.
-//! Chains live in memory only: closing Mirai drops the steps that have not started.
+//! Waiting chain steps are saved between Mirai runs.
 
 use std::collections::VecDeque;
 
@@ -12,15 +12,18 @@ use crate::Hub;
 
 const CARRIED_REPLY_CHARS: usize = 1500;
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct ChainStep {
     pub agent_id: String,
     pub prompt: String,
+    #[serde(default)]
     pub template: Option<String>,
     /// Files the step may change (needed in office-locked projects).
+    #[serde(default)]
     pub owns: Vec<String>,
 }
 
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct Chain {
     pub id: String,
     pub cwd: String,
@@ -28,10 +31,14 @@ pub struct Chain {
     pub current_thread: String,
     pub waiting: VecDeque<ChainStep>,
     /// The thread that started the chain; every step is its worker.
+    #[serde(default)]
     pub parent_thread_id: Option<String>,
+    #[serde(default)]
+    pub paused_by_restart: bool,
 }
 
 /// A step that has not started yet, for the Board's Queued column.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct WaitingStep {
     pub chain_id: String,
     pub position: usize,
@@ -55,7 +62,8 @@ impl Hub {
         let cwd = self.thread(&thread_id).map(|thread| thread.cwd.clone()).unwrap_or_default();
         let chain_id = format!("chain-{}", chrono::Local::now().timestamp_millis());
         let steps_left = waiting.len();
-        self.chains.push(Chain { id: chain_id.clone(), cwd, current_thread: thread_id.clone(), waiting, parent_thread_id });
+        self.chains.push(Chain { id: chain_id.clone(), cwd, current_thread: thread_id.clone(), waiting, parent_thread_id, paused_by_restart: false });
+        self.save_chains_in_background();
         json!({ "chainId": chain_id, "firstThreadId": thread_id, "stepsWaiting": steps_left })
     }
 
@@ -63,11 +71,13 @@ impl Hub {
     pub(crate) fn continue_chain(&mut self, thread_index: usize, ok: bool) {
         let thread_id = self.threads[thread_index].id.clone();
         let Some(position) = self.chains.iter().position(|chain| chain.current_thread == thread_id) else { return };
+        if self.chains[position].paused_by_restart { return; }
         if !ok {
             let chain = self.chains.remove(position);
             let note = format!("chain stopped: this step failed, {} later step(s) not started", chain.waiting.len());
             self.threads[thread_index].items.push(ChatItem::Error(note));
             self.notify_user("Task chain stopped", &self.threads[thread_index].title.clone());
+            self.save_chains_in_background();
             return;
         }
         self.start_next_step(position);
@@ -77,6 +87,7 @@ impl Hub {
         let previous_reply = self.thread(&self.chains[position].current_thread).map(last_reply).unwrap_or_default();
         let Some(step) = self.chains[position].waiting.pop_front() else {
             self.chains.remove(position);
+            self.save_chains_in_background();
             return;
         };
         let prompt = if previous_reply.is_empty() {
@@ -101,6 +112,7 @@ impl Hub {
                 self.notice = Some(format!("chain {} stopped: next step could not start ({problem})", chain.id));
             }
         }
+        self.save_chains_in_background();
     }
 
     pub fn waiting_chain_steps(&self) -> Vec<WaitingStep> {
@@ -134,6 +146,7 @@ impl Hub {
                     "cwd": chain.cwd,
                     "currentThreadId": chain.current_thread,
                     "currentRunning": running,
+                    "paused": chain.paused_by_restart,
                     "stepsWaiting": chain.waiting.iter().map(|step| short_title(&step.prompt)).collect::<Vec<_>>(),
                 })
             })
@@ -144,7 +157,29 @@ impl Hub {
     pub(crate) fn cancel_chain(&mut self, chain_id: &str) -> Value {
         let before = self.chains.len();
         self.chains.retain(|chain| chain.id != chain_id);
+        if self.chains.len() != before { self.save_chains_in_background(); }
         if self.chains.len() == before { json!({ "error": "no such chain" }) } else { json!({ "cancelled": chain_id }) }
+    }
+
+    pub(crate) fn resume_chain(&mut self, chain_id: &str) -> Value {
+        let Some(position) = self.chains.iter().position(|chain| chain.id == chain_id) else { return json!({ "error": "no such chain" }) };
+        if !self.chains[position].paused_by_restart { return json!({ "error": "chain is not paused" }); }
+        self.chains[position].paused_by_restart = false;
+        self.start_next_step(position);
+        json!({ "resumed": chain_id })
+    }
+
+    /// Chains paused by a restart whose last step ran in this thread or that this thread started: (chain id, steps waiting).
+    pub fn paused_chains_for(&self, thread_id: &str) -> Vec<(String, usize)> {
+        self.chains
+            .iter()
+            .filter(|chain| chain.paused_by_restart && (chain.current_thread == thread_id || chain.parent_thread_id.as_deref() == Some(thread_id)))
+            .map(|chain| (chain.id.clone(), chain.waiting.len()))
+            .collect()
+    }
+
+    fn save_chains_in_background(&self) {
+        crate::chains_store::save_in_background(self.chains.clone());
     }
 }
 
@@ -169,5 +204,10 @@ mod tests {
     #[test]
     fn titles_skip_brain_tags() {
         assert_eq!(short_title("#brain:code\nFix the login bug\nmore"), "Fix the login bug");
+    }
+
+    #[test]
+    fn short_title_truncates_at_sixty_characters() {
+        assert_eq!(short_title(&"a".repeat(61)).len(), 60);
     }
 }

@@ -196,6 +196,10 @@ pub async fn run_tool_as(hub: &HubHandle, name: &str, arguments: &Value, caller_
             Some(chain_id) => hub.call(HubCall::CancelChain { chain_id }).await,
             None => missing("chain_id"),
         },
+        "chain_resume" => match text_argument("chain_id") {
+            Some(chain_id) => hub.call(HubCall::ResumeChain { chain_id }).await,
+            None => missing("chain_id"),
+        },
         "thread_new" => hub.call(HubCall::NewThread { agent_id: text_argument("agent_id").filter(|id| !id.is_empty()), cwd: text_argument("cwd") }).await,
         "threads_list" => hub.call(HubCall::ListThreads).await,
         "templates_list" => hub.call(HubCall::TemplatesList).await,
