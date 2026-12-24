@@ -238,6 +238,10 @@ impl MiraiWindow {
                 }
             }
             ExtHostEvent::CreateTerminal { .. } | ExtHostEvent::TerminalSendText { .. } | ExtHostEvent::TerminalShow(_) | ExtHostEvent::TerminalDispose(_) => {}
+            ExtHostEvent::ApplyTextEdits { req, edit } => {
+                let applied = self.editor_pane.update(cx, |pane, cx| pane.apply_extension_edit(edit, window, cx));
+                host.read(cx).answer_workspace_edit(*req, applied);
+            }
             ExtHostEvent::Changed => {
                 self.run_ext_test_hooks(cx);
                 cx.notify();

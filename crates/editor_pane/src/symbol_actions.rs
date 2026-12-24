@@ -272,6 +272,27 @@ impl EditorPane {
         }
     }
 
+    /// An extension's `workspace.applyEdit`: open files change in their editors (unsaved, undoable), others are
+    /// written on disk, quietly and without a confirm, as VS Code does. False when it holds an edit that can't be read.
+    pub fn apply_extension_edit(&mut self, edit: &serde_json::Value, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let Ok(files) = crate::host_symbols::rename_file_edits(edit) else { return false };
+        let mut closed: Vec<(PathBuf, Vec<TextEdit>)> = Vec::new();
+        for file in &files {
+            match self.open_index(&file.path) {
+                Some(index) => self.edit_open_file(index, &file.edits, window, cx),
+                None => closed.push((file.path.clone(), file.edits.clone())),
+            }
+        }
+        if closed.is_empty() {
+            return true;
+        }
+        let failures = write_closed_files(&closed);
+        if let Some(failure) = failures.first() {
+            self.say(format!("An extension's edit failed: {failure}"), cx);
+        }
+        failures.is_empty()
+    }
+
     fn open_index(&self, path: &Path) -> Option<usize> {
         let wanted = normalize_path(path);
         self.files.iter().position(|file| !file.read_only && normalize_path(&file.path) == wanted)

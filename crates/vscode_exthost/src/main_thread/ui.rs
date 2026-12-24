@@ -60,6 +60,9 @@ const UI_PROXIES: &[&str] = &[
 
 /// Single methods of other proxies that go to the UI.
 const UI_METHODS: &[(&str, &str)] = &[
+    ("MainThreadBulkEdits", "$tryApplyWorkspaceEdit"),
+    ("MainThreadFileSystemEventService", "$watch"),
+    ("MainThreadFileSystemEventService", "$unwatch"),
     ("MainThreadWindow", "$openUri"),
     ("MainThreadTerminalService", "$createTerminal"),
     ("MainThreadTerminalService", "$show"),

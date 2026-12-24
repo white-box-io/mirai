@@ -7,6 +7,8 @@ mod dispatch;
 pub mod secrets;
 pub mod storage;
 pub mod ui;
+pub mod file_search;
+pub mod workspace_edit;
 
 use std::path::Path;
 

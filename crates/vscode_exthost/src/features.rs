@@ -3,6 +3,6 @@
 
 pub mod diagnostics;
 pub mod formatting;
-mod glob;
+pub(crate) mod glob;
 pub mod language;
 pub mod registry;

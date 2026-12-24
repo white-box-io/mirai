@@ -85,6 +85,11 @@ impl Session {
                 empty
             }
             ("MainThreadWorkspace", "$requestWorkspaceTrust") => Some(Handled::Reply(Reply::Json(json!(true)))),
+            ("MainThreadWorkspace", "$checkExists") => {
+                let folders: Vec<std::path::PathBuf> = json_arg(args, 0).as_array().into_iter().flatten().filter_map(super::workspace_edit::uri_path).collect();
+                let includes: Vec<String> = json_arg(args, 1).as_array().into_iter().flatten().filter_map(|value| value.as_str().map(str::to_owned)).collect();
+                Some(Handled::Reply(Reply::Json(json!(super::file_search::any_file_matches(&folders, &includes)))))
+            }
             ("MainThreadDiagnostics", "$changeMany" | "$clear") => {
                 let values: Vec<Value> = (0..args.len()).map(|index| json_arg(args, index)).collect();
                 crate::features::diagnostics::apply(method, &values);

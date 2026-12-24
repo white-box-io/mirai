@@ -10,6 +10,7 @@ mod commands;
 pub mod config;
 pub mod contributions;
 mod editors;
+mod file_watch;
 mod messages;
 pub mod palette;
 mod process;
@@ -19,6 +20,7 @@ mod render;
 mod status_bar;
 mod webviews;
 pub mod when;
+mod workspace_edit;
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -55,6 +57,9 @@ pub enum ExtHostEvent {
     TerminalSendText { id: String, text: String, execute: bool },
     TerminalShow(String),
     TerminalDispose(String),
+    /// `workspace.applyEdit`: file operations are done; apply the text edits of `edit` (a WorkspaceEditDto)
+    /// and answer with `ExtHost::answer_workspace_edit`.
+    ApplyTextEdits { req: Option<u32>, edit: Value },
     /// Anything drawn changed (containers, status bar, notices): redraw.
     Changed,
 }
@@ -82,6 +87,8 @@ pub struct ExtHost {
     pub(crate) notices: messages::Notices,
     /// Output channels by id: label and text.
     pub(crate) outputs: HashMap<String, (String, String)>,
+    /// Extensions' file watchers (`createFileSystemWatcher`).
+    pub(crate) file_watches: file_watch::FileWatches,
     /// The open quick pick or input box.
     pub(crate) quick: Option<quick_input::QuickInput>,
     /// Containers whose `when` holds and that have a view to show; worked out when context keys change, not per frame.
@@ -151,6 +158,7 @@ impl ExtHost {
             status_bar: status_bar::StatusBar::default(),
             notices: messages::Notices::default(),
             outputs: HashMap::new(),
+            file_watches: Default::default(),
             quick: None,
             visible_containers: Vec::new(),
             page_events,
@@ -342,6 +350,8 @@ impl ExtHost {
             "MainThreadQuickOpen" => self.handle_quick_open_request(request, cx),
             "MainThreadMessageService" | "MainThreadProgress" | "MainThreadDialogs" | "MainThreadClipboard" | "MainThreadOutputService" => self.handle_message_request(request, cx),
             "MainThreadCommands" => self.handle_command_request(request, cx),
+            "MainThreadBulkEdits" => self.handle_workspace_edit(request, cx),
+            "MainThreadFileSystemEventService" => self.handle_file_watch_request(request, cx),
             "MainThreadTextEditors" | "MainThreadDocuments" | "MainThreadWindow" | "MainThreadTerminalService" => self.handle_editor_request(request, cx),
             _ => self.reply(request.req, Value::Null),
         }
