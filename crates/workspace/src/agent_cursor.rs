@@ -43,7 +43,7 @@ fn name_chip(left: f32, top: f32) -> impl IntoElement {
         .top(px(top))
         .px(px(6.))
         .py(px(2.))
-        .rounded(px(0.))
+        .rounded(ui::kit::scale::radius_none())
         .bg(rgb(AGENT_FILL))
         .text_color(rgb(AGENT_INK))
         .text_size(px(ui::kit::scale::TypeStyle::Caption.base_px()))

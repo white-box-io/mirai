@@ -49,7 +49,7 @@ pub fn status_badge(style: &StatusStyle) -> impl IntoElement + use<> {
         .flex_none()
         .items_center()
         .justify_center()
-        .rounded(px(0.))
+        .rounded(ui::kit::scale::radius_none())
         .bg(style.color.opacity(0.16))
         .text_color(style.color)
         .text_xs()

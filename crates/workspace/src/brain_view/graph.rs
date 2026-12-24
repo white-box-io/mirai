@@ -408,7 +408,7 @@ impl BrainView {
             .min_h_0()
             .m_2()
             .overflow_hidden()
-            .rounded(px(6.))
+            .rounded(ui::kit::tokens::radius_2xl())
             .border_1()
             .border_color(theme.border)
             .bg(theme.sidebar)
@@ -424,7 +424,7 @@ impl BrainView {
                         .right_0()
                         .flex()
                         .justify_center()
-                        .child(div().max_w(px(460.)).px_2().py_1().rounded(px(4.)).bg(theme.background).border_1().border_color(theme.border).text_xs().text_center().text_color(theme.muted_foreground).child(note)),
+                        .child(div().max_w(px(460.)).px_2().py_1().rounded(ui::kit::tokens::radius_md()).bg(theme.background).border_1().border_color(theme.border).text_xs().text_center().text_color(theme.muted_foreground).child(note)),
                 )
             })
             .on_mouse_down(MouseButton::Left, cx.listener(|this, event: &MouseDownEvent, _, cx| this.graph_mouse_down(event, cx)))
@@ -460,7 +460,7 @@ impl BrainView {
                 .w(px(240.))
                 .p_2()
                 .gap_0p5()
-                .rounded(px(6.))
+                .rounded(ui::kit::tokens::radius_2xl())
                 .border_1()
                 .border_color(theme.border)
                 .bg(theme.background)

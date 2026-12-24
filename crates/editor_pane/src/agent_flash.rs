@@ -122,7 +122,7 @@ impl EditorPane {
             .left(left)
             .top(top - px(18.))
             .px_1p5()
-            .rounded(px(3.))
+            .rounded(ui::kit::tokens::radius_md())
             .bg(theme.primary)
             .text_color(theme.primary_foreground)
             .text_xs()

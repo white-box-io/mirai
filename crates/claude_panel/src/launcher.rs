@@ -260,7 +260,7 @@ impl ClaudePanel {
             .bg(theme.background.opacity(0.94))
             .border_1()
             .border_color(theme.border)
-            .rounded(px(6.))
+            .rounded(ui::kit::tokens::radius_2xl())
             .shadow_lg().child(header).child(card).children(error).child(open_button).children(quick_start);
         let launcher = v_flex()
             .id("terminal-launcher")

@@ -317,7 +317,7 @@ impl AudioState {
             .bg(theme.secondary)
             .border_1()
             .border_color(theme.border)
-            .rounded(px(8.))
+            .rounded(ui::kit::tokens::radius_2xl())
             .child(div().text_sm().font_semibold().text_color(theme.foreground).truncate().child(file_name))
             .child(waveform)
             .child(controls)

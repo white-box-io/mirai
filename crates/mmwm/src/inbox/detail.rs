@@ -94,6 +94,6 @@ impl MmwmWindow {
     }
 
     fn reply_field(&self, cx: &App) -> impl IntoElement + use<> {
-        h_flex().flex_none().max_w(DETAIL_WIDTH).h(px(40.)).px(px(4.)).items_center().rounded(px(8.)).border_1().border_color(look::box_edge(cx)).child(Input::new(&self.inbox.reply).appearance(false))
+        h_flex().flex_none().max_w(DETAIL_WIDTH).h(px(40.)).px(px(4.)).items_center().rounded(ui::kit::scale::radius_field()).border_1().border_color(look::box_edge(cx)).child(Input::new(&self.inbox.reply).appearance(false))
     }
 }

@@ -42,7 +42,7 @@ impl MiraiWindow {
             .py(px(6.))
             .gap(px(8.))
             .items_center()
-            .rounded(px(4.))
+            .rounded(ui::kit::tokens::radius_md())
             .border_1()
             .border_color(tones.line)
             .bg(tones.card)

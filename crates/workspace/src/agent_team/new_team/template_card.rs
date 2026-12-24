@@ -26,7 +26,7 @@ impl NewTeamPage {
                 .py(px(8.))
                 .gap(px(6.))
                 .justify_center()
-                .rounded(px(4.))
+                .rounded(ui::kit::tokens::radius_md())
                 .border_1()
                 .border_color(if picked { tones.accent } else { tones.line })
                 .when(picked, |card| card.bg(tones.accent_soft))

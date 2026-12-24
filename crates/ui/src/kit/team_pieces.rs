@@ -55,7 +55,7 @@ pub fn segmented(id: impl Into<SharedString>, segments: &[(String, Option<String
     let theme = cx.theme();
     let tones = team_tones(cx);
     let id: SharedString = id.into();
-    let mut track = h_flex().flex_none().p(px(2.)).gap(px(2.)).rounded(px(4.)).bg(tones.track);
+    let mut track = h_flex().flex_none().p(px(2.)).gap(px(2.)).rounded(crate::kit::tokens::radius_md()).bg(tones.track);
     for (index, (label, count)) in segments.iter().enumerate() {
         let selected = index == active;
         let on_select = on_select.clone();
@@ -66,7 +66,7 @@ pub fn segmented(id: impl Into<SharedString>, segments: &[(String, Option<String
             .py(px(3.))
             .gap(px(5.))
             .items_center()
-            .rounded(px(3.))
+            .rounded(crate::kit::tokens::radius_md())
             .border_1()
             .border_color(if selected { tones.line } else { transparent_black() })
             .when(selected, |segment| segment.bg(theme.background))
@@ -85,7 +85,7 @@ pub fn segmented(id: impl Into<SharedString>, segments: &[(String, Option<String
 
 /// "Must fix" / "Should fix" / "Looks good": fixed width 84, radius 4, padding 3/8, semi-bold 12.
 pub fn soft_tag(text: impl Into<SharedString>, color: Hsla, fill: Hsla) -> Div {
-    div().w(px(84.)).flex_none().px(px(8.)).py(px(3.)).rounded(px(4.)).bg(fill).text_color(color).text_size(px(crate::kit::scale::TypeStyle::Small.base_px())).font_weight(FontWeight::SEMIBOLD).text_center().child(text.into())
+    div().w(px(84.)).flex_none().px(px(8.)).py(px(3.)).rounded(crate::kit::tokens::radius_md()).bg(fill).text_color(color).text_size(px(crate::kit::scale::TypeStyle::Small.base_px())).font_weight(FontWeight::SEMIBOLD).text_center().child(text.into())
 }
 
 /// An event row: a hairline on each side of a centred block. No box, no buttons.

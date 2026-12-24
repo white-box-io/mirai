@@ -344,7 +344,7 @@ fn ref_chip(label: &RefLabel, lane: Hsla, cx: &App) -> impl IntoElement + use<> 
         .px_1p5()
         .gap_1()
         .items_center()
-        .rounded(px(3.))
+        .rounded(ui::kit::tokens::radius_md())
         .bg(fill)
         .text_color(text)
         .text_xs()

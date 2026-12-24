@@ -158,5 +158,5 @@ fn loading_state(label: &'static str, cx: &App) -> impl IntoElement + use<> {
 
 fn hash_chip(short_hash: &str, cx: &App) -> impl IntoElement + use<> {
     let theme = cx.theme().clone();
-    div().flex_none().px_1p5().py_0p5().rounded(px(0.)).bg(theme.secondary).text_xs().font_family(theme::CODE_FONT).text_color(theme.muted_foreground).child(short_hash.to_string())
+    div().flex_none().px_1p5().py_0p5().rounded(ui::kit::scale::radius_none()).bg(theme.secondary).text_xs().font_family(theme::CODE_FONT).text_color(theme.muted_foreground).child(short_hash.to_string())
 }

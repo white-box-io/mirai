@@ -137,7 +137,7 @@ impl GitPanel {
             .on_click(cx.listener(move |this, _, _, cx| this.toggle_section_collapsed(section, cx)))
             .child(ui::mirai_icon(if collapsed { "chevron-right" } else { "chevron-down" }).xsmall().text_color(theme.muted_foreground))
             .child(div().flex_1().text_xs().text_color(theme.muted_foreground).child(section.title()))
-            .child(div().px_1().rounded(px(3.)).bg(theme.muted).text_xs().text_color(theme.muted_foreground).child(count.to_string()))
+            .child(div().px_1().rounded(ui::kit::tokens::radius_md()).bg(theme.muted).text_xs().text_color(theme.muted_foreground).child(count.to_string()))
             .child(
                 Checkbox::new(("git-section-check", index))
                     .checked(staged == count)

@@ -77,7 +77,7 @@ impl MiraiWindow {
             .px(px(6.))
             .gap(px(4.))
             .items_center()
-            .rounded(px(4.))
+            .rounded(ui::kit::tokens::radius_md())
             .bg(tones.track)
             .cursor_pointer()
             .hover(|style| style.bg(tones.line))

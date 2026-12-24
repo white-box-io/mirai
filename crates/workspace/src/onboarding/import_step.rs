@@ -87,7 +87,7 @@ impl MiraiWindow {
                         .flex()
                         .items_center()
                         .justify_center()
-                        .rounded(px(0.))
+                        .rounded(ui::kit::scale::radius_none())
                         .bg(theme.primary)
                         .child(ui::mirai_icon("check").size(px(12.)).text_color(theme.primary_foreground)),
                 )

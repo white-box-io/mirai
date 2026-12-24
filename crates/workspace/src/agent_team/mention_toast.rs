@@ -107,7 +107,7 @@ impl MiraiWindow {
                 .w(px(340.))
                 .p(px(14.))
                 .gap(px(10.))
-                .rounded(px(8.))
+                .rounded(ui::kit::tokens::radius_2xl())
                 .border_1()
                 .border_color(tones.line)
                 .bg(theme.popover)

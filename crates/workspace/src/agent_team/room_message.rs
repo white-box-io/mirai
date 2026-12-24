@@ -109,7 +109,7 @@ impl MiraiWindow {
             .w_full()
             .gap(px(10.))
             .items_start()
-            .when(highlighted, |row| row.bg(tones.accent_soft).rounded(px(4.)).px(px(10.)).py(px(8.)).mx(px(-10.)))
+            .when(highlighted, |row| row.bg(tones.accent_soft).rounded(ui::kit::tokens::radius_md()).px(px(10.)).py(px(8.)).mx(px(-10.)))
             .child(avatar(&post.from, hue, px(28.), cx))
             .child(
                 v_flex()

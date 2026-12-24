@@ -37,7 +37,7 @@ fn indicator(used: u64, window_tokens: u64, theme: &Theme) -> impl IntoElement {
 
 /// The indicator button; clicking it opens the details card.
 pub(crate) fn context_ring(hub: HubHandle, thread_id: String, used: u64, window_tokens: u64, can_compact: bool, theme: &Theme) -> Popover {
-    let trigger = Button::new("context-ring-trigger").ghost().rounded(px(3.)).child(indicator(used, window_tokens, theme));
+    let trigger = Button::new("context-ring-trigger").ghost().rounded(ui::kit::tokens::radius_md()).child(indicator(used, window_tokens, theme));
     Popover::new("context-ring-card").anchor(Anchor::BottomRight).trigger(trigger).content(move |_, window, cx| {
         let hub = hub.clone();
         let thread_id = thread_id.clone();

@@ -98,7 +98,7 @@ pub(crate) fn model_picker_popover(id: &'static str, trigger: gpui_kit::componen
         .anchor(Anchor::BottomLeft)
         .trigger(trigger)
         .p_0()
-        .rounded(px(0.))
+        .rounded(ui::kit::scale::radius_none())
         .overflow_hidden()
         .content(move |_, window, cx| {
             let picker = window.use_keyed_state(SharedString::from(format!("{id}-state")), cx, |window, cx| ModelPicker::new(hub.clone(), target.clone(), window, cx));

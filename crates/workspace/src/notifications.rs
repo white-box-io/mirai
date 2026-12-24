@@ -238,7 +238,7 @@ impl MiraiWindow {
             .left(theme::sizes::ACTIVITY_BAR_WIDTH + px(8.))
             .w(PANEL_WIDTH)
             .max_h(PANEL_MAX_HEIGHT + px(40.))
-            .rounded(px(0.))
+            .rounded(ui::kit::scale::radius_none())
             .border_1()
             .border_color(theme.border)
             .bg(theme.popover)

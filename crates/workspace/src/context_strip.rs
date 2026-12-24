@@ -24,12 +24,12 @@ fn square_button(id: &'static str, icon: Icon, tooltip: &'static str, theme: &Th
         .ghost()
         .with_size(Size::Size(SQUARE_BUTTON))
         .icon(icon.size(tokens::ICON).text_color(theme.muted_foreground))
-        .rounded(px(3.))
+        .rounded(ui::kit::tokens::radius_md())
         .tooltip(tooltip)
 }
 
 fn picker_button(id: &'static str, tooltip: &'static str) -> Button {
-    Button::new(id).ghost().small().rounded(px(3.)).tooltip(tooltip)
+    Button::new(id).ghost().small().rounded(ui::kit::tokens::radius_md()).tooltip(tooltip)
 }
 
 impl MiraiWindow {

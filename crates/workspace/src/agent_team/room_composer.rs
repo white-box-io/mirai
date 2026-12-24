@@ -142,7 +142,7 @@ impl MiraiWindow {
         let tones = team_tones(cx);
         let groups = team.role_groups();
         let highlighted = self.file_highlight.min(self.file_suggestions.len().saturating_sub(1));
-        let mut list = v_flex().w_full().p(px(4.)).rounded(px(6.)).border_1().border_color(tones.line).bg(theme.popover).shadow_md();
+        let mut list = v_flex().w_full().p(px(4.)).rounded(ui::kit::tokens::radius_2xl()).border_1().border_color(tones.line).bg(theme.popover).shadow_md();
         for (position, suggestion) in self.file_suggestions.iter().enumerate() {
             let chosen = suggestion.clone();
             let name = suggestion.path.clone();
@@ -161,7 +161,7 @@ impl MiraiWindow {
                     .px(px(8.))
                     .gap(px(8.))
                     .items_center()
-                    .rounded(px(4.))
+                    .rounded(ui::kit::tokens::radius_md())
                     .cursor_pointer()
                     .when(position == highlighted, |row| row.bg(tones.track))
                     .hover(|style| style.bg(tones.card))

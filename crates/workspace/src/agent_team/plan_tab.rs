@@ -76,7 +76,7 @@ impl MiraiWindow {
             .child(div().text_size(ui::kit::scale::TypeStyle::Title.size(cx)).text_color(theme.muted_foreground).child(format!("of {total} done")))
             .child(div().flex_1())
             .child(div().font_family(mono.clone()).text_size(ui::kit::scale::TypeStyle::Caption.size(cx)).text_color(tones.faint).child(format!("updated {updated}")));
-        let segment = |color: Hsla| div().flex_1().h(px(4.)).rounded(px(2.)).bg(color);
+        let segment = |color: Hsla| div().flex_1().h(px(4.)).rounded(ui::kit::tokens::radius_xs()).bg(color);
         let mut bar = h_flex().w_full().gap(px(4.));
         for _ in 0..done {
             bar = bar.child(segment(tones.ok));
@@ -130,7 +130,7 @@ impl MiraiWindow {
                     .py(px(5.))
                     .gap(px(8.))
                     .items_center()
-                    .rounded(px(4.))
+                    .rounded(ui::kit::tokens::radius_md())
                     .when(*state == StepState::Working, |row| row.bg(tones.accent_soft))
                     .child(icon(glyph, 13., glyph_color))
                     .child(

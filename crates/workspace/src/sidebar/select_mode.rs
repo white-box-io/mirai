@@ -4,7 +4,7 @@ use gpui_kit::component::Disableable as _;
 const CHECKBOX_SIZE: Pixels = px(14.);
 
 pub(super) fn select_checkbox(checked: bool, theme: &gpui_kit::component::theme::Theme) -> Div {
-    let checkbox = div().flex_none().size(CHECKBOX_SIZE).rounded(px(3.)).flex().items_center().justify_center();
+    let checkbox = div().flex_none().size(CHECKBOX_SIZE).rounded(ui::kit::tokens::radius_md()).flex().items_center().justify_center();
     if checked {
         checkbox.bg(theme.foreground).child(ui::mirai_icon("check").size(px(10.)).text_color(theme.background))
     } else {

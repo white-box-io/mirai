@@ -77,7 +77,7 @@ pub fn brand_icon(provider: &str, size: Pixels, theme: &Theme) -> AnyElement {
                 .flex()
                 .items_center()
                 .justify_center()
-                .rounded(px(3.))
+                .rounded(crate::kit::tokens::radius_md())
                 .bg(theme.muted_foreground.opacity(0.2))
                 .text_color(theme.foreground)
                 .text_size(size * 0.62)

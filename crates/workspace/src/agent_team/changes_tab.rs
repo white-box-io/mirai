@@ -77,7 +77,7 @@ impl MiraiWindow {
                         .py(px(5.))
                         .gap(px(8.))
                         .items_center()
-                        .rounded(px(4.))
+                        .rounded(ui::kit::tokens::radius_md())
                         .cursor_pointer()
                         .when(selected, |row| row.bg(tones.track))
                         .hover(|style| style.bg(tones.card))

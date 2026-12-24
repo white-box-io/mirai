@@ -51,7 +51,7 @@ impl BrainView {
                             .flex_none()
                             .gap_1()
                             .items_center()
-                            .child(div().size(px(9.)).rounded(px(2.)).bg(palette::kind_color(lang)))
+                            .child(div().size(px(9.)).rounded(ui::kit::tokens::radius_xs()).bg(palette::kind_color(lang)))
                             .child(div().text_color(theme.foreground).child(palette::kind_label(lang)))
                             .child(div().text_color(theme.muted_foreground).child(format!("{share}%"))),
                     );
@@ -62,7 +62,7 @@ impl BrainView {
                 for step in 0..5 {
                     let heat = step as f32 / 4.;
                     let fill = if step == 0 { theme.foreground.opacity(0.05) } else { theme.primary.opacity(0.10 + 0.45 * heat) };
-                    scale = scale.child(div().w(px(16.)).h(px(9.)).rounded(px(2.)).bg(fill));
+                    scale = scale.child(div().w(px(16.)).h(px(9.)).rounded(ui::kit::tokens::radius_xs()).bg(fill));
                 }
                 row = row
                     .child(div().flex_none().text_color(theme.muted_foreground).child("Untouched"))
@@ -86,7 +86,7 @@ impl BrainView {
                     .gap_1()
                     .items_center()
                     .text_color(theme.muted_foreground)
-                    .child(div().size(px(9.)).rounded(px(2.)).border_1().border_color(theme.primary))
+                    .child(div().size(px(9.)).rounded(ui::kit::tokens::radius_xs()).border_1().border_color(theme.primary))
                     .child("last 2 min"),
             )
             .child(
@@ -165,7 +165,7 @@ impl BrainView {
             .w(px(w))
             .h(px(h))
             .overflow_hidden()
-            .rounded(px(4.))
+            .rounded(ui::kit::tokens::radius_md())
             .border_1()
             .border_color(border)
             .bg(fill)
@@ -230,7 +230,7 @@ impl BrainView {
             .w(px(w))
             .h(px(h))
             .overflow_hidden()
-            .rounded(px(3.))
+            .rounded(ui::kit::tokens::radius_md())
             .border_1()
             .border_color(border)
             .bg(fill)

@@ -95,7 +95,7 @@ fn short_file(path: &str) -> &str {
 
 fn debug_checkbox(id: SharedString, checked: bool, cx: &App) -> Stateful<Div> {
     let theme = cx.theme();
-    let checkbox = div().id(id).flex_none().size(px(14.)).rounded(px(3.)).flex().items_center().justify_center().cursor_pointer();
+    let checkbox = div().id(id).flex_none().size(px(14.)).rounded(ui::kit::tokens::radius_md()).flex().items_center().justify_center().cursor_pointer();
     if checked {
         checkbox.bg(theme.foreground).child(ui::mirai_icon("check").size(px(10.)).text_color(theme.background))
     } else {

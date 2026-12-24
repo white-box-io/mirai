@@ -150,7 +150,7 @@ impl MiraiWindow {
                     .px(px(10.))
                     .flex()
                     .items_center()
-                    .rounded(px(3.))
+                    .rounded(ui::kit::tokens::radius_md())
                     .bg(theme.primary)
                     .text_color(theme.primary_foreground)
                     .text_size(ui::synara::ui_xs_size(cx))

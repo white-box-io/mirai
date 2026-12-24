@@ -56,7 +56,7 @@ pub(super) fn recent_colours_row(colours: Vec<String>, view: Entity<MiraiWindow>
                 .id(("tool-recent-colour", index))
                 .size(SWATCH)
                 .flex_none()
-                .rounded(px(3.))
+                .rounded(ui::kit::tokens::radius_md())
                 .border_1()
                 .border_color(border)
                 .bg(swatch_colour(hex))

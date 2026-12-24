@@ -22,7 +22,7 @@ pub(super) fn hairline(cx: &App) -> Hsla {
 
 /// Floating faux-window card (`rounded-[14px] border bg-popover shadow`).
 pub(super) fn stage_card(cx: &App) -> Div {
-    v_flex().rounded(px(6.)).border_1().border_color(hairline(cx)).bg(cx.theme().popover).shadow(vec![
+    v_flex().rounded(ui::kit::tokens::radius_2xl()).border_1().border_color(hairline(cx)).bg(cx.theme().popover).shadow(vec![
         BoxShadow { color: black().opacity(0.05), offset: point(px(0.), px(1.)), blur_radius: px(2.), spread_radius: px(0.), inset: false },
         BoxShadow { color: black().opacity(0.35), offset: point(px(0.), px(24.)), blur_radius: px(48.), spread_radius: px(-20.), inset: false },
     ])

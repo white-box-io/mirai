@@ -68,7 +68,7 @@ impl BrainView {
                 .px_3()
                 .py_2()
                 .gap_0p5()
-                .rounded(px(6.))
+                .rounded(ui::kit::tokens::radius_2xl())
                 .border_1()
                 .border_color(theme.border)
                 .bg(theme.sidebar)
@@ -258,7 +258,7 @@ impl BrainView {
                         div()
                             .flex_none()
                             .w(px(64.))
-                            .child(div().px_1p5().rounded(px(3.)).bg(kind_color.opacity(0.14)).text_color(kind_color).text_center().child(kind_label(&event.kind))),
+                            .child(div().px_1p5().rounded(ui::kit::tokens::radius_md()).bg(kind_color.opacity(0.14)).text_color(kind_color).text_center().child(kind_label(&event.kind))),
                     )
                     .child(div().flex_none().max_w(px(260.)).truncate().font_weight(FontWeight::MEDIUM).text_color(theme.foreground).child(name))
                     .child(div().flex_1().min_w_0().truncate().text_color(theme.muted_foreground).child(folder))

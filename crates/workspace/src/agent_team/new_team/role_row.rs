@@ -53,7 +53,7 @@ impl NewTeamPage {
             .py(px(6.))
             .gap(px(10.))
             .items_center()
-            .rounded(px(4.))
+            .rounded(ui::kit::tokens::radius_md())
             .border_1()
             .border_color(tones.line)
             .child(avatar(&shown_name, hue, px(28.), cx))
