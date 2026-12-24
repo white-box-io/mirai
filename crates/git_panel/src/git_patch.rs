@@ -15,6 +15,22 @@ pub fn stage_patch(top: &Path, patch: &str) -> Result<(), String> {
     apply_patch(top, patch, &STAGE_ARGS)
 }
 
+pub fn stage_lines(top: &Path, path: &str, chosen_new: &[usize], chosen_old: &[usize]) -> Result<(), String> {
+    let index_text = git_cli::run(top, ["show", &format!(":{path}")]).unwrap_or_default();
+    let working_text = std::fs::read_to_string(top.join(path)).map_err(|error| error.to_string())?;
+    let patch = crate::hunk_patch::patch_for_lines(path, &index_text, &working_text, chosen_new, chosen_old);
+    if let Some(patch) = patch { apply_patch(top, &patch, &STAGE_ARGS)?; }
+    Ok(())
+}
+
+pub fn unstage_lines(top: &Path, path: &str, chosen_new: &[usize], chosen_old: &[usize]) -> Result<(), String> {
+    let head_text = git_cli::run(top, ["show", &format!("HEAD:{path}")]).unwrap_or_default();
+    let index_text = git_cli::run(top, ["show", &format!(":{path}")]).unwrap_or_default();
+    let patch = crate::hunk_patch::patch_for_lines(path, &head_text, &index_text, chosen_new, chosen_old);
+    if let Some(patch) = patch { apply_patch(top, &patch, &["apply", "--cached", "--reverse", "--unidiff-zero", "-"])?; }
+    Ok(())
+}
+
 pub fn revert_patch(top: &Path, patch: &str) -> Result<(), String> {
     apply_patch(top, patch, &REVERT_ARGS)
 }
@@ -92,6 +108,27 @@ mod tests {
         stage_patch(&folder, patch).unwrap();
         revert_patch(&folder, patch).unwrap();
         assert_eq!(std::fs::read_to_string(folder.join("f.txt")).unwrap(), "a\r\nb\r\nc\r\n");
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    #[::core::prelude::v1::test]
+    fn stages_and_unstages_one_of_two_added_lines() {
+        let folder = std::env::temp_dir().join(format!("mirai-lines-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).unwrap();
+        git(&folder, &["init", "-q"]);
+        git(&folder, &["config", "core.autocrlf", "false"]);
+        std::fs::write(folder.join("f.txt"), "a\nb\n").unwrap();
+        git(&folder, &["add", "."]);
+        git(&folder, &["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"]);
+        std::fs::write(folder.join("f.txt"), "a\nx\ny\nb\n").unwrap();
+        stage_lines(&folder, "f.txt", &[1], &[]).unwrap();
+        assert_eq!(git_cli::run(&folder, ["show", ":f.txt"]).unwrap(), "a\nx\nb\n");
+        unstage_lines(&folder, "f.txt", &[1], &[]).unwrap();
+        assert_eq!(git_cli::run(&folder, ["show", ":f.txt"]).unwrap(), "a\nb\n");
+        std::fs::write(folder.join("f.txt"), "b\n").unwrap();
+        stage_lines(&folder, "f.txt", &[], &[0]).unwrap();
+        assert_eq!(git_cli::run(&folder, ["show", ":f.txt"]).unwrap(), "b\n");
         let _ = std::fs::remove_dir_all(&folder);
     }
 }
