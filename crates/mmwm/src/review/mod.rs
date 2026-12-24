@@ -15,6 +15,7 @@ pub(crate) use state::ReviewState;
 use agent::review_notes::ReviewNote;
 use agent::thread::{ChatItem, PrLink, Review, Thread};
 use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::MmwmWindow;
@@ -30,7 +31,12 @@ struct ReviewData {
     title: String,
     folder: String,
     agent: String,
+    /// The thread's own files: what commit and merge work on.
     files: Vec<ChangeRow>,
+    /// The files the list shows: the thread's, or the whole branch's.
+    shown: Vec<ChangeRow>,
+    /// Whole branch: the base the files are compared with; None while the branch is read or in thread scope.
+    base: Option<String>,
     notes: Vec<ReviewNote>,
     pr: Option<PrLink>,
     waits: bool,
@@ -78,6 +84,8 @@ impl MmwmWindow {
             title: thread_title(thread),
             folder: thread.cwd.clone(),
             agent: account_name(&hub, thread),
+            shown: files.clone(),
+            base: None,
             files,
             notes: thread.review_notes.clone(),
             pr: thread.pr.clone(),
@@ -95,34 +103,75 @@ impl MmwmWindow {
 
     /// The picked file, else the first one; it counts as read.
     fn pick_shown_file(&mut self, data: &ReviewData, cx: &mut Context<Self>) -> Option<ChangeRow> {
-        let picked = self.review.picked.as_ref().and_then(|path| data.files.iter().find(|file| file.path == *path));
-        let file = picked.or(data.files.first())?.clone();
+        let picked = self.review.picked.as_ref().and_then(|path| data.shown.iter().find(|file| file.path == *path));
+        let file = picked.or(data.shown.first())?.clone();
         self.review.read.insert((file.path.clone(), file.added, file.removed));
+        if let Some(base) = &data.base {
+            // Whole branch: git has both sides, the thread's record of the change is not needed.
+            let key = DiffKey { folder: data.folder.clone(), path: file.path.clone(), stamp: (file.added, file.removed, 0, self.review.reloads), base: Some(base.clone()) };
+            self.load_diff(key, || Some(agent::changes::FileChange::default()), cx);
+            return Some(file);
+        }
         let hub = self.hub.clone();
         let (thread_id, path) = (data.thread_id.clone(), file.path.clone());
         let lines = {
             let hub = hub.read();
             hub.thread(&thread_id).and_then(|thread| thread.changes.iter().find(|change| change.path == path)).map_or(0, |change| change.lines.len())
         };
-        let key = DiffKey { folder: data.folder.clone(), path: file.path.clone(), stamp: (file.added, file.removed, lines, self.review.reloads) };
+        let key = DiffKey { folder: data.folder.clone(), path: file.path.clone(), stamp: (file.added, file.removed, lines, self.review.reloads), base: None };
         let change = move || hub.read().thread(&thread_id).and_then(|thread| thread.changes.iter().find(|change| change.path == path).cloned());
         self.load_diff(key, change, cx);
         Some(file)
+    }
+
+    /// Whole branch: swaps the shown files for the branch's, read in the background.
+    fn use_branch_scope(&mut self, data: &mut ReviewData, cx: &mut Context<Self>) {
+        let is_repo = self.review.facts(&data.folder).is_some_and(|facts| facts.is_repo);
+        if !self.review.whole_branch || !is_repo {
+            return;
+        }
+        self.load_branch(&data.folder, cx);
+        match self.review.branch_scope(&data.folder) {
+            Some(scope) => {
+                data.shown = scope.files.clone();
+                data.base = Some(scope.base.clone());
+            }
+            None => data.shown.clear(),
+        }
     }
 
     pub(crate) fn render_review_page(&mut self, thread_id: &str, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         if std::mem::take(&mut self.review.clear_message) {
             self.review.commit_message.update(cx, |input, cx| input.set_value("", window, cx));
         }
-        let Some(data) = self.review_data(thread_id) else { return div().into_any_element() };
+        let Some(mut data) = self.review_data(thread_id) else { return div().into_any_element() };
         self.load_facts(&data.folder, cx);
+        self.use_branch_scope(&mut data, cx);
         let shown = self.pick_shown_file(&data, cx);
-        let (added, removed) = (self.shown.panel.added, self.shown.panel.removed);
-        let rest = format!("{} changed by {}", plural(data.files.len(), "file"), data.agent);
+        let (added, removed, rest) = match &data.base {
+            Some(base) => {
+                let (added, removed) = data.shown.iter().fold((0, 0), |(added, removed), file| (added + file.added, removed + file.removed));
+                (added, removed, format!("{} changed on this branch since {base}", plural(data.shown.len(), "file")))
+            }
+            None => (self.shown.panel.added, self.shown.panel.removed, format!("{} changed by {}", plural(data.files.len(), "file"), data.agent)),
+        };
         let header = page_header(look::two_tone("Review.", rest, look::TEXT_READING, cx), look::plus_minus(added, removed, cx), self.back_to_thread(thread_id, cx), cx);
+        let empty = match (self.review.whole_branch && data.base.is_none() && data.shown.is_empty(), data.base.is_some()) {
+            (true, _) => "Reading the branch",
+            (false, true) => "Nothing changed on this branch yet.",
+            (false, false) => "No changes to review yet.",
+        };
         let body = match shown {
             Some(file) => h_flex().flex_1().min_h_0().w_full().items_stretch().child(self.render_file_list(&data, &file, cx)).child(self.render_diff(&data, &file, cx)).into_any_element(),
-            None => v_flex().flex_1().items_center().justify_center().child(look::small("No changes to review yet.", cx)).into_any_element(),
+            // The list stays, so the scope can be switched back.
+            None => h_flex()
+                .flex_1()
+                .min_h_0()
+                .w_full()
+                .items_stretch()
+                .when(self.review.facts(&data.folder).is_some_and(|facts| facts.is_repo), |body| body.child(self.render_file_list_empty(&data, cx)))
+                .child(v_flex().flex_1().items_center().justify_center().child(look::small(empty, cx)))
+                .into_any_element(),
         };
         let foot = self.render_review_foot(&data, cx);
         v_flex().size_full().child(header).child(body).child(foot).into_any_element()

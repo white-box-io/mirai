@@ -23,10 +23,59 @@ impl MmwmWindow {
         self.review.read.contains(&(file.path.clone(), file.added, file.removed))
     }
 
+    /// "This thread | Whole branch", shown when the thread's folder is a git repo.
+    fn scope_switch(&self, data: &ReviewData, cx: &mut Context<Self>) -> Option<Div> {
+        if !self.review.facts(&data.folder).is_some_and(|facts| facts.is_repo) {
+            return None;
+        }
+        let tab = |id: &'static str, label: &'static str, whole_branch: bool, cx: &mut Context<Self>| {
+            let active = self.review.whole_branch == whole_branch;
+            div()
+                .id(id)
+                .h_full()
+                .px(px(8.))
+                .flex()
+                .items_center()
+                .cursor_pointer()
+                .text_size(look::TEXT_SMALL)
+                .text_color(if active { look::ink(cx) } else { look::muted(cx) })
+                .border_b_2()
+                .border_color(if active { look::ink(cx) } else { transparent_black() })
+                .child(label)
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    if this.review.whole_branch == whole_branch {
+                        return;
+                    }
+                    play(Sound::TabSwitch);
+                    this.review.whole_branch = whole_branch;
+                    this.review.picked = None;
+                    this.review.noting = None;
+                    this.redraw(Region::Page, cx);
+                }))
+        };
+        Some(
+            h_flex()
+                .h(px(40.))
+                .flex_none()
+                .px(px(12.))
+                .gap(px(4.))
+                .items_center()
+                .border_b_1()
+                .border_color(look::hairline(cx))
+                .child(tab("mmwm-review-scope-thread", "This thread", false, cx))
+                .child(tab("mmwm-review-scope-branch", "Whole branch", true, cx)),
+        )
+    }
+
+    /// The list's frame with only the scope switch, for when the chosen scope has no files.
+    pub(super) fn render_file_list_empty(&self, data: &ReviewData, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        v_flex().w(LIST_WIDTH).h_full().flex_none().border_r_1().border_color(look::hairline(cx)).children(self.scope_switch(data, cx))
+    }
+
     pub(super) fn render_file_list(&self, data: &ReviewData, shown: &ChangeRow, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let read = data.files.iter().filter(|file| self.is_read(file)).count();
+        let read = data.shown.iter().filter(|file| self.is_read(file)).count();
         let rows: Vec<AnyElement> = data
-            .files
+            .shown
             .iter()
             .enumerate()
             .map(|(index, file)| {
@@ -35,7 +84,7 @@ impl MmwmWindow {
             })
             .collect();
         let checks = match &data.checks {
-            Some(ChatItem::Checks { results, skipped }) => Some(v_flex().mt(px(12.)).child(section_head("Checks", String::new(), cx)).child(div().px(px(20.)).child(ui::checks_line(results, skipped, cx)))),
+            Some(ChatItem::Checks { results, skipped }) if data.base.is_none() => Some(v_flex().mt(px(12.)).child(section_head("Checks", String::new(), cx)).child(div().px(px(20.)).child(ui::checks_line(results, skipped, cx)))),
             _ => None,
         };
         v_flex()
@@ -46,7 +95,8 @@ impl MmwmWindow {
             .overflow_y_scroll()
             .border_r_1()
             .border_color(look::hairline(cx))
-            .child(section_head("Files", format!("{read} of {} read", data.files.len()), cx))
+            .children(self.scope_switch(data, cx))
+            .child(section_head("Files", format!("{read} of {} read", data.shown.len()), cx))
             .children(rows)
             .children(checks)
     }

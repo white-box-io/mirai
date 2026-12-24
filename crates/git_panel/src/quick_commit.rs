@@ -28,7 +28,12 @@ pub fn add_worktree(project: &Path, branch: &str) -> Result<PathBuf, String> {
     let project_name = project.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
     let folder = parent.join(format!("{project_name}-wt-{}", branch.replace(['/', '\\'], "-")));
     let folder_text = folder.to_string_lossy().into_owned();
+    let base = git_core::branch::current_branch(project);
     git_cli::run(project, ["worktree", "add", folder_text.as_str(), "-b", branch])?;
+    if let Some(base) = base {
+        // Review's "Whole branch" and the Branch tab compare against it; failing to note it changes nothing else.
+        let _ = git_core::branch::record_base(project, branch, &base);
+    }
     Ok(folder)
 }
 

@@ -15,6 +15,7 @@ use office::side_by_side::{RowKind, SideRow};
 use super::blocks::{DiffBlock, DiffRow, blocks_of, rows_from_change};
 use super::diff_lines::numbered;
 use crate::MmwmWindow;
+use crate::data::shown::ChangeRow;
 use crate::window::regions::Region;
 
 /// Git facts older than this are read again when the page draws.
@@ -26,6 +27,32 @@ pub struct DiffKey {
     pub folder: String,
     pub path: String,
     pub stamp: (usize, usize, usize, u32),
+    /// Whole branch: the base the file is compared with, instead of HEAD.
+    pub base: Option<String>,
+}
+
+/// Whole branch: every file the branch changed since it left its base, committed or not.
+pub struct BranchScope {
+    pub base: String,
+    pub files: Vec<ChangeRow>,
+}
+
+/// Reads the branch's files. Paths are full paths, so the diff and the notes find them from any folder.
+fn read_branch(folder: &str) -> BranchScope {
+    let Some(top) = thread_ship::repo_top(Path::new(folder)) else { return BranchScope { base: String::new(), files: Vec::new() } };
+    let base = git_core::branch::default_base(&top);
+    let top_text = top.to_string_lossy().replace('\\', "/").trim_end_matches('/').to_string();
+    let files = git_core::branch::branch_files(&top, &base)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|file| ChangeRow {
+            file_name: file.path.rsplit('/').next().unwrap_or(&file.path).to_string(),
+            path: format!("{top_text}/{}", file.path),
+            added: file.added as usize,
+            removed: file.removed as usize,
+        })
+        .collect();
+    BranchScope { base, files }
 }
 
 /// A file's rows as git (or the agent) has them now.
@@ -80,6 +107,11 @@ pub struct ReviewState {
     /// "Committing", "Pushing"... while a git step runs.
     pub busy: Option<&'static str>,
     pub result: Option<Result<String, String>>,
+    /// The file list shows every file the branch changed, not only this thread's.
+    pub whole_branch: bool,
+    /// (folder, read at, the branch's files).
+    branch: Option<(String, Instant, Rc<BranchScope>)>,
+    branch_loading: Option<String>,
     _subscription: Subscription,
 }
 
@@ -93,6 +125,14 @@ fn path_in_repo(top: &Path, folder: &str, path: &str) -> String {
 }
 
 fn load_diff(key: DiffKey, change: FileChange) -> LoadedDiff {
+    if let (Some(base), Some(top)) = (key.base.clone(), thread_ship::repo_top(Path::new(&key.folder))) {
+        // Against the base nothing can be undone block by block: the block may already be committed.
+        let path = path_in_repo(&top, &key.folder, &key.path);
+        let (old, new) = git_core::branch::branch_file_texts(&top, &base, &path).unwrap_or_default();
+        let rows = office::side_by_side::align_lines(&old, &new);
+        let blocks = blocks_of(&rows);
+        return LoadedDiff { key, repo: None, rows, blocks };
+    }
     if let Some(top) = thread_ship::repo_top(Path::new(&key.folder)) {
         let path = path_in_repo(&top, &key.folder, &key.path);
         let rows = git_panel::git_patch::working_rows(&top, &path);
@@ -134,8 +174,16 @@ impl ReviewState {
             facts_loading: None,
             busy: None,
             result: None,
+            whole_branch: false,
+            branch: None,
+            branch_loading: None,
             _subscription: subscription,
         }
+    }
+
+    /// The branch's files for this folder, once read.
+    pub fn branch_scope(&self, folder: &str) -> Option<Rc<BranchScope>> {
+        self.branch.as_ref().filter(|(read, _, _)| read == folder).map(|(_, _, scope)| scope.clone())
     }
 
     pub fn facts(&self, folder: &str) -> Option<&RepoFacts> {
@@ -145,6 +193,7 @@ impl ReviewState {
     /// After a git step the facts are read again on the next draw.
     pub fn forget_facts(&mut self) {
         self.facts = None;
+        self.branch = None;
     }
 
     /// Another thread: nothing of the old one stays.
@@ -153,6 +202,7 @@ impl ReviewState {
         self.noting = None;
         self.result = None;
         self.diff = None;
+        self.branch = None;
         self.read.clear();
         self.kept.clear();
         self.undone.clear();
@@ -188,6 +238,27 @@ impl MmwmWindow {
             let _ = this.update(cx, |this, cx| {
                 this.review.facts_loading = None;
                 this.review.facts = Some((folder, Instant::now(), facts));
+                this.redraw(Region::Page, cx);
+            });
+        })
+        .detach();
+    }
+
+    /// Reads the branch's files again when they are missing or old, like the git facts. Called while drawing.
+    pub(super) fn load_branch(&mut self, folder: &str, cx: &mut Context<Self>) {
+        let review = &mut self.review;
+        let stale = review.branch.as_ref().is_none_or(|(read, at, _)| read != folder || at.elapsed() > FACTS_FRESH_FOR);
+        if !stale || review.branch_loading.as_deref() == Some(folder) {
+            return;
+        }
+        review.branch_loading = Some(folder.to_string());
+        let folder = folder.to_string();
+        cx.spawn(async move |this, cx| {
+            let read_folder = folder.clone();
+            let scope = cx.background_executor().spawn(async move { read_branch(&read_folder) }).await;
+            let _ = this.update(cx, |this, cx| {
+                this.review.branch_loading = None;
+                this.review.branch = Some((folder, Instant::now(), Rc::new(scope)));
                 this.redraw(Region::Page, cx);
             });
         })

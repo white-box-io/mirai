@@ -43,6 +43,8 @@ pub use git_graph::GitGraph;
 /// `git fetch --prune` in the repository holding the folder, for automatic fetching.
 pub use git_ops::fetch as fetch_repository;
 pub use quick_commit::{ChangedEntry, add_worktree, status_badge_for};
+/// Notes which branch a new worktree's branch was made from (read back by the branch reviews).
+pub use git_core::branch::record_base as record_worktree_base;
 
 const POLL_INTERVAL: Duration = Duration::from_secs(3);
 

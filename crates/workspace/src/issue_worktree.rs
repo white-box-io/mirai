@@ -25,6 +25,7 @@ pub(crate) fn create_issue_worktree(project_root: &Path, branch: &str) -> Result
         let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
         return Err(if stderr.is_empty() { String::from_utf8_lossy(&output.stdout).trim().to_string() } else { stderr });
     }
+    let _ = git_panel::record_worktree_base(project_root, branch, &base);
     Ok(folder)
 }
 

@@ -27,7 +27,43 @@ pub fn merge_base(top: &Path, a: &str, b: &str) -> Result<String, String> {
     Ok(run(top, ["merge-base", a, b])?.trim().to_string())
 }
 
+/// The git config key that keeps the branch a worktree's branch was made from.
+fn base_key(branch: &str) -> String {
+    format!("branch.{branch}.miraibase")
+}
+
+/// Remembers that `branch` was made from `base`. Kept in the repo's shared config, so every worktree sees it.
+pub fn record_base(top: &Path, branch: &str, base: &str) -> Result<(), String> {
+    let (branch, base) = (branch.trim(), base.trim());
+    if branch.is_empty() || base.is_empty() || base == "HEAD" {
+        return Ok(());
+    }
+    run(top, ["config", base_key(branch).as_str(), base]).map(|_| ())
+}
+
+/// The branch the checked-out branch was made from, when Mirai made it and that branch still exists.
+pub fn recorded_base(top: &Path) -> Option<String> {
+    let branch = run(top, ["rev-parse", "--abbrev-ref", "HEAD"]).ok()?;
+    let branch = branch.trim();
+    if branch.is_empty() || branch == "HEAD" {
+        return None;
+    }
+    let base = run(top, ["config", "--get", base_key(branch).as_str()]).ok()?;
+    let base = base.trim().to_string();
+    (!base.is_empty() && run(top, ["rev-parse", "--verify", "--quiet", base.as_str()]).is_ok()).then_some(base)
+}
+
+/// The current branch's name, or None when HEAD is detached.
+pub fn current_branch(top: &Path) -> Option<String> {
+    let branch = run(top, ["rev-parse", "--abbrev-ref", "HEAD"]).ok()?;
+    let branch = branch.trim().to_string();
+    (!branch.is_empty() && branch != "HEAD").then_some(branch)
+}
+
 pub fn default_base(top: &Path) -> String {
+    if let Some(base) = recorded_base(top) {
+        return base;
+    }
     if let Ok(target) = run(top, ["symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"]) {
         let target = target.trim();
         if !target.is_empty() { return target.to_string(); }
@@ -160,6 +196,13 @@ mod tests {
         assert_eq!(files.iter().find(|file| file.path == "new.txt").unwrap().added, 2);
         assert_eq!(branch_file_texts(&root, "main", "same.txt").unwrap(), ("base\n".to_string(), "working\n".to_string()));
         assert_eq!(default_base(&root), "main");
+        assert_eq!(current_branch(&root).as_deref(), Some("feature"));
+        assert!(git(&root, &["branch", "develop", "main"]));
+        record_base(&root, "feature", "develop").unwrap();
+        assert_eq!(recorded_base(&root).as_deref(), Some("develop"));
+        assert_eq!(default_base(&root), "develop");
+        assert!(git(&root, &["branch", "-D", "develop"]));
+        assert_eq!(default_base(&root), "main", "a deleted base falls back");
         assert_eq!(merge_base(&root, "main", "HEAD").unwrap(), run(&root, ["rev-parse", "main"]).unwrap().trim());
         assert_eq!(branch_commits(&root, "main").unwrap().len(), 1);
         assert_eq!(file_history(&root, "same.txt", 10).unwrap().len(), 2);
