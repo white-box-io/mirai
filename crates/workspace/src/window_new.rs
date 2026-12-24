@@ -263,6 +263,7 @@ impl MiraiWindow {
             sidebar_search_open: false,
             problems_scroll: ScrollHandle::new(),
             collapsed_problem_files: Default::default(),
+            problems_project_scope: false,
             task_runs: Default::default(),
             testing: Default::default(),
             debugger: debugger::DebuggerState { window: Some(window.window_handle()), ..Default::default() },

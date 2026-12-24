@@ -34,6 +34,36 @@ fn counted(count: usize, noun: &str) -> String {
     if count == 1 { format!("1 {noun}") } else { format!("{count} {noun}s") }
 }
 
+/// The project checks' rows as per-file problems, in the order given (lines and columns become 0-based).
+/// The check's name follows the message, so the source of each row stays visible.
+fn project_files_from(rows: &[office::check_problems::ProjectProblem], root: &str) -> Vec<FileProblems> {
+    use office::check_problems::ProblemLevel;
+    let mut files: Vec<FileProblems> = Vec::new();
+    for row in rows {
+        let path = Path::new(root).join(&row.path);
+        let problem = Problem {
+            line: row.line.saturating_sub(1),
+            column: row.column.saturating_sub(1),
+            severity: match row.severity {
+                ProblemLevel::Error => ProblemSeverity::Error,
+                ProblemLevel::Warning => ProblemSeverity::Warning,
+                ProblemLevel::Info => ProblemSeverity::Info,
+            },
+            message: if row.check.is_empty() { row.message.clone() } else { format!("{} · {}", row.message, row.check) },
+        };
+        match files.last_mut() {
+            Some(file) if file.path == path => file.problems.push(problem),
+            _ => files.push(FileProblems { path, problems: vec![problem] }),
+        }
+    }
+    files
+}
+
+fn counts(files: &[FileProblems]) -> (usize, usize) {
+    let count = |severity: ProblemSeverity| files.iter().flat_map(|file| &file.problems).filter(|problem| problem.severity == severity).count();
+    (count(ProblemSeverity::Error), count(ProblemSeverity::Warning))
+}
+
 fn summary(errors: usize, warnings: usize, notes: usize) -> String {
     let parts: Vec<String> = [(errors, "error"), (warnings, "warning"), (notes, "note")].into_iter().filter(|(count, _)| *count > 0).map(|(count, noun)| counted(count, noun)).collect();
     if parts.is_empty() { "No problems".to_string() } else { parts.join(", ") }
@@ -57,9 +87,71 @@ impl MiraiWindow {
     /// The language servers' problems and the last tasks' problems together, with (errors, warnings).
     pub(crate) fn all_problems(&self, cx: &App) -> (Vec<FileProblems>, usize, usize) {
         let files = crate::task_runs::merged_problems(self.editor_pane.read(cx).problems(), self.task_runs.file_problems());
-        let count = |severity: ProblemSeverity| files.iter().flat_map(|file| &file.problems).filter(|problem| problem.severity == severity).count();
-        let (errors, warnings) = (count(ProblemSeverity::Error), count(ProblemSeverity::Warning));
+        let (errors, warnings) = counts(&files);
         (files, errors, warnings)
+    }
+
+    /// The whole project's problems from its check commands, with (errors, warnings) and whether checks are running.
+    pub(crate) fn project_problems(&self) -> (Vec<FileProblems>, usize, usize, bool) {
+        let (rows, running) = self.hub.read().project_problems(&self.project_root);
+        let files = project_files_from(&rows, &self.project_root);
+        let (errors, warnings) = counts(&files);
+        (files, errors, warnings, running)
+    }
+
+    /// (errors, warnings) for the scope the Problems view shows, so the status bar agrees with it.
+    pub(crate) fn project_scope_counts(&self) -> Option<(usize, usize)> {
+        self.problems_project_scope.then(|| {
+            let (_, errors, warnings, _) = self.project_problems();
+            (errors, warnings)
+        })
+    }
+
+    fn set_problems_scope(&mut self, project: bool, cx: &mut Context<Self>) {
+        if self.problems_project_scope == project { return; }
+        self.problems_project_scope = project;
+        // The first look at the project runs the checks once, so the list isn't empty for no reason.
+        if project && !self.hub.read().project_problems(&self.project_root).1 && self.project_problems().0.is_empty() {
+            self.run_project_checks();
+        }
+        cx.notify();
+    }
+
+    fn run_project_checks(&self) {
+        let hub = self.hub.clone();
+        let project = self.project_root.clone();
+        tokio::spawn(async move {
+            if let Ok(answer) = hub.call(hub::HubCall::RunProjectChecks { project }).await
+                && let Some(error) = answer.get("error").and_then(serde_json::Value::as_str)
+            {
+                hub.read().notice.replace(format!("Could not run the project checks: {error}"));
+            }
+        });
+    }
+
+    fn render_scope_row(&self, running: bool, cx: &mut Context<Self>) -> AnyElement {
+        let project = self.problems_project_scope;
+        let switch = ui::segmented(cx)
+            .child(ui::segment("problems-scope-open", "Open files", !project, true, cx).on_click(cx.listener(|this, _, _, cx| this.set_problems_scope(false, cx))))
+            .child(ui::segment("problems-scope-project", "Project", project, false, cx).on_click(cx.listener(|this, _, _, cx| this.set_problems_scope(true, cx))));
+        h_flex()
+            .h(px(36.))
+            .flex_none()
+            .px_3()
+            .gap_2()
+            .items_center()
+            .child(switch)
+            .child(div().flex_1())
+            .when(project && running, |row| {
+                row.child(h_flex().gap_1p5().items_center().text_sm().text_color(cx.theme().muted_foreground).child(ui::spinner(cx.theme().muted_foreground)).child("Running checks…"))
+            })
+            .when(project && !running, |row| {
+                row.child(Button::new("problems-run-checks").ghost().small().label("Run checks").on_click(cx.listener(|this, _, _, cx| {
+                    this.run_project_checks();
+                    cx.notify();
+                })))
+            })
+            .into_any_element()
     }
 
     fn render_task_output(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -107,19 +199,31 @@ impl MiraiWindow {
     /// The Problems view of the side bar: every open file's errors and warnings, grouped by file,
     /// with the last task's problems and its output toggle.
     pub(crate) fn render_problems_list(&mut self, cx: &mut Context<Self>) -> AnyElement {
-        let (files, errors, warnings) = self.all_problems(cx);
+        let project = self.problems_project_scope;
+        let (files, errors, warnings, running) = if project {
+            self.project_problems()
+        } else {
+            let (files, errors, warnings) = self.all_problems(cx);
+            (files, errors, warnings, false)
+        };
         let all_items: usize = files.iter().map(|file| file.problems.len()).sum();
         let notes = all_items.saturating_sub(errors + warnings);
-        let body = if self.task_runs.show_output && self.task_runs.log.is_some() {
+        let body = if !project && self.task_runs.show_output && self.task_runs.log.is_some() {
             self.render_task_output(cx)
         } else if files.is_empty() {
-            ui::muted_row("No problems in the open files", cx).into_any_element()
+            let empty = match (project, running) {
+                (true, true) => "Running the project's checks…",
+                (true, false) => "No problems from the project's checks",
+                (false, _) => "No problems in the open files",
+            };
+            ui::muted_row(empty, cx).into_any_element()
         } else {
             let rows: Vec<AnyElement> = files.iter().enumerate().map(|(index, file)| self.render_file_problems(index, file, cx).into_any_element()).collect();
             v_flex().w_full().children(rows).into_any_element()
         };
         v_flex()
             .size_full()
+            .child(self.render_scope_row(running, cx))
             .child(
                 h_flex()
                     .h(px(24.))
@@ -130,7 +234,7 @@ impl MiraiWindow {
                     .text_sm()
                     .text_color(cx.theme().muted_foreground)
                     .child(div().flex_1().child(summary(errors, warnings, notes)))
-                    .child(self.render_task_controls(cx)),
+                    .when(!project, |row| row.child(self.render_task_controls(cx))),
             )
             .child(
                 div()
@@ -216,6 +320,18 @@ mod tests {
         assert_eq!(summary(0, 1, 0), "1 warning");
         assert_eq!(summary(3, 4, 0), "3 errors, 4 warnings");
         assert_eq!(summary(0, 0, 2), "2 notes");
+    }
+
+    #[::core::prelude::v1::test]
+    fn project_rows_group_by_file_with_zero_based_lines() {
+        use office::check_problems::{ProblemLevel, ProjectProblem};
+        let row = |path: &str, line: u32, severity| ProjectProblem { path: path.into(), line, column: 4, severity, message: "bad".into(), check: "eslint".into() };
+        let files = project_files_from(&[row("a.js", 3, ProblemLevel::Error), row("a.js", 9, ProblemLevel::Warning), row("b.js", 1, ProblemLevel::Error)], "F:/p");
+        assert_eq!(files.len(), 2);
+        assert_eq!(files[0].path, Path::new("F:/p").join("a.js"));
+        assert_eq!((files[0].problems[0].line, files[0].problems[0].column), (2, 3));
+        assert_eq!(files[0].problems[1].message, "bad · eslint");
+        assert_eq!(counts(&files), (2, 1));
     }
 
     #[::core::prelude::v1::test]

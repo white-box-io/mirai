@@ -36,10 +36,13 @@ impl MiraiWindow {
 
     pub(crate) fn render_problem_counts(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let theme = cx.theme().clone();
-        let (editor_errors, editor_warnings) = self.editor_pane.read(cx).problem_counts();
-        // A task's problems count too (a file both report may count twice here; the panel shows them once).
-        let (task_errors, task_warnings) = self.task_runs.problems.counts();
-        let (errors, warnings) = (editor_errors + task_errors, editor_warnings + task_warnings);
+        // With the Problems view on Project, the count is the project checks' count, so both agree.
+        let (errors, warnings) = self.project_scope_counts().unwrap_or_else(|| {
+            let (editor_errors, editor_warnings) = self.editor_pane.read(cx).problem_counts();
+            // A task's problems count too (a file both report may count twice here; the panel shows them once).
+            let (task_errors, task_warnings) = self.task_runs.problems.counts();
+            (editor_errors + task_errors, editor_warnings + task_warnings)
+        });
         let calm = theme.muted_foreground.opacity(0.6);
         let tooltip = SharedString::from(match (errors, warnings) {
             (0, 0) => "No problems".to_string(),

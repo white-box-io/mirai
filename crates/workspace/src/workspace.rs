@@ -326,6 +326,8 @@ pub struct MiraiWindow {
     pub(crate) sidebar_search_open: bool,
     problems_scroll: ScrollHandle,
     pub(crate) collapsed_problem_files: std::collections::HashSet<std::path::PathBuf>,
+    /// The Problems view shows the whole project's check results instead of the open files.
+    pub(crate) problems_project_scope: bool,
     /// tasks.json runs: their output and the problems they found.
     pub(crate) task_runs: task_runs::TaskRuns,
     /// The Testing side bar view: discovered tests, runs and output.
