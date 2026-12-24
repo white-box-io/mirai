@@ -1,6 +1,6 @@
 [package]
 name = "mirai"
-version = "1.40.0"
+version = "1.40.1"
 description = "Mirai"
 edition.workspace = true
 publish.workspace = true
