@@ -62,7 +62,7 @@ impl MiraiWindow {
             }
         }));
         let menu_button = project_menu_button(&project.folder, &theme).dropdown_menu(move |menu, _, cx| project_menu(menu, &menu_folder, &hub, &view, cx));
-        let look = ProjectHeadingLook { folder: project.folder.clone(), title: project.title.clone().into(), folded: project.folded, is_working_folder: project.is_working_folder, thread_count: project.threads.len() };
+        let look = ProjectHeadingLook { folder: project.folder.clone(), title: project.title.clone().into(), folded: project.folded, is_working_folder: project.is_working_folder, thread_count: project.threads.len() + project.grouped.iter().map(|block| block.threads.len()).sum::<usize>() };
         project_heading(look, project_heading_actions(new_thread_button, menu_button, &theme), window, cx)
             .on_click(cx.listener(move |this, _, _, _| this.hub.send(HubCall::Project(ProjectCall::ToggleFolded { folder: folder.clone() }))))
     }

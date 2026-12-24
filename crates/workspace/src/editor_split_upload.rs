@@ -33,7 +33,7 @@ pub(crate) fn finish_upload_status(all_uploaded: bool) {
 impl MiraiWindow {
     pub(crate) fn on_cycle_recent_file(&mut self, _: &CycleRecentFile, window: &mut Window, cx: &mut Context<Self>) {
         if !self.showing_file(cx) {
-            self.cycle_thread_tab(1, cx);
+            self.open_recent_thread(cx);
             return;
         }
         let open_files: Vec<PathBuf> = self.editor_pane.read(cx).files().iter().map(|file| file.path().to_path_buf()).collect();

@@ -21,7 +21,10 @@ struct ProjectRow {
     title: String,
     folded: bool,
     is_working_folder: bool,
+    /// Ungrouped threads (all of them until `build_sidebar_layout` splits the groups out).
     threads: Vec<ThreadRow>,
+    group_list: Vec<hub::ThreadGroup>,
+    grouped: Vec<groups::GroupBlock>,
 }
 
 #[derive(Clone)]
@@ -36,6 +39,7 @@ struct ThreadRow {
     turns: usize,
     unread: bool,
     pinned: bool,
+    group_id: Option<String>,
     provider: String,
     needs_approval: bool,
     /// Provider's model name, filled only for detailed rows.
@@ -94,7 +98,7 @@ mod tests {
         assert_eq!(relative_time(3 * 86400), "3d");
     }
 
-    fn row(id: &str, parent_id: Option<&str>) -> super::ThreadRow {
+    pub(super) fn row(id: &str, parent_id: Option<&str>) -> super::ThreadRow {
         super::ThreadRow {
             id: id.to_string(),
             parent_id: parent_id.map(str::to_string),
@@ -106,6 +110,7 @@ mod tests {
             turns: 0,
             unread: false,
             pinned: false,
+            group_id: None,
             provider: String::new(),
             needs_approval: false,
             model: String::new(),
@@ -135,6 +140,7 @@ fn terminal_thread_row(thread: &claude_panel::terminal_threads::TerminalThread) 
         turns: 0,
         unread: false,
         pinned: false,
+        group_id: None,
         provider: thread.cli.to_lowercase(),
         needs_approval: false,
         model: String::new(),
@@ -159,6 +165,7 @@ pub(crate) struct SidebarKey {
     detailed_threads: bool,
     project_root: String,
     expanded_thread_lists: Vec<String>,
+    folded_groups: Vec<String>,
     hub_revision: u64,
 }
 
@@ -167,6 +174,7 @@ const SIDEBAR_LAYOUT_MAX_AGE: std::time::Duration = std::time::Duration::from_se
 
 mod layout;
 mod detailed_row;
+mod groups;
 mod project_switcher;
 mod render;
 mod select_mode;

@@ -38,6 +38,14 @@ impl MiraiWindow {
             if project.folded && !focus {
                 continue;
             }
+            for block in &project.grouped {
+                list = list.child(self.render_group_heading(block, window, cx));
+                if !self.is_group_folded(&block.group.id) {
+                    for thread in &block.threads {
+                        list = list.child(self.render_thread_row(thread, false, window, cx));
+                    }
+                }
+            }
             for thread in project.threads.iter().take(shown) {
                 list = list.child(self.render_thread_row(thread, false, window, cx));
             }
@@ -46,7 +54,7 @@ impl MiraiWindow {
             } else if !focus && project.threads.len() > THREADS_BEFORE_SHOW_MORE && self.is_thread_list_expanded(&project.folder) {
                 list = list.child(self.render_show_more_row(&project.folder, 0, false, window, cx));
             }
-            if project.threads.is_empty() {
+            if project.threads.is_empty() && project.grouped.is_empty() {
                 list = list.child(no_threads_row(SIDEBAR_THREAD_INDENT, &theme, cx));
             }
         }

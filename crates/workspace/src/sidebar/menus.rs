@@ -39,6 +39,7 @@ pub(super) fn thread_menu(menu: gpui_kit::component::menu::PopupMenu, view: &Ent
     let can_continue = count == 1 && view.read(cx).has_session_file(&clicked);
     let (continue_view, continue_id) = (view.clone(), clicked.clone());
     let (select_view, select_id) = (view.clone(), clicked.clone());
+    let select_id_for_groups = clicked.clone();
     let mut menu = menu;
     if count == 1 {
         menu = menu
@@ -51,7 +52,7 @@ pub(super) fn thread_menu(menu: gpui_kit::component::menu::PopupMenu, view: &Ent
         if can_continue {
             menu = menu.item(PopupMenuItem::new("Continue in new thread").on_click(move |_, _, cx| continue_view.update(cx, |this, cx| this.continue_in_new_thread(continue_id.clone(), cx))));
         }
-        menu = menu.separator();
+        menu = super::groups::thread_group_items(menu.separator(), view, &select_id_for_groups, cx);
     }
     let suffix = if count == 1 { String::new() } else { format!(" {count} threads") };
     menu.item(PopupMenuItem::new(format!("Archive{suffix}")).on_click(move |_, _, cx| archive_view.update(cx, |this, cx| this.archive_threads(archive_ids.clone(), cx))))
@@ -140,6 +141,11 @@ pub(super) fn project_menu(
             let view = view.clone();
             let folder = folder.to_string();
             move |_, window, cx| view.update(cx, |this, cx| this.edit_pinned_files(folder.clone(), window, cx))
+        }))
+        .item(PopupMenuItem::new("New thread group…").on_click({
+            let view = view.clone();
+            let folder = folder.to_string();
+            move |_, window, cx| view.update(cx, |this, cx| this.new_group_dialog(folder.clone(), None, window, cx))
         }))
         .separator()
         .label("Workspace");

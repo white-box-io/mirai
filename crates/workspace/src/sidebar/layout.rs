@@ -10,6 +10,7 @@ impl MiraiWindow {
             detailed_threads: self.detailed_threads,
             project_root: self.project_root.to_string(),
             expanded_thread_lists: self.expanded_thread_lists.clone(),
+            folded_groups: self.folded_groups.clone(),
             hub_revision: self.hub.revision(),
         };
         if let Some((cached_key, built_at, layout)) = &self.sidebar_cache
@@ -36,6 +37,9 @@ impl MiraiWindow {
         let pinned: Vec<ThreadRow> = rows.iter().flat_map(|project| project.threads.iter()).filter(|thread| thread.pinned).cloned().collect();
         for project in rows.iter_mut() {
             project.threads.retain(|thread| !thread.pinned);
+            let (grouped, rest) = super::groups::split_into_groups(std::mem::take(&mut project.threads), &project.group_list);
+            project.grouped = grouped;
+            project.threads = rest;
         }
         let focus = self.is_focus_mode(search);
         if focus {
@@ -45,7 +49,10 @@ impl MiraiWindow {
         self.visible_thread_order = pinned
             .iter()
             .map(|thread| thread.id.clone())
-            .chain(rows.iter().zip(&shown_counts).filter(|(project, _)| focus || !project.folded).flat_map(|(project, count)| project.threads.iter().take(*count).map(|thread| thread.id.clone())))
+            .chain(rows.iter().zip(&shown_counts).filter(|(project, _)| focus || !project.folded).flat_map(|(project, count)| {
+                let grouped = project.grouped.iter().filter(|block| !self.is_group_folded(&block.group.id)).flat_map(|block| block.threads.iter());
+                grouped.chain(project.threads.iter().take(*count)).map(|thread| thread.id.clone()).collect::<Vec<_>>()
+            }))
             .collect();
         SidebarLayout { pinned, rows, shown_counts }
     }
@@ -79,6 +86,7 @@ impl MiraiWindow {
                             turns: thread.turns,
                             unread: thread.is_unread() && self.selected_thread.as_deref() != Some(thread.id.as_str()),
                             pinned: thread.pinned,
+                            group_id: thread.group_id.clone(),
                             provider: hub.pool.agent(thread.agent_index).spec.provider.clone(),
                             needs_approval: thread.pending_permission.is_some(),
                             model: if detailed { super::detailed_row::model_label(thread) } else { String::new() },
@@ -87,6 +95,8 @@ impl MiraiWindow {
                     })
                     .chain(self.terminal_threads.in_folder(&group.folder, search).into_iter().map(terminal_thread_row))
                     .collect(),
+                group_list: hub.groups_for(&group.folder),
+                grouped: Vec::new(),
                 folder: group.folder,
                 title: group.title,
             })

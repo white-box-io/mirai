@@ -136,6 +136,7 @@ mod sign_in_needed;
 mod chat_branch;
 mod go_back;
 mod paused_chains;
+mod recent_threads;
 mod settings_kit;
 mod saved_prompts;
 mod prompt_presets;
@@ -367,6 +368,10 @@ pub struct MiraiWindow {
     /// Threads picked with Ctrl/Shift+click in the sidebar, for archive or delete in one go.
     picked_threads: Vec<String>,
     pub(crate) expanded_thread_lists: Vec<String>,
+    /// Thread groups folded in the sidebar (this window only).
+    pub(crate) folded_groups: Vec<String>,
+    /// Ctrl+Tab through recent threads: the list as it was at the first press, where we are, and when we moved last.
+    pub(crate) recent_cycle: Option<crate::recent_threads::RecentCycle>,
     pub(crate) sort_projects_by_name: bool,
     pub(crate) show_all_projects: bool,
     pub(crate) detailed_threads: bool,

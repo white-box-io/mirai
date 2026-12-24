@@ -287,6 +287,8 @@ impl MiraiWindow {
             show_thread_info: saved_layout.as_ref().is_some_and(|layout| layout.thread_info_open),
             picked_threads: Vec::new(),
             expanded_thread_lists: preferences.expanded_thread_lists.clone(),
+            folded_groups: Vec::new(),
+            recent_cycle: None,
             sort_projects_by_name: preferences.sort_projects_by_name,
             show_all_projects: preferences.sidebar_show_all_projects,
             detailed_threads: preferences.sidebar_detailed_threads,

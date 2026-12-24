@@ -61,7 +61,7 @@ macro_rules! commands {
 commands!(
     ("New thread", Some("ctrl-n"), KEY_CONTEXT, NewThread),
     ("Go to file", Some("ctrl-p"), KEY_CONTEXT, OpenFileFinder),
-    ("Switch to recent file", Some("ctrl-tab"), KEY_CONTEXT, CycleRecentFile),
+    ("Switch to recent file (or recent thread when no file is shown)", Some("ctrl-tab"), KEY_CONTEXT, CycleRecentFile),
     ("Previous thread tab", Some("ctrl-shift-tab"), KEY_CONTEXT, PreviousThreadTab),
     ("Split editor right / close split", None, EDITOR_CONTEXT, ToggleSplit),
     ("Split editor down", None, EDITOR_CONTEXT, SplitDown),
