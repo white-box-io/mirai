@@ -42,6 +42,7 @@ impl Render for EditorPane {
                 let rulers = self.render_rulers(window, cx);
                 let focus_handle = file.editor.read(cx).focus_handle(cx);
                 let read_only = file.read_only;
+                let menu_pane = cx.entity().downgrade();
                 let body = div().id("editor-body");
                 self.with_daily_actions(body, cx)
                     .flex()
@@ -103,6 +104,7 @@ impl Render for EditorPane {
                             .child(editor)
                             .children(rulers)
                             .children(self.render_paused_line(cx))
+                            .children(self.render_test_marks(cx))
                             .children(self.render_breakpoint_dots(cx))
                             .children(self.render_breakpoint_gutter_input(cx))
                             .children(self.render_sticky_scroll(cx))
@@ -113,7 +115,7 @@ impl Render for EditorPane {
                             .children(self.render_change_peek(cx)),
                     )
                     .when(self.minimap_on && !file.heavy, |body| body.child(minimap::minimap(file.editor.clone(), lines, cx)))
-                    .context_menu(move |menu, _, _| editor_menu(menu, focus_handle.clone(), read_only))
+                    .context_menu(move |menu, _, cx| editor_menu(crate::test_gutter::test_menu_items(menu, menu_pane.clone(), cx), focus_handle.clone(), read_only))
                     .into_any_element()
             }
             None => div().into_any_element(),

@@ -33,6 +33,9 @@ const FOLD_SKIP: usize = 256;
 pub enum EditorPaneEvent {
     ToggleBreakpoint { path: PathBuf, line: u32 },
     RunSql { sql: String },
+    /// A test's run mark was clicked, or Run Test was picked from the right-click menu.
+    RunTest { path: PathBuf, name: String },
+    ShowTestOutput { path: PathBuf, name: String },
 }
 
 impl EventEmitter<EditorPaneEvent> for EditorPane {}
@@ -91,7 +94,7 @@ fn line_bounds(state: &EditorState, line: u32) -> Option<Bounds<Pixels>> {
 }
 
 /// The buffer lines laid out inside the visible text area, with their bounds.
-fn visible_rows(state: &EditorState, area: Bounds<Pixels>) -> Vec<(u32, Bounds<Pixels>)> {
+pub(crate) fn visible_rows(state: &EditorState, area: Bounds<Pixels>) -> Vec<(u32, Bounds<Pixels>)> {
     let Some(first) = state.first_visible_line() else {
         return Vec::new();
     };
@@ -124,6 +127,21 @@ fn line_at_y(state: &EditorState, area: Bounds<Pixels>, y: Pixels) -> Option<u32
 }
 
 impl EditorPane {
+    /// The left edge of the breakpoint column, which the test marks share.
+    pub(crate) fn breakpoint_column(&self, cx: &App) -> Option<f32> {
+        let gutter = self.files.get(self.active)?.editor.read(cx).gutter_width()?;
+        Some(GIT_STRIP_WIDTH.min(f32::from(gutter)))
+    }
+
+    /// The gutter row under the pointer, if any.
+    pub(crate) fn breakpoint_hover(&self) -> Option<u32> {
+        self.breakpoints.hover
+    }
+
+    pub(crate) fn has_breakpoint(&self, path: &Path, line: u32) -> bool {
+        self.breakpoints.has(path, line)
+    }
+
     /// The debugger's breakpoint lines for one file (0-based).
     pub fn set_breakpoint_lines(&mut self, path: PathBuf, mut lines: Vec<u32>, cx: &mut Context<Self>) {
         lines.sort_unstable();
@@ -168,7 +186,7 @@ impl EditorPane {
             let top = f32::from(bounds.top() - area.origin.y) + (f32::from(bounds.size.height) - DOT_SIZE) / 2.;
             if self.breakpoints.has(&file.path, line) {
                 dots.push(div().absolute().left(px(column)).top(px(top)).size(px(DOT_SIZE)).rounded_full().bg(theme.danger).into_any_element());
-            } else if hover == Some(line) {
+            } else if hover == Some(line) && self.tests.at(&file.path, line).is_none() {
                 dots.push(div().absolute().left(px(column)).top(px(top)).size(px(DOT_SIZE)).rounded_full().bg(theme.danger.opacity(HOVER_OPACITY)).into_any_element());
             }
             if paused == Some(line) {
@@ -252,6 +270,10 @@ impl EditorPane {
         });
         let Some((path, line)) = clicked else { return };
         cx.stop_propagation();
+        // A test's line runs the test; its breakpoint is set with F9 instead.
+        if self.run_test_on_line(line, cx) {
+            return;
+        }
         cx.emit(EditorPaneEvent::ToggleBreakpoint { path, line });
     }
 }

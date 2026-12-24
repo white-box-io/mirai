@@ -4,6 +4,7 @@ mod ai_actions;
 mod agent_flash;
 mod atomic_write;
 mod breakpoint_gutter;
+mod test_gutter;
 mod process_limit;
 mod text_encoding;
 mod bookmarks;
@@ -79,6 +80,7 @@ pub mod workspace_symbols;
 pub use ai_actions::{FORMAT_GROUPS, format_group};
 pub use media_view::set_covers as set_media_covers;
 pub use breakpoint_gutter::EditorPaneEvent;
+pub use test_gutter::{GutterTest, TestMarkState};
 pub use inline_ai::AiEditRequest;
 pub use line_commands::{
     CopyLinesDown, CopyLinesUp, DeleteLines, InsertLineAbove, JoinLines, MoveLinesDown, MoveLinesUp, SortLinesAscending, SortLinesDescending, ToggleBlockComment, ToggleLineComment, TransformToLowercase,
@@ -393,6 +395,7 @@ pub struct EditorPane {
     options: editor_options::EditorOptions,
     /// Breakpoint lines per file and the debugger's paused line, drawn in the gutter.
     breakpoints: breakpoint_gutter::BreakpointGutter,
+    tests: test_gutter::TestGutter,
     /// A font size a Ctrl + wheel zoom chose; the window saves it as the setting.
     requested_font_size: Option<f32>,
     /// Error lens: a line's problem text also shown after the line. Off by default; the text shows on hover.
@@ -418,6 +421,7 @@ impl EditorPane {
             host: Default::default(),
             options: Default::default(),
             breakpoints: Default::default(),
+            tests: Default::default(),
             requested_font_size: None,
             error_lens: false,
             signature: None,

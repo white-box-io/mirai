@@ -1,5 +1,6 @@
 //! The Testing side bar view: discovery, run controls, test tree and output.
 
+mod gutter;
 mod output;
 mod state;
 mod view;

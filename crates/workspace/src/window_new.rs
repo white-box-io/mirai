@@ -98,11 +98,14 @@ impl MiraiWindow {
             this.run_pending_ai_edit(window, cx);
             this.show_editor_notice(cx);
             this.reveal_active_file(cx);
+            this.refresh_test_marks(cx);
             cx.notify();
         }));
         subscriptions.push(cx.subscribe_in(&editor_pane, window, |this, _, event: &editor_pane::EditorPaneEvent, window, cx| match event {
             editor_pane::EditorPaneEvent::ToggleBreakpoint { path, line } => this.on_toggle_breakpoint(path.clone(), *line, cx),
             editor_pane::EditorPaneEvent::RunSql { sql } => this.run_sql_from_editor(sql.clone(), window, cx),
+            editor_pane::EditorPaneEvent::RunTest { name, .. } => this.run_test_from_editor(name.clone(), cx),
+            editor_pane::EditorPaneEvent::ShowTestOutput { .. } => this.show_test_output(cx),
         }));
         let todo = cx.new(|cx| todo_view::TodoView::new(hub.clone(), window, cx));
         subscriptions.push(cx.subscribe_in(&todo, window, |this, _, event: &todo_view::TodoEvent, _, cx| match event {

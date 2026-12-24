@@ -307,6 +307,7 @@ impl MiraiWindow {
                 this.testing.nodes = discovery.nodes;
                 this.testing.problems = discovery.problems;
                 this.testing.collapsed_failures.clear();
+                this.refresh_test_marks(cx);
                 cx.notify();
             });
         }));
@@ -355,6 +356,7 @@ impl MiraiWindow {
                         return false;
                     }
                     this.testing.apply_events(batch);
+                    this.refresh_test_marks(cx);
                     cx.notify();
                     true
                 });
