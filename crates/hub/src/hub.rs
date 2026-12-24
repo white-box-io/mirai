@@ -17,6 +17,7 @@ mod plan_mode;
 mod pr_watch;
 pub mod pr_status;
 mod project_checks;
+mod project_problems;
 mod repo_outline;
 mod revision;
 mod review_send;
@@ -64,7 +65,8 @@ pub enum HubMessage {
     LimitPinged { agent_index: usize, back: bool },
     KaggleChecked { status: Result<agent::kaggle::KaggleStatus, String> },
     /// The project's check commands finished after a turn.
-    ProjectChecksDone { thread_id: String, outcomes: Vec<office::checks::CheckOutcome> },
+    ProjectChecksDone { thread_id: String, outcomes: Vec<office::checks::CheckOutcome>, problems: Vec<(String, Vec<String>, Vec<office::check_problems::ProjectProblem>)> },
+    ProjectRunDone { project: String, outcomes: Vec<(office::checks::SelectedCheck, office::checks::CheckOutcome)> },
     DiskDiffs { thread_index: usize, changes: Vec<agent::changes::FileChange> },
     /// A background `gh pr view` for a thread's linked pull request finished.
     PrStatusRead { thread_id: String, status: Result<Option<pr_status::PrStatus>, String> },
@@ -152,6 +154,7 @@ pub struct Hub {
     skip_cache_once: std::collections::HashSet<String>,
     /// Project checks per thread: fix rounds sent, running state and the failure waiting for a lesson.
     check_states: HashMap<String, project_checks::CheckState>,
+    problems: project_problems::ProblemStore,
     /// Smart routing: where each routed large task stands (plan or build), by thread id. Memory only.
     routes: HashMap<String, routing::RoutePhase>,
     cross_provider_prompt: HashMap<String, usize>,
@@ -311,6 +314,7 @@ impl Hub {
             pending_answer_keys: HashMap::new(),
             skip_cache_once: Default::default(),
             check_states: HashMap::new(),
+            problems: project_problems::ProblemStore::default(),
             routes: HashMap::new(),
             cross_provider_prompt: HashMap::new(),
             revision: 0,
@@ -528,7 +532,18 @@ impl Hub {
             HubMessage::Steered { thread_id, generation, text } => self.on_steered(&thread_id, generation, text),
             HubMessage::SteerFailed { thread_id, generation, text } => self.on_steer_failed(&thread_id, generation, text),
             HubMessage::TurnDone { thread_index, generation, failure } => self.on_turn_done(thread_index, generation, failure),
-            HubMessage::ProjectChecksDone { thread_id, outcomes } => self.on_project_checks_done(&thread_id, outcomes),
+            HubMessage::ProjectChecksDone { thread_id, outcomes, problems } => {
+                if let Some(thread) = self.thread(&thread_id) {
+                    let project = self.lessons_root(&thread.cwd);
+                    // An "always" check reports no files: its rows replace all of that check's rows.
+                    for (name, files, rows) in problems {
+                        let only = (!files.is_empty()).then_some(files.as_slice());
+                        self.problems.replace_check(&project, &name, only, rows);
+                    }
+                }
+                self.on_project_checks_done(&thread_id, outcomes)
+            }
+            HubMessage::ProjectRunDone { project, outcomes } => self.on_project_run_done(&project, outcomes),
             HubMessage::DiskDiffs { thread_index, changes } => self.on_disk_diffs(thread_index, changes),
             HubMessage::PrStatusRead { thread_id, status } => self.on_pr_status_read(thread_id, status),
             HubMessage::PrFixesReady { thread_id, prompt } => self.on_pr_fixes_ready(thread_id, prompt),

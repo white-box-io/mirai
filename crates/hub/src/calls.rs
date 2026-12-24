@@ -10,6 +10,8 @@ use crate::{Hub, HubMessage, owns_guard, output_trim};
 
 pub enum HubCall {
     ListAgents,
+    RunProjectChecks { project: String },
+    ProjectProblems { project: String },
     ListThreads,
     /// `agent_id` may also be "auto" or a provider name (codex, kiro, …): the best free account is picked.
     /// `parent_thread_id`: the thread that started it through MCP, which reviews it. None = you started it.

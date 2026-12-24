@@ -165,6 +165,11 @@ pub fn visible_digest(hub: &Hub) -> u64 {
     }
     (&hub.recent_folders, &hub.working_folder, hub.dark_theme, &hub.notice).hash(&mut hasher);
     hash_pool(&mut hasher, hub);
+    for project in &hub.projects {
+        let (rows, running) = hub.project_problems(&project.folder);
+        for row in &rows { (&row.path, row.line, row.column, &row.message, &row.check).hash(&mut hasher); }
+        running.hash(&mut hasher);
+    }
     hub.threads.len().hash(&mut hasher);
     for thread in &hub.threads {
         hash_thread_state(&mut hasher, thread);

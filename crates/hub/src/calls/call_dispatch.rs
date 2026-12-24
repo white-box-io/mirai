@@ -19,6 +19,13 @@ mod tests {
 impl Hub {
     pub fn call(&mut self, call: HubCall) -> Value {
         match call {
+            HubCall::RunProjectChecks { project } => {
+                if self.start_project_check_run(&project) { json!({ "started": true }) } else { json!({ "running": true }) }
+            }
+            HubCall::ProjectProblems { project } => {
+                let (problems, running) = self.project_problems(&project);
+                json!({ "problems": problems, "running": running })
+            }
             HubCall::ListAgents => json!({ "agents": self.agent_rows() }),
             HubCall::ListThreads => {
                 let threads: Vec<Value> = self.threads.iter().rev().map(|thread| self.thread_summary(thread, false)).collect();

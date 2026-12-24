@@ -167,6 +167,43 @@ pub(crate) fn lesson_text(failure: &str, fixed_files: &[FileStat], confirmed: bo
 }
 
 impl Hub {
+    pub(crate) fn start_project_check_run(&mut self, project: &str) -> bool {
+        if !self.problems.start_run(project) { return false; }
+        let saved = office::connection::link_for_project(project).map(|link| link.checks).unwrap_or_default();
+        let checks = office::checks::effective_checks(&saved);
+        let files = project_files(Path::new(project));
+        let selected: Vec<_> = checks.iter().filter(|check| check.enabled && !check.command.trim().is_empty()).filter_map(|check| {
+            let matched = match &check.on {
+                office::checks::CheckTrigger::Always => Vec::new(),
+                office::checks::CheckTrigger::OnChanged { glob } => files.iter().filter(|file| office::checks::matches_glob(glob, file)).cloned().collect(),
+            };
+            (matches!(check.on, office::checks::CheckTrigger::Always) || !matched.is_empty()).then(|| office::checks::SelectedCheck { check: check.clone(), files: matched })
+        }).collect();
+        let root = PathBuf::from(project);
+        let messages = self.messages.clone();
+        let project_name = project.to_string();
+        tokio::task::spawn_blocking(move || {
+            let outcomes = selected.into_iter().map(|check| {
+                let outcome = office::checks::run_check(&check, &root, CHECK_TIMEOUT);
+                (check, outcome)
+            }).collect();
+            let _ = messages.send(HubMessage::ProjectRunDone { project: project_name, outcomes });
+        });
+        true
+    }
+
+    pub(crate) fn on_project_run_done(&mut self, project: &str, outcomes: Vec<(office::checks::SelectedCheck, CheckOutcome)>) {
+        for (selected, outcome) in outcomes {
+            let rows = office::check_problems::parse_check_output(&selected.check.name, &selected.check.command, &outcome.output, Path::new(project));
+            self.problems.replace_check(project, &selected.check.name, None, rows);
+        }
+        self.problems.finish_run(project);
+    }
+
+    pub fn project_problems(&self, project: &str) -> (Vec<office::check_problems::ProjectProblem>, bool) {
+        (self.problems.rows(project), self.problems.is_running(project))
+    }
+
     /// The project folder lessons are kept under: the saved project holding `cwd`, else `cwd` itself.
     pub fn lessons_root(&self, cwd: &str) -> String {
         let known = agent::projects::known_projects(&self.projects, &self.local_project_settings());
@@ -238,10 +275,15 @@ impl Hub {
         state.last_turn = Some(LastTurn { before: snapshot.unwrap_or_default(), changed: changed_paths, root: project_root.clone() });
         self.threads[thread_index].checks_pending = true;
         let root = PathBuf::from(&project_root);
+        let selected_for_parse = selected.clone();
         let messages = self.messages.clone();
         tokio::task::spawn_blocking(move || {
             let outcomes: Vec<CheckOutcome> = selected.iter().map(|check| office::checks::run_check(check, &root, CHECK_TIMEOUT)).collect();
-            let _ = messages.send(HubMessage::ProjectChecksDone { thread_id, outcomes });
+            let parsed: Vec<_> = selected_for_parse.iter().zip(&outcomes).map(|(check, outcome)| {
+                let rows = office::check_problems::parse_check_output(&check.check.name, &check.check.command, &outcome.output, &root);
+                (check.check.name.clone(), check.files.clone(), rows)
+            }).collect();
+            let _ = messages.send(HubMessage::ProjectChecksDone { thread_id, outcomes, problems: parsed });
         });
     }
 
@@ -312,6 +354,24 @@ impl Hub {
     fn fix_stats(&self, thread_index: usize, last_turn: Option<&LastTurn>) -> Vec<FileStat> {
         last_turn.map(|last| diff_stats(last, &self.threads[thread_index].changes)).unwrap_or_default()
     }
+}
+
+fn project_files(root: &Path) -> Vec<String> {
+    fn visit(root: &Path, folder: &Path, files: &mut Vec<String>) {
+        let Ok(entries) = std::fs::read_dir(folder) else { return };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                if entry.file_name().to_str().is_some_and(|name| [".git", "node_modules", "target", "vendor"].contains(&name)) { continue; }
+                visit(root, &path, files);
+            } else if path.is_file() {
+                if let Ok(relative) = path.strip_prefix(root) { files.push(relative.to_string_lossy().replace('\\', "/")); }
+            }
+        }
+    }
+    let mut files = Vec::new();
+    visit(root, root, &mut files);
+    files
 }
 
 /// The project's checks as JSON, for the project list and the `project_check_command` tool.
