@@ -45,7 +45,11 @@ impl TestGutter {
     fn set(&mut self, path: PathBuf, mut marks: Vec<GutterTest>) -> bool {
         marks.sort_by_key(|mark| mark.line);
         marks.dedup_by_key(|mark| mark.line);
-        if self.marks.get(&path) == Some(&marks) {
+        // A file with no marks is not in the map, so "none" must equal "absent". Otherwise every call for a file
+        // without tests reports a change, the pane notifies, the window's observer sets the marks again, and the
+        // window loops forever ("Not responding", 1.40.0).
+        let shown = self.marks.get(&path).map(Vec::as_slice).unwrap_or(&[]);
+        if shown == marks.as_slice() {
             return false;
         }
         if marks.is_empty() {
@@ -154,5 +158,17 @@ mod tests {
         assert!(!gutter.set(PathBuf::from("a.rs"), vec![mark(2, "a"), mark(9, "b")]));
         assert!(gutter.set(PathBuf::from("a.rs"), Vec::new()));
         assert!(!gutter.has_file(Path::new("a.rs")));
+    }
+
+    /// The 1.40.0 freeze: setting "no marks" on a file that has none must not count as a change, or the pane and
+    /// the window notify each other forever.
+    #[::core::prelude::v1::test]
+    fn no_marks_on_a_file_without_marks_is_not_a_change() {
+        let mut gutter = TestGutter::default();
+        assert!(!gutter.set(PathBuf::from("main.rs"), Vec::new()));
+        assert!(!gutter.set(PathBuf::from("main.rs"), Vec::new()));
+        assert!(gutter.set(PathBuf::from("main.rs"), vec![mark(1, "t")]));
+        assert!(gutter.set(PathBuf::from("main.rs"), Vec::new()));
+        assert!(!gutter.set(PathBuf::from("main.rs"), Vec::new()));
     }
 }
