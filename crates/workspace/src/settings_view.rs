@@ -1,4 +1,4 @@
-//! Settings, one page per area: General, AI, Projects, Integrations and System groups in a left nav.
+//! Settings, one page per area: General, AI, Projects, Integrations and Mirai app groups in a left nav.
 //! The modal that shows them (frame, nav, search, rows) is in `settings_modal`.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -75,11 +75,17 @@ pub(crate) const NAV: [(&str, &[NavEntry]); 5] = [
     ("Projects", &[(SettingsTab::Projects, "Projects", "folder"), (SettingsTab::Workspaces, "Workspaces", "layout")]),
     (
         "Integrations",
-        &[(SettingsTab::Servers, "Servers", "server"), (SettingsTab::Databases, "Databases", "database"), (SettingsTab::McpServers, "MCP servers", "plug")],
+        &[
+            (SettingsTab::Servers, "Servers", "server"),
+            (SettingsTab::Databases, "Databases", "database"),
+            (SettingsTab::McpServers, "MCP servers", "plug"),
+            (SettingsTab::LanguageServers, "Language servers", "code"),
+        ],
     ),
     (
-        "System",
-        &[(SettingsTab::LanguageServers, "Language servers", "code"), (SettingsTab::ImportExport, "Import & export", "refresh"), (SettingsTab::Advanced, "Advanced", "settings"), (SettingsTab::Logs, "Logs", "file-text"), (SettingsTab::Updates, "Updates", "refresh")],
+        // The app itself: its data, its version, what it wrote down, and per-computer paths.
+        "Mirai app",
+        &[(SettingsTab::Updates, "Updates", "refresh"), (SettingsTab::ImportExport, "Import & export", "download"), (SettingsTab::Logs, "Logs", "file-text"), (SettingsTab::Advanced, "This computer", "settings")],
     ),
 ];
 

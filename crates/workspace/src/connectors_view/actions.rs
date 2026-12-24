@@ -3,7 +3,7 @@ use super::*;
 impl MiraiWindow {
     pub(super) fn server_menu(&self, index: usize, connector: Connector, used_count: usize, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let view = cx.entity();
-        Button::new(("server-menu", index)).ghost().with_size(ui::ICON_BUTTON).icon(ui::mirai_icon("more")).dropdown_menu(move |menu, _, _| {
+        Button::new(("server-menu", index)).ghost().with_size(ui::ICON_BUTTON).icon(ui::mirai_icon("more")).tooltip("Server actions").dropdown_menu(move |menu, _, _| {
             let (edit_view, test_view, copy_view, command_view, delete_view, terminal_view) = (view.clone(), view.clone(), view.clone(), view.clone(), view.clone(), view.clone());
             let (edit, test, copy, command, delete, terminal) = (connector.clone(), connector.clone(), connector.clone(), connector.clone(), connector.clone(), connector.clone());
             menu.item(PopupMenuItem::new("Open terminal").on_click(move |_, window, cx| terminal_view.update(cx, |this, cx| this.open_connector_terminal(terminal.clone(), window, cx))))

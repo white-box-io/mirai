@@ -287,6 +287,7 @@ impl AudioState {
                     .ghost()
                     .small()
                     .icon(ui::mirai_icon("minus").size(ui::kit::tokens::ICON_12))
+                    .tooltip("Volume down")
                     .on_click(cx.listener(|view, _, _, cx| {
                         if let Some(audio) = view.as_audio_mut() {
                             audio.adjust_volume(-0.15);
@@ -300,6 +301,7 @@ impl AudioState {
                     .ghost()
                     .small()
                     .icon(ui::mirai_icon("plus").size(ui::kit::tokens::ICON_12))
+                    .tooltip("Volume up")
                     .on_click(cx.listener(|view, _, _, cx| {
                         if let Some(audio) = view.as_audio_mut() {
                             audio.adjust_volume(0.15);

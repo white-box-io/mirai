@@ -124,6 +124,7 @@ impl MmwmWindow {
             .w(px(20.))
             .h(px(20.))
             .icon(ui::mirai_icon("more").size(px(14.)).text_color(look::muted(cx)))
+            .tooltip("Thread actions")
             .on_click(|_, _, cx| cx.stop_propagation())
             .dropdown_menu(move |menu, _, _| thread_menu(menu, &row_for_menu, &menu_view))
             .on_open_change(move |open, _, cx| view.update(cx, |this, cx| this.set_menu_open(&open_id, *open, cx)))

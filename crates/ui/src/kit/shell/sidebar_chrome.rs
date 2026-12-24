@@ -152,5 +152,5 @@ pub fn project_new_thread_button(folder: &str, theme: &Theme) -> Button {
 }
 
 pub fn project_menu_button(folder: &str, theme: &Theme) -> Button {
-    Button::new(SharedString::from(format!("menu-{folder}"))).ghost().with_size(px(32.)).icon(crate::mirai_icon("more").text_color(theme.muted_foreground))
+    Button::new(SharedString::from(format!("menu-{folder}"))).ghost().with_size(px(32.)).icon(crate::mirai_icon("more").text_color(theme.muted_foreground)).tooltip("Project actions")
 }
