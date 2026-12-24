@@ -3,6 +3,7 @@
 //! sizes `default h-8 text-ui-lg`, `sm h-7 text-ui`. Section labels are quiet `text-ui text-muted-foreground`.
 //! Uses the hover fade of `synara.rs` (120 ms).
 
+use super::scale::radius_row;
 use super::tokens::*;
 use crate::synara::hover_fade;
 use gpui_kit::component::{ActiveTheme as _, h_flex};
@@ -17,7 +18,7 @@ pub enum SidebarRowSize {
 
 pub fn sidebar_row(id: impl Into<SharedString>, size: SidebarRowSize, selected: bool, window: &mut Window, cx: &mut App) -> Stateful<Div> {
     let id = id.into();
-    let hover_layer = (!selected).then(|| hover_fade(id.clone(), row_hover(cx), radius_xl(), window, cx));
+    let hover_layer = (!selected).then(|| hover_fade(id.clone(), row_hover(cx), radius_row(), window, cx));
     let (height, text) = match size {
         SidebarRowSize::Default => (SIDEBAR_ROW_HEIGHT, text_ui_lg(cx)),
         SidebarRowSize::Small => (SIDEBAR_ROW_HEIGHT_SMALL, text_ui(cx)),
@@ -34,7 +35,7 @@ pub fn sidebar_row(id: impl Into<SharedString>, size: SidebarRowSize, selected: 
         .gap(SIDEBAR_ROW_GAP)
         .items_center()
         .overflow_hidden()
-        .rounded(radius_xl())
+        .rounded(radius_row())
         .text_size(text)
         .line_height(relative(LEADING_SNUG))
         .cursor_pointer()

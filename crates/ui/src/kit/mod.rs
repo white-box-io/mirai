@@ -7,6 +7,7 @@ pub mod composer;
 pub mod hover;
 pub mod item_card;
 pub mod menu;
+pub mod scale;
 pub mod settings;
 pub mod shell;
 pub mod sidebar;
