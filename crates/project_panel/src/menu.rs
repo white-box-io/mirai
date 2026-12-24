@@ -39,7 +39,8 @@ pub(crate) fn build(menu: PopupMenu, panel: &Entity<ProjectPanel>, target: &Menu
     let menu = item(menu, "Open in Terminal", true, |panel, path, _, cx| panel.open_terminal_at(path, cx)).separator();
     let can_compare = panel.read(cx).compare_source().is_some_and(|source| source != target.path);
     let menu = item(menu, "Select for Compare", office_file, |panel, path, _, cx| panel.select_for_compare(path, cx));
-    let menu = item(menu, "Compare with Selected", office_file && can_compare, |panel, path, _, cx| panel.compare_with_selected(path, cx)).separator();
+    let menu = item(menu, "Compare with Selected", office_file && can_compare, |panel, path, _, cx| panel.compare_with_selected(path, cx));
+    let menu = item(menu, "File History", office_file, |_, path, _, cx| cx.emit(ProjectPanelEvent::FileHistory(path.to_path_buf()))).separator();
     let menu = item(menu, "Cut", not_root, |panel, path, _, cx| panel.remember_for_paste(path.to_path_buf(), true, cx));
     let menu = item(menu, "Copy", not_root, |panel, path, _, cx| panel.remember_for_paste(path.to_path_buf(), false, cx));
     let menu = item(menu, "Duplicate", not_root, |panel, path, _, cx| panel.duplicate(path, cx));

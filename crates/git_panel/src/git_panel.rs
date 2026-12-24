@@ -11,6 +11,7 @@ mod conflict_banner;
 mod conflict_prompt;
 pub mod conflicts;
 mod dialogs;
+mod file_history;
 pub mod git_assist;
 mod git_cli;
 pub mod git_graph;
@@ -87,6 +88,8 @@ pub struct GitPanel {
     history_loaded: bool,
     /// The Branch tab: this branch's commits and files against its base.
     branch: branch_view::BranchReview,
+    /// One file's commits, when the History tab is showing a file's history.
+    file_history: Option<file_history::FileHistory>,
     commit_files_loading: bool,
     last_commit_summary: Option<String>,
     summary: Entity<InputState>,
@@ -139,6 +142,7 @@ impl GitPanel {
             commit_files: Vec::new(),
             history_loaded: false,
             branch: Default::default(),
+            file_history: None,
             commit_files_loading: false,
             last_commit_summary: None,
             summary,
@@ -169,6 +173,7 @@ impl GitPanel {
         self.commit_files.clear();
         self.history_loaded = false;
         self.branch = Default::default();
+        self.file_history = None;
         self.last_commit_summary = None;
         self.refresh_task = None;
         self.refreshing = false;

@@ -59,6 +59,12 @@ pub fn read_history(top: &Path) -> Vec<Commit> {
     parse_log(&output.unwrap_or_default())
 }
 
+/// The commits that changed one file (repository-relative path), following renames, newest first.
+pub fn read_file_history(top: &Path, path: &str) -> Vec<Commit> {
+    let output = run(top, ["log", "--follow", "--pretty=format:%H%x1f%h%x1f%an%x1f%ar%x1f%s", "-n", "500", "--", path]);
+    parse_log(&output.unwrap_or_default())
+}
+
 pub fn read_commit_files(top: &Path, hash: &str) -> Vec<(String, git_cli::LineCounts)> {
     let output = run(top, ["show", "--numstat", "-z", "--no-renames", "--format=", hash]);
     parse_numstat(&output.unwrap_or_default())

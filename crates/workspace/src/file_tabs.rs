@@ -403,6 +403,12 @@ impl MiraiWindow {
         }
     }
 
+    /// "File history" from a tab or the file tree: the Git view's History tab with only this file's commits.
+    pub(crate) fn show_file_history(&mut self, path: std::path::PathBuf, cx: &mut Context<Self>) {
+        self.show_side_view(crate::layout_regions::SideView::Git, cx);
+        self.git_panel.update(cx, |panel, cx| panel.show_file_history(path, cx));
+    }
+
     fn after_bulk_close(&mut self, cx: &mut Context<Self>) {
         let unsaved_count = self.editor_pane.read(cx).files().iter().filter(|file| file.is_dirty()).count();
         if unsaved_count > 0 {
@@ -414,6 +420,7 @@ impl MiraiWindow {
 
 fn tab_close_items(popup: PopupMenu, view: &Entity<MiraiWindow>, index: usize, pinned: bool) -> PopupMenu {
     let (close, others, right, saved, all, pin) = (view.clone(), view.clone(), view.clone(), view.clone(), view.clone(), view.clone());
+    let history = view.clone();
     let pin_label = if pinned { "Unpin tab" } else { "Pin tab" };
     popup
         .item(PopupMenuItem::new("Close").on_click(move |_, window, cx| close.update(cx, |this, cx| this.close_file_tab(index, window, cx))))
@@ -423,6 +430,14 @@ fn tab_close_items(popup: PopupMenu, view: &Entity<MiraiWindow>, index: usize, p
         .item(PopupMenuItem::new("Close all").on_click(move |_, _, cx| all.update(cx, |this, cx| this.close_all_tabs(cx))))
         .separator()
         .item(PopupMenuItem::new(pin_label).on_click(move |_, _, cx| pin.update(cx, |this, cx| this.toggle_file_tab_pin(index, cx))))
+        .item(PopupMenuItem::new("File history").on_click(move |_, _, cx| {
+            history.update(cx, |this, cx| {
+                let path = this.editor_pane.read(cx).files().get(index).map(|file| file.path().to_path_buf());
+                if let Some(path) = path {
+                    this.show_file_history(path, cx);
+                }
+            })
+        }))
 }
 
 /// Tab names: the file name, plus its folder when two open files share a name.

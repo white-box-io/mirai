@@ -14,6 +14,7 @@ impl MiraiWindow {
             ProjectPanelEvent::DownloadFromServer(path) => self.download_from_server(path.clone(), window, cx),
             ProjectPanelEvent::UploadToServer(path) => self.confirm_upload_file(path.clone(), window, cx),
             ProjectPanelEvent::DiffWithServer(path) => self.diff_with_server(path.clone(), window, cx),
+            ProjectPanelEvent::FileHistory(path) => self.show_file_history(path.clone(), cx),
             ProjectPanelEvent::CompareFiles { left, right } => self.compare_local_files(left.clone(), right.clone(), window, cx),
             ProjectPanelEvent::UploadListRequested(mode) => self.load_upload_list(*mode, window, cx),
             ProjectPanelEvent::UploadFiles(paths) => self.confirm_upload_list(paths.clone(), window, cx),

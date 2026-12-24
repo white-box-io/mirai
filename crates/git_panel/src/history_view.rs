@@ -1,6 +1,7 @@
 //! The History tab: commit list and the files of the chosen commit.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenuItem};
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -18,25 +19,28 @@ const COMMIT_ROW_HEIGHT: Pixels = px(44.);
 impl GitPanel {
     pub(crate) fn render_history(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let theme = cx.theme().clone();
-        if !self.history_loaded {
+        let file_history = self.file_history.is_some();
+        if !self.history_loaded && !file_history {
             return loading_state("Loading history…", cx).into_any_element();
         }
-        if self.commits.is_empty() {
+        if self.listed_commits().is_empty() && !self.file_history.as_ref().is_some_and(|history| history.loading) {
             return v_flex()
                 .size_full()
                 .items_center()
                 .justify_center()
                 .gap_2()
                 .child(ui::mirai_icon("commit").size_8().text_color(theme.muted_foreground))
-                .child(div().text_sm().child("No commits yet"))
+                .child(div().text_sm().child(if file_history { "No commits changed this file" } else { "No commits yet" }))
+                .children(self.render_file_history_header(cx))
                 .into_any_element();
         }
-        let list = uniform_list("git-commits", self.commits.len(), cx.processor(|this, range: Range<usize>, _, cx| this.render_commit_rows(range, cx))).track_scroll(&self.history_scroll).size_full();
+        let list = uniform_list("git-commits", self.listed_commits().len(), cx.processor(|this, range: Range<usize>, _, cx| this.render_commit_rows(range, cx))).track_scroll(&self.history_scroll).size_full();
         v_flex()
             .id("git-history")
             .relative()
             .size_full()
             .child(history_probe())
+            .children(self.render_file_history_header(cx))
             .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, _, cx| this.drag_card_height(event.position.y, cx)))
             .on_mouse_up(MouseButton::Left, cx.listener(|this, _, _, _| this.stop_card_drag()))
             .on_mouse_up_out(MouseButton::Left, cx.listener(|this, _, _, _| this.stop_card_drag()))
@@ -54,7 +58,7 @@ impl GitPanel {
 
     fn render_commit_rows(&self, range: Range<usize>, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let start = range.start;
-        let visible = self.commits.get(range).unwrap_or_default();
+        let visible = self.listed_commits().get(range).unwrap_or_default();
         visible.iter().enumerate().map(|(offset, commit)| self.render_commit_row(start + offset, commit, cx).into_any_element()).collect()
     }
 
@@ -62,6 +66,8 @@ impl GitPanel {
         let theme = cx.theme().clone();
         let selected = self.selected_commit.as_ref().is_some_and(|selected| selected.hash == commit.hash);
         let chosen = commit.clone();
+        let picked = commit.clone();
+        let panel = cx.entity();
         h_flex()
             .id(("git-commit-row", index))
             .h(COMMIT_ROW_HEIGHT)
@@ -82,7 +88,11 @@ impl GitPanel {
                     .child(div().truncate().text_xs().text_color(theme.muted_foreground).child(format!("{} \u{b7} {}", commit.author, commit.age))),
             )
             .child(hash_chip(&commit.short_hash, cx))
-            .on_click(cx.listener(move |this, _, _, cx| this.select_commit(chosen.clone(), cx)))
+            .on_click(cx.listener(move |this, _, _, cx| this.open_listed_commit(chosen.clone(), cx)))
+            .context_menu(move |menu, _, _| {
+                let (panel, commit) = (panel.clone(), picked.clone());
+                menu.item(PopupMenuItem::new("Cherry-pick onto current branch").on_click(move |_, window, cx| panel.update(cx, |panel, cx| panel.cherry_pick(commit.clone(), window, cx))))
+            })
     }
 
     fn render_commit_detail(&self, commit: Commit, cx: &mut Context<Self>) -> impl IntoElement + use<> {

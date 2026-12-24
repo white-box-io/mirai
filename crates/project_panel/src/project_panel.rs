@@ -92,6 +92,8 @@ pub enum ProjectPanelEvent {
     /// Only asks: the window shows the confirm dialog.
     UploadToServer(PathBuf),
     DiffWithServer(PathBuf),
+    /// Show this file's commits in the Git view.
+    FileHistory(PathBuf),
     /// An upload toggle was turned on: the window builds the list and calls `show_upload_list`.
     UploadListRequested(UploadMode),
     /// Only asks: the window shows the confirm dialog for these files.
