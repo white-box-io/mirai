@@ -47,16 +47,14 @@ impl MiraiWindow {
             None => "starts a new thread".to_string(),
         };
         let mut controls = thread.map(|thread| self.render_session_controls(thread, cx)).unwrap_or_default();
-        // Each control shows only when the agent offered it: modes (approval), then quota news.
-        if let Some(thread) = thread.filter(|thread| thread.modes.len() > 1) {
-            let mode_pill = thread_extras::render_mode_pill("thread-mode", self.hub.clone(), thread.id.clone(), thread.modes.clone(), thread.current_mode.clone(), cx);
-            controls.push(div().flex_none().child(mode_pill).into_any_element());
-        }
+        // Access (the same four levels for every agent, and Plan first), then quota news when there is any.
+        controls.push(div().flex_none().child(self.render_access_pill(thread, cx)).into_any_element());
         if let Some(thread) = thread {
             controls.extend(self.render_quota_hint(&thread.id, cx));
         }
         let commands = self.matching_commands(cx);
-        let permission = thread.and_then(|thread| thread.pending_permission.as_ref()).map(|request| thread_extras::render_permission(request, Self::answer_permission, cx));
+        let permission = thread.and_then(|thread| Some((thread.pending_permission.as_ref()?, mmwm::data::projects::project_name(&self.hub.read(), &thread.cwd))));
+        let permission = permission.map(|(request, project)| thread_extras::render_permission(request, &project, Self::answer_permission, Self::allow_always, cx));
         let has_text = !self.composer.read(cx).value().trim().is_empty();
         let routing_state = thread.map(|thread| (thread.id.clone(), thread.smart_routing));
         let send = composer_kit::send_button("send-or-stop", running, has_text, &theme).on_click(cx.listener(move |this, _, window, cx| match (running, thread_id.clone()) {
@@ -95,6 +93,7 @@ impl MiraiWindow {
         let composer = self.composer.clone();
         let edit: crate::follow_ups::EditFollowUp = std::rc::Rc::new(move |text, window, cx| composer.update(cx, |composer, cx| composer.set_value(text, window, cx)));
         let queued = thread.and_then(|thread| crate::follow_ups::render_follow_ups("thread", &thread.id, &thread.follow_ups, running, &self.hub, edit, cx));
+        let went_back = thread.and_then(|thread| self.render_went_back(&thread.id, cx));
         let placeholder_hint = (!hint.is_empty()).then(|| div().flex_1().min_w_0().truncate().text_xs().text_color(theme.muted_foreground).child(hint));
         let control_gap = if composer_kit::is_compact() { px(4.) } else { px(8.) };
         div().w_full().px_4().pb_2().pt_2().child(
@@ -104,6 +103,7 @@ impl MiraiWindow {
                 .mx_auto()
                 .gap_1()
                 .children(permission)
+                .children(went_back)
                 .children(compact_offer)
                 .when(!commands.is_empty(), |column| column.child(thread_extras::render_commands(&commands, self.command_highlight, Self::set_composer_text, cx)))
                 .when(commands.is_empty() && !self.file_suggestions.is_empty(), |column| column.child(self.render_file_suggestions(cx)))
@@ -356,6 +356,13 @@ impl MiraiWindow {
 
     fn answer_permission(&mut self, request_id: u64, option_id: Option<String>) {
         thread_extras::send_permission_answer(&self.hub, self.selected_thread.clone(), request_id, option_id);
+    }
+
+    fn allow_always(&mut self, command: String) {
+        if let Some(thread_id) = self.selected_thread.clone() {
+            agent::sounds::play(agent::sounds::Sound::Confirm);
+            self.hub.send(HubCall::AllowCommand { thread_id, command });
+        }
     }
 
     pub(crate) fn on_composer_enter(&mut self, window: &mut Window, cx: &mut Context<Self>) {

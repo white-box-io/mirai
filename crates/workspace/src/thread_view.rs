@@ -57,6 +57,8 @@ pub(crate) struct ThreadSnapshot {
     pub pending_permission: Option<agent::acp::PermissionRequest>,
     pub modes: Vec<agent::acp::SessionMode>,
     pub current_mode: Option<String>,
+    /// What the agent may do without asking.
+    pub access: agent::access::AccessLevel,
 }
 
 /// The diff lines are copied only while the Changes view draws them; the header and info panel need the counts.
@@ -130,6 +132,7 @@ impl MiraiWindow {
             pending_permission: thread.pending_permission.clone(),
             modes: thread.modes.clone(),
             current_mode: thread.current_mode.clone(),
+            access: thread.access,
         });
         thread_snapshot_cache::store_snapshot(key, snapshot.clone());
         Some(snapshot)

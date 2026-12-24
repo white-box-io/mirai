@@ -30,6 +30,7 @@ mod accounts_cards;
 mod agy_ssh;
 mod command_palette;
 mod composer;
+mod composer_access;
 mod connectors_view;
 mod settings_cards;
 mod dialogs;
@@ -133,6 +134,7 @@ mod model_picker;
 mod session_chips;
 mod sign_in_needed;
 mod chat_branch;
+mod go_back;
 mod settings_kit;
 mod saved_prompts;
 mod prompt_presets;
@@ -401,6 +403,8 @@ pub struct MiraiWindow {
     composer_focus_wanted: std::cell::Cell<bool>,
     /// Smart routing picked in the "+" menu before any thread exists; sent with the first message.
     draft_routing: Option<bool>,
+    /// The last "Go back", while it can be undone.
+    went_back: Option<go_back::WentBack>,
     /// Auto-start switch, read from the registry once (reg.exe is too slow for every draw).
     autostart_on: Option<bool>,
     /// Per language group: the server command found on PATH (looked up once, when Look opens).

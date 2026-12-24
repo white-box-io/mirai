@@ -1,23 +1,15 @@
 //! "Go back": puts files back as they were before one of your messages. You pick which; files that you or another
 //! thread changed start unpicked. The files are saved first, so the chat offers Undo afterwards.
 
-use agent::checkpoints::{self, RestorePlan};
+use agent::checkpoints;
 use gpui_kit::*;
 
 use crate::MmwmWindow;
 use crate::data::ages;
+use crate::data::restore_files::{files_of, picked_paths};
+pub use crate::data::restore_files::RestoreFile;
 use crate::kit::{Sound, play};
 use crate::window::regions::Region;
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct RestoreFile {
-    pub path: String,
-    /// The file did not exist back then, so going back deletes it.
-    pub deletes: bool,
-    /// This thread changed it.
-    pub by_thread: bool,
-    pub picked: bool,
-}
 
 pub struct RestoreDialog {
     pub thread_id: String,
@@ -35,26 +27,9 @@ pub struct WentBack {
     pub files: usize,
 }
 
-fn same_file(left: &str, right: &str) -> bool {
-    let clean = |path: &str| path.replace('\\', "/").trim_start_matches("./").to_lowercase();
-    let (left, right) = (clean(left), clean(right));
-    left == right || left.ends_with(&format!("/{right}")) || right.ends_with(&format!("/{left}"))
-}
-
-fn files_of(plan: RestorePlan, touched: &[String]) -> Vec<RestoreFile> {
-    let file = |path: String, deletes: bool| {
-        let by_thread = touched.iter().any(|touched| same_file(touched, &path));
-        RestoreFile { path, deletes, by_thread, picked: by_thread }
-    };
-    let mut files: Vec<RestoreFile> = plan.changed.into_iter().map(|path| file(path, false)).collect();
-    files.extend(plan.removed.into_iter().map(|path| file(path, true)));
-    files.sort_by(|left, right| right.by_thread.cmp(&left.by_thread).then_with(|| left.path.cmp(&right.path)));
-    files
-}
-
 impl RestoreDialog {
     pub fn picked(&self) -> Vec<String> {
-        self.files.iter().flatten().filter(|file| file.picked).map(|file| file.path.clone()).collect()
+        self.files.as_deref().map(picked_paths).unwrap_or_default()
     }
 }
 
@@ -162,19 +137,5 @@ impl MmwmWindow {
         self.timeline.remeasure(self.timeline.blocks.len());
         self.redraw(Region::Page, cx);
         cx.notify();
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[::core::prelude::v1::test]
-    fn only_the_threads_own_files_start_picked() {
-        let plan = RestorePlan { changed: vec!["src/a.rs".into(), "src/b.rs".into()], removed: vec!["src/new.rs".into()] };
-        let files = files_of(plan, &["C:\\work\\src\\a.rs".into(), "src/new.rs".into()]);
-        let seen: Vec<(&str, bool, bool)> = files.iter().map(|file| (file.path.as_str(), file.deletes, file.picked)).collect();
-        assert_eq!(seen, [("src/a.rs", false, true), ("src/new.rs", true, true), ("src/b.rs", false, false)]);
-        assert!(!same_file("xa.rs", "a.rs"));
     }
 }

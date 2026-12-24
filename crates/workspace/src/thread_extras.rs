@@ -1,9 +1,9 @@
-//! What every chat composer shares: the permission prompt, the slash commands popup and the mode pill.
+//! What every chat composer shares: the permission prompt and the slash commands popup.
 //! The leader chat and the normal thread view both draw these.
 
-use agent::acp::{PermissionRequest, SessionMode};
+use agent::acp::PermissionRequest;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::menu::DropdownMenu as _;
+use mmwm::data::needs_you::{AnswerChoice, answer_options};
 use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -18,6 +18,9 @@ pub(crate) type ChooseCommand<V> = fn(&mut V, String, &mut Window, &mut Context<
 
 /// Answers a permission request: request id, chosen option (None = cancel).
 pub(crate) type AnswerPermission<V> = fn(&mut V, u64, Option<String>);
+
+/// Allows a command for the whole project, for every agent; the waiting prompt is then answered by the hub.
+pub(crate) type AllowAlways<V> = fn(&mut V, String);
 
 /// The word after `/` while the box holds only that word.
 pub(crate) fn typed_command_query(text: &str) -> Option<String> {
@@ -81,17 +84,24 @@ pub(crate) fn render_commands<V: 'static>(commands: &[(String, String)], highlig
     list
 }
 
-pub(crate) fn render_permission<V: 'static>(request: &PermissionRequest, answer: AnswerPermission<V>, cx: &mut Context<V>) -> impl IntoElement + use<V> {
+fn rejects(request: &PermissionRequest, option_id: &str) -> bool {
+    request.options.iter().any(|option| option.option_id == option_id && option.kind.as_deref().is_some_and(|kind| kind.starts_with("reject")))
+}
+
+/// The agent's options with Mirai's own "Always allow", the same as work mode (`mmwm::data::needs_you`).
+pub(crate) fn render_permission<V: 'static>(request: &PermissionRequest, project: &str, answer: AnswerPermission<V>, allow_always: AllowAlways<V>, cx: &mut Context<V>) -> impl IntoElement + use<V> {
     let theme = cx.theme().clone();
     let request_id = request.request_id;
     let mut buttons = h_flex().gap_1().flex_wrap();
-    for option in &request.options {
-        let label = option.name.clone().unwrap_or_else(|| option.option_id.clone());
-        let option_id = option.option_id.clone();
-        let rejects = option.kind.as_deref().is_some_and(|kind| kind.starts_with("reject"));
-        let button = Button::new(SharedString::from(format!("permission-{}", option.option_id))).label(label);
-        let button = if rejects { button.outline() } else { button.primary() };
-        buttons = buttons.child(button.on_click(cx.listener(move |this, _, _, _| answer(this, request_id, Some(option_id.clone())))));
+    for (index, option) in answer_options(request, project).into_iter().enumerate() {
+        let button = Button::new(("permission-answer", index)).label(option.label).when(!option.note.is_empty(), |button| button.tooltip(option.note));
+        let button = match option.choice {
+            AnswerChoice::Option { option_id, .. } if rejects(request, &option_id) => button.outline().on_click(cx.listener(move |this, _, _, _| answer(this, request_id, Some(option_id.clone())))),
+            AnswerChoice::Option { option_id, .. } => button.primary().on_click(cx.listener(move |this, _, _, _| answer(this, request_id, Some(option_id.clone())))),
+            AnswerChoice::AlwaysAllow { rule } => button.outline().on_click(cx.listener(move |this, _, _, _| allow_always(this, rule.clone()))),
+            AnswerChoice::ApprovePlan => continue,
+        };
+        buttons = buttons.child(button);
     }
     buttons = buttons.child(Button::new("permission-cancel").ghost().label("Cancel").on_click(cx.listener(move |this, _, _, _| answer(this, request_id, None))));
     v_flex()
@@ -110,19 +120,4 @@ pub(crate) fn send_permission_answer(hub: &HubHandle, thread_id: Option<String>,
     if let Some(thread_id) = thread_id {
         hub.send(HubCall::PermissionAnswer { thread_id, request_id, option_id });
     }
-}
-
-pub(crate) fn render_mode_pill(id: &'static str, hub: HubHandle, thread_id: String, modes: Vec<SessionMode>, current: Option<String>, cx: &App) -> impl IntoElement + use<> {
-    let theme = cx.theme().clone();
-    let label = modes.iter().find(|mode| Some(&mode.id) == current.as_ref()).map(|mode| mode.name.clone()).unwrap_or_else(|| "Mode".to_string());
-    let content = crate::composer_kit::mode_chip_content(label, &theme);
-    crate::composer_kit::pill(id, false, &theme).child(content).tooltip("Permission mode").dropdown_menu_with_anchor(Anchor::BottomLeft, move |mut menu, _, _| {
-        menu = menu.label("Modes");
-        for mode in &modes {
-            let (hub, thread_id, mode_id) = (hub.clone(), thread_id.clone(), mode.id.clone());
-            let item = crate::chat_pickers::described_item(mode.name.clone(), Some(mode.description.clone()));
-            menu = menu.item(item.checked(Some(&mode.id) == current.as_ref()).on_click(move |_, _, _| hub.send(HubCall::ThreadSetMode { thread_id: thread_id.clone(), mode_id: mode_id.clone() })));
-        }
-        ui::picker_menu(menu)
-    })
 }

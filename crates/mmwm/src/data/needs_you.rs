@@ -110,7 +110,7 @@ fn is_kind(option: &agent::acp::PermissionOption, start: &str) -> bool {
 
 /// The agent's options, with Mirai's own "Always allow" after "Allow once". The agent's own "always" is left out
 /// for edits and commands: it would stop the agent from asking Mirai, whatever the access level says.
-fn answer_options(request: &PermissionRequest, project: &str) -> Vec<AnswerOption> {
+pub fn answer_options(request: &PermissionRequest, project: &str) -> Vec<AnswerOption> {
     let guarded = matches!(request.tool_kind.as_deref(), Some("execute" | "edit" | "delete" | "move"));
     let has_once = request.options.iter().any(|option| is_kind(option, "allow_once"));
     let mut answers = Vec::new();

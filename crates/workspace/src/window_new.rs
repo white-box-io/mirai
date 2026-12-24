@@ -108,7 +108,9 @@ impl MiraiWindow {
         subscriptions.push(cx.subscribe_in(&todo, window, |this, _, event: &todo_view::TodoEvent, _, cx| match event {
             todo_view::TodoEvent::OpenThread(thread_id) => this.open_thread(thread_id.clone(), cx),
         }));
-        ui::animation_gate::set_window_active(window.window_handle().window_id(), window.is_window_active());
+        let window_id = window.window_handle().window_id();
+        ui::animation_gate::set_window_active(window_id, window.is_window_active());
+        subscriptions.push(cx.on_release(move |_, _| ui::animation_gate::forget_window(window_id)));
         hub.send(hub::HubCall::SetPrWatchActive { active: ui::animation_gate::window_active() });
         crate::sidebar::move_window_pins_to_hub(hub.clone(), cx);
         subscriptions.push(cx.observe_window_activation(window, |this, window, cx| {
@@ -307,6 +309,7 @@ impl MiraiWindow {
             composer_had_focus: std::cell::Cell::new(false),
             composer_focus_wanted: std::cell::Cell::new(false),
             draft_routing: None,
+            went_back: None,
             autostart_on: None,
             lsp_commands: None,
             shown_upload_approvals: Default::default(),

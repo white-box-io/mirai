@@ -4,6 +4,7 @@ pub mod ages;
 pub mod branches;
 pub mod needs_you;
 pub mod projects;
+pub mod restore_files;
 pub mod shown;
 pub mod sidebar_lists;
 pub mod snapshot;
