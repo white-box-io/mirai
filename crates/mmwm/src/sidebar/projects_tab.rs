@@ -10,6 +10,7 @@ use super::{row_shape, toggle};
 use crate::MmwmWindow;
 use crate::data::projects::{ProjectData, ThreadRowData};
 use crate::data::sidebar_lists::{project_age, project_counts};
+use crate::data::thread_groups::split_by_group;
 use crate::kit::{Sound, icon_button, play, status_ring};
 use crate::look;
 
@@ -57,9 +58,34 @@ impl MmwmWindow {
                 toggle(&mut this.sidebar.open_projects, &toggle_folder);
                 cx.notify();
             }));
-        let threads: Vec<AnyElement> = if open { project.threads.iter().map(|row| self.render_project_thread(row, cx)).collect() } else { Vec::new() };
+        let threads: Vec<AnyElement> = if open { self.render_project_threads(project, cx) } else { Vec::new() };
         let threads = open.then(|| ui::motion::row_enter(v_flex().w_full().pl(px(23.)).gap(px(2.)).children(threads), SharedString::from(format!("mmwm-projects-open-{}", project.folder))));
         v_flex().w_full().gap(px(2.)).child(heading).children(threads).into_any_element()
+    }
+
+    /// Each thread group with a small heading (its colour dot and name), then the threads in no group.
+    fn render_project_threads(&self, project: &ProjectData, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let (groups, rest) = split_by_group(&project.threads);
+        let mut rows = Vec::new();
+        for group in &groups {
+            let heading = h_flex()
+                .h(px(24.))
+                .px(px(8.))
+                .gap(px(7.))
+                .items_center()
+                .text_size(look::TEXT_SMALL)
+                .text_color(look::muted(cx))
+                .child(div().size(px(7.)).flex_none().rounded_full().bg(look::group_color(group.group.color, cx)))
+                .child(div().flex_1().min_w_0().truncate().child(group.group.name.clone()))
+                .child(look::number(group.threads.len().to_string(), look::muted(cx), cx));
+            rows.push(heading.into_any_element());
+            rows.extend(group.threads.iter().map(|row| self.render_project_thread(row, cx)));
+        }
+        if !groups.is_empty() && !rest.is_empty() {
+            rows.push(div().h(px(4.)).into_any_element());
+        }
+        rows.extend(rest.iter().map(|row| self.render_project_thread(row, cx)));
+        rows
     }
 
     /// One line: the ring, the title and the age.

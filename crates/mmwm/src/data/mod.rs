@@ -9,4 +9,5 @@ pub mod restore_files;
 pub mod shown;
 pub mod sidebar_lists;
 pub mod snapshot;
+pub mod thread_groups;
 pub mod thread_status;

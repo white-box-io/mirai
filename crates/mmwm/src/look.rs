@@ -98,6 +98,18 @@ pub fn mono(cx: &App) -> SharedString {
 }
 
 /// The colour of a thread's ring and state word.
+/// A thread group's dot: no blue (user's taste), unknown colours gray.
+pub fn group_color(color: hub::GroupColor, cx: &App) -> Hsla {
+    match color.shown() {
+        hub::GroupColor::Ink => ink(cx),
+        hub::GroupColor::Green => green(cx),
+        hub::GroupColor::Amber => amber(cx),
+        hub::GroupColor::Red => red(cx),
+        hub::GroupColor::Purple => hsla(0.75, 0.42, 0.6, 1.),
+        hub::GroupColor::Gray | hub::GroupColor::Unknown => muted(cx),
+    }
+}
+
 pub fn phase_color(phase: RowPhase, cx: &App) -> Hsla {
     match phase {
         RowPhase::Question => amber(cx),

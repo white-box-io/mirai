@@ -156,8 +156,31 @@ pub(super) fn thread_menu(menu: PopupMenu, row: &ThreadRowData, view: &Entity<Mm
         .item(PopupMenuItem::new("Copy title").on_click(move |_, _, cx| {
             play(Sound::Copied);
             cx.write_to_clipboard(ClipboardItem::new_string(title.clone()));
-        }))
-        .separator()
-        .item(act("Delete…", |this, row, _, cx| this.ask_to_delete(row.id.clone(), cx)));
+        }));
+    let menu = group_items(menu, row, view).separator().item(act("Delete…", |this, row, _, cx| this.ask_to_delete(row.id.clone(), cx)));
     ui::picker_menu(menu)
+}
+
+/// Move the thread into one of its project's groups, or out of its group. New groups are made in the main window.
+fn group_items(menu: PopupMenu, row: &ThreadRowData, view: &Entity<MmwmWindow>) -> PopupMenu {
+    if row.project_groups.is_empty() {
+        return menu;
+    }
+    let mut menu = menu.separator().label("Group");
+    for group in &row.project_groups {
+        let (view, thread_id, group_id) = (view.clone(), row.id.clone(), group.id.clone());
+        let checked = row.group_id.as_deref() == Some(group.id.as_str());
+        menu = menu.item(PopupMenuItem::new(group.name.clone()).checked(checked).on_click(move |_, _, cx| {
+            play(Sound::Toggle);
+            view.read(cx).hub.send(HubCall::ThreadSetGroup { thread_id: thread_id.clone(), group_id: Some(group_id.clone()) });
+        }));
+    }
+    if row.group_id.is_some() {
+        let (view, thread_id) = (view.clone(), row.id.clone());
+        menu = menu.item(PopupMenuItem::new("No group").on_click(move |_, _, cx| {
+            play(Sound::Toggle);
+            view.read(cx).hub.send(HubCall::ThreadSetGroup { thread_id: thread_id.clone(), group_id: None });
+        }));
+    }
+    menu
 }

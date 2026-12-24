@@ -25,6 +25,9 @@ pub struct ThreadRowData {
     pub worktree: Option<String>,
     pub unread: bool,
     pub pinned: bool,
+    pub group_id: Option<String>,
+    /// The groups of the thread's project, for its menu and the Projects tab headings.
+    pub project_groups: Vec<hub::ThreadGroup>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -77,6 +80,8 @@ pub fn row_of(hub: &Hub, thread: &Thread, project_name: &str) -> ThreadRowData {
         worktree: None,
         unread: thread.is_unread(),
         pinned: thread.pinned,
+        group_id: thread.group_id.clone(),
+        project_groups: hub.groups_for(&thread.cwd),
     }
 }
 
