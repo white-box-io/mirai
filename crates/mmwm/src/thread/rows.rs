@@ -18,7 +18,11 @@ const OPEN_IO_LINES: usize = 40;
 const OPEN_DIFF_LINES: usize = 80;
 
 pub(crate) fn markdown(id: String, text: &str, size: Pixels) -> TextView {
-    TextView::markdown(SharedString::from(id), text.to_string()).selectable(true).text_size(size)
+    TextView::markdown(SharedString::from(id), text.to_string())
+        .selectable(true)
+        .text_size(size)
+        .code_block_actions(|block, window, cx| ui::mermaid_block::code_block_actions(block.lang(), &block.code(), window, cx))
+        .code_block_view(|block, window, cx| ui::mermaid_block::view(block.lang(), &block.code(), window, cx))
 }
 
 pub fn reading_text(thread_id: &str, index: usize, text: &str, _: &App) -> Div {

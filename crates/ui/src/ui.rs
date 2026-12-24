@@ -6,6 +6,7 @@ pub mod app_assets;
 pub mod app_setup;
 pub mod brand;
 mod code_copy;
+pub mod mermaid_block;
 pub mod kit;
 pub mod motion;
 pub mod synara;
@@ -98,7 +99,8 @@ pub fn chat_item(index: usize, item: &ChatItem, sent: Option<String>, key: &str,
                     TextView::markdown(SharedString::from(format!("{key}-{index}")), text.clone())
                         .selectable(true)
                         .text_size(synara::ui_size(cx))
-                        .code_block_actions(|block, window, cx| code_copy::code_copy_button(block.code().to_string(), window, cx))
+                        .code_block_actions(|block, window, cx| mermaid_block::code_block_actions(block.lang(), &block.code(), window, cx))
+                        .code_block_view(|block, window, cx| mermaid_block::view(block.lang(), &block.code(), window, cx))
                         .on_link_click(move |url, _, window, cx| open_path(url, window, cx)),
                 )
                 .child(h_flex().h(ICON_BUTTON).opacity(0.).group_hover(group, |style| style.opacity(1.)).child(copy_button(format!("{key}-copy-{index}"), "Copy reply", text)).children(extra_actions))

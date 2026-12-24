@@ -19,7 +19,7 @@ use crate::{
     GlobalState, ScrollableMask, Scrollbar, StyledExt, h_flex,
     scrollable_mask::horizontal_scroll_area,
     text::{
-        CodeBlockActionsFn, CodeBlockHighlighterFn, Link, LinkClickHandlerFn, LinkFn,
+        CodeBlockActionsFn, CodeBlockHighlighterFn, CodeBlockViewFn, Link, LinkClickHandlerFn, LinkFn,
         MarkdownExtensions, MarkdownNode, TableActionsFn, TaskToggleEvent, TaskToggleHandlerFn,
         document::{NodeRenderOptions, PrevBlock, flow_position},
         inline::{
@@ -2653,6 +2653,12 @@ impl CodeBlock {
         window: &mut Window,
         cx: &mut App,
     ) -> AnyElement {
+        // Mirai patch: a block the caller draws another way (a diagram) skips the code.
+        if let Some(view) = node_cx.code_block_view.as_ref()
+            && let Some(element) = view(self, window, cx)
+        {
+            return element;
+        }
         let style = &node_cx.style;
         let leaf_key = self.span.map(|span| TextLeafKey::block(span.start));
         // The language sits quietly in the top-right corner, where custom
@@ -2784,6 +2790,8 @@ pub(crate) struct NodeContext {
     pub(crate) link_refs: HashMap<SharedString, LinkMark>,
     pub(crate) style: Arc<TextViewStyle>,
     pub(crate) code_block_actions: Option<Arc<CodeBlockActionsFn>>,
+    /// Mirai patch: see `TextView::code_block_view`.
+    pub(crate) code_block_view: Option<Arc<CodeBlockViewFn>>,
     pub(crate) code_block_highlighter: Option<Arc<CodeBlockHighlighterFn>>,
     pub(crate) table_actions: Option<Arc<TableActionsFn>>,
     pub(crate) image_source: Option<Arc<super::text_view::ImageSourceFn>>,

@@ -18,7 +18,14 @@ impl EditorPane {
             .scrollable(true)
             .selectable(true)
             .text_sm()
-            .code_block_actions(|block, window, cx| ui::code_block_bar(block.lang(), block.code().to_string(), window, cx));
+            .code_block_actions(|block, window, cx| {
+                gpui_kit::component::h_flex()
+                    .gap_1()
+                    .items_center()
+                    .children(ui::mermaid_block::back_to_diagram(block.lang(), &block.code(), window, cx))
+                    .child(ui::code_block_bar(block.lang(), block.code().to_string(), window, cx))
+            })
+            .code_block_view(|block, window, cx| ui::mermaid_block::view(block.lang(), &block.code(), window, cx));
         let page = div().size_full().max_w(::theme::sizes::READING_WIDTH).px_6().pt_4().child(content);
         h_flex().flex_1().min_h_0().w_full().justify_center().child(page).into_any_element()
     }

@@ -12,6 +12,7 @@ path = "src/ui.rs"
 [dependencies]
 agent.workspace = true
 gpui-kit.workspace = true
+mermaid_render.workspace = true
 rust-embed = "8"
 spanda.workspace = true
 team.workspace = true

@@ -8988,6 +8988,7 @@ version = "0.1.0"
 dependencies = [
  "agent",
  "gpui-kit",
+ "mermaid_render",
  "rust-embed",
  "spanda",
  "team",

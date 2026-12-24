@@ -168,6 +168,14 @@ impl TextView {
         self.inner = self.inner.code_block_actions(f);
         self
     }
+    /// Mirai patch: draws a code block with this element instead of its code when the closure returns one.
+    pub fn code_block_view<F>(mut self, f: F) -> Self
+    where
+        F: Fn(&CodeBlock, &mut Window, &mut App) -> Option<AnyElement> + Send + Sync + 'static,
+    {
+        self.inner = self.inner.code_block_view(f);
+        self
+    }
     /// Renders an element in the corner of every table.
     pub fn table_actions<F, E>(mut self, f: F) -> Self
     where
