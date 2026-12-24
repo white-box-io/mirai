@@ -28,7 +28,9 @@ impl EditorPane {
         let docs = running.docs.clone();
         let snapshots = self.host.snapshots.clone();
         let any_language = running.linked.shared.lock().map(|shared| !shared.commands.is_empty()).unwrap_or(false) || running.registry.lock().is_ok_and(|registry| registry.has_any_providers());
+        let mut opened_any = false;
         for file in self.files.iter_mut().filter(|file| file.host_doc.is_none() && wants_host(file, any_language)) {
+            opened_any = true;
             let uri = doc_uri(&file.path);
             let language_id = host_language_id(&file.path);
             let text = file.editor.read(cx).text().clone();
@@ -41,6 +43,9 @@ impl EditorPane {
                 .spawn(async move { open_snapshot(&docs_bg, &snapshots_bg, uri, &language_id, text, is_dirty, key, alive) })
                 .detach();
             file.host_doc = Some(doc);
+        }
+        if opened_any {
+            self.report_host_editors(cx);
         }
     }
 

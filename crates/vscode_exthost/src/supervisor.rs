@@ -305,7 +305,7 @@ fn run(mut config: Config, mut inbox: Inbox, commands: Receiver<Command>, contex
             hook();
         }
         for event in &config.startup_events {
-            activate(&mut session, event);
+            session.start_activation(event);
         }
 
         let mut pending = PendingCalls::default();
@@ -360,12 +360,6 @@ fn drain_commands(commands: &Receiver<Command>, folders: &mut Vec<PathBuf>) -> b
     }
 }
 
-fn activate(session: &mut Session, event: &str) {
-    if let Err(error) = session.activate_by_event(event, HANDSHAKE_TIMEOUT) {
-        eprintln!("[exthost] {error:#}");
-    }
-}
-
 /// Serves commands and host messages until the host exits (false) or Mirai asks to stop (true).
 fn serve(session: &mut Session, commands: &Receiver<Command>, pending: &mut PendingCalls, folders: &mut Vec<PathBuf>) -> bool {
     loop {
@@ -390,6 +384,7 @@ fn serve(session: &mut Session, commands: &Receiver<Command>, pending: &mut Pend
         for request in pending.expire(Instant::now()) {
             session.cancel_request(request);
         }
+        session.warn_slow_activations();
     }
 }
 
@@ -404,7 +399,7 @@ fn run_command(session: &mut Session, pending: &mut PendingCalls, command: Comma
                 *folders = new_folders;
             }
         }
-        Command::ActivateByEvent(event) => activate(session, &event),
+        Command::ActivateByEvent(event) => session.start_activation(&event),
         Command::Notify { proxy, method, args_json } => session.notify_raw(proxy, method, &args_json),
         Command::NotifyValues { proxy, method, args } => session.notify(&proxy, &method, args),
         Command::Reply { req, result } => session.reply_later(req, result),

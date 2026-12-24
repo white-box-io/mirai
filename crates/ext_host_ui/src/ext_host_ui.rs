@@ -32,9 +32,10 @@ use vscode_exthost::main_thread::UiRequest;
 use vscode_exthost::rpc::Reply;
 use vscode_exthost::scan::ScannedExtension;
 
-pub use contributions::{ContributedCommand, Contributions, ViewContainer};
+pub use contributions::{ContributedCommand, ContributedKeybinding, Contributions, ViewContainer};
 pub use ext_webview::WebviewEvent;
 pub use messages::notice_stack;
+pub use status_bar::HostTrouble;
 
 use process::HostProcess;
 
@@ -94,6 +95,8 @@ pub struct ExtHost {
     folders: Vec<PathBuf>,
     /// The `ExtensionState` version last drawn, to redraw when extensions set context keys.
     seen_state: u64,
+    /// The host trouble last drawn: a crash changes the state without touching the version.
+    seen_trouble: Option<HostTrouble>,
     watching: bool,
 }
 
@@ -155,6 +158,7 @@ impl ExtHost {
             hidden_in: render::HiddenIn::default(),
             folders: Vec::new(),
             seen_state: 0,
+            seen_trouble: None,
             watching: false,
         }
     }
@@ -266,8 +270,10 @@ impl ExtHost {
                             return false;
                         };
                         let version = linked.shared.lock().unwrap().version;
-                        if version != this.seen_state {
+                        let trouble = this.host_trouble();
+                        if version != this.seen_state || trouble != this.seen_trouble {
                             this.seen_state = version;
+                            this.seen_trouble = trouble;
                             this.refresh_visible_containers();
                             cx.emit(ExtHostEvent::Changed);
                             cx.notify();

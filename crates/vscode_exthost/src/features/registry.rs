@@ -11,6 +11,21 @@ use crate::rpc::Arg;
 
 pub type SharedRegistry = Arc<Mutex<FormatterRegistry>>;
 
+/// Every MainThreadLanguageFeatures method `apply_host_call` takes.
+const HOST_METHODS: [&str; 11] = [
+    "$registerDocumentFormattingSupport",
+    "$registerRangeFormattingSupport",
+    "$registerCompletionsProvider",
+    "$registerHoverProvider",
+    "$registerDefinitionSupport",
+    "$registerReferenceSupport",
+    "$registerRenameSupport",
+    "$registerSignatureHelpProvider",
+    "$registerCodeActionSupport",
+    "$registerQuickFixSupport",
+    "$unregister",
+];
+
 /// One entry of a document selector; every field it has must match.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct DocumentFilter {
@@ -83,12 +98,20 @@ pub struct FormatterRegistry {
 }
 
 impl FormatterRegistry {
-    /// Takes a `$register...` or `$unregister` call from the host; other methods are ignored.
+    /// Whether the host's `method` belongs to this registry.
+    pub fn handles(method: &str) -> bool {
+        HOST_METHODS.contains(&method)
+    }
+
     pub fn version(&self) -> u64 {
         self.version
     }
 
+    /// Takes a `$register...` or `$unregister` call from the host; other methods are ignored.
     pub fn apply_host_call(&mut self, method: &str, args: &[Arg]) {
+        if !Self::handles(method) {
+            return;
+        }
         self.version += 1;
         let json = |index: usize| match args.get(index) {
             Some(Arg::Json(value)) => value.clone(),
@@ -269,6 +292,18 @@ mod tests {
         call(&mut registry, "$registerQuickFixSupport", vec![json!(14), json!([{ "language": "php" }]), json!({}), json!("ESLint"), json!("dbaeumer.vscode-eslint"), json!(false)]);
         assert_eq!(registry.providers_for(ProviderKind::SignatureHelp, "php", "file", "/a.php")[0].handle, 13);
         assert_eq!(registry.providers_for(ProviderKind::CodeActions, "php", "file", "/a.php")[0].extension_id, "dbaeumer.vscode-eslint");
+    }
+
+    #[test]
+    fn every_handled_method_changes_the_registry() {
+        for method in HOST_METHODS.iter().filter(|method| **method != "$unregister") {
+            let mut registry = FormatterRegistry::default();
+            call(&mut registry, method, vec![json!(1), json!(["php"]), json!({}), json!("Name"), json!("a.b")]);
+            assert!(registry.has_any_providers() || registry.get(1).is_some(), "{method} stored nothing");
+            call(&mut registry, "$unregister", vec![json!(1)]);
+            assert!(!registry.has_any_providers() && registry.get(1).is_none());
+        }
+        assert!(!FormatterRegistry::handles("$setLanguageConfiguration"));
     }
 
     #[test]

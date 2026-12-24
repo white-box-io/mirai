@@ -1,8 +1,8 @@
 //! Calls to the host whose reply has not come yet. The supervisor thread owns this map; each call carries its own
-//! reply function, so a caller never blocks and never polls.
+//! reply function, so a caller never blocks and never polls. Activations nobody waits for are kept here too.
 
 use std::collections::HashMap;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use serde_json::json;
 
@@ -73,12 +73,50 @@ impl PendingCalls {
     }
 }
 
+/// How long an activation may take before it is logged.
+const SLOW_ACTIVATION: Duration = Duration::from_secs(30);
+
+struct PendingActivation {
+    event: String,
+    sent: Instant,
+    warned: bool,
+}
+
+#[derive(Default)]
+pub struct PendingActivations {
+    by_request: HashMap<u32, PendingActivation>,
+}
+
+impl PendingActivations {
+    pub fn insert(&mut self, request: u32, event: String, sent: Instant) {
+        self.by_request.insert(request, PendingActivation { event, sent, warned: false });
+    }
+
+    pub fn is_waiting(&self, event: &str) -> bool {
+        self.by_request.values().any(|activation| activation.event == event)
+    }
+
+    /// Forgets the answered request; its event name when it was an activation.
+    pub fn finish(&mut self, request: u32) -> Option<String> {
+        self.by_request.remove(&request).map(|activation| activation.event)
+    }
+
+    /// The events that have just become slow; each is named once.
+    pub fn newly_slow(&mut self, now: Instant) -> Vec<String> {
+        let slow = self.by_request.values_mut().filter(|activation| !activation.warned && now.saturating_duration_since(activation.sent) >= SLOW_ACTIVATION);
+        slow.map(|activation| {
+            activation.warned = true;
+            activation.event.clone()
+        })
+        .collect()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::rpc::Reply;
     use std::sync::mpsc::{Receiver, channel};
-    use std::time::Duration;
 
     fn pending_with_two() -> (PendingCalls, Receiver<CallResult>, Receiver<CallResult>) {
         let (first_sender, first) = channel();
@@ -118,5 +156,19 @@ mod tests {
         assert_eq!(late, [1, 2]);
         assert!(matches!(first.try_recv(), Ok(CallResult::Err(_))));
         assert!(pending.next_deadline().is_none());
+    }
+
+    #[test]
+    fn an_activation_is_warned_once_and_forgotten_when_answered() {
+        let mut activations = PendingActivations::default();
+        let sent = Instant::now();
+        activations.insert(3, "onLanguage:php".to_owned(), sent);
+        assert!(activations.is_waiting("onLanguage:php"));
+        assert!(activations.newly_slow(sent).is_empty());
+        assert_eq!(activations.newly_slow(sent + SLOW_ACTIVATION), ["onLanguage:php"]);
+        assert!(activations.newly_slow(sent + SLOW_ACTIVATION).is_empty());
+        assert_eq!(activations.finish(3).as_deref(), Some("onLanguage:php"));
+        assert!(!activations.is_waiting("onLanguage:php"));
+        assert_eq!(activations.finish(3), None);
     }
 }

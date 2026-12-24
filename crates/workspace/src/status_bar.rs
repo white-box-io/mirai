@@ -8,6 +8,8 @@ use ui_probe::ProbeExt as _;
 
 use crate::MiraiWindow;
 
+mod host_status;
+
 static APP_VERSION: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new();
 
 /// The app crate owns the version number; it hands it over once at start.
@@ -92,6 +94,7 @@ impl MiraiWindow {
             .child(div().flex_1())
             .child(self.ext_host.update(cx, |host, cx| host.render_status_items(cx)))
             .children(self.ext_host.read(cx).progress_texts().into_iter().take(1).map(|text| status_segment("status-ext-progress", cx).cursor_default().child(ui::spinner(theme.primary)).child(text)))
+            .children(self.render_host_status(cx))
             .children(transfer_status)
             .when_some(update_label, |row, label| row.child(status_segment("status-update", cx).child(label).on_click(|_, _, _| updater::restart_to_update())))
             .when_some(lsp_label, |row, label| row.child(status_segment("status-lsp", cx).cursor_default().child(label)))

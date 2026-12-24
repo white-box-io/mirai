@@ -12,6 +12,8 @@ use keymap_core::{DefaultBinding, Source};
 
 use crate::{MiraiWindow, SettingsTab};
 
+pub(crate) mod extensions;
+
 actions!(
     mirai,
     [NewThread, OpenSettings, OpenAccounts, OpenUsage, OpenDatabase, OpenTodo, OpenBrain, OpenExtensions, QueuePrompt, ImprovePrompt, OpenCommandPalette, ShowShortcuts, FocusSearch, FocusComposer, ToggleClaudePanel, ToggleChatPanel, ShowSourceControl, ToggleTheme, ShowThread, ToggleProjectPanel, ToggleSidebar, SaveFile, CloseFile, ReopenClosedTab, OpenFileFinder, FocusProjectSearch, ProjectReplace, GoToSymbol, ToggleOutline, GoToLine, ToggleProblems, OpenRecentProjects, GoToDefinitionAtCursor, FindReferences, RenameSymbol, QuickFix, FormatDocument, CycleRecentFile, PreviousThreadTab, ToggleSplit, SplitDown, OpenServerTerminal, DeployChanges, RecordWindow, StopWindowRecording, ReloadKeybindings, OpenKeybindingsFile, RunTask, RunBuildTask, StopTask, StartFromIssue, GoToWorkspaceSymbol, OpenMultiWorkMode]
@@ -212,6 +214,7 @@ pub(crate) fn commands() -> Vec<Command> {
             };
             Command { label: row.label, id, key, from_user, editor_only: row.context == EDITOR_CONTEXT, action: row.action }
         })
+        .chain(extensions::palette_rows())
         .collect()
 }
 
@@ -260,6 +263,9 @@ fn mirai_bindings(cx: &App) -> (Vec<KeyBinding>, Loaded) {
     let mut keys: HashMap<String, Vec<(String, bool)>> = HashMap::new();
     for binding in resolved.bindings {
         let Some(index) = ids.iter().position(|id| *id == binding.command) else {
+            if extensions::knows(&binding.command) {
+                continue;
+            }
             problems.push(format!("{}: Mirai has no command with this id", binding.command));
             continue;
         };
@@ -302,6 +308,7 @@ pub fn bind_keys(cx: &mut App) {
     MIRAI_COUNT.store(bindings.len(), Ordering::SeqCst);
     cx.bind_keys(bindings);
     *LOADED.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(loaded);
+    extensions::watch(cx);
 }
 
 /// Reads keybindings.json again and swaps Mirai's own bindings for the new ones, leaving every other binding as it
@@ -321,6 +328,7 @@ pub(crate) fn reload_keys(cx: &mut App) -> Vec<String> {
     cx.clear_key_bindings();
     cx.bind_keys(next);
     *LOADED.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(loaded);
+    extensions::install_keys(cx);
     problems
 }
 

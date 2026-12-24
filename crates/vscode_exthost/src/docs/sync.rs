@@ -7,6 +7,7 @@ use std::sync::{Arc, Condvar, Mutex, Weak};
 use std::time::{Duration, Instant};
 
 use super::batcher::Batcher;
+use super::editors::Editors;
 use super::delta::{MAX_SYNC_BYTES, OpenDocument, detect_eol, encode_added, encode_removed};
 use super::model_changed::ChangeEvent;
 use super::uri::DocUri;
@@ -23,33 +24,34 @@ pub type TextProvider = Arc<dyn Fn(&str) -> Option<OpenText> + Send + Sync>;
 
 const LONGEST_SLEEP: Duration = Duration::from_millis(200);
 
-struct OpenDoc {
-    uri: DocUri,
+pub(super) struct OpenDoc {
+    pub(super) uri: DocUri,
     language_id: String,
     version_id: u64,
     eol: &'static str,
     /// False for a document too large to synchronize: the host never sees it.
-    synced: bool,
+    pub(super) synced: bool,
 }
 
 #[derive(Default)]
-struct State {
-    docs: HashMap<String, OpenDoc>,
-    batcher: Batcher,
+pub(super) struct State {
+    pub(super) docs: HashMap<String, OpenDoc>,
+    pub(super) batcher: Batcher,
+    pub(super) editors: Editors,
     activated: HashSet<String>,
     text_provider: Option<TextProvider>,
     buffer: Vec<u8>,
 }
 
-struct Shared {
-    host: HostHandle,
-    state: Mutex<State>,
-    wake: Condvar,
+pub(super) struct Shared {
+    pub(super) host: HostHandle,
+    pub(super) state: Mutex<State>,
+    pub(super) wake: Condvar,
 }
 
 #[derive(Clone)]
 pub struct DocumentSync {
-    shared: Arc<Shared>,
+    pub(super) shared: Arc<Shared>,
 }
 
 impl DocumentSync {
@@ -77,11 +79,16 @@ impl DocumentSync {
             self.send_open(&mut state, &doc, text, is_dirty);
         }
         state.docs.insert(key, doc);
+        state.sync_editors(&self.shared.host);
+        if synced {
+            self.activate_language(&mut state, language_id);
+        }
     }
 
     pub fn close(&self, key: &str) {
         let mut state = self.shared.state.lock().unwrap();
         state.batcher.discard(key);
+        state.withdraw_editor(key, &self.shared.host);
         let Some(doc) = state.docs.remove(key) else { return };
         if doc.synced {
             let mut buffer = std::mem::take(&mut state.buffer);
@@ -101,6 +108,18 @@ impl DocumentSync {
         self.shared.wake.notify_one();
     }
 
+    /// The file was written to disk: its waiting edits go first, then `onDidSaveTextDocument` fires in the host.
+    pub fn saved(&self, key: &str) {
+        let mut state = self.shared.state.lock().unwrap();
+        let State { docs, batcher, .. } = &mut *state;
+        let Some(doc) = docs.get(key).filter(|doc| doc.synced) else { return };
+        batcher.flush(key, &self.shared.host);
+        let mut buffer = b"[".to_vec();
+        doc.uri.write_json(&mut buffer);
+        buffer.push(b']');
+        self.shared.host.notify("ExtHostDocuments", "$acceptModelSaved", buffer);
+    }
+
     /// Sends the document's waiting edits now; call before a format.
     pub fn flush(&self, key: &str) {
         self.shared.state.lock().unwrap().batcher.flush(key, &self.shared.host);
@@ -116,6 +135,7 @@ impl DocumentSync {
         let mut state = self.shared.state.lock().unwrap();
         state.batcher.clear();
         state.activated.clear();
+        state.editors.forget_host();
         let Some(provider) = state.text_provider.clone() else { return };
         let keys: Vec<String> = state.docs.iter().filter(|(_, doc)| doc.synced).map(|(key, _)| key.clone()).collect();
         for key in keys {
@@ -127,8 +147,10 @@ impl DocumentSync {
             doc.version_id = open_text.version_id;
             doc.eol = detect_eol(&open_text.text);
             self.send_open(&mut state, &doc, &open_text.text, false);
+            self.activate_language(&mut state, &doc.language_id);
             state.docs.insert(key, doc);
         }
+        state.sync_editors(&self.shared.host);
     }
 
     fn send_open(&self, state: &mut State, doc: &OpenDoc, text: &str, is_dirty: bool) {
@@ -139,7 +161,10 @@ impl DocumentSync {
         let capacity = buffer.capacity();
         self.shared.host.notify("ExtHostDocumentsAndEditors", "$acceptDocumentsAndEditorsDelta", buffer);
         state.buffer = Vec::with_capacity(capacity);
-        for event in [format!("onLanguage:{}", doc.language_id), "onLanguage".to_owned()] {
+    }
+
+    fn activate_language(&self, state: &mut State, language_id: &str) {
+        for event in [format!("onLanguage:{language_id}"), "onLanguage".to_owned()] {
             if state.activated.insert(event.clone()) {
                 self.shared.host.activate_by_event(&event);
             }
@@ -152,7 +177,9 @@ fn flush_loop(weak: Weak<Shared>) {
         let Some(shared) = weak.upgrade() else { return };
         let mut state = shared.state.lock().unwrap();
         state.batcher.flush_due(Instant::now(), &shared.host);
-        let sleep = state.batcher.next_due().map_or(LONGEST_SLEEP, |due| due.saturating_duration_since(Instant::now()).min(LONGEST_SLEEP));
+        state.send_due_selections(Instant::now(), &shared.host);
+        let next_due = state.batcher.next_due().into_iter().chain(state.editors.next_due()).min();
+        let sleep = next_due.map_or(LONGEST_SLEEP, |due| due.saturating_duration_since(Instant::now()).min(LONGEST_SLEEP));
         drop(shared.wake.wait_timeout(state, sleep).unwrap());
     }
 }
@@ -160,8 +187,39 @@ fn flush_loop(weak: Weak<Shared>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::docs::editors::{EditorView, Selection};
     use crate::docs::model_changed::tests::insertion;
     use crate::supervisor::Command;
+
+    const DELTA: &str = "$acceptDocumentsAndEditorsDelta";
+
+    fn view(key: &str, column: usize) -> EditorView {
+        EditorView { key: key.to_owned(), selection: Selection { anchor_line: 1, anchor_column: column, active_line: 1, active_column: column } }
+    }
+
+    #[test]
+    fn editors_follow_their_documents_and_selections_follow_edits() {
+        let (host, receiver) = HostHandle::detached();
+        let sync = DocumentSync::new(host);
+        sync.set_text_provider(Arc::new(|_| Some(OpenText { text: "ab".into(), version_id: 3 })));
+        let uri = DocUri::file("/a.js");
+        let key = uri.key();
+        sync.show_editors(vec![view(&key, 1)], Some(key.clone()));
+        assert!(methods(&receiver).is_empty());
+        sync.open(uri, "javascript", "ab", 1, false);
+        assert_eq!(methods(&receiver), [DELTA, DELTA, "onLanguage:javascript", "onLanguage"]);
+        sync.change(&key, insertion(2, "c", 2), true);
+        sync.show_editors(vec![view(&key, 4)], Some(key.clone()));
+        std::thread::sleep(Duration::from_millis(150));
+        assert_eq!(methods(&receiver), ["$acceptModelChanged", "$acceptEditorPropertiesChanged"]);
+        sync.change(&key, insertion(3, "d", 3), true);
+        sync.saved(&key);
+        assert_eq!(methods(&receiver), ["$acceptModelChanged", "$acceptModelSaved"]);
+        sync.resend_all();
+        assert_eq!(methods(&receiver), [DELTA, "onLanguage:javascript", "onLanguage", DELTA]);
+        sync.close(&key);
+        assert_eq!(methods(&receiver), [DELTA, DELTA]);
+    }
 
     fn methods(receiver: &std::sync::mpsc::Receiver<Command>) -> Vec<String> {
         receiver

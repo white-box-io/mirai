@@ -53,6 +53,7 @@ impl EditorPane {
         self.active = active_path.and_then(|active| self.files.iter().position(|file| file.path == active)).unwrap_or(0).min(self.files.len().saturating_sub(1));
         self.overlay = None;
         self.refresh_problem_counts(cx);
+        self.report_host_editors(cx);
         cx.notify();
     }
 
@@ -137,6 +138,7 @@ impl EditorPane {
         if self.active > index || self.active >= self.files.len() {
             self.active = self.active.saturating_sub(1);
         }
+        self.report_host_editors(cx);
         cx.notify();
     }
 }

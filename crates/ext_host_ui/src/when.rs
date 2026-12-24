@@ -16,6 +16,13 @@ pub fn holds(clause: &str, context: &HashMap<String, Value>) -> bool {
     parser.or()
 }
 
+/// Adds the platform keys (`isWindows`, ...), which no extension sets.
+pub fn add_platform_keys(context: &mut HashMap<String, Value>) {
+    context.insert("isWindows".into(), Value::Bool(cfg!(target_os = "windows")));
+    context.insert("isMac".into(), Value::Bool(cfg!(target_os = "macos")));
+    context.insert("isLinux".into(), Value::Bool(cfg!(target_os = "linux")));
+}
+
 #[derive(Debug, Clone, PartialEq)]
 enum Token {
     Word(String),

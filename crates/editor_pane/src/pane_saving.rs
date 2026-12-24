@@ -79,6 +79,7 @@ impl EditorPane {
             self.format_after_save(editor_id, saved.clone(), saved_text, window, cx);
         }
         self.refresh_git_marks(editor_id, std::time::Duration::from_millis(50), cx);
+        self.report_host_saved(editor_id, cx);
         cx.notify();
         Ok(Some(saved))
     }
@@ -198,6 +199,7 @@ impl EditorPane {
             server.client.save_document(&file.path, &file.saved_text);
         }
         self.color_brackets(editor_id, cx);
+        self.report_host_saved(editor_id, cx);
         cx.notify();
     }
 
@@ -224,6 +226,7 @@ impl EditorPane {
         if let Some(server) = &file.server {
             server.client.save_document(&file.path, &file.saved_text);
         }
+        self.report_host_saved(editor_id, cx);
         cx.notify();
     }
 

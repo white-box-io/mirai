@@ -20,6 +20,7 @@ impl EditorPane {
             }
         }
         file.editor.update(cx, |editor, cx| editor.focus(window, cx));
+        self.report_host_editors(cx);
         cx.notify();
     }
 
@@ -255,6 +256,7 @@ impl EditorPane {
             this.update_bracket_guide(editor.entity_id(), cx);
             this.watch_linked_tag(editor.entity_id(), cx);
             this.schedule_occurrences(editor.entity_id(), cx);
+            this.report_host_editors(cx);
         });
         let new_editor_id = editor.entity_id();
         let server_path: SharedPath = Rc::new(RefCell::new(path.clone()));

@@ -10,6 +10,8 @@ const MAX_RECENT_COMMANDS: usize = 20;
 static RECENT_COMMANDS: LazyLock<Mutex<Vec<&'static str>>> = LazyLock::new(Default::default);
 
 pub(crate) fn remember_command(label: &'static str) {
+    // The palette calls this right before it makes the row's action.
+    crate::keymap::extensions::picked(label);
     let Ok(mut recent) = RECENT_COMMANDS.lock() else { return };
     recent.retain(|known| *known != label);
     recent.insert(0, label);
@@ -26,13 +28,17 @@ pub(crate) struct RankedCommand {
     pub positions: Vec<usize>,
 }
 
-/// With no query: recently used commands first, then the rest in list order.
+fn is_extension_command(command: &Command) -> bool {
+    !command.id.is_empty() && !command.id.starts_with("mirai.")
+}
+
+/// With no query: Mirai's commands before extensions', and in each, recently used first, then list order.
 /// With a query: best fuzzy match first, recently used winning ties.
 pub(crate) fn rank_commands(commands: &[Command], recent: &[&str], query: &str) -> Vec<RankedCommand> {
     let recent_rank = |label: &str| recent.iter().position(|known| *known == label).unwrap_or(usize::MAX);
     if query.trim().is_empty() {
         let mut order: Vec<usize> = (0..commands.len()).collect();
-        order.sort_by_key(|index| recent_rank(commands[*index].label));
+        order.sort_by_key(|index| (is_extension_command(&commands[*index]), recent_rank(commands[*index].label)));
         return order.into_iter().map(|index| RankedCommand { index, positions: Vec::new() }).collect();
     }
     let mut matched: Vec<(i32, usize, usize, Vec<usize>)> = commands
@@ -93,6 +99,15 @@ mod tests {
         let commands = sample();
         let ranked = rank_commands(&commands, &["Toggle theme"], "toggle");
         assert_eq!(labels(&commands, &ranked)[0], "Toggle theme");
+    }
+
+    #[::core::prelude::v1::test]
+    fn extension_commands_follow_mirais_until_searched() {
+        let mut commands = sample();
+        commands.insert(0, Command { label: "Acme: Run lint", id: "acme.lint".into(), key: None, from_user: false, editor_only: false, action: || Box::new(First) });
+        let ranked = rank_commands(&commands, &["Acme: Run lint"], "");
+        assert_eq!(labels(&commands, &ranked).last(), Some(&"Acme: Run lint"));
+        assert_eq!(labels(&commands, &rank_commands(&commands, &[], "lint")), vec!["Acme: Run lint"]);
     }
 
     #[::core::prelude::v1::test]

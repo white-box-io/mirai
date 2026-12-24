@@ -98,6 +98,7 @@ impl EditorPane {
         }
         self.split_layout.direction = direction;
         self.split = Some(path);
+        self.report_host_editors(cx);
         cx.notify();
     }
 
@@ -109,6 +110,7 @@ impl EditorPane {
         self.split = None;
         self.split_mirror = None;
         self.split_layout.dragging = false;
+        self.report_host_editors(cx);
         cx.notify();
     }
 

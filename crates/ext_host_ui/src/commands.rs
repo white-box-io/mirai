@@ -1,15 +1,26 @@
 //! Running commands: an extension's own commands go back to the host; the built-in ones extensions call
 //! (`vscode.open`, `vscode.diff`, view focus commands) are answered by the window.
 
+use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
+
+use futures::channel::oneshot;
 
 use gpui_kit::*;
 use serde_json::{Value, json};
 use vscode_exthost::main_thread::UiRequest;
 use vscode_exthost::session::CallResult;
 
-use crate::{ExtHost, ExtHostEvent};
+use crate::messages::Notice;
+use crate::{ContributedCommand, ExtHost, ExtHostEvent, when};
+
+/// A command may wait for the user (a quick pick, a sign in), so it gets a long time.
+const COMMAND_TIMEOUT: Duration = Duration::from_secs(60 * 60);
+
+/// Far above the ids messages.rs hands out, as all notices share one stack.
+static NEXT_COMMAND_NOTICE: AtomicU64 = AtomicU64::new(1 << 48);
 
 impl ExtHost {
     /// `MainThreadCommands.$executeCommand` for a command no extension registered.
@@ -31,17 +42,69 @@ impl ExtHost {
 
     /// Runs command `id` from the window (a link, a status bar item, the command list).
     pub fn run_command(&mut self, id: &str, args: Vec<Value>, cx: &mut Context<Self>) {
-        let registered = self.link().as_ref().is_some_and(|linked| linked.shared.lock().unwrap().commands.contains(id));
-        if registered {
-            let mut call = vec![json!(id)];
-            call.extend(args);
-            self.send("ExtHostCommands", "$executeContributedCommand", call);
-            return;
+        if self.command_registered(id) || self.command_contributed(id) {
+            return self.run_extension_command(id, args, cx);
         }
         if id == "vscode.diff" {
             return self.open_diff(args, None, cx);
         }
         self.run_built_in(id, &args, cx);
+    }
+
+    fn command_contributed(&self, id: &str) -> bool {
+        self.contributions.commands.iter().any(|command| command.id == id)
+    }
+
+    /// Context keys plus the platform keys, for palette and keybinding `when` clauses.
+    pub fn when_keys(&self) -> HashMap<String, Value> {
+        let mut context = self.context_keys();
+        when::add_platform_keys(&mut context);
+        context
+    }
+
+    /// The contributed commands the command palette lists now.
+    pub fn palette_commands(&self) -> Vec<ContributedCommand> {
+        let context = self.when_keys();
+        self.contributions.commands.iter().filter(|command| command.in_palette(&context)).cloned().collect()
+    }
+
+    /// Activates `onCommand:<id>`, then runs the command in the host. The host takes both in this order.
+    fn run_extension_command(&mut self, id: &str, args: Vec<Value>, cx: &mut Context<Self>) {
+        let Some(linked) = self.link() else { return };
+        linked.handle.activate_by_event(&format!("onCommand:{id}"));
+        let mut call = vec![json!(id)];
+        call.extend(args);
+        let Ok(bytes) = serde_json::to_vec(&call) else { return };
+        // Buffers only cross with `send`, which gives no answer back.
+        if bytes.windows(9).any(|window| window == b"$vsbuffer") {
+            return self.send("ExtHostCommands", "$executeContributedCommand", call);
+        }
+        let (sender, answer) = oneshot::channel();
+        let call_id = linked.handle.allocate_call_id();
+        linked.handle.send_call(call_id, "ExtHostCommands", "$executeContributedCommand", bytes, COMMAND_TIMEOUT, Box::new(move |result| drop(sender.send(result))));
+        let id = id.to_owned();
+        cx.spawn(async move |this, cx| {
+            let Ok(CallResult::Err(error)) = answer.await else { return };
+            let message = error.as_ref().and_then(|error| error["message"].as_str()).unwrap_or("unknown error").to_owned();
+            if message != "Canceled" {
+                this.update(cx, |this, cx| this.show_command_error(&id, &message, cx)).ok();
+            }
+        })
+        .detach();
+    }
+
+    /// An error notice, like the ones extensions show themselves; it goes away after 10 s.
+    fn show_command_error(&mut self, command: &str, message: &str, cx: &mut Context<Self>) {
+        let id = NEXT_COMMAND_NOTICE.fetch_add(1, Ordering::Relaxed);
+        let text = format!("Command {command} failed: {message}");
+        self.notices.list.push(Notice { id, severity: 3, text, detail: String::new(), buttons: Vec::new(), req: None });
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(Duration::from_secs(10)).await;
+            this.update(cx, |this, cx| this.dismiss_notice(id, None, cx)).ok();
+        })
+        .detach();
+        cx.emit(ExtHostEvent::Changed);
+        cx.notify();
     }
 
     /// An `ICommandDto` (`{ id, arguments }`) from a status bar item or a notice.

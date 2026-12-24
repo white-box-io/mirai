@@ -8,8 +8,16 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use serde_json::Value;
 use vscode_exthost::main_thread::UiRequest;
+use vscode_exthost::supervisor::State;
 
-use crate::{ExtHost, ExtHostEvent};
+use crate::{ExtHost, ExtHostEvent, HostStatus};
+
+/// What is wrong with the host, for the window's status bar. Nothing while it runs or is off on purpose.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum HostTrouble {
+    Restarting { attempt: u32 },
+    Failed { error: String },
+}
 
 #[derive(Debug, Clone)]
 pub struct StatusItem {
@@ -63,6 +71,17 @@ fn tooltip_text(value: &Value) -> String {
 }
 
 impl ExtHost {
+    pub fn host_trouble(&self) -> Option<HostTrouble> {
+        if self.status == HostStatus::Starting {
+            return None;
+        }
+        match self.linked.as_ref()?.state() {
+            State::Restarting { attempt } => Some(HostTrouble::Restarting { attempt }),
+            State::Failed { error } => Some(HostTrouble::Failed { error }),
+            _ => None,
+        }
+    }
+
     pub(crate) fn handle_status_bar_request(&mut self, request: UiRequest, cx: &mut Context<Self>) {
         match request.method.as_str() {
             "$setEntry" => {

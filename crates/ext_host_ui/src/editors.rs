@@ -27,7 +27,8 @@ impl ExtHost {
             }
             ("MainThreadTextEditors", "$tryApplyEdits" | "$tryInsertSnippet") => json!(false),
             ("MainThreadDocuments", "$tryOpenDocument") => return self.open_document(request, cx),
-            ("MainThreadDocuments", "$trySaveDocument") => json!(true),
+            // Nothing here can write an editor's text to disk, so the extension is told it was not saved.
+            ("MainThreadDocuments", "$trySaveDocument") => json!(false),
             ("MainThreadWindow", "$openUri") => {
                 let text = request.str(1);
                 let link = if text.is_empty() { request.json(0)["path"].as_str().unwrap_or_default().to_owned() } else { text };

@@ -309,7 +309,10 @@ pub fn install_providers(editor: &Entity<EditorState>, client: Arc<LspClient>, p
         lsp.definition_provider = Some(provider.clone());
         lsp.document_color_provider = Some(provider.clone());
         lsp.semantic_tokens_provider = Some(provider.clone());
-        lsp.code_action_providers = vec![provider];
+        // The extension host's provider stays when a language server attaches after it.
+        let server_id = provider.id();
+        lsp.code_action_providers.retain(|kept| kept.id() != server_id);
+        lsp.code_action_providers.insert(0, provider);
         lsp.show_document = Some(show_document);
         state.refresh(cx);
     });

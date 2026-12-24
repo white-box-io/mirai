@@ -29,6 +29,7 @@ mod code_action_bulb;
 mod git_marks;
 mod host_actions;
 mod host_edits;
+mod host_editors;
 mod host_format;
 mod host_language;
 mod host_language_convert;
