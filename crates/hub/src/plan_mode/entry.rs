@@ -57,6 +57,7 @@ impl Hub {
     pub(crate) fn leave_plan_first(&mut self, thread_id: &str) {
         let Some(thread_index) = self.thread_index_of(thread_id) else { return };
         if self.threads[thread_index].plan_mode.take().is_some() {
+            self.sync_session_access(thread_index);
             self.save();
         }
     }
@@ -77,6 +78,7 @@ impl Hub {
 
     /// Puts the agent into its own read-only mode (or back to the mode it had). Nothing when it offers none.
     pub(crate) fn switch_agent_mode(&mut self, thread_index: usize, read_only: bool) {
+        self.sync_session_access(thread_index);
         let thread = &self.threads[thread_index];
         let is_mirai_agent = self.pool.agent(thread.agent_index).spec.provider == "mirai-agent";
         let wanted = if read_only {

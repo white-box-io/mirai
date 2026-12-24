@@ -3,6 +3,7 @@
 
 use std::path::Path;
 
+use crate::branch_merge::{MergeError, merge_branch};
 use crate::git_assist;
 use crate::git_cli::run;
 use crate::git_ops;
@@ -25,6 +26,10 @@ pub struct RepoFacts {
 }
 
 /// The main project of a linked worktree (the folder that holds the shared `.git`); None for a normal checkout.
+pub fn repo_top(folder: &Path) -> Option<std::path::PathBuf> {
+    run(folder, ["rev-parse", "--show-toplevel"]).ok().map(|top| std::path::PathBuf::from(top.trim()))
+}
+
 pub fn main_project_of(folder: &Path) -> Option<std::path::PathBuf> {
     let own = run(folder, ["rev-parse", "--path-format=absolute", "--git-dir"]).ok()?;
     let common = run(folder, ["rev-parse", "--path-format=absolute", "--git-common-dir"]).ok()?;
@@ -74,9 +79,9 @@ pub fn new_worktree(project: &Path, task: &str) -> Result<(std::path::PathBuf, S
 /// the main project has uncommitted changes in the same files. Never pushes.
 pub fn merge_into_main(main_folder: &Path, main_branch: &str, branch: &str, title: &str) -> Result<String, String> {
     let message = format!("Merge {branch}: {title}");
-    crate::race_git::apply_candidate(main_folder, main_branch, branch, &message).map_err(|error| match error {
-        crate::race_git::ApplyError::UncommittedOverlap(files) => format!("{} has uncommitted changes in {}; commit or stash them first", main_branch, files.join(", ")),
-        crate::race_git::ApplyError::Git(message) => message,
+    merge_branch(main_folder, main_branch, branch, &message).map_err(|error| match error {
+        MergeError::UncommittedOverlap(files) => format!("{} has uncommitted changes in {}; commit or stash them first", main_branch, files.join(", ")),
+        MergeError::Git(message) => message,
     })
 }
 

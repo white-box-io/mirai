@@ -37,7 +37,10 @@ pub enum HubCall {
     SetPrWatchActive { active: bool },
     ReviewWithWorker { thread_id: String, agent_id: Option<String> },
     ThreadArchive { thread_id: String, archived: bool },
-    /// Points an idle thread at another folder (a race winner goes back to the main project). The chat carries over.
+    ThreadPin { thread_id: String, pinned: bool },
+    /// You have the thread open: its finished turns are read.
+    ThreadSeen { thread_id: String },
+    /// Points an idle thread at another folder (a worktree thread goes back to the main project). The chat carries over.
     ThreadSetCwd { thread_id: String, cwd: String },
     ThreadExport { thread_id: String, folder: Option<String> },
     ThreadRename { thread_id: String, title: String },
@@ -65,8 +68,11 @@ pub enum HubCall {
     RunAgain { thread_id: String },
     /// Removes one queued follow-up and returns its text (to edit it, or drop it).
     FollowUpTake { thread_id: String, index: usize },
-    /// Stops the running turn so the queued follow-ups go now; sends them at once when nothing runs.
-    FollowUpSendNow { thread_id: String },
+    /// Sends one queued message now: into the running turn when the agent takes it, else after a soft stop.
+    /// None stops the turn and sends all of them.
+    FollowUpSendNow { thread_id: String, index: Option<usize> },
+    /// A message that waits for the end of the running turn (`SendMessage` reaches it while it works).
+    QueueMessage { thread_id: String, prompt: String },
     /// An agent's tool step: the messages that arrived while it worked, as one block (empty when none).
     TakeInbox { thread_id: String },
     ReadThread { thread_id: String },
@@ -99,6 +105,12 @@ pub enum HubCall {
     ReviewFix { thread_id: String, note: String, caller_thread: Option<String> },
     /// Answer a pending permission prompt on a thread. `option_id` None = cancel.
     PermissionAnswer { thread_id: String, request_id: u64, option_id: Option<String> },
+    /// What the thread's agent may do without asking. Also the level new threads start on.
+    ThreadSetAccess { thread_id: String, level: agent::access::AccessLevel },
+    /// Adds a command rule ("cargo check") to the thread's project; a waiting prompt it covers is allowed.
+    AllowCommand { thread_id: String, command: String },
+    /// Removes a command rule from the thread's project.
+    ForgetCommand { thread_id: String, command: String },
     /// Change the session mode on a thread.
     ThreadSetMode { thread_id: String, mode_id: String },
     /// Plan first: the agent's roadmap (from the roadmap_propose tool). Moves the thread from researching to proposed.

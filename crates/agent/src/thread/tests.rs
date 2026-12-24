@@ -64,6 +64,21 @@ fn old_leader_chat_file_loads_as_a_normal_parentless_thread() {
 }
 
 #[test]
+fn a_finished_turn_you_have_not_seen_is_unread() {
+    let mut thread = super::Thread::new(0, "C:\\work".into());
+    assert!(!thread.is_unread());
+    thread.turns = 1;
+    thread.state = super::ThreadState::Running;
+    assert!(!thread.is_unread());
+    thread.state = super::ThreadState::Idle;
+    assert!(thread.is_unread());
+    thread.seen_turns = Some(1);
+    assert!(!thread.is_unread());
+    thread.seen_turns = None;
+    assert!(!thread.is_unread());
+}
+
+#[test]
 fn apply_session_info_fills_session_fields() {
     let mut thread = super::Thread::new(0, "C:\\work".into());
     let info = crate::acp::SessionInfo {
@@ -105,6 +120,9 @@ fn finish_turn_clears_pending_permission() {
         title: "allow?".into(),
         description: None,
         options: Vec::new(),
+        command: None,
+        always_rule: None,
+        paths: Vec::new(),
     });
     thread.finish_turn(None);
     assert!(thread.pending_permission.is_none());

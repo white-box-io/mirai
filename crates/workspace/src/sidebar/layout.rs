@@ -9,7 +9,6 @@ impl MiraiWindow {
             show_all_projects: self.show_all_projects,
             detailed_threads: self.detailed_threads,
             project_root: self.project_root.to_string(),
-            pinned_threads: self.pinned_threads.clone(),
             expanded_thread_lists: self.expanded_thread_lists.clone(),
             hub_revision: self.hub.revision(),
         };
@@ -30,14 +29,13 @@ impl MiraiWindow {
 
     pub(super) fn build_sidebar_layout(&mut self, search: &str) -> SidebarLayout {
         let mut rows = self.sidebar_rows(search);
-        self.group_and_mark_unread(&mut rows);
+        group_threads(&mut rows);
         if self.sort_projects_by_name {
             rows.sort_by_key(|project| project.title.to_lowercase());
         }
-        let pinned_ids: std::collections::HashSet<&str> = self.pinned_threads.iter().map(String::as_str).collect();
-        let pinned: Vec<ThreadRow> = rows.iter().flat_map(|project| project.threads.iter()).filter(|thread| pinned_ids.contains(thread.id.as_str())).cloned().collect();
+        let pinned: Vec<ThreadRow> = rows.iter().flat_map(|project| project.threads.iter()).filter(|thread| thread.pinned).cloned().collect();
         for project in rows.iter_mut() {
-            project.threads.retain(|thread| !pinned_ids.contains(thread.id.as_str()));
+            project.threads.retain(|thread| !thread.pinned);
         }
         let focus = self.is_focus_mode(search);
         if focus {
@@ -79,7 +77,8 @@ impl MiraiWindow {
                             idle_seconds: thread.last_active_at.elapsed().map(|idle| idle.as_secs()).unwrap_or(0),
                             running_seconds: thread.running_for().map(|running| running.as_secs()),
                             turns: thread.turns,
-                            unread: false,
+                            unread: thread.is_unread() && self.selected_thread.as_deref() != Some(thread.id.as_str()),
+                            pinned: thread.pinned,
                             provider: hub.pool.agent(thread.agent_index).spec.provider.clone(),
                             needs_approval: thread.pending_permission.is_some(),
                             model: if detailed { super::detailed_row::model_label(thread) } else { String::new() },
@@ -92,23 +91,6 @@ impl MiraiWindow {
                 title: group.title,
             })
             .collect()
-    }
-
-    /// Sorts each project's threads into day groups (running first), then marks unread ones: a thread is unread
-    /// when it finished a turn since it was last open. Threads seen for the first time count as read.
-    pub(super) fn group_and_mark_unread(&mut self, rows: &mut [ProjectRow]) {
-        for project in rows.iter_mut() {
-            project.threads.sort_by_key(|thread| if thread.running_seconds.is_some() { 0 } else { (thread.idle_seconds / 86400).min(2) + 1 });
-            project.threads = nest_under_parents(std::mem::take(&mut project.threads));
-        }
-        for thread in rows.iter_mut().flat_map(|project| project.threads.iter_mut()) {
-            let is_open = self.selected_thread.as_deref() == Some(thread.id.as_str());
-            let seen = self.seen_turns.entry(thread.id.clone()).or_insert(thread.turns);
-            if is_open {
-                *seen = thread.turns;
-            }
-            thread.unread = thread.turns > *seen && thread.state != ThreadState::Running;
-        }
     }
 
     /// Up/Down open the previous/next thread in the list, Esc clears the search. Works while the search box has focus.
@@ -154,5 +136,13 @@ impl MiraiWindow {
         self.sidebar_search_open = false;
         self.search.update(cx, |search, cx| search.set_value("", window, cx));
         cx.notify();
+    }
+}
+
+/// Sorts each project's threads into day groups (running first) and nests helpers under their parents.
+fn group_threads(rows: &mut [ProjectRow]) {
+    for project in rows.iter_mut() {
+        project.threads.sort_by_key(|thread| if thread.running_seconds.is_some() { 0 } else { (thread.idle_seconds / 86400).min(2) + 1 });
+        project.threads = nest_under_parents(std::mem::take(&mut project.threads));
     }
 }

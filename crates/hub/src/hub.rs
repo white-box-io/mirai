@@ -54,6 +54,9 @@ pub enum HubMessage {
     /// Ok(new model), or Err((model to go back to, why it failed)). `session_id` says which session was changed.
     ModelChanged { thread_index: usize, session_id: String, model: Result<String, (Option<String>, String)> },
     TurnDone { thread_index: usize, generation: u64, failure: Option<String> },
+    /// The agent was asked to take a message into its running turn: it did, or it did not.
+    Steered { thread_id: String, generation: u64, text: String },
+    SteerFailed { thread_id: String, generation: u64, text: String },
     /// A limited account was pinged; `back` = it answered normally.
     LimitPinged { agent_index: usize, back: bool },
     KaggleChecked { status: Result<agent::kaggle::KaggleStatus, String> },
@@ -114,6 +117,8 @@ pub struct Hub {
     pub(crate) quiet_text: Arc<Mutex<HashMap<String, String>>>,
     /// Stop button signal for each running turn, by thread id.
     stop_signals: HashMap<String, Arc<tokio::sync::Notify>>,
+    /// What to send once a message in flight was answered, by thread id.
+    after_steer: HashMap<String, turns::AfterSteer>,
     /// Threads whose next prompt must carry the earlier chat (new session on an old thread).
     carry_pending: Vec<bool>,
     /// Threads whose session has not had a turn yet (project rules go into that first turn).
@@ -274,6 +279,7 @@ impl Hub {
             notice: None,
             turns_today: HashMap::new(),
             session_to_thread: HashMap::new(),
+            after_steer: HashMap::new(),
             early_updates: HashMap::new(),
             quiet_text: Arc::new(Mutex::new(HashMap::new())),
             stop_signals: HashMap::new(),
@@ -498,6 +504,8 @@ impl Hub {
             }
             HubMessage::SessionFailed { thread_index, error } => self.on_session_failed(thread_index, error),
             HubMessage::ModelChanged { thread_index, session_id, model } => self.on_model_changed(thread_index, session_id, model),
+            HubMessage::Steered { thread_id, generation, text } => self.on_steered(&thread_id, generation, text),
+            HubMessage::SteerFailed { thread_id, generation, text } => self.on_steer_failed(&thread_id, generation, text),
             HubMessage::TurnDone { thread_index, generation, failure } => self.on_turn_done(thread_index, generation, failure),
             HubMessage::ProjectChecksDone { thread_id, outcomes } => self.on_project_checks_done(&thread_id, outcomes),
             HubMessage::DiskDiffs { thread_index, changes } => self.on_disk_diffs(thread_index, changes),

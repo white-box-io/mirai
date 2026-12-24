@@ -2,8 +2,8 @@
 //! - ACP (Agent Client Protocol): Kiro, Qoder, OpenCode, Antigravity.
 //! - Codex app-server: translated here into ACP-shaped session updates,
 //!   so the rest of the app only ever sees one kind of event.
-//! Agents ask us for permission and files; we answer so they never wait on a human.
-//! A thread you started yourself can run in Ask mode, forwarding permission requests to the UI.
+//! Agents ask us for permission and files. Each session's access level (`access`) decides what is
+//! answered at once and what waits for you.
 
 use anyhow::{anyhow, Context, Result};
 use serde_json::{json, Value};
@@ -37,5 +37,10 @@ mod codex_translation;
 use codex_translation::*;
 mod requests;
 use requests::*;
+mod steering;
+use steering::advertises_steering;
+mod access_requests;
+mod approvals;
+mod tool_memory;
 #[cfg(test)]
 mod tests;

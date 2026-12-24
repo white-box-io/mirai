@@ -1,5 +1,5 @@
-//! The quick switch drawn over a dimmed window: a search field with "Ctrl+K", then THREADS, PROJECTS and
-//! ACTIONS. The highlighted thread shows "↵ open".
+//! The quick switch drawn over a dimmed window: a search field with "Ctrl K", then threads, projects and
+//! actions. The highlighted row shows "Enter".
 
 use gpui_kit::component::input::{Escape, Input, MoveDown, MoveUp};
 use gpui_kit::component::{h_flex, v_flex};
@@ -8,16 +8,17 @@ use gpui_kit::*;
 
 use super::{Entry, action_label};
 use crate::MmwmWindow;
+use crate::kit::{provider_logo, status_ring};
 use crate::look;
+use crate::window::regions::Region;
 
 const PALETTE_WIDTH: Pixels = px(600.);
-const PALETTE_RADIUS: Pixels = px(12.);
 
 fn group_of(entry: &Entry) -> &'static str {
     match entry {
-        Entry::Thread { .. } => "THREADS",
-        Entry::Project { .. } => "PROJECTS",
-        _ => "ACTIONS",
+        Entry::Thread { .. } => "Threads",
+        Entry::Project { .. } => "Projects",
+        _ => "Actions",
     }
 }
 
@@ -46,22 +47,22 @@ impl MmwmWindow {
         let quick_switch = self.quick_switch.as_ref()?;
         let highlight = quick_switch.highlight;
         let search = h_flex()
-            .px(px(14.))
-            .h(px(46.))
+            .px(px(16.))
+            .h(px(48.))
             .gap(px(10.))
             .items_center()
             .border_b_1()
             .border_color(look::hairline(cx))
             .child(ui::mirai_icon("search").size(px(15.)).text_color(look::muted(cx)))
             .child(div().flex_1().child(Input::new(&quick_switch.input).appearance(false)))
-            .child(look::mono_text("Ctrl+K", 11., look::muted(cx), cx));
+            .child(look::number("Ctrl K", look::muted(cx), cx));
         let entries = self.quick_switch_entries(cx);
-        let mut list = v_flex().p(px(6.));
+        let mut list = v_flex().py(px(8.));
         let mut last_group = "";
         for (index, entry) in entries.into_iter().enumerate() {
             let group = group_of(&entry);
             if group != last_group {
-                list = list.child(div().px(px(8.)).pt(px(8.)).pb(px(4.)).child(look::mono_text(group, 10.5, look::muted(cx), cx)));
+                list = list.child(div().px(px(16.)).pt(px(8.)).pb(px(4.)).child(look::small(group, cx)));
                 last_group = group;
             }
             list = list.child(self.palette_row(index, entry, index == highlight, cx));
@@ -72,10 +73,9 @@ impl MmwmWindow {
             .max_w(relative(0.9))
             .bg(look::card_bg(cx))
             .border_1()
-            .border_color(look::hairline(cx))
-            .rounded(PALETTE_RADIUS)
+            .border_color(look::box_edge(cx))
             .overflow_hidden()
-            .shadow(ui::kit::tokens::dialog_shadow(cx))
+            .shadow(look::float_shadow(cx))
             .capture_action(cx.listener(|this, _: &MoveUp, _, cx| this.move_quick_switch(false, cx)))
             .capture_action(cx.listener(|this, _: &MoveDown, _, cx| this.move_quick_switch(true, cx)))
             .capture_action(cx.listener(|this, _: &Escape, window, cx| this.close_quick_switch(window, cx)))
@@ -98,37 +98,41 @@ impl MmwmWindow {
     }
 
     fn palette_row(&self, index: usize, entry: Entry, active: bool, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let right: Option<AnyElement> = match &entry {
-            Entry::Thread { status, .. } => {
-                let dot = look::status_color(*status, cx).map(|color| look::glow_dot(color).into_any_element());
-                Some(h_flex().gap(px(8.)).items_center().children(dot).when(active, |row| row.child(look::mono_text("↵ open", 11., look::muted(cx), cx))).into_any_element())
-            }
-            Entry::AddToQueue { .. } => Some(look::mono_text("Ctrl+Q", 11., look::muted(cx), cx).into_any_element()),
+        let hint = match &entry {
+            _ if active => Some("Enter"),
+            Entry::AddToQueue { .. } => Some("Ctrl Q"),
+            _ => None,
+        };
+        let mark = match &entry {
+            Entry::Thread { phase, .. } => status_ring(*phase, 0, cx).into_any_element(),
+            other => ui::mirai_icon(entry_icon(other)).size(px(14.)).text_color(look::muted(cx)).into_any_element(),
+        };
+        let logo = match &entry {
+            Entry::Thread { provider, .. } => Some(provider_logo(provider, px(13.), cx)),
             _ => None,
         };
         let label = action_label(&entry);
         let note = entry_note(&entry);
-        let icon = entry_icon(&entry);
         h_flex()
             .id(("mmwm-palette-row", index))
-            .h(px(32.))
-            .px(px(10.))
+            .h(px(36.))
+            .px(px(16.))
             .gap(px(10.))
             .items_center()
             .cursor_pointer()
-            .rounded(px(6.))
             .when(active, |row| row.bg(look::selected_fill(cx)))
-            .child(ui::mirai_icon(icon).size(px(14.)).text_color(look::muted(cx)))
-            .child(div().text_size(px(13.)).child(label))
-            .children(note.map(|note| look::mono_text(note, 11., look::faint(cx), cx)))
+            .child(mark)
+            .child(div().min_w_0().truncate().child(label))
+            .children(note.map(|note| look::small(note, cx).flex_none()))
             .child(div().flex_1())
-            .children(right)
+            .children(logo)
+            .children(hint.map(|hint| look::number(hint, look::muted(cx), cx)))
             .on_mouse_move(cx.listener(move |this, _, _, cx| {
                 if let Some(quick_switch) = &mut this.quick_switch
                     && quick_switch.highlight != index
                 {
                     quick_switch.highlight = index;
-                    cx.notify();
+                    this.redraw(Region::Frame, cx);
                 }
             }))
             .on_click(cx.listener(move |this, _, window, cx| this.pick_entry(entry.clone(), window, cx)))

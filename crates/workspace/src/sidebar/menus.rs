@@ -33,7 +33,7 @@ pub(super) fn thread_menu(menu: gpui_kit::component::menu::PopupMenu, view: &Ent
     let rename_id = clicked.clone();
     let pin_id = clicked.clone();
     let pin_view = view.clone();
-    let is_pinned = view.read(cx).pinned_threads.contains(&clicked);
+    let is_pinned = view.read(cx).hub.read().thread(&clicked).is_some_and(|thread| thread.pinned);
     let copy_id = clicked.clone();
     let can_continue = count == 1 && view.read(cx).has_session_file(&clicked);
     let (continue_view, continue_id) = (view.clone(), clicked.clone());

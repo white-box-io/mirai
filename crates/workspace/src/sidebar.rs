@@ -35,6 +35,7 @@ struct ThreadRow {
     running_seconds: Option<u64>,
     turns: usize,
     unread: bool,
+    pinned: bool,
     provider: String,
     needs_approval: bool,
     /// Provider's model name, filled only for detailed rows.
@@ -104,6 +105,7 @@ mod tests {
             running_seconds: None,
             turns: 0,
             unread: false,
+            pinned: false,
             provider: String::new(),
             needs_approval: false,
             model: String::new(),
@@ -132,6 +134,7 @@ fn terminal_thread_row(thread: &claude_panel::terminal_threads::TerminalThread) 
         running_seconds: None,
         turns: 0,
         unread: false,
+        pinned: false,
         provider: thread.cli.to_lowercase(),
         needs_approval: false,
         model: String::new(),
@@ -155,7 +158,6 @@ pub(crate) struct SidebarKey {
     show_all_projects: bool,
     detailed_threads: bool,
     project_root: String,
-    pinned_threads: Vec<String>,
     expanded_thread_lists: Vec<String>,
     hub_revision: u64,
 }
@@ -170,6 +172,7 @@ mod render;
 mod select_mode;
 mod workspace_switcher;
 mod state;
+pub(crate) use state::move_window_pins_to_hub;
 mod rows;
 mod actions;
 mod menus;

@@ -85,7 +85,6 @@ impl Hub {
         let cwd = thread.cwd.clone();
         let wanted_model = thread.wanted_model.clone();
         let wanted_effort = thread.wanted_effort.clone();
-        let ask_permissions = asks_permissions(thread);
         let caller = agent::mcp_router::MiraiCaller::thread(&thread.id, thread.started_by_you());
         // Taken, so a later reopen starts fresh instead of replaying the history a second time.
         let load_session_id = thread.load_session_id.take();
@@ -96,9 +95,6 @@ impl Hub {
             let opened = async {
                 let (connection, mut info) = match &load_session_id {
                     Some(session_id) => {
-                        if ask_permissions {
-                            pool.wake(agent_index).await?.set_permission_policy(session_id, agent::acp::PermissionPolicy::Ask).await;
-                        }
                         let (connection, mut info) = pool.load_session(agent_index, &cwd, session_id, &caller).await?;
                         // Some agents (Kiro) answer session/load without model and mode lists. The account's cached
                         // lists are used when there are any (modes are not cached; the thread keeps the modes it knows).
@@ -124,10 +120,6 @@ impl Hub {
                     }
                     None => pool.new_session_as(agent_index, &cwd, &caller).await?,
                 };
-                // Before the session is handed out, so no tool call of a thread you started is ever allowed without you.
-                if ask_permissions {
-                    connection.set_permission_policy(&info.session_id, agent::acp::PermissionPolicy::Ask).await;
-                }
                 let mut model_problem = None;
                 if let Some(wanted) = wanted_model.filter(|_| !info.models.is_empty()) {
                     match offered_model(&wanted, &info.models) {
@@ -210,6 +202,11 @@ impl Hub {
             .filter(|effort| thread.effort_config_id.is_some() && thread.efforts.contains(effort) && Some(effort) != info.current_effort.as_ref());
         agent::model_cache::remember(&self.pool.agent(agent_index).spec.id, &info.models, &info.model_notes, &info.efforts);
         self.session_to_thread.insert(info.session_id, thread_index);
+        self.sync_session_access(thread_index);
+        // A queued message sets the mode itself, ahead of its prompt.
+        if self.threads[thread_index].queued_prompt.is_none() {
+            self.keep_mode_asking(thread_index);
+        }
         if self.threads[thread_index].plan_phase().is_read_only() {
             self.switch_agent_mode(thread_index, true);
         }

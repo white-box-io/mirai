@@ -27,30 +27,6 @@ impl TodoView {
         )
     }
 
-    pub(crate) fn race_todo(&mut self, id: u64, cx: &mut Context<Self>) {
-        let Some(todo) = self.store.get(id).cloned() else { return };
-        cx.emit(TodoEvent::Race { folder: self.folder.clone(), prompt: self.todo_prompt(&todo), todo_id: id });
-    }
-
-    pub(crate) fn set_race_todos(&mut self, todo_ids: Vec<u64>, cx: &mut Context<Self>) {
-        self.race_todo_ids = todo_ids;
-        cx.notify();
-    }
-
-    pub(crate) fn open_race(&mut self, id: u64, cx: &mut Context<Self>) {
-        cx.emit(TodoEvent::OpenRace { todo_id: id });
-    }
-
-    /// The race winner's thread becomes this todo's thread.
-    pub(crate) fn attach_thread(&mut self, id: u64, thread_id: String, cx: &mut Context<Self>) {
-        if let Some(todo) = self.store.get_mut(id) {
-            todo.thread_id = Some(thread_id);
-            todo.status = Status::InProgress;
-        }
-        self.persist();
-        cx.notify();
-    }
-
     pub(crate) fn send_to_agent(&mut self, id: u64, cx: &mut Context<Self>) {
         let Some(todo) = self.store.get(id).cloned() else { return };
         let prompt = self.todo_prompt(&todo);

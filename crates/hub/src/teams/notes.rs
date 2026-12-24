@@ -71,10 +71,8 @@ impl Hub {
             if !thread.is_busy() || thread.session_id.is_none() {
                 continue;
             }
-            thread.live_inbox.push(LiveItem { text: line.clone(), from_team: true });
-            if let Some(session_id) = thread.session_id.clone() {
-                super::inbox::rewrite_inbox_file(&session_id, &thread.live_inbox);
-            }
+            thread.live_inbox.push(LiveItem::new(line.clone(), true));
+            super::inbox::offer_inbox(thread);
             self.teams[team_index].mark_pushed_note_read(&name, version);
         }
     }

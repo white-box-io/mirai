@@ -95,7 +95,7 @@ impl Hub {
     pub(crate) fn remember_answer(&mut self, thread_index: usize) {
         let thread = &self.threads[thread_index];
         let Some(key) = self.pending_answer_keys.remove(&thread.id) else { return };
-        let Some(user_index) = thread.items.iter().rposition(|item| matches!(item, ChatItem::User(_))) else { return };
+        let Some(user_index) = thread.turn_prompt_index() else { return };
         let reply = &thread.items[user_index + 1..];
         let changed_files = !thread.changes.is_empty() || !thread.files_touched.is_empty();
         if !answer_cache::is_cacheable(&tool_kinds(reply), changed_files) {

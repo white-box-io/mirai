@@ -9,7 +9,20 @@ impl MiraiWindow {
         self.show_chat_over_dock_ext();
         self.show_changes = false;
         self.last_item_count = 0;
+        self.mark_open_thread_seen();
         cx.notify();
+    }
+
+    /// Tells the hub the shown thread is read, when this window is in front and it has news.
+    pub(crate) fn mark_open_thread_seen(&self) {
+        if !self.main_window_active {
+            return;
+        }
+        let Some(thread_id) = self.selected_thread.clone() else { return };
+        let unseen = self.hub.read().thread(&thread_id).is_some_and(|thread| thread.seen_turns != Some(thread.turns));
+        if unseen {
+            self.hub.send(HubCall::ThreadSeen { thread_id });
+        }
     }
 
     /// Proactively opens the shown worker thread's session so models and modes are loaded

@@ -17,10 +17,9 @@ pub(super) async fn read_logs(stderr: AgentOutput, events: mpsc::UnboundedSender
 pub(super) const MAX_LOG_LINE_BYTES: usize = 8 * 1024;
 pub(super) const MAX_READ_FILE_BYTES: u64 = 50 * 1024 * 1024;
 
-/// Full-access mode for ACP: allow every tool call, and serve file reads/writes directly.
+/// Serves ACP file reads and writes. Permission requests are answered in `approvals`.
 pub(super) async fn answer_acp_request(method: &str, params: &Value) -> Result<Value> {
     match method {
-        "session/request_permission" => Ok(json!({ "outcome": { "outcome": "selected", "optionId": pick_allow_option(params) } })),
         "fs/read_text_file" => {
             let path = params.get("path").and_then(Value::as_str).context("no path")?;
             let size = tokio::fs::metadata(path).await?.len();
@@ -46,21 +45,6 @@ pub(super) async fn answer_acp_request(method: &str, params: &Value) -> Result<V
         }
         other => Err(anyhow!("Mirai does not support {other}")),
     }
-}
-
-pub(super) fn pick_allow_option(params: &Value) -> String {
-    let options = params.get("options").and_then(Value::as_array).cloned().unwrap_or_default();
-    let by_kind = |kind: &str| {
-        options
-            .iter()
-            .find(|option| option.get("kind").and_then(Value::as_str) == Some(kind))
-            .and_then(|option| option.get("optionId").and_then(Value::as_str))
-            .map(String::from)
-    };
-    by_kind("allow_always")
-        .or_else(|| by_kind("allow_once"))
-        .or_else(|| options.first().and_then(|option| option.get("optionId")?.as_str().map(String::from)))
-        .unwrap_or_else(|| "allow".into())
 }
 
 pub(super) fn slice_lines(content: &str, params: &Value) -> String {

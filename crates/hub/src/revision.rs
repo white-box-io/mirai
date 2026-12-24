@@ -132,15 +132,20 @@ fn hash_thread_state(hasher: &mut DefaultHasher, thread: &Thread) {
     (state_id(thread.state), thread.turns, thread.archived).hash(hasher);
     (thread.queued_prompt.is_some(), thread.session_id.is_some(), thread.session_opening, thread.agent_index).hash(hasher);
     (&thread.model, &thread.wanted_model, &thread.effort, thread.efforts.len(), thread.follow_ups.len()).hash(hasher);
+    (thread.live_inbox.len(), thread.steered.len()).hash(hasher);
     thread.items.len().hash(hasher);
     let recent = thread.items.len().saturating_sub(3);
     for item in &thread.items[recent..] {
         hash_item_brief(hasher, item);
     }
     hash_changes_brief(hasher, &thread.changes);
-    thread.pending_permission.is_some().hash(hasher);
+    thread.pending_permission.as_ref().map(|request| request.request_id).hash(hasher);
     thread.plan.len().hash(hasher);
-    (&thread.current_mode, thread.modes.len(), thread.commands.len()).hash(hasher);
+    for (_, status) in &thread.plan {
+        status.hash(hasher);
+    }
+    (thread.pinned, thread.seen_turns, thread.review_notes.len()).hash(hasher);
+    (&thread.current_mode, thread.modes.len(), thread.commands.len(), thread.access).hash(hasher);
     (thread.files_touched.len(), thread.context.used_tokens, thread.context.window_tokens).hash(hasher);
     (thread.route_override, review_id(thread.review)).hash(hasher);
     hash_plan_mode(hasher, &thread.plan_mode);
@@ -173,7 +178,8 @@ pub fn save_fingerprint(thread: &Thread, agent_id: &str) -> u64 {
     (&thread.id, &thread.title, agent_id, &thread.cwd, thread.archived, thread.turns, thread.tool_calls).hash(&mut hasher);
     (&thread.wanted_model, &thread.model, &thread.owned_files, &thread.session_file, &thread.continue_from_file).hash(&mut hasher);
     (&thread.parent_thread_id, thread.started_by_task, thread.route_override).hash(&mut hasher);
-    (&thread.files_touched, &thread.follow_ups, &thread.sent_at).hash(&mut hasher);
+    (&thread.files_touched, &thread.follow_ups, &thread.sent_at, &thread.steered).hash(&mut hasher);
+    (thread.pinned, thread.seen_turns, thread.access).hash(&mut hasher);
     hash_changes(&mut hasher, &thread.changes);
     let last_active = thread.last_active_at.duration_since(std::time::UNIX_EPOCH).map(|since| since.as_secs()).unwrap_or(0);
     last_active.hash(&mut hasher);

@@ -1,8 +1,7 @@
-//! The thread's timeline as a virtual list of blocks, the main window's way: your message, then each reply's
-//! working steps folded into one group (Antigravity style), then the answer. A last row holds the plan, the
-//! files changed, the question that waits on you or the working line. Only rows on screen are built.
+//! The chat as a virtual list of blocks: your message, then each reply's working steps folded into one group, then
+//! the answer. A last row holds the question that waits on you. Only rows on screen are built.
 
-use agent::thread::{Thread, ThreadState};
+use agent::thread::{ChatItem, Thread, ThreadState};
 use chat_transcript::step_groups::{Block, blocks_from};
 use gpui_kit::*;
 use hub::Hub;
@@ -12,6 +11,8 @@ pub struct Timeline {
     thread_id: Option<String>,
     /// The blocks the list shows now, before the trailing row.
     pub blocks: Vec<Block>,
+    /// The items that are your messages, for the spine.
+    pub prompts: std::collections::HashSet<usize>,
     /// Rows the list holds now (blocks + the trailing row).
     count: usize,
 }
@@ -25,7 +26,7 @@ impl Timeline {
     pub fn new() -> Self {
         let state = ListState::new(0, ListAlignment::Top, px(800.));
         state.set_follow_mode(FollowMode::Tail);
-        Self { state, thread_id: None, blocks: Vec::new(), count: 0 }
+        Self { state, thread_id: None, blocks: Vec::new(), prompts: Default::default(), count: 0 }
     }
 
     /// Shows another thread (or none); the list starts over at its end.
@@ -44,6 +45,7 @@ impl Timeline {
     pub fn sync(&mut self, hub: &Hub) {
         let thread = self.thread_id.as_deref().and_then(|thread_id| hub.thread(thread_id));
         self.blocks = thread.map(|thread| blocks_from(&thread.items, 0, is_running(thread))).unwrap_or_default();
+        self.prompts = thread.map(|thread| (0..thread.items.len()).filter(|&index| matches!(thread.items[index], ChatItem::User(_))).collect()).unwrap_or_default();
         let count = if thread.is_some() { self.blocks.len() + 1 } else { 0 };
         if count < self.count || (self.count == 0 && count > 0) {
             self.state.reset(count);
@@ -67,6 +69,10 @@ impl Timeline {
 
     pub fn is_following(&self) -> bool {
         self.state.is_following_tail()
+    }
+
+    pub fn go_to_row(&mut self, row: usize) {
+        self.state.scroll_to(ListOffset { item_ix: row, offset_in_item: px(0.) });
     }
 
     pub fn follow_latest(&mut self) {

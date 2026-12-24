@@ -13,7 +13,7 @@ const READ_LIMIT: usize = 40;
 
 /// The agent's last reply of the turn that just ended: the last agent text after the last message it was sent.
 fn last_reply(thread: &Thread) -> Option<String> {
-    let since_prompt = thread.items.iter().rposition(|item| matches!(item, ChatItem::User(_))).map(|at| at + 1).unwrap_or(0);
+    let since_prompt = thread.turn_prompt_index().map(|at| at + 1).unwrap_or(0);
     thread.items[since_prompt..].iter().rev().find_map(|item| match item {
         ChatItem::Agent(text) if !text.trim().is_empty() => Some(text.clone()),
         _ => None,

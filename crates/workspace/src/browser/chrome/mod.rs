@@ -143,14 +143,9 @@ impl MiraiWindow {
             return bar.into_any_element();
         }
         let color = cx.theme().primary;
-        bar.child(
-            div().h_full().w(relative(0.3)).bg(color).with_animation(
-                ("browser-load-bar", id),
-                Animation::new(Duration::from_millis(1200)).repeat(),
-                |bar, progress| bar.ml(relative(progress * 0.7)),
-            ),
-        )
-        .into_any_element()
+        let slider = div().h_full().w(relative(0.3)).bg(color);
+        bar.child(ui::animation_gate::animate_while_active(slider, ("browser-load-bar", id), 1200, |slider, progress| slider.ml(relative(progress * 0.7))))
+            .into_any_element()
     }
 
     /// Tab strip, toolbar, load bar and find bar, with the suggestion list floating over the page.

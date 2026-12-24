@@ -1,41 +1,21 @@
 use super::*;
 
-#[test]
-pub(super) fn pick_allow_option_prefers_always() {
-    let params = json!({
-        "options": [
-            { "optionId": "deny", "kind": "deny" },
-            { "optionId": "allow-once", "kind": "allow_once" },
-            { "optionId": "allow-always", "kind": "allow_always" }
-        ]
-    });
-    assert_eq!(pick_allow_option(&params), "allow-always");
+fn options(kinds: &[&str]) -> Vec<PermissionOption> {
+    kinds.iter().map(|kind| PermissionOption { option_id: format!("id-{kind}"), kind: Some(kind.to_string()), name: None }).collect()
 }
 
 #[test]
-pub(super) fn pick_allow_option_falls_back_to_once() {
-    let params = json!({
-        "options": [
-            { "optionId": "deny", "kind": "deny" },
-            { "optionId": "allow-once", "kind": "allow_once" }
-        ]
-    });
-    assert_eq!(pick_allow_option(&params), "allow-once");
+pub(super) fn allow_option_follows_the_preference() {
+    let offered = options(&["reject_once", "allow_once", "allow_always"]);
+    assert_eq!(allow_option_id(&offered, true).as_deref(), Some("id-allow_always"));
+    assert_eq!(allow_option_id(&offered, false).as_deref(), Some("id-allow_once"));
+    assert_eq!(reject_option_id(&offered).as_deref(), Some("id-reject_once"));
 }
 
 #[test]
-pub(super) fn pick_allow_option_falls_back_to_first() {
-    let params = json!({
-        "options": [
-            { "optionId": "custom-opt", "kind": "custom" }
-        ]
-    });
-    assert_eq!(pick_allow_option(&params), "custom-opt");
-}
-
-#[test]
-pub(super) fn permission_policy_default_is_auto_allow() {
-    assert_eq!(PermissionPolicy::default(), PermissionPolicy::AutoAllow);
+pub(super) fn allow_option_takes_what_there_is() {
+    assert_eq!(allow_option_id(&options(&["allow_always"]), false).as_deref(), Some("id-allow_always"));
+    assert_eq!(allow_option_id(&options(&["custom"]), true), None);
 }
 
 // ── 5. Usage update and plan entries ────────────────────────────────

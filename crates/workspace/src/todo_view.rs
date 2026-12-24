@@ -33,10 +33,6 @@ static DETAIL_WIDTH: AtomicU32 = AtomicU32::new(0);
 
 pub(crate) enum TodoEvent {
     OpenThread(String),
-    /// Run this todo as a race on several agents.
-    Race { folder: String, prompt: String, todo_id: u64 },
-    /// Show the results of this todo's open race.
-    OpenRace { todo_id: u64 },
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -66,8 +62,6 @@ pub(crate) struct TodoView {
     pub(crate) note: Option<NoteInputs>,
     pub(crate) message: Option<String>,
     pub(crate) agent_choice: agent::store::TodoAgentChoice,
-    /// Todos that have an open race.
-    pub(crate) race_todo_ids: Vec<u64>,
     resizing: bool,
     _subscriptions: Vec<Subscription>,
 }
@@ -241,7 +235,6 @@ impl TodoView {
             note: None,
             message: None,
             agent_choice,
-            race_todo_ids: Vec::new(),
             resizing: false,
             _subscriptions: subscriptions,
         }

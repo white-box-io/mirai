@@ -88,6 +88,9 @@ pub struct ProjectLink {
     /// Checks are switched off for this project.
     #[serde(default)]
     pub checks_off: bool,
+    /// Commands agents in this project may run without asking ("cargo check").
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub allowed_commands: Vec<String>,
 }
 
 /// A project link joined with its connector: everything the office tools need for one project.

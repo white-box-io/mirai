@@ -4,33 +4,35 @@ use agent::thread::Thread;
 use hub::Hub;
 
 use super::ages;
-use super::thread_status::{RowPhase, ThreadStatus, last_active_unix, last_step, row_phase, status_of};
+use super::thread_status::{RowPhase, last_active_unix, last_step, row_phase};
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct ThreadRowData {
     pub id: String,
     pub title: String,
     pub folder: String,
     pub project_name: String,
-    pub status: ThreadStatus,
-    /// The coloured word on the row's second line.
+    /// The ring and, when it matters, the coloured word on the second line.
     pub phase: RowPhase,
-    /// The latest step, after the word.
     pub last_step: String,
-    /// "12m", "1h": shown when the thread is neither working nor waiting on you.
     pub age: String,
     pub updated_unix: u64,
-    /// "kaggle-mini" or "codex · gpt-5.5".
+    /// "Codex 03 · gpt-5.5".
     pub agent: String,
+    /// "codex": picks the logo.
+    pub provider: String,
     /// The branch of the worktree the thread runs in, when it has its own.
     pub worktree: Option<String>,
+    pub unread: bool,
+    pub pinned: bool,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct ProjectData {
     pub folder: String,
     pub name: String,
     pub folded: bool,
+    /// Its open threads, newest first.
     pub threads: Vec<ThreadRowData>,
 }
 
@@ -40,11 +42,21 @@ pub fn thread_title(thread: &Thread) -> String {
     if title.is_empty() { "New thread".into() } else { title.to_string() }
 }
 
-/// The account name, and the model when the session has one: "codex · gpt-5.5".
+/// `Codex 03 · someone@mail.com` → `Codex 03`: names never show the email.
+pub fn short_account_name(display_name: &str) -> String {
+    display_name.split(" · ").next().unwrap_or(display_name).to_string()
+}
+
+/// The account's short name: "Codex 03".
+pub fn account_name(hub: &Hub, thread: &Thread) -> String {
+    short_account_name(&hub.agent_name(thread.agent_index))
+}
+
+/// The account, and the model when the session has one: "Codex 03 · gpt-5.5".
 pub fn agent_label(hub: &Hub, thread: &Thread) -> String {
-    let name = hub.agent_name(thread.agent_index);
+    let name = account_name(hub, thread);
     match thread.model.as_deref().filter(|model| !model.is_empty()) {
-        Some(model) => format!("{name} · {model}"),
+        Some(model) => format!("{name} · {}", model.rsplit('/').next().unwrap_or(model)),
         None => name,
     }
 }
@@ -56,13 +68,15 @@ pub fn row_of(hub: &Hub, thread: &Thread, project_name: &str) -> ThreadRowData {
         title: thread_title(thread),
         folder: thread.cwd.clone(),
         project_name: project_name.to_string(),
-        status: status_of(thread),
         phase: row_phase(thread),
         last_step: last_step(thread),
         age: ages::age_of(updated_unix),
         updated_unix,
         agent: agent_label(hub, thread),
+        provider: hub.pool.agent(thread.agent_index).spec.provider.clone(),
         worktree: None,
+        unread: thread.is_unread(),
+        pinned: thread.pinned,
     }
 }
 
@@ -106,7 +120,7 @@ fn nest_worktrees(groups: Vec<ProjectData>) -> Vec<ProjectData> {
 }
 
 /// Every project of every workspace with its own threads, newest first. Workers started by another thread
-/// show in that thread's Details, not here.
+/// show in that thread's panel, not here.
 pub fn projects(hub: &Hub) -> Vec<ProjectData> {
     let groups = hub
         .all_project_groups()
@@ -126,9 +140,19 @@ pub fn projects(hub: &Hub) -> Vec<ProjectData> {
     nest_worktrees(groups)
 }
 
+/// The project name a folder shows under ("mirai"), else the folder's last part.
+pub fn project_name(hub: &Hub, folder: &str) -> String {
+    hub.project_for_folder(folder).map(|(_, name)| name).unwrap_or_else(|| agent::projects::short_folder_name(folder))
+}
+
+/// Threads running right now, workers included.
+pub fn running_agents(hub: &Hub) -> usize {
+    hub.threads.iter().filter(|thread| row_phase(thread) == RowPhase::Working).count()
+}
+
 #[cfg(test)]
 mod tests {
-    use super::worktree_parent;
+    use super::*;
 
     #[::core::prelude::v1::test]
     fn worktree_folders_find_their_project() {
@@ -137,14 +161,10 @@ mod tests {
         assert_eq!(worktree_parent(r"F:\work\mirai", &projects), None);
         assert_eq!(worktree_parent(r"F:\other\mirai-wt-x", &projects), None);
     }
-}
 
-/// The project name a folder shows under ("mirai"), else the folder's last part.
-pub fn project_name(hub: &Hub, folder: &str) -> String {
-    hub.project_for_folder(folder).map(|(_, name)| name).unwrap_or_else(|| agent::projects::short_folder_name(folder))
-}
-
-/// Threads running right now, workers included.
-pub fn running_agents(hub: &Hub) -> usize {
-    hub.threads.iter().filter(|thread| status_of(thread) == ThreadStatus::Working).count()
+    #[::core::prelude::v1::test]
+    fn account_names_drop_the_email() {
+        assert_eq!(short_account_name("Codex 03 · someone@example.com"), "Codex 03");
+        assert_eq!(short_account_name("kiro"), "kiro");
+    }
 }

@@ -84,6 +84,16 @@ pub fn attach_paths(composer: &Entity<TextareaState>, picked: &[PathBuf], window
     });
 }
 
+/// The files a paste holds: an image (saved to a file first) or copied files. Empty for plain text.
+pub fn files_in_clipboard(item: &ClipboardItem) -> Vec<PathBuf> {
+    let found = item.entries().iter().find_map(|entry| match entry {
+        ClipboardEntry::Image(image) => Some(save_pasted_image(&image.bytes, image.format.extension(), &paths::mirai_dir().join("pastes")).into_iter().collect()),
+        ClipboardEntry::ExternalPaths(files) => Some(files.paths().iter().filter(|path| path.is_file()).cloned().collect()),
+        _ => None,
+    });
+    found.unwrap_or_default()
+}
+
 fn save_pasted_image(bytes: &[u8], extension: &str, folder: &Path) -> Option<PathBuf> {
     std::fs::create_dir_all(folder).ok()?;
     let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|elapsed| elapsed.as_millis()).unwrap_or(0);
@@ -92,7 +102,7 @@ fn save_pasted_image(bytes: &[u8], extension: &str, folder: &Path) -> Option<Pat
     Some(path)
 }
 
-fn reference(path: &Path) -> String {
+pub fn reference(path: &Path) -> String {
     format!("@\"{}\"", path.display())
 }
 

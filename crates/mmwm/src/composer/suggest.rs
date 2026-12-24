@@ -8,7 +8,9 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::MmwmWindow;
+use crate::kit::{Sound, play};
 use crate::look;
+use crate::window::regions::Region;
 
 const MAX_COMMANDS: usize = 8;
 
@@ -89,7 +91,7 @@ impl MmwmWindow {
             self.suggest.commands = commands;
             self.suggest.files = files;
             self.suggest.highlight = 0;
-            cx.notify();
+            self.redraw(Region::Frame, cx);
         }
     }
 
@@ -117,6 +119,7 @@ impl MmwmWindow {
         if !self.suggest.is_open() {
             return false;
         }
+        play(Sound::Mention);
         let highlight = self.suggest.highlight.min(self.suggest.count() - 1);
         let text = self.composer.read(cx).value().to_string();
         let new_text = match self.suggest.commands.get(highlight) {
@@ -139,7 +142,7 @@ impl MmwmWindow {
         let highlight = self.suggest.highlight.min(count - 1);
         self.suggest.highlight = if down { (highlight + 1) % count } else { (highlight + count - 1) % count };
         cx.stop_propagation();
-        cx.notify();
+        self.redraw(Region::Frame, cx);
     }
 
     /// Up and Down are the text box's cursor moves, so they are caught before it while a list is open.
@@ -164,7 +167,7 @@ impl MmwmWindow {
                 self.suggest.dismissed_for = Some(self.composer.read(cx).value().to_string());
                 self.suggest.commands.clear();
                 self.suggest.files.clear();
-                cx.notify();
+                self.redraw(Region::Frame, cx);
             }
             _ => return false,
         }
@@ -183,17 +186,11 @@ impl MmwmWindow {
             self.suggest.commands.iter().map(|(name, description)| (format!("/{name}"), Some(description.clone()).filter(|text| !text.is_empty()), "terminal")).collect()
         };
         let hover = look::hover_fill(cx);
-        let list = v_flex().py(px(4.)).bg(look::card_bg(cx)).border_1().border_color(look::box_edge(cx)).shadow(vec![BoxShadow {
-            color: black().opacity(0.06),
-            offset: point(px(0.), px(4.)),
-            blur_radius: px(12.),
-            spread_radius: px(0.),
-            inset: false,
-        }]);
+        let list = v_flex().py(px(4.)).bg(look::card_bg(cx)).border_1().border_color(look::box_edge(cx)).shadow(look::float_shadow(cx));
         let list = list.children(rows.into_iter().enumerate().map(|(index, (label, description, icon))| {
             div()
                 .id(("mmwm-suggestion", index))
-                .h(px(28.))
+                .h(look::ROW_HEIGHT)
                 .px(px(10.))
                 .flex()
                 .gap(px(8.))
@@ -202,8 +199,8 @@ impl MmwmWindow {
                 .when(index == highlight, |row| row.bg(look::selected_fill(cx)))
                 .when(index != highlight, move |row| row.hover(move |style| style.bg(hover)))
                 .child(ui::mirai_icon(icon).size(px(13.)).text_color(look::muted(cx)))
-                .child(div().flex_none().max_w(px(320.)).truncate().font_family(look::mono(cx)).text_size(px(12.)).text_color(look::ink(cx)).child(label))
-                .children(description.map(|text| div().flex_1().min_w_0().truncate().text_size(px(12.)).text_color(look::muted(cx)).child(text)))
+                .child(div().flex_none().max_w(px(320.)).truncate().font_family(look::mono(cx)).text_size(look::TEXT_CODE).text_color(look::ink(cx)).child(label))
+                .children(description.map(|text| div().flex_1().min_w_0().truncate().text_size(look::TEXT_SMALL).text_color(look::muted(cx)).child(text)))
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.suggest.highlight = index;
                     this.pick_suggestion(window, cx);

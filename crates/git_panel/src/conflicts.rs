@@ -275,6 +275,7 @@ mod tests {
         git(&folder, &["config", "user.email", "test@example.com"]);
         git(&folder, &["config", "user.name", "Test"]);
         git(&folder, &["config", "merge.conflictStyle", "merge"]);
+        git(&folder, &["config", "core.autocrlf", "false"]);
         std::fs::write(folder.join("f.txt"), "top\none\ntwo\nbottom\n").unwrap();
         git(&folder, &["add", "f.txt"]);
         git(&folder, &["commit", "-qm", "base"]);

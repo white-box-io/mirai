@@ -2,6 +2,7 @@
 
 mod actions;
 mod atomic_write;
+mod branch_merge;
 mod change_tree;
 mod changes_view;
 mod commit_card_resize;
@@ -16,10 +17,10 @@ mod git_network;
 mod git_ops;
 mod git_timeout;
 pub mod git_patch;
+pub mod hunk_patch;
 mod history_view;
 pub mod github_issues;
 mod quick_commit;
-pub mod race_git;
 pub mod thread_ship;
 mod sections;
 mod status_style;

@@ -14,12 +14,7 @@ impl Hub {
     /// A turn hit a usage limit: move the thread to a free account of the same provider and retry.
     pub(super) fn retry_on_free_account(&mut self, thread_index: usize) {
         let thread = &self.threads[thread_index];
-        let Some(prompt) = thread.items.iter().rev().find_map(|item| match item {
-            ChatItem::User(text) => Some(text.clone()),
-            _ => None,
-        }) else {
-            return;
-        };
+        let Some(ChatItem::User(prompt)) = thread.turn_prompt_index().and_then(|index| thread.items.get(index)).cloned() else { return };
         let Some(next_agent) = self.free_account_like(thread.agent_index) else {
             self.threads[thread_index].items.push(ChatItem::Note("limit hit; no free account of this provider left".into()));
             return;

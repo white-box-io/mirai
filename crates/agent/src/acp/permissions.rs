@@ -1,21 +1,6 @@
 use super::*;
 
-/// How permission requests are handled per session.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PermissionPolicy {
-    /// Automatically pick the most permissive option (workers).
-    AutoAllow,
-    /// Forward to the UI and wait for a human answer (the thread view).
-    Ask,
-}
-
-impl Default for PermissionPolicy {
-    fn default() -> Self {
-        Self::AutoAllow
-    }
-}
-
-/// A permission request forwarded to the UI (Ask policy).
+/// A permission request forwarded to the UI.
 #[derive(Debug, Clone)]
 pub struct PermissionRequest {
     /// JSON-RPC id of the request; pass it back to `answer_permission`.
@@ -27,6 +12,12 @@ pub struct PermissionRequest {
     pub title: String,
     pub description: Option<String>,
     pub options: Vec<PermissionOption>,
+    /// The command it wants to run, when it is one.
+    pub command: Option<String>,
+    /// What "Always allow …" would add; None when nothing safe can be offered.
+    pub always_rule: Option<String>,
+    /// The files it wants to change.
+    pub paths: Vec<String>,
 }
 
 /// One option the user can pick in a permission prompt.
@@ -84,7 +75,23 @@ pub(super) fn parse_permission_request(params: &Value, request_id: u64) -> Permi
         title,
         description,
         options,
+        command: None,
+        always_rule: None,
+        paths: Vec::new(),
     }
+}
+
+fn option_of_kind(options: &[PermissionOption], kind: &str) -> Option<String> {
+    options.iter().find(|option| option.kind.as_deref() == Some(kind)).map(|option| option.option_id.clone())
+}
+
+pub fn allow_option_id(options: &[PermissionOption], prefer_always: bool) -> Option<String> {
+    let (first, second) = if prefer_always { ("allow_always", "allow_once") } else { ("allow_once", "allow_always") };
+    option_of_kind(options, first).or_else(|| option_of_kind(options, second))
+}
+
+pub fn reject_option_id(options: &[PermissionOption]) -> Option<String> {
+    option_of_kind(options, "reject_once").or_else(|| option_of_kind(options, "reject_always"))
 }
 
 /// One stored session from `session/list`.

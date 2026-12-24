@@ -1,56 +1,97 @@
-//! The round send button: an ink gradient, a light rim, an inner highlight and small white sparkles
-//! ("glitter"). Dimmed while the draft is empty. While the agent works it becomes Stop: the same button
-//! with a small square, so Send and Stop sit in one place like the main window's.
+//! The round send button. Empty: a quiet disc. With a message: an ink face with a light rim, small sparkles and a
+//! warm glow that pops in. While the agent works and the box is empty: Stop, with a ring in the working colour.
 
-use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::component::{ActiveTheme as _, h_flex};
+use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::*;
 
+use crate::MmwmWindow;
+use crate::look;
+
 const SIZE: Pixels = px(32.);
-const STOP_SQUARE: Pixels = px(10.);
-/// (left, top, size, opacity) of each four-point sparkle, in px inside the button.
-const SPARKLES: [(f32, f32, f32, f32); 7] =
-    [(6., 7., 4., 0.85), (22., 5., 3., 0.6), (24., 20., 5., 0.9), (8., 22., 2., 0.5), (15., 3., 2., 0.45), (27., 13., 2., 0.7), (4., 15., 3., 0.55)];
+/// (left, top, size, opacity) of each sparkle inside the disc.
+const SPARKLES: [(f32, f32, f32, f32); 6] = [(4., 6., 6., 0.8), (20., 4., 4., 0.55), (22., 18., 7., 0.9), (7., 21., 4., 0.5), (15., 2., 3., 0.45), (25., 12., 3., 0.65)];
 
-fn sparkle(left: f32, top: f32, size: f32, opacity: f32, color: Hsla) -> Div {
-    div().absolute().left(px(left)).top(px(top - size)).text_size(px(size * 2.)).line_height(px(size * 2.)).text_color(color.opacity(opacity)).child("✦")
+#[derive(Clone, Copy, PartialEq)]
+enum Face {
+    Empty,
+    Ready,
+    Stop,
 }
 
-/// The ink colours for the gradient: a lighter top, the ink itself at the bottom.
-fn gradient_stops(ink: Hsla) -> (Hsla, Hsla) {
-    let lifted = Hsla { l: (ink.l + if ink.l < 0.5 { 0.24 } else { -0.18 }).clamp(0., 1.), ..ink };
-    (lifted, ink)
+fn shadow(color: Hsla, down: f32, blur: f32, inset: bool) -> BoxShadow {
+    BoxShadow { color, offset: point(px(0.), px(down)), blur_radius: px(blur), spread_radius: px(0.), inset }
 }
 
-/// Send when idle (dimmed with no text), Stop while `running`.
-pub(super) fn send_button(has_text: bool, running: bool, cx: &App) -> Stateful<Div> {
-    let theme = cx.theme();
-    let (top, bottom) = gradient_stops(theme.foreground);
-    let glyph = theme.background;
-    let rim = if theme.mode.is_dark() { black().opacity(0.25) } else { white().opacity(0.18) };
-    let sparkles = SPARKLES.iter().map(move |(left, top, size, opacity)| sparkle(*left, *top, *size, *opacity, glyph));
-    let enabled = running || has_text;
-    let face = if running {
-        div().size(STOP_SQUARE).rounded(px(2.)).bg(glyph).into_any_element()
-    } else {
-        ui::mirai_icon("arrow-up").size(px(15.)).text_color(glyph).into_any_element()
-    };
-    div()
-        .id(if running { "mmwm-stop" } else { "mmwm-send" })
+fn disc(id: &'static str, tip: &'static str) -> Stateful<Div> {
+    h_flex()
+        .id(id)
         .relative()
         .size(SIZE)
         .flex_none()
+        .items_center()
+        .justify_center()
         .rounded_full()
         .overflow_hidden()
+        .active(|style| style.opacity(0.75))
+        .tooltip(move |window, cx| Tooltip::new(tip).build(window, cx))
+}
+
+fn quiet_disc(cx: &App) -> Stateful<Div> {
+    disc("mmwm-send-empty", "Write a message first").bg(look::selected_fill(cx)).child(ui::mirai_icon("arrow-up").size(px(15.)).text_color(look::muted(cx)))
+}
+
+fn ready_disc(cx: &App) -> Stateful<Div> {
+    let theme = cx.theme();
+    let (ink, paper, glow) = (theme.foreground, theme.background, theme.primary);
+    let lifted = Hsla { l: (ink.l + if ink.l < 0.5 { 0.24 } else { -0.16 }).clamp(0., 1.), ..ink };
+    let sparkle = move |&(left, top, size, opacity): &(f32, f32, f32, f32)| div().absolute().left(px(left)).top(px(top)).child(ui::mirai_icon("sparkle").size(px(size)).text_color(paper.opacity(opacity)));
+    disc("mmwm-send", "Send  Enter")
+        .cursor_pointer()
         .border_1()
-        .border_color(rim)
-        .bg(linear_gradient(180., linear_color_stop(top, 0.), linear_color_stop(bottom, 1.)))
-        .shadow(vec![
-            BoxShadow { color: theme.foreground.opacity(0.35), offset: point(px(0.), px(2.)), blur_radius: px(8.), spread_radius: px(0.), inset: false },
-            BoxShadow { color: glyph.opacity(0.25), offset: point(px(0.), px(1.)), blur_radius: px(0.), spread_radius: px(0.), inset: true },
-        ])
-        .opacity(if enabled { 1. } else { 0.55 })
-        .when(enabled, |button| button.cursor_pointer())
-        .when(!running, |button| button.children(sparkles))
-        .child(div().absolute().inset_0().flex().items_center().justify_center().child(face))
+        .border_color(paper.opacity(0.22))
+        .bg(linear_gradient(180., linear_color_stop(lifted, 0.), linear_color_stop(ink, 1.)))
+        .shadow(vec![shadow(glow.opacity(0.42), 2., 12., false), shadow(paper.opacity(0.35), 1., 0., true)])
+        .hover(move |style| style.shadow(vec![shadow(glow.opacity(0.6), 4., 18., false), shadow(paper.opacity(0.35), 1., 0., true)]))
+        .children(SPARKLES.iter().map(sparkle))
+        .child(ui::mirai_icon("arrow-up").size(px(16.)).text_color(paper))
+}
+
+fn stop_disc(cx: &App) -> Stateful<Div> {
+    let ring = look::working(cx);
+    disc("mmwm-stop", "Stop  Esc")
+        .cursor_pointer()
+        .bg(look::ink(cx))
+        .border_2()
+        .border_color(ring)
+        .hover(move |style| style.border_color(ring.opacity(0.6)))
+        .child(div().size(px(9.)).rounded(px(2.)).bg(look::card_bg(cx)))
+}
+
+/// Stop beside Send, while a message is typed for a working agent.
+fn small_stop(cx: &App) -> Stateful<Div> {
+    crate::kit::icon_button("mmwm-stop-small", "stop", "Stop the agent", 30., cx).rounded_full()
+}
+
+impl MmwmWindow {
+    pub(super) fn render_send(&self, cx: &mut Context<Self>) -> AnyElement {
+        let running = self.shown.composer.running;
+        let face = match (self.draft_is_empty(cx), running) {
+            (false, _) => Face::Ready,
+            (true, true) => Face::Stop,
+            (true, false) => Face::Empty,
+        };
+        let stop = cx.listener(|this: &mut Self, _: &ClickEvent, _, _| {
+            this.stop_shown_thread();
+        });
+        match face {
+            Face::Empty => quiet_disc(cx).into_any_element(),
+            Face::Stop => ui::motion::pop_enter(div().child(stop_disc(cx).on_click(stop)), "mmwm-stop-in"),
+            Face::Ready => {
+                let send = ready_disc(cx).on_click(cx.listener(|this, _, window, cx| this.send_from_composer(false, window, cx)));
+                let row = h_flex().gap(px(4.)).items_center().children(running.then(|| small_stop(cx).on_click(stop))).child(send);
+                ui::motion::pop_enter(row, "mmwm-send-in")
+            }
+        }
+    }
 }

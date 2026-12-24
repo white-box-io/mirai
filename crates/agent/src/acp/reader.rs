@@ -1,7 +1,7 @@
 use super::*;
 
 const MALFORMED_LINES_LOGGED: usize = 5;
-const PERMISSION_ANSWER_TIMEOUT: Duration = Duration::from_secs(600);
+pub(super) const PERMISSION_ANSWER_TIMEOUT: Duration = Duration::from_secs(600);
 
 pub(super) struct Reader {
     pub(super) exited: Arc<std::sync::atomic::AtomicBool>,
@@ -11,7 +11,7 @@ pub(super) struct Reader {
     pub(super) running_turns: RunningTurns,
     pub(super) stdin: Arc<Mutex<AgentInput>>,
     pub(super) events: mpsc::UnboundedSender<AgentEvent>,
-    pub(super) permission_policies: Arc<Mutex<HashMap<String, PermissionPolicy>>>,
+    pub(super) tool_memory: super::tool_memory::ToolMemory,
     pub(super) permission_answers: Arc<Mutex<HashMap<(String, u64), oneshot::Sender<PermissionAnswer>>>>,
 }
 
@@ -21,7 +21,7 @@ fn shortened(line: &str) -> String {
 
 /// A key for a JSON-RPC id: numbers as they are, string ids (some agents use them) hashed, so two
 /// requests never share key 0.
-fn numeric_request_id(id: &Value) -> u64 {
+pub(super) fn numeric_request_id(id: &Value) -> u64 {
     use std::hash::{Hash, Hasher};
     if let Some(number) = id.as_u64() {
         return number;
@@ -72,6 +72,11 @@ mod terminal_code_tests {
     }
 }
 
+fn is_read_only(params: &Value) -> bool {
+    let session_id = params.get("sessionId").and_then(Value::as_str).unwrap_or_default();
+    crate::access::session_access(session_id).level == crate::access::AccessLevel::ReadOnly
+}
+
 impl Reader {
     pub(super) async fn run(self, stdout: AgentOutput) {
         let mut lines = BufReader::new(stdout).lines();
@@ -119,58 +124,16 @@ impl Reader {
     }
 
     async fn answer(&self, method: &str, params: &Value, id: Value) {
-        // Permission requests: check the session's policy.
         if self.protocol == Protocol::Acp && method == "session/request_permission" {
-            let session_id = params
-                .get("sessionId")
-                .and_then(Value::as_str)
-                .unwrap_or_default()
-                .to_string();
-            let policy = self
-                .permission_policies
-                .lock()
-                .await
-                .get(&session_id)
-                .copied()
-                .unwrap_or_default();
-            if policy == PermissionPolicy::Ask {
-                let request_id = numeric_request_id(&id);
-                let _ = self.events.send(AgentEvent::Log(format!("mirai: session {session_id} waits for your approval (permission request {id})")));
-                let request = parse_permission_request(params, request_id);
-                let (answer_sender, answer_receiver) = oneshot::channel();
-                self.permission_answers
-                    .lock()
-                    .await
-                    .insert((session_id.clone(), request_id), answer_sender);
-                let _ = self.events.send(AgentEvent::PermissionRequest {
-                    session_id: session_id.clone(),
-                    request,
-                });
-                // Wait for the UI's answer on its own task: the reader must keep reading updates meanwhile.
-                let stdin = self.stdin.clone();
-                let answers = self.permission_answers.clone();
-                let key = (session_id, request_id);
-                let request_id_value = id;
-                tokio::spawn(async move {
-                    let answer = tokio::time::timeout(PERMISSION_ANSWER_TIMEOUT, answer_receiver).await.ok().and_then(Result::ok);
-                    answers.lock().await.remove(&key);
-                    let result = match answer {
-                        Some(PermissionAnswer::Selected(option_id)) => {
-                            json!({ "outcome": { "outcome": "selected", "optionId": option_id } })
-                        }
-                        Some(PermissionAnswer::Cancelled) | None => {
-                            json!({ "outcome": { "outcome": "cancelled" } })
-                        }
-                    };
-                    let reply = json!({ "jsonrpc": "2.0", "id": request_id_value, "result": result });
-                    let _ = write_line(&stdin, &reply).await;
-                });
-                return;
-            }
+            return self.answer_acp_permission(params, id).await;
+        }
+        if self.protocol == Protocol::Codex && self.answer_codex_approval(method, params, id.clone()).await {
+            return;
         }
         let answer = match self.protocol {
+            Protocol::Acp if method == "fs/write_text_file" && is_read_only(params) => Err(anyhow!("this thread is read only, so the file was not written")),
             Protocol::Acp => answer_acp_request(method, params).await,
-            Protocol::Codex => Ok(answer_codex_request(method)),
+            Protocol::Codex => Ok(json!({})),
         };
         let reply = match answer {
             Ok(result) => json!({ "jsonrpc": "2.0", "id": id, "result": result }),
@@ -213,6 +176,7 @@ impl Reader {
                     }
                     _ => {}
                 }
+                self.tool_memory.remember(&session_id, &update);
                 crate::timing::first_chunk_seen(&session_id);
                 let _ = self.events.send(AgentEvent::SessionUpdate { session_id, update });
             }
@@ -241,6 +205,7 @@ impl Reader {
             return;
         }
         if let Some(update) = codex_to_acp_update(method, &params) {
+            self.tool_memory.remember(&thread_id, &update);
             crate::timing::first_chunk_seen(&thread_id);
             let _ = self.events.send(AgentEvent::SessionUpdate { session_id: thread_id, update });
         }

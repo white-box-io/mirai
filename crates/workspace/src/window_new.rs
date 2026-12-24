@@ -105,18 +105,18 @@ impl MiraiWindow {
             editor_pane::EditorPaneEvent::RunSql { sql } => this.run_sql_from_editor(sql.clone(), window, cx),
         }));
         let todo = cx.new(|cx| todo_view::TodoView::new(hub.clone(), window, cx));
-        subscriptions.push(cx.subscribe_in(&todo, window, |this, _, event: &todo_view::TodoEvent, window, cx| match event {
+        subscriptions.push(cx.subscribe_in(&todo, window, |this, _, event: &todo_view::TodoEvent, _, cx| match event {
             todo_view::TodoEvent::OpenThread(thread_id) => this.open_thread(thread_id.clone(), cx),
-            todo_view::TodoEvent::OpenRace { todo_id } => this.open_race_for_todo(*todo_id, window, cx),
-            todo_view::TodoEvent::Race { folder, prompt, todo_id } => this.open_race_setup(folder.clone(), prompt.clone(), Some(*todo_id), window, cx),
         }));
-        ui::animation_gate::set_window_active(window.is_window_active());
-        hub.send(hub::HubCall::SetPrWatchActive { active: window.is_window_active() });
+        ui::animation_gate::set_window_active(window.window_handle().window_id(), window.is_window_active());
+        hub.send(hub::HubCall::SetPrWatchActive { active: ui::animation_gate::window_active() });
+        crate::sidebar::move_window_pins_to_hub(hub.clone(), cx);
         subscriptions.push(cx.observe_window_activation(window, |this, window, cx| {
-            let active = window.is_window_active();
-            ui::animation_gate::set_window_active(active);
+            this.main_window_active = window.is_window_active();
+            ui::animation_gate::set_window_active(window.window_handle().window_id(), this.main_window_active);
             // Linked pull requests are polled only while a Mirai window has focus.
-            this.hub.send(hub::HubCall::SetPrWatchActive { active });
+            this.hub.send(hub::HubCall::SetPrWatchActive { active: ui::animation_gate::window_active() });
+            this.mark_open_thread_seen();
             cx.notify();
         }));
         let hub_watch = cx.spawn_in(window, {
@@ -284,7 +284,6 @@ impl MiraiWindow {
             sidebar_scroll: ScrollHandle::new(),
             show_thread_info: saved_layout.as_ref().is_some_and(|layout| layout.thread_info_open),
             picked_threads: Vec::new(),
-            pinned_threads: preferences.pinned_threads.clone(),
             expanded_thread_lists: preferences.expanded_thread_lists.clone(),
             sort_projects_by_name: preferences.sort_projects_by_name,
             show_all_projects: preferences.sidebar_show_all_projects,
@@ -295,7 +294,7 @@ impl MiraiWindow {
             tabs_pruned_revision: None,
             sidebar_cache: None,
             pick_anchor: None,
-            seen_turns: Default::default(),
+            main_window_active: window.is_window_active(),
             last_shown_thread: None,
             focus_handle: cx.focus_handle(),
             last_item_count: 0,
@@ -314,7 +313,6 @@ impl MiraiWindow {
             thread_uploads: Default::default(),
             splash: splash::Splash::new(),
             onboarding: onboarding::Onboarding::new(cx),
-            races: Vec::new(),
             _subscriptions: subscriptions,
             _hub_watch: hub_watch,
         };
@@ -324,11 +322,6 @@ impl MiraiWindow {
         this.restore_dock_instances(cx);
         this.sync_dock(cx);
         this.start_browser(window, cx);
-        this.clean_old_race_worktrees(cx);
-        cx.spawn_in(window, async move |this, cx| {
-            let _ = this.update_in(cx, |this, window, cx| this.restore_saved_races(window, cx));
-        })
-        .detach();
         this
     }
 }

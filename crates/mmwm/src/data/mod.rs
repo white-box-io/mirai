@@ -1,8 +1,10 @@
 //! Plain data copied out of the hub, so drawing never holds the hub lock and the rules can be tested.
 
 pub mod ages;
-pub mod details;
+pub mod branches;
 pub mod needs_you;
 pub mod projects;
+pub mod shown;
+pub mod sidebar_lists;
 pub mod snapshot;
 pub mod thread_status;

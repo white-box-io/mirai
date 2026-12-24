@@ -1,27 +1,22 @@
-//! The sidebar's last row: Settings (opens them in the main window) and how many agents run now.
+//! The sidebar's last row: Settings (they open in the main window) and how many agents work now.
 
 use gpui_kit::component::h_flex;
 use gpui_kit::*;
 
+use super::row_shape;
 use crate::MmwmWindow;
+use crate::kit::drive_mark;
 use crate::look;
 
 impl MmwmWindow {
     pub(super) fn render_footer(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let running = self.snapshot.running_agents;
-        let label = if running == 1 { "1 agent running".to_string() } else { format!("{running} agents running") };
-        let hover = look::hover_fill(cx);
-        let settings = h_flex()
-            .id("mmwm-settings")
-            .h(px(30.))
-            .px(px(10.))
-            .gap(px(10.))
-            .items_center()
-            .cursor_pointer()
-            .hover(move |style| style.bg(hover))
-            .child(ui::mirai_icon("settings").size(px(15.)).text_color(look::ink(cx)))
-            .child(div().text_size(px(13.)).font_weight(FontWeight::MEDIUM).child("Settings"))
+        let working = self.snapshot.running_agents;
+        let count = (working > 0).then(|| h_flex().gap(px(6.)).items_center().child(drive_mark(self.frame, cx)).child(look::number(format!("{working} working"), look::muted(cx), cx)));
+        let settings = row_shape("mmwm-settings", Some(look::NAV_ROW_HEIGHT), false, cx)
+            .child(ui::mirai_icon("settings").size(px(15.)).text_color(look::muted(cx)))
+            .child(div().flex_1().font_weight(FontWeight::MEDIUM).child("Settings"))
+            .children(count)
             .on_click(cx.listener(|_, _, _, cx| cx.defer(crate::open_settings)));
-        h_flex().pt(px(8.)).items_center().child(settings).child(div().flex_1()).child(look::mono_text(label, 10.5, look::muted(cx), cx).pr(px(10.)))
+        div().flex_none().w_full().p(px(8.)).border_t_1().border_color(look::hairline(cx)).child(settings)
     }
 }

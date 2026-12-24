@@ -1,13 +1,14 @@
-//! mmwm's keys: Ctrl+N new chat, Ctrl+K quick switch, Ctrl+Q add the draft to the queue, Ctrl+B side bar,
-//! Ctrl+Alt+B right panel, Alt+Left / Alt+Right back and forward, Ctrl+1..9 tabs, Ctrl+W close the tab.
-//! They work only in the mmwm window.
+//! mmwm's keys. They work only in the mmwm window: Ctrl+N new thread, Ctrl+K quick switch, Ctrl+Q add the draft to
+//! the queue, Ctrl+R review, Ctrl+B sidebar, Ctrl+Alt+B right panel, Alt+Left / Alt+Right back and forward,
+//! Ctrl+1..9 tabs, Ctrl+W close the tab. Plain keys (1–9, Esc, arrows) act on the page when no text box is typed in.
 
 use gpui_kit::*;
 
 use super::MmwmWindow;
 use super::nav::Page;
+use crate::kit::{Sound, play};
 
-actions!(mmwm, [NewChat, QuickSwitch, AddToQueue, ShowNeedsYou, ToggleSidebar, ToggleRightPanel, GoBack, GoForward, CloseTab, Tab1, Tab2, Tab3, Tab4, Tab5, Tab6, Tab7, Tab8, Tab9]);
+actions!(mmwm, [NewChat, QuickSwitch, AddToQueue, ShowNeedsYou, ShowReview, ToggleSidebar, ToggleRightPanel, GoBack, GoForward, CloseTab, Tab1, Tab2, Tab3, Tab4, Tab5, Tab6, Tab7, Tab8, Tab9]);
 
 pub const KEY_CONTEXT: &str = "Mmwm";
 
@@ -17,6 +18,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-n", NewChat, context),
         KeyBinding::new("ctrl-k", QuickSwitch, context),
         KeyBinding::new("ctrl-q", AddToQueue, context),
+        KeyBinding::new("ctrl-r", ShowReview, context),
         KeyBinding::new("ctrl-b", ToggleSidebar, context),
         KeyBinding::new("ctrl-alt-b", ToggleRightPanel, context),
         KeyBinding::new("alt-left", GoBack, context),
@@ -34,8 +36,24 @@ pub fn bind_keys(cx: &mut App) {
     ]);
 }
 
-/// Registers the tab keys on the window's root.
-pub(super) fn on_tab_actions(root: Stateful<Div>, cx: &mut Context<MmwmWindow>) -> Stateful<Div> {
+/// Registers every action on the window's root.
+pub(super) fn on_actions(root: Stateful<Div>, cx: &mut Context<MmwmWindow>) -> Stateful<Div> {
+    on_tab_actions(root, cx)
+        .on_action(cx.listener(|this, _: &NewChat, window, cx| this.start_new_thread(None, window, cx)))
+        .on_action(cx.listener(|this, _: &QuickSwitch, window, cx| this.toggle_quick_switch(window, cx)))
+        .on_action(cx.listener(|this, _: &AddToQueue, window, cx| {
+            let folder = this.current_folder();
+            this.add_draft_to_queue(folder, window, cx);
+        }))
+        .on_action(cx.listener(|this, _: &ShowNeedsYou, window, cx| this.go_to(Page::NeedsYou, window, cx)))
+        .on_action(cx.listener(|this, _: &ShowReview, window, cx| this.toggle_review(window, cx)))
+        .on_action(cx.listener(|this, _: &ToggleSidebar, _, cx| this.toggle_sidebar(cx)))
+        .on_action(cx.listener(|this, _: &ToggleRightPanel, _, cx| this.toggle_right_panel(cx)))
+        .on_action(cx.listener(|this, _: &GoBack, window, cx| this.go_back(window, cx)))
+        .on_action(cx.listener(|this, _: &GoForward, window, cx| this.go_forward(window, cx)))
+}
+
+fn on_tab_actions(root: Stateful<Div>, cx: &mut Context<MmwmWindow>) -> Stateful<Div> {
     root.on_action(cx.listener(|this, _: &CloseTab, window, cx| {
         if let Some(thread_id) = this.page().thread_id().map(String::from) {
             this.close_tab(thread_id, window, cx);
@@ -52,39 +70,66 @@ pub(super) fn on_tab_actions(root: Stateful<Div>, cx: &mut Context<MmwmWindow>) 
     .on_action(cx.listener(|this, _: &Tab9, window, cx| this.select_tab(9, window, cx)))
 }
 
+/// 0 for "1", 1 for "2"...
+fn answer_index(key: &str) -> Option<usize> {
+    let number: usize = key.parse().ok()?;
+    (1..=9).contains(&number).then(|| number - 1)
+}
+
 impl MmwmWindow {
-    pub(crate) fn on_new_chat(&mut self, _: &NewChat, window: &mut Window, cx: &mut Context<Self>) {
-        self.new_chat(None, window, cx);
+    pub(crate) fn start_new_thread(&mut self, folder: Option<String>, window: &mut Window, cx: &mut Context<Self>) {
+        play(Sound::NewThread);
+        self.new_chat(folder, window, cx);
     }
 
-    pub(crate) fn on_quick_switch(&mut self, _: &QuickSwitch, window: &mut Window, cx: &mut Context<Self>) {
-        self.toggle_quick_switch(window, cx);
+    /// Ctrl+R: the shown thread's changes, and back to its chat.
+    pub(crate) fn toggle_review(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let page = match self.page().clone() {
+            Page::Thread(thread_id) | Page::PullRequest(thread_id) => Page::Review(thread_id),
+            Page::Review(thread_id) => Page::Thread(thread_id),
+            _ => return,
+        };
+        play(Sound::Select);
+        self.go_to(page, window, cx);
     }
 
-    pub(crate) fn on_add_to_queue(&mut self, _: &AddToQueue, window: &mut Window, cx: &mut Context<Self>) {
-        let folder = self.current_folder();
-        self.add_draft_to_queue(folder, window, cx);
+    /// Keys while no text box has the focus.
+    pub(super) fn on_plain_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let modifiers = event.keystroke.modifiers;
+        if modifiers.control || modifiers.alt || modifiers.platform {
+            return;
+        }
+        let key = event.keystroke.key.as_str();
+        if key == "escape" && self.on_escape(window, cx) {
+            cx.stop_propagation();
+            return;
+        }
+        if !self.focus_handle.is_focused(window) {
+            return;
+        }
+        let used = match (self.page().clone(), answer_index(key)) {
+            (Page::NeedsYou, Some(index)) => self.answer_picked(index, cx),
+            (Page::NeedsYou, None) => self.move_picked_need(key, window, cx),
+            (Page::Thread(thread_id), Some(index)) => self.answer_question(&thread_id, index, cx),
+            _ => false,
+        };
+        if used {
+            cx.stop_propagation();
+        }
     }
 
-    pub(crate) fn on_show_needs_you(&mut self, _: &ShowNeedsYou, window: &mut Window, cx: &mut Context<Self>) {
-        self.go_to(Page::NeedsYou, window, cx);
-    }
-
-    pub(crate) fn on_toggle_sidebar(&mut self, _: &ToggleSidebar, _: &mut Window, cx: &mut Context<Self>) {
-        self.show_sidebar = !self.show_sidebar;
-        cx.notify();
-    }
-
-    pub(crate) fn on_toggle_right_panel(&mut self, _: &ToggleRightPanel, _: &mut Window, cx: &mut Context<Self>) {
-        self.show_right_panel = !self.show_right_panel;
-        cx.notify();
-    }
-
-    pub(crate) fn on_go_back(&mut self, _: &GoBack, window: &mut Window, cx: &mut Context<Self>) {
-        self.go_back(window, cx);
-    }
-
-    pub(crate) fn on_go_forward(&mut self, _: &GoForward, window: &mut Window, cx: &mut Context<Self>) {
-        self.go_forward(window, cx);
+    /// Esc closes what lies on top, then leaves a page that belongs to a thread.
+    fn on_escape(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        if self.restore.take().is_some() || std::mem::take(&mut self.access_menu.open) {
+            play(Sound::PanelClose);
+            cx.notify();
+            return true;
+        }
+        match self.page().clone() {
+            Page::Review(_) if self.review.noting.take().is_some() => cx.notify(),
+            Page::Review(thread_id) | Page::PullRequest(thread_id) => self.open_thread(thread_id, window, cx),
+            _ => return false,
+        }
+        true
     }
 }

@@ -15,7 +15,15 @@ impl Hub {
         let thread = &mut self.threads[thread_index];
         let hit_limit = failure.as_deref().is_some_and(|failure| self.pool.note_failure(thread.agent_index, failure));
         let ok = failure.is_none();
+        let stopped_to_steer = thread.steering;
         thread.finish_turn(failure);
+        // Not the end of the work: the agent goes on with your message, so no sound, review or checks yet.
+        if ok && stopped_to_steer && self.has_live_to_send(thread_index) {
+            self.pending_answer_keys.remove(&self.threads[thread_index].id);
+            self.send_live_now(thread_index);
+            self.save();
+            return;
+        }
         self.settle_live_inbox(thread_index, true);
         if ok && !self.routes.contains_key(&self.threads[thread_index].id) {
             self.remember_answer(thread_index);
@@ -81,6 +89,11 @@ impl Hub {
     pub(crate) fn send_follow_ups(&mut self, thread_index: usize) {
         let Some(thread) = self.threads.get_mut(thread_index) else { return };
         if thread.is_busy() {
+            return;
+        }
+        // A message in flight may still be taken; sending it here too would deliver it twice.
+        if thread.live_inbox.iter().any(agent::thread::LiveItem::is_sending) {
+            self.after_steer.insert(thread.id.clone(), AfterSteer::Everything);
             return;
         }
         let Some(prompt) = thread.take_follow_ups() else { return };

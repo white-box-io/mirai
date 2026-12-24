@@ -9,7 +9,7 @@ pub enum AgentEvent {
     Log(String),
     /// The account's quota changed (Codex `account/rateLimits/updated`).
     Quota(crate::quota::Quota),
-    /// The agent asks permission for a tool call (Ask policy only).
+    /// The agent asks permission for a tool call that its access level leaves to you.
     PermissionRequest {
         session_id: String,
         request: PermissionRequest,

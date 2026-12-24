@@ -10,6 +10,7 @@ impl Thread {
         self.sent_at.insert(self.items.len(), unix_seconds(std::time::SystemTime::now()));
         self.items.push(ChatItem::User(prompt.to_string()));
         self.state = ThreadState::Running;
+        self.steering = false;
         self.turn_generation += 1;
         self.turn_reads = ReadStats::starting_at(self.tool_calls);
         self.turn_edited.clear();

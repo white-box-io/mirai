@@ -35,21 +35,23 @@ pub(super) enum ProcessKeeper {
 
 pub struct AcpConnection {
     pub pid: u32,
-    protocol: Protocol,
+    pub(super) protocol: Protocol,
     stdin: Arc<Mutex<AgentInput>>,
     pending: PendingReplies,
     turn_waiters: TurnWaiters,
-    running_turns: RunningTurns,
+    pub(super) running_turns: RunningTurns,
     next_id: AtomicU64,
     process: std::sync::Mutex<Option<ProcessKeeper>>,
     /// The agent said it can use MCP servers over http (ACP `mcpCapabilities.http`).
     http_mcp: std::sync::atomic::AtomicBool,
     /// Whether the agent declares session resume support.
     supports_resume: std::sync::atomic::AtomicBool,
+    /// Whether an ACP agent takes messages during a turn (`_session/steering`).
+    pub(super) supports_steering: std::sync::atomic::AtomicBool,
+    /// Session id -> its folder.
+    pub(super) session_folders: std::sync::Mutex<HashMap<String, String>>,
     /// Antigravity accounts run as their own Windows user and read MCP servers only from that user's config.
     windows_user: Option<String>,
-    /// Per-session permission policies. Sessions default to AutoAllow.
-    permission_policies: Arc<Mutex<HashMap<String, PermissionPolicy>>>,
     /// Channels waiting for a UI answer to a permission request: (session_id, request_id) -> sender.
     permission_answers: Arc<Mutex<HashMap<(String, u64), oneshot::Sender<PermissionAnswer>>>>,
     /// Set by the reader when the agent's output ended: new requests fail at once.
@@ -130,7 +132,7 @@ impl AcpConnection {
             running_turns: Arc::default(),
             stdin: stdin.clone(),
             events: events.clone(),
-            permission_policies: Arc::default(),
+            tool_memory: Default::default(),
             permission_answers: Arc::default(),
         };
         let connection = Self {
@@ -144,8 +146,9 @@ impl AcpConnection {
             process: std::sync::Mutex::new(Some(process)),
             http_mcp: Default::default(),
             supports_resume: Default::default(),
+            supports_steering: Default::default(),
+            session_folders: Default::default(),
             windows_user: spec.windows_user.clone(),
-            permission_policies: reader.permission_policies.clone(),
             permission_answers: reader.permission_answers.clone(),
             exited: reader.exited.clone(),
             events: events.clone(),
@@ -246,6 +249,7 @@ impl AcpConnection {
                 let has_resume = reply.pointer("/agentCapabilities/session/resume").is_some()
                     || reply.pointer("/agentCapabilities/session/load").is_some();
                 self.supports_resume.store(has_resume, Ordering::Relaxed);
+                self.supports_steering.store(advertises_steering(&reply), Ordering::Relaxed);
                 Ok(reply)
             }
             Protocol::Codex => {
@@ -322,6 +326,7 @@ impl AcpConnection {
         let reply = self.request_within("session/load", params, Some(OPEN_SESSION_TIMEOUT)).await?;
         let mut info = acp_session_info(&reply);
         info.session_id = session_id.to_string();
+        self.remember_session_folder(session_id, cwd);
         Ok(info)
     }
 
@@ -331,7 +336,9 @@ impl AcpConnection {
             Protocol::Acp => {
                 let params = json!({ "cwd": cwd, "mcpServers": mcp_servers, "_meta": only_mirai_mcp_servers() });
                 let reply = self.request_within("session/new", params, Some(OPEN_SESSION_TIMEOUT)).await?;
-                Ok(acp_session_info(&reply))
+                let info = acp_session_info(&reply);
+                self.remember_session_folder(&info.session_id, cwd);
+                Ok(info)
             }
             Protocol::Codex => {
                 let mut params = json!({ "cwd": cwd, "approvalPolicy": "never", "sandbox": "danger-full-access" });
@@ -344,8 +351,10 @@ impl AcpConnection {
                 let current_model = reply.get("model").and_then(Value::as_str).map(String::from);
                 // Each model has its own levels (gpt-6-luna: none … max, no "minimal"); the fixed list is the fallback.
                 let efforts = listed.as_ref().and_then(|listed| codex_efforts(listed, current_model.as_deref()?)).unwrap_or_else(|| CODEX_EFFORTS.iter().map(|effort| effort.to_string()).collect());
+                let session_id = reply.pointer("/thread/id").and_then(Value::as_str).context("no thread id")?.to_string();
+                self.remember_session_folder(&session_id, cwd);
                 Ok(SessionInfo {
-                    session_id: reply.pointer("/thread/id").and_then(Value::as_str).context("no thread id")?.to_string(),
+                    session_id,
                     current_model,
                     models,
                     efforts,
@@ -389,7 +398,8 @@ impl AcpConnection {
                 let outcome = async {
                     let mut input = vec![json!({ "type": "text", "text": turn.text, "text_elements": [] })];
                     input.extend(attachments::codex_inputs(turn.attachments));
-                    let mut params = json!({ "threadId": session_id, "input": input });
+                    let policy = crate::access::session_access(session_id).codex_approval_policy();
+                    let mut params = json!({ "threadId": session_id, "input": input, "approvalPolicy": policy });
                     if let Some(model) = turn.model {
                         params["model"] = json!(model);
                     }
@@ -489,19 +499,14 @@ impl AcpConnection {
 
     /// Drops everything kept for a closed or replaced session.
     pub async fn forget_session(&self, session_id: &str) {
-        self.permission_policies.lock().await.remove(session_id);
+        crate::access::forget_session_access(session_id);
+        self.forget_session_folder(session_id);
         self.cancel_pending_permissions(session_id).await;
         self.running_turns.lock().await.remove(session_id);
         self.turn_waiters.lock().await.remove(session_id);
     }
 
-    /// Set the permission policy for a session. Threads started by another thread use AutoAllow (default).
-    /// Threads you started use Ask so the UI can show permission prompts.
-    pub async fn set_permission_policy(&self, session_id: &str, policy: PermissionPolicy) {
-        self.permission_policies.lock().await.insert(session_id.to_string(), policy);
-    }
-
-    /// Answer a pending permission request (Ask policy).
+    /// Answer a pending permission request.
     /// Call with the session_id and the JSON-RPC request id from the PermissionRequest event.
     pub async fn answer_permission(&self, session_id: &str, request_id: u64, answer: PermissionAnswer) {
         let key = (session_id.to_string(), request_id);
@@ -518,6 +523,7 @@ impl AcpConnection {
         }
         let resume = self.request("session/resume", json!({ "sessionId": session_id, "cwd": cwd }));
         let reply = tokio::time::timeout(RESUME_TIMEOUT, resume).await.map_err(|_| anyhow!("the agent did not resume the session within 60 s"))??;
+        self.remember_session_folder(session_id, cwd);
         Ok(acp_session_info(&reply))
     }
 

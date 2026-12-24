@@ -1,35 +1,48 @@
-//! mmwm's colours and sizes, all from theme roles, so light and dark themes both work.
-//! Mirai's rule: everything square. Only the composer is rounded; status dots stay round.
+//! mmwm's colours, sizes and text pieces, all from theme roles, so light and dark themes both work.
+//! Everything is square; only the composer is rounded. Colour means state: amber asks you, green is ready or
+//! added, red failed or removed, the primary colour works now. The rest is ink and muted.
 
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::*;
 
-use crate::data::thread_status::ThreadStatus;
+use crate::data::thread_status::RowPhase;
 
-pub const SIDEBAR_WIDTH: Pixels = px(272.);
-pub const RIGHT_PANEL_WIDTH: Pixels = px(300.);
-pub const CHAT_WIDTH: Pixels = px(680.);
-pub const HOME_COMPOSER_WIDTH: Pixels = px(720.);
-pub const DOT: Pixels = px(7.);
+pub const TITLE_BAR_HEIGHT: Pixels = px(40.);
+pub const SIDEBAR_WIDTH: Pixels = px(264.);
+pub const RIGHT_PANEL_WIDTH: Pixels = px(304.);
+/// The reading column: the time gutter and the text beside it.
+pub const CHAT_WIDTH: Pixels = px(720.);
+pub const GUTTER_WIDTH: Pixels = px(72.);
+pub const PAGE_HEADER_HEIGHT: Pixels = px(56.);
+pub const NAV_ROW_HEIGHT: Pixels = px(32.);
+pub const ROW_HEIGHT: Pixels = px(28.);
 
-/// The window behind the cards (`#f9f9f9` in Synara Light).
+/// One type scale: headings, questions, reading text, the interface, second lines, and mono for numbers and code.
+pub const TEXT_HEADING: Pixels = px(24.);
+pub const TEXT_QUESTION: Pixels = px(20.);
+pub const TEXT_READING: Pixels = px(14.);
+pub const TEXT_UI: Pixels = px(13.);
+pub const TEXT_SMALL: Pixels = px(12.);
+pub const TEXT_CODE: Pixels = px(12.);
+pub const TEXT_NUMBER: Pixels = px(11.);
+
+/// The window behind the card.
 pub fn shell_bg(cx: &App) -> Hsla {
     ui::synara::shell_bg(cx)
 }
 
-/// The white content cards.
 pub fn card_bg(cx: &App) -> Hsla {
     cx.theme().background
 }
 
-/// Card and row edges: ink at 7% (light) or white at 9% (dark).
+/// Dividers and the card's edge.
 pub fn hairline(cx: &App) -> Hsla {
-    if cx.theme().mode.is_dark() { white().opacity(0.09) } else { cx.theme().foreground.opacity(0.07) }
+    if cx.theme().mode.is_dark() { white().opacity(0.09) } else { cx.theme().foreground.opacity(0.09) }
 }
 
-/// A slightly stronger edge for boxes inside the chat (user message, IN/OUT, diff).
+/// A slightly stronger edge for buttons and boxes.
 pub fn box_edge(cx: &App) -> Hsla {
-    cx.theme().foreground.opacity(0.12)
+    cx.theme().foreground.opacity(0.16)
 }
 
 pub fn ink(cx: &App) -> Hsla {
@@ -40,38 +53,36 @@ pub fn muted(cx: &App) -> Hsla {
     cx.theme().muted_foreground
 }
 
-/// Quieter than muted: dotted fills and hints.
-pub fn faint(cx: &App) -> Hsla {
-    cx.theme().muted_foreground.opacity(0.6)
+/// Marks that carry no words (spine ticks, unlit dots). Never for text: it is too light to read.
+pub fn dim(cx: &App) -> Hsla {
+    cx.theme().foreground.opacity(0.22)
 }
 
-/// Selected sidebar row.
 pub fn selected_fill(cx: &App) -> Hsla {
-    cx.theme().foreground.opacity(0.06)
+    cx.theme().foreground.opacity(0.08)
 }
 
-/// Hovered row.
 pub fn hover_fill(cx: &App) -> Hsla {
-    cx.theme().foreground.opacity(0.04)
+    cx.theme().foreground.opacity(0.05)
 }
 
-/// The soft fill of boxes in the chat (`#fafafa`).
+/// The soft fill of boxes in the chat.
 pub fn soft_fill(cx: &App) -> Hsla {
-    cx.theme().foreground.opacity(0.025)
+    cx.theme().foreground.opacity(0.03)
 }
 
-/// The composer's outer ring (`#f4f4f4`).
+/// The composer's outer ring.
 pub fn ring_fill(cx: &App) -> Hsla {
-    cx.theme().foreground.opacity(0.045)
+    cx.theme().foreground.opacity(0.055)
 }
 
 pub fn amber(cx: &App) -> Hsla {
     cx.theme().warning
 }
 
-/// Work in progress: ink, softened. Mirai's look has no blue.
+/// Work going on now.
 pub fn working(cx: &App) -> Hsla {
-    cx.theme().foreground.opacity(0.65)
+    cx.theme().primary
 }
 
 pub fn green(cx: &App) -> Hsla {
@@ -86,89 +97,56 @@ pub fn mono(cx: &App) -> SharedString {
     cx.theme().mono_font_family.clone()
 }
 
-/// Amber waits on you, soft ink works, red failed; idle has no dot.
-pub fn status_color(status: ThreadStatus, cx: &App) -> Option<Hsla> {
-    match status {
-        ThreadStatus::NeedsYou => Some(amber(cx)),
-        ThreadStatus::Working => Some(working(cx)),
-        ThreadStatus::Failed => Some(red(cx)),
-        ThreadStatus::Idle => None,
+/// The colour of a thread's ring and state word.
+pub fn phase_color(phase: RowPhase, cx: &App) -> Hsla {
+    match phase {
+        RowPhase::Question => amber(cx),
+        RowPhase::Review => green(cx),
+        RowPhase::Working => working(cx),
+        RowPhase::Failed => red(cx),
+        RowPhase::Done | RowPhase::New => muted(cx),
     }
 }
 
-/// A round 7 px dot with a soft glow of its own colour.
-pub fn glow_dot(color: Hsla) -> Div {
-    div().size(DOT).flex_none().rounded_full().bg(color).shadow(vec![BoxShadow { color: color.opacity(0.55), offset: point(px(0.), px(0.)), blur_radius: px(6.), spread_radius: px(0.), inset: false }])
+/// Mono text at the number size: times, counts, keys.
+pub fn number(text: impl Into<SharedString>, color: Hsla, cx: &App) -> Div {
+    div().flex_none().font_family(mono(cx)).text_size(TEXT_NUMBER).text_color(color).child(text.into())
 }
 
-/// A plain round dot (timeline).
-pub fn plain_dot(color: Hsla) -> Div {
-    div().size(DOT).flex_none().rounded_full().bg(color)
+/// Mono text at the code size: file names, commands, branches.
+pub fn code(text: impl Into<SharedString>, color: Hsla, cx: &App) -> Div {
+    div().font_family(mono(cx)).text_size(TEXT_CODE).text_color(color).child(text.into())
 }
 
-/// Mono text in a given size and colour ("3 waiting", "PROJECTS", times).
-pub fn mono_text(text: impl Into<SharedString>, size: f32, color: Hsla, cx: &App) -> Div {
-    div().font_family(mono(cx)).text_size(px(size)).text_color(color).child(text.into())
+/// A quiet second line.
+pub fn small(text: impl Into<SharedString>, cx: &App) -> Div {
+    div().text_size(TEXT_SMALL).text_color(muted(cx)).child(text.into())
 }
 
-/// A small uppercase section label ("PROJECTS", "WORKERS").
-pub fn section_label(text: &'static str, cx: &App) -> Div {
-    mono_text(text, 11., muted(cx), cx)
-}
-
-/// A square outline button look used across mmwm (Open IDE, answers, Send back).
-pub fn outline_button(id: impl Into<ElementId>, label: impl Into<SharedString>, cx: &App) -> Stateful<Div> {
-    let hover = hover_fill(cx);
+/// "Review. 4 files changed by Claude 02": the lead muted, the rest in ink.
+pub fn two_tone(lead: impl Into<SharedString>, rest: impl Into<SharedString>, size: Pixels, cx: &App) -> Div {
+    let rest: SharedString = rest.into();
     div()
-        .id(id)
-        .h(px(28.))
-        .px(px(10.))
         .flex()
-        .items_center()
-        .justify_center()
-        .gap(px(6.))
-        .border_1()
-        .border_color(box_edge(cx))
-        .bg(card_bg(cx))
-        .text_size(px(12.5))
-        .text_color(ink(cx))
-        .cursor_pointer()
-        .hover(move |style| style.bg(hover))
-        .child(label.into())
+        .min_w_0()
+        .text_size(size)
+        .font_weight(FontWeight::SEMIBOLD)
+        .child(div().flex_none().text_color(muted(cx)).child(lead.into()))
+        .child(div().min_w_0().truncate().text_color(ink(cx)).child(SharedString::from(format!("\u{a0}{rest}"))))
 }
 
-/// The filled ink button (Approve, the first answer).
-pub fn ink_button(id: impl Into<ElementId>, label: impl Into<SharedString>, cx: &App) -> Stateful<Div> {
-    let theme = cx.theme();
-    let (fill, text) = (theme.foreground, theme.background);
+/// "+120 −8", each part only when it is not zero.
+pub fn plus_minus(added: usize, removed: usize, cx: &App) -> Div {
     div()
-        .id(id)
-        .h(px(28.))
-        .px(px(10.))
         .flex()
-        .items_center()
-        .justify_center()
-        .gap(px(6.))
-        .bg(fill)
-        .text_size(px(12.5))
-        .font_weight(FontWeight::MEDIUM)
-        .text_color(text)
-        .cursor_pointer()
-        .hover(move |style| style.bg(fill.opacity(0.88)))
-        .child(label.into())
-}
-
-/// A square ghost icon button (title bar, row actions).
-pub fn icon_button(id: impl Into<ElementId>, icon: &'static str, size: f32, cx: &App) -> Stateful<Div> {
-    let hover = hover_fill(cx);
-    div()
-        .id(id)
-        .size(px(size))
         .flex_none()
-        .flex()
-        .items_center()
-        .justify_center()
-        .cursor_pointer()
-        .hover(move |style| style.bg(hover))
-        .child(ui::mirai_icon(icon).size(px(15.)).text_color(muted(cx)))
+        .gap(px(6.))
+        .children((added > 0).then(|| number(format!("+{added}"), green(cx), cx)))
+        .children((removed > 0).then(|| number(format!("−{removed}"), red(cx), cx)))
+}
+
+/// The shadow under something that floats over the page: a picker, a hover card, the quick switch.
+pub fn float_shadow(cx: &App) -> Vec<BoxShadow> {
+    let strength = if cx.theme().mode.is_dark() { 0.45 } else { 0.14 };
+    vec![BoxShadow { color: black().opacity(strength), offset: point(px(0.), px(8.)), blur_radius: px(28.), spread_radius: px(0.), inset: false }]
 }

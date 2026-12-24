@@ -83,9 +83,6 @@ mod context_strip;
 mod worktree;
 mod issue_worktree;
 mod issue_picker;
-mod race_setup;
-mod race_store;
-mod race_view;
 mod mirai_mark;
 mod mmwm_bridge;
 mod notifications;
@@ -366,7 +363,6 @@ pub struct MiraiWindow {
     show_thread_info: bool,
     /// Threads picked with Ctrl/Shift+click in the sidebar, for archive or delete in one go.
     picked_threads: Vec<String>,
-    pub(crate) pinned_threads: Vec<String>,
     pub(crate) expanded_thread_lists: Vec<String>,
     pub(crate) sort_projects_by_name: bool,
     pub(crate) show_all_projects: bool,
@@ -380,8 +376,8 @@ pub struct MiraiWindow {
     tabs_pruned_revision: Option<u64>,
     sidebar_cache: Option<(sidebar::SidebarKey, std::time::Instant, std::rc::Rc<sidebar::SidebarLayout>)>,
     pick_anchor: Option<String>,
-    /// Turns each thread had when last looked at; more turns since then = unread.
-    seen_turns: std::collections::HashMap<String, usize>,
+    /// This window is in front, so the thread it shows counts as read.
+    main_window_active: bool,
     /// The thread the message list last showed, to jump to its end when another one opens.
     last_shown_thread: Option<String>,
     focus_handle: FocusHandle,
@@ -414,8 +410,6 @@ pub struct MiraiWindow {
     thread_uploads: thread_uploads::ThreadUploads,
     splash: splash::Splash,
     onboarding: onboarding::Onboarding,
-    /// Races on several agents that are running or waiting for you to pick a result.
-    races: Vec<Entity<race_view::RaceView>>,
     _subscriptions: Vec<Subscription>,
     _hub_watch: Task<()>,
 }

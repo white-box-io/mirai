@@ -1,0 +1,130 @@
+//! Review: the thread's changed files on the left, the picked file's changes on the right, block by block. Undo a
+//! block, leave notes on lines and send them back, then commit only this thread's files and open a pull request.
+
+mod actions;
+mod blocks;
+mod diff_lines;
+mod diff_view;
+mod file_list;
+mod foot;
+mod ship;
+mod state;
+
+pub(crate) use state::ReviewState;
+
+use agent::review_notes::ReviewNote;
+use agent::thread::{ChatItem, PrLink, Review, Thread};
+use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::*;
+
+use crate::MmwmWindow;
+use crate::data::projects::{account_name, thread_title};
+use crate::data::shown::ChangeRow;
+use crate::kit::{ghost_button, plural};
+use crate::look;
+use state::DiffKey;
+
+/// The thread's side of the page, copied out of the hub.
+struct ReviewData {
+    thread_id: String,
+    title: String,
+    folder: String,
+    agent: String,
+    files: Vec<ChangeRow>,
+    notes: Vec<ReviewNote>,
+    pr: Option<PrLink>,
+    waits: bool,
+    running: bool,
+    last_answer: String,
+    /// The last run of the project's checks: (what passed or failed, what was skipped).
+    checks: Option<ChatItem>,
+}
+
+fn same_file(left: &str, right: &str) -> bool {
+    let (left, right) = (left.replace('\\', "/"), right.replace('\\', "/"));
+    left == right || left.ends_with(&format!("/{right}")) || right.ends_with(&format!("/{left}"))
+}
+
+fn last_answer(thread: &Thread) -> String {
+    let answer = thread.items.iter().rev().find_map(|item| match item {
+        ChatItem::Agent(text) => Some(text.clone()),
+        _ => None,
+    });
+    answer.unwrap_or_default()
+}
+
+/// The head of a page that belongs to a thread: the heading, what goes on the right, and the way back.
+pub(crate) fn page_header(heading: Div, right: impl IntoElement, back: Stateful<Div>, cx: &App) -> Div {
+    h_flex()
+        .h(look::PAGE_HEADER_HEIGHT)
+        .flex_none()
+        .px(px(20.))
+        .gap(px(16.))
+        .items_center()
+        .border_b_1()
+        .border_color(look::hairline(cx))
+        .child(div().flex_1().min_w_0().child(heading))
+        .child(right)
+        .child(back)
+}
+
+impl MmwmWindow {
+    fn review_data(&self, thread_id: &str) -> Option<ReviewData> {
+        let files = self.shown.panel.changes.clone();
+        let hub = self.hub.read();
+        let thread = hub.thread(thread_id)?;
+        Some(ReviewData {
+            thread_id: thread_id.to_string(),
+            title: thread_title(thread),
+            folder: thread.cwd.clone(),
+            agent: account_name(&hub, thread),
+            files,
+            notes: thread.review_notes.clone(),
+            pr: thread.pr.clone(),
+            waits: thread.review == Review::Waiting,
+            running: thread.is_busy(),
+            last_answer: last_answer(thread),
+            checks: thread.items.iter().rev().find(|item| matches!(item, ChatItem::Checks { .. })).cloned(),
+        })
+    }
+
+    pub(crate) fn back_to_thread(&self, thread_id: &str, cx: &mut Context<Self>) -> Stateful<Div> {
+        let thread_id = thread_id.to_string();
+        ghost_button("mmwm-back-to-thread", "chevron-left", "Back to the thread", cx).on_click(cx.listener(move |this, _, window, cx| this.open_thread(thread_id.clone(), window, cx)))
+    }
+
+    /// The picked file, else the first one; it counts as read.
+    fn pick_shown_file(&mut self, data: &ReviewData, cx: &mut Context<Self>) -> Option<ChangeRow> {
+        let picked = self.review.picked.as_ref().and_then(|path| data.files.iter().find(|file| file.path == *path));
+        let file = picked.or(data.files.first())?.clone();
+        self.review.read.insert((file.path.clone(), file.added, file.removed));
+        let hub = self.hub.clone();
+        let (thread_id, path) = (data.thread_id.clone(), file.path.clone());
+        let lines = {
+            let hub = hub.read();
+            hub.thread(&thread_id).and_then(|thread| thread.changes.iter().find(|change| change.path == path)).map_or(0, |change| change.lines.len())
+        };
+        let key = DiffKey { folder: data.folder.clone(), path: file.path.clone(), stamp: (file.added, file.removed, lines, self.review.reloads) };
+        let change = move || hub.read().thread(&thread_id).and_then(|thread| thread.changes.iter().find(|change| change.path == path).cloned());
+        self.load_diff(key, change, cx);
+        Some(file)
+    }
+
+    pub(crate) fn render_review_page(&mut self, thread_id: &str, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        if std::mem::take(&mut self.review.clear_message) {
+            self.review.commit_message.update(cx, |input, cx| input.set_value("", window, cx));
+        }
+        let Some(data) = self.review_data(thread_id) else { return div().into_any_element() };
+        self.load_facts(&data.folder, cx);
+        let shown = self.pick_shown_file(&data, cx);
+        let (added, removed) = (self.shown.panel.added, self.shown.panel.removed);
+        let rest = format!("{} changed by {}", plural(data.files.len(), "file"), data.agent);
+        let header = page_header(look::two_tone("Review.", rest, look::TEXT_READING, cx), look::plus_minus(added, removed, cx), self.back_to_thread(thread_id, cx), cx);
+        let body = match shown {
+            Some(file) => h_flex().flex_1().min_h_0().w_full().items_stretch().child(self.render_file_list(&data, &file, cx)).child(self.render_diff(&data, &file, cx)).into_any_element(),
+            None => v_flex().flex_1().items_center().justify_center().child(look::small("No changes to review yet.", cx)).into_any_element(),
+        };
+        let foot = self.render_review_foot(&data, cx);
+        v_flex().size_full().child(header).child(body).child(foot).into_any_element()
+    }
+}

@@ -48,12 +48,35 @@ pub fn session_file_name(label: &str, thread_id: &str) -> String {
     format!("{}-{name}.md", chrono::Local::now().format("%Y-%m-%d"))
 }
 
-/// One message offered to a running agent at its next tool step.
+/// One message offered to the running turn.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LiveItem {
     pub text: String,
     /// A team room post or wake; false for something the user typed.
     pub from_team: bool,
+    /// Written to the session's inbox file, so a missing file means it was picked up.
+    pub in_file: bool,
+    pub steer: SteerState,
+    /// "Send now": the turn is stopped softly when the agent does not take it.
+    pub urgent: bool,
+}
+
+impl LiveItem {
+    pub fn new(text: impl Into<String>, from_team: bool) -> Self {
+        Self { text: text.into(), from_team, in_file: false, steer: SteerState::Untried, urgent: false }
+    }
+
+    pub fn is_sending(&self) -> bool {
+        self.steer == SteerState::Sending
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SteerState {
+    Untried,
+    /// Asked the agent; no answer yet. Nothing else may deliver it meanwhile.
+    Sending,
+    Refused,
 }
 
 /// Where a worker's finished work stands with the reviewer (Claude or you).
@@ -119,8 +142,12 @@ pub struct Thread {
     pub queued_prompt: Option<String>,
     /// Messages sent while a turn ran; joined into one and sent when it ends.
     pub follow_ups: Vec<String>,
-    /// The follow-ups also offered to the running turn through the live inbox. Not saved.
+    /// The follow-ups also offered to the running turn (the others wait for its end). Not saved.
     pub live_inbox: Vec<LiveItem>,
+    /// Item indexes of your messages that joined a running turn.
+    pub steered: BTreeSet<usize>,
+    /// The running turn is being stopped softly, to send the live messages. Not saved.
+    pub steering: bool,
     /// When each of your messages was sent: item index -> unix seconds.
     pub sent_at: std::collections::BTreeMap<usize, u64>,
     pub cwd: String,
@@ -146,6 +173,10 @@ pub struct Thread {
     pub scroll_from_bottom: u16,
     /// Hidden from the thread list (still found by search).
     pub archived: bool,
+    /// Kept at the top of its project in every window.
+    pub pinned: bool,
+    /// Turns it had when you last had it open; None = never seen, counts as read.
+    pub seen_turns: Option<usize>,
     /// Files or folders this worker may change (from MCP `owns`); empty = no rule.
     pub owned_files: Vec<String>,
     /// Project checks that ran after the last turn.
@@ -183,7 +214,9 @@ pub struct Thread {
     pub current_mode: Option<String>,
     /// Config option id used to change modes (OpenCode-style agents).
     pub mode_config_id: Option<String>,
-    /// A pending permission prompt from the agent (Ask policy).
+    /// What the agent may do without asking you.
+    pub access: crate::access::AccessLevel,
+    /// A pending permission prompt from the agent.
     pub pending_permission: Option<crate::acp::PermissionRequest>,
     /// Token usage snapshot from the agent.
     pub usage: Option<crate::acp::UsageState>,
@@ -293,6 +326,8 @@ impl Thread {
             queued_prompt: None,
             follow_ups: Vec::new(),
             live_inbox: Vec::new(),
+            steered: BTreeSet::new(),
+            steering: false,
             sent_at: Default::default(),
             cwd,
             items: Vec::new(),
@@ -312,6 +347,8 @@ impl Thread {
             turns: 0,
             scroll_from_bottom: 0,
             archived: false,
+            pinned: false,
+            seen_turns: Some(0),
             owned_files: Vec::new(),
             checks: Vec::new(),
             checks_pending: false,
@@ -331,6 +368,7 @@ impl Thread {
             modes: Vec::new(),
             current_mode: None,
             mode_config_id: None,
+            access: Default::default(),
             pending_permission: None,
             usage: None,
             plan_mode: None,
@@ -361,6 +399,7 @@ mod turn_changes;
 pub mod tool_details;
 pub use tool_details::ToolDetails;
 mod saved_context;
+mod steered;
 pub mod plan_mode;
 pub use plan_mode::{PLAN_FIRST_MODE_ID, PlanModeState, PlanPhase, RoadmapStep, StepRunsIn, StepStatus};
 mod text_paths;

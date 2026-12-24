@@ -69,6 +69,7 @@ pub fn import_from_vscode(folder: &str) -> Result<Connection> {
         default_model: existing_link.as_ref().and_then(|link| link.default_model.clone()),
         checks: existing_link.as_ref().map(|link| link.checks.clone()).unwrap_or_default(),
         checks_off: existing_link.as_ref().is_some_and(|link| link.checks_off),
+        allowed_commands: existing_link.as_ref().map(|link| link.allowed_commands.clone()).unwrap_or_default(),
     };
     save_link(&link)?;
     let connector = connectors().into_iter().find(|connector| connector.id == link.connector_id);

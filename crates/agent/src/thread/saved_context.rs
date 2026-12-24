@@ -32,10 +32,10 @@ impl Thread {
 
     /// Text of the newest agent reply.
     pub fn last_reply(&self) -> String {
-        self.items
+        let after_prompt = self.turn_prompt_index().map_or(0, |index| index + 1);
+        self.items[after_prompt..]
             .iter()
             .rev()
-            .take_while(|item| !matches!(item, ChatItem::User(_)))
             .filter_map(|item| match item {
                 ChatItem::Agent(text) => Some(text.as_str()),
                 _ => None,
@@ -50,6 +50,11 @@ impl Thread {
     /// True while a turn runs or waits for its session; a new message then joins `follow_ups`.
     pub fn is_busy(&self) -> bool {
         self.state == ThreadState::Running || self.queued_prompt.is_some()
+    }
+
+    /// A turn finished since you last had it open.
+    pub fn is_unread(&self) -> bool {
+        self.seen_turns.is_some_and(|seen| self.turns > seen) && !self.is_busy()
     }
 
     /// The waiting follow-ups as one message, and the list cleared. None when there are none.
@@ -86,14 +91,18 @@ impl Thread {
             changes: self.changes.clone(),
             review_notes: self.review_notes.clone(),
             archived: self.archived,
+            pinned: self.pinned,
+            seen_turns: self.seen_turns,
             owned_files: self.owned_files.clone(),
             review: self.review,
             route_override: self.route_override,
             parent_thread_id: self.parent_thread_id.clone(),
             started_by_task: self.started_by_task,
+            access: Some(self.access),
             session_file: self.session_file.clone(),
             continue_from_file: self.continue_from_file.clone(),
             follow_ups: self.follow_ups.clone(),
+            steered: self.steered.clone(),
             sent_at: self.sent_at.clone(),
             plan_mode: self.plan_mode.clone(),
             pr: self.pr.clone(),
@@ -115,14 +124,19 @@ impl Thread {
         thread.changes = saved.changes;
         thread.review_notes = saved.review_notes;
         thread.archived = saved.archived;
+        thread.pinned = saved.pinned;
+        thread.seen_turns = Some(saved.seen_turns.unwrap_or(saved.turns));
         thread.owned_files = saved.owned_files;
         thread.review = saved.review;
         thread.route_override = saved.route_override;
         thread.parent_thread_id = saved.parent_thread_id;
         thread.started_by_task = saved.started_by_task;
+        let unsaved_access = if thread.started_by_you() { crate::access::AccessLevel::Ask } else { crate::access::AccessLevel::Full };
+        thread.access = saved.access.unwrap_or(unsaved_access);
         thread.session_file = saved.session_file;
         thread.continue_from_file = saved.continue_from_file;
         thread.follow_ups = saved.follow_ups;
+        thread.steered = saved.steered;
         thread.sent_at = saved.sent_at;
         thread.plan_mode = saved.plan_mode;
         thread.pr = saved.pr;

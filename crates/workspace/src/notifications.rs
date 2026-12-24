@@ -164,6 +164,7 @@ impl MiraiWindow {
         for (topic, message, target) in notices {
             self.record_notice(topic, message, target, cx);
         }
+        self.mark_open_thread_seen();
     }
 
     fn clear_notifications(&mut self, cx: &mut Context<Self>) {

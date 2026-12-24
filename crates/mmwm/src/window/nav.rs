@@ -3,9 +3,13 @@
 /// The middle card's page.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Page {
-    /// New chat: ASCII mark, heading, project picker and composer.
+    /// New thread: ASCII mark, heading, project picker and composer.
     Home,
     Thread(String),
+    /// The thread's changed files.
+    Review(String),
+    /// Failed checks and comments of the thread's pull request.
+    PullRequest(String),
     NeedsYou,
     History,
 }
@@ -13,7 +17,7 @@ pub enum Page {
 impl Page {
     pub fn thread_id(&self) -> Option<&str> {
         match self {
-            Page::Thread(thread_id) => Some(thread_id),
+            Page::Thread(thread_id) | Page::Review(thread_id) | Page::PullRequest(thread_id) => Some(thread_id),
             _ => None,
         }
     }

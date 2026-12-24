@@ -12,7 +12,8 @@ use std::path::PathBuf;
 use theme::CODE_FONT;
 
 use crate::MiraiWindow;
-use crate::diff_hunk_actions::{HunkAction, LocalRepo, build_hunk_patch};
+use crate::diff_hunk_actions::{HunkAction, LocalRepo};
+use git_panel::hunk_patch::build_hunk_patch;
 use crate::drawer::Drawer;
 use crate::change_map::{self, StripMark};
 use crate::diff_items::{CONTEXT_LINES, DiffItem, diff_items, item_kind, unified_items};

@@ -77,7 +77,6 @@ impl MiraiWindow {
                         }
                         this.delete_terminal_threads(&thread_ids, cx);
                         this.picked_threads.retain(|id| !thread_ids.contains(id));
-                        this.pinned_threads.retain(|id| !thread_ids.contains(id));
                         for thread_id in &thread_ids {
                             this.close_thread_tab(thread_id, cx);
                         }

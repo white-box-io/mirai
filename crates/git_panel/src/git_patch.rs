@@ -19,6 +19,11 @@ pub fn revert_patch(top: &Path, patch: &str) -> Result<(), String> {
     apply_patch(top, patch, &REVERT_ARGS)
 }
 
+/// Applies a patch to the working files again, after `revert_patch` took it out.
+pub fn put_back_patch(top: &Path, patch: &str) -> Result<(), String> {
+    apply_patch(top, patch, &["apply", "--unidiff-zero", "-"])
+}
+
 pub fn working_rows(top: &Path, path: &str) -> Vec<SideRow> {
     let file = ChangedFile { path: path.to_string(), original_path: None, staged: None, unstaged: None, untracked: false, conflicted: false };
     git_ops::working_diff(top, &file)

@@ -9,6 +9,7 @@ use gpui_kit::*;
 use crate::MmwmWindow;
 use crate::look;
 use crate::window::nav::Page;
+use crate::window::regions::Region;
 
 const FRAMES: [&str; 3] = [
     "        .        ·        .\n   ·        ✦        ·\n .     ✦   ( ● )   ✦     .\n   ·        ✦        ·\n        .        ·        .",
@@ -70,8 +71,8 @@ pub fn run_mark(cx: &mut Context<MmwmWindow>) -> Task<()> {
         loop {
             cx.background_executor().timer(FRAME_TIME).await;
             let alive = this.update(cx, |this, cx| {
-                if this.page() == &Page::Home && this.mark.advance() {
-                    cx.notify();
+                if this.window_active && this.page() == &Page::Home && this.mark.advance() {
+                    this.redraw(Region::Frame, cx);
                 }
             });
             if alive.is_err() {

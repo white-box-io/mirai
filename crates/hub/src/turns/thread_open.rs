@@ -21,6 +21,7 @@ impl Hub {
     pub(super) fn open_thread(&mut self, agent_index: usize, cwd: String, stored: Option<(String, String)>, started_by_task: bool) -> usize {
         let mut thread = Thread::new(agent_index, cwd);
         thread.started_by_task = started_by_task;
+        thread.access = if started_by_task { agent::access::AccessLevel::Full } else { agent::store::load_preferences().default_access };
         let reopens_stored_session = stored.is_some();
         if let Some((session_id, title)) = stored {
             thread.load_session_id = Some(session_id);

@@ -4928,6 +4928,9 @@ dependencies = [
  "git_panel",
  "gpui-kit",
  "hub",
+ "office",
+ "paths",
+ "serde",
  "serde_json",
  "ui",
 ]

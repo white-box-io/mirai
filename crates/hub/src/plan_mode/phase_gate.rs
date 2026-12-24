@@ -1,7 +1,8 @@
 //! While a thread researches or waits for approval, tools that change things are refused.
 
 use super::*;
-use agent::acp::{PermissionAnswer, PermissionOption, PermissionRequest};
+use agent::acp::{PermissionAnswer, PermissionRequest};
+pub(super) use agent::acp::reject_option_id;
 
 const CHANGING_KINDS: &[&str] = &["edit", "write", "delete", "move", "execute"];
 
@@ -13,11 +14,6 @@ pub fn may_run_tool(phase: PlanPhase, kind: &str) -> bool {
 fn blocked_note(title: &str, phase: PlanPhase) -> String {
     let why = if phase == PlanPhase::Proposed { "the roadmap waits for your approval" } else { "plan first is still researching" };
     format!("plan first: blocked \"{title}\" because {why}. Nothing changes until you approve the roadmap.")
-}
-
-pub(super) fn reject_option_id(options: &[PermissionOption]) -> Option<String> {
-    let by_kind = |kind: &str| options.iter().find(|option| option.kind.as_deref() == Some(kind)).map(|option| option.option_id.clone());
-    by_kind("reject_once").or_else(|| by_kind("reject_always"))
 }
 
 pub(super) fn tool_kind_of_request(thread: &Thread, request: &PermissionRequest) -> Option<String> {

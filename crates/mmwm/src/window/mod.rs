@@ -1,69 +1,94 @@
-//! The mmwm window: its state, the hub watch and navigation. Drawing is in `render.rs`.
+//! The mmwm window: its state and how it starts. Going between pages is in `pages.rs`, following the hub in
+//! `hub_watch.rs`, drawing in `render.rs`.
 
 pub mod actions;
 mod hub_watch;
 pub mod nav;
+mod pages;
+mod pulse;
+pub mod regions;
 mod render;
+pub mod saved_layout;
 mod tabs;
 mod title_bar;
-mod unread;
 
-use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
+use std::collections::{HashMap, HashSet};
+
+use gpui_kit::component::input::{InputEvent, TextareaState};
 use gpui_kit::*;
-use hub::HubHandle;
+use hub::{HubCall, HubHandle};
+use ui::animation_gate;
 
+use crate::composer::{AccessMenu, Draft, Suggest};
+use crate::data::branches::Branches;
+use crate::data::shown::Shown;
 use crate::data::snapshot::Snapshot;
+use crate::history::HistoryState;
 use crate::home::ascii_mark::AsciiMark;
+use crate::inbox::InboxState;
+use crate::pull_request::PullRequestState;
 use crate::quick_switch::QuickSwitch;
+use crate::review::ReviewState;
+use crate::sidebar::SidebarState;
+use crate::thread::restore::{RestoreDialog, WentBack};
 use crate::thread::timeline::Timeline;
 use nav::{NavHistory, Page};
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum RightTab {
-    Details,
-    Review,
-}
+use regions::{Region, Regions};
+use saved_layout::SavedLayout;
 
 pub struct MmwmWindow {
     pub(crate) hub: HubHandle,
     pub(crate) snapshot: Snapshot,
+    pub(crate) shown: Shown,
+    hub_read: hub_watch::HubRead,
     pub(crate) nav: NavHistory,
-    pub(crate) show_sidebar: bool,
-    pub(crate) show_right_panel: bool,
-    pub(crate) right_tab: RightTab,
-    /// Folder the Home page starts a new chat in; None = the hub's working folder.
-    pub(crate) home_project: Option<String>,
-    /// Account the Home page starts a new chat on; None = the default account.
-    pub(crate) home_agent: Option<String>,
-    /// Home: the next thread gets a worktree of its own (picked each time; off by default).
-    pub(crate) home_worktree: bool,
-    pub(crate) composer: Entity<TextareaState>,
-    /// The `/` commands and `@` files lists above the composer.
-    pub(crate) suggest: crate::composer::Suggest,
-    /// Unsent text per composer page (thread id, or "" for Home), so a draft stays with its thread.
-    drafts: std::collections::HashMap<String, String>,
-    pub(crate) timeline: Timeline,
-    /// Step groups you opened or closed ("thread:key"); the rest follow running (open) or done (closed).
-    pub(crate) open_groups: std::collections::HashMap<String, bool>,
-    /// Steps opened to show their IN/OUT or diff (tool call ids).
-    pub(crate) open_steps: std::collections::HashSet<String>,
-    /// Review tab: the file shown, and the note for the worker.
-    pub(crate) review_file: Option<String>,
-    pub(crate) review_note: Entity<InputState>,
-    /// Review tab: line notes, Commit and PR, and what was read for them in the background.
-    pub(crate) review: crate::right_panel::ReviewState,
-    /// The sidebar thread under the mouse, for its hover card.
-    pub(crate) hovered_thread: Option<String>,
-    /// The row whose hover card shows: set once the mouse has rested on it for a moment.
-    pub(crate) hover_card_for: Option<String>,
     /// Open threads, in tab order.
     pub(crate) tabs: Vec<String>,
-    /// Turns each thread had when last seen, and the threads that finished one since.
-    seen_turns: std::collections::HashMap<String, usize>,
-    pub(crate) unread: std::collections::HashSet<String>,
+    pub(crate) show_sidebar: bool,
+    pub(crate) show_right_panel: bool,
+    pub(crate) sidebar: SidebarState,
+    /// Older threads opened again from Projects: they show in Running.
+    pub(crate) brought_back: HashSet<String>,
+    /// Needs you items put off: (item key, unix time it comes back).
+    pub(crate) snoozed: HashMap<String, u64>,
+
+    /// Home: the folder the next thread starts in (None = the hub's working folder) and its account.
+    pub(crate) home_project: Option<String>,
+    pub(crate) home_agent: Option<String>,
+    /// Home: the next thread gets a worktree of its own. Picked each time, off by default.
+    pub(crate) home_worktree: bool,
+
+    pub(crate) composer: Entity<TextareaState>,
+    /// Pictures and files that go with the next message.
+    pub(crate) attached: Vec<std::path::PathBuf>,
+    pub(crate) suggest: Suggest,
+    pub(crate) access_menu: AccessMenu,
+    /// Unsent messages by page (thread id, or "" for Home), so a draft stays with its thread.
+    drafts: HashMap<String, Draft>,
+
+    pub(crate) timeline: Timeline,
+    /// Step groups you opened or closed ("thread:key"); the rest are open while they run.
+    pub(crate) open_groups: HashMap<String, bool>,
+    /// Steps opened to show their input and output, or their diff.
+    pub(crate) open_steps: HashSet<String>,
+    pub(crate) restore: Option<RestoreDialog>,
+    /// The last "Go back", so the chat can offer to undo it.
+    pub(crate) went_back: Option<WentBack>,
+
+    pub(crate) review: ReviewState,
+    pub(crate) pull_request: PullRequestState,
+    pub(crate) inbox: InboxState,
+    pub(crate) history: HistoryState,
     pub(crate) quick_switch: Option<QuickSwitch>,
+
     pub(crate) mark: AsciiMark,
+    pub(crate) branches: Branches,
+    regions: Regions,
+    /// The pulse frame every working mark is drawn from.
+    pub(crate) frame: u32,
+    pub(crate) window_active: bool,
     pub(crate) focus_handle: FocusHandle,
+    saved_layout: SavedLayout,
     _subscriptions: Vec<Subscription>,
     _tasks: Vec<Task<()>>,
 }
@@ -71,172 +96,88 @@ pub struct MmwmWindow {
 impl MmwmWindow {
     pub fn new(hub: HubHandle, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let composer = cx.new(|cx| TextareaState::new(window, cx).auto_grow(1, 10).submit_on_enter(true).placeholder("Ask anything, @ to mention, / for actions"));
-        let review_note = cx.new(|cx| InputState::new(window, cx).placeholder("Note for the worker (optional)"));
-        let subscriptions = vec![cx.subscribe_in(&composer, window, |this, _, event: &InputEvent, window, cx| match event {
-            InputEvent::PressEnter { shift: false, .. } => {
-                if !this.pick_suggestion(window, cx) {
-                    this.send_from_composer(window, cx);
-                }
-            }
-            InputEvent::Change => {
-                this.mark.note_typing();
-                this.update_suggestions(cx);
-                cx.notify();
-            }
-            _ => {}
-        })];
-        let review = crate::right_panel::ReviewState::new(window, cx);
-        let snapshot = Snapshot::read(&hub.read());
-        let tasks = vec![hub_watch::watch_hub(hub.clone(), cx), crate::home::ascii_mark::run_mark(cx)];
-        Self {
+        let window_id = window.window_handle().window_id();
+        let subscriptions = vec![
+            cx.observe_self(|this, cx| this.redraw_everything(cx)),
+            cx.subscribe_in(&composer, window, Self::on_composer_event),
+            cx.observe_window_activation(window, |this, window, cx| this.on_activation(window.is_window_active(), window.window_handle().window_id(), cx)),
+            cx.on_release(move |_, _| animation_gate::forget_window(window_id)),
+        ];
+        let tasks = vec![hub_watch::watch_hub(hub.clone(), cx), pulse::run_pulse(cx), crate::home::ascii_mark::run_mark(cx)];
+        let layout = saved_layout::load();
+        let mut this = Self {
             hub,
-            snapshot,
+            snapshot: Snapshot::default(),
+            shown: Shown::default(),
+            hub_read: Default::default(),
             nav: NavHistory::default(),
-            show_sidebar: true,
-            show_right_panel: true,
-            right_tab: RightTab::Details,
+            tabs: layout.tabs.clone(),
+            show_sidebar: layout.show_sidebar,
+            show_right_panel: layout.show_right_panel,
+            sidebar: SidebarState::new(layout.sidebar_tab),
+            brought_back: layout.brought_back.clone(),
+            snoozed: layout.snoozed.clone(),
             home_project: None,
             home_agent: None,
             home_worktree: false,
             composer,
+            attached: Vec::new(),
             suggest: Default::default(),
-            drafts: std::collections::HashMap::new(),
+            access_menu: AccessMenu::new(window, cx),
+            drafts: HashMap::new(),
             timeline: Timeline::new(),
-            open_groups: std::collections::HashMap::new(),
-            open_steps: std::collections::HashSet::new(),
-            review_file: None,
-            review_note,
-            review,
-            hovered_thread: None,
-            hover_card_for: None,
-            tabs: Vec::new(),
-            seen_turns: std::collections::HashMap::new(),
-            unread: std::collections::HashSet::new(),
+            open_groups: HashMap::new(),
+            open_steps: HashSet::new(),
+            restore: None,
+            went_back: None,
+            review: ReviewState::new(layout.side_by_side, window, cx),
+            pull_request: PullRequestState::new(window, cx),
+            inbox: InboxState::new(window, cx),
+            history: HistoryState::new(window, cx),
             quick_switch: None,
             mark: AsciiMark::default(),
+            branches: Branches::default(),
+            regions: Regions::new(cx),
+            frame: 0,
+            window_active: window.is_window_active(),
             focus_handle: cx.focus_handle(),
+            saved_layout: layout.clone(),
             _subscriptions: subscriptions,
             _tasks: tasks,
+        };
+        animation_gate::set_window_active(window_id, this.window_active);
+        this.refresh_from_hub(cx);
+        if let Some(thread_id) = layout.shown_thread.filter(|thread_id| this.tabs.contains(thread_id)) {
+            this.go_to(Page::Thread(thread_id), window, cx);
         }
+        this
     }
 
-    pub(crate) fn page(&self) -> &Page {
-        self.nav.current()
-    }
-
-    pub(crate) fn go_to(&mut self, page: Page, window: &mut Window, cx: &mut Context<Self>) {
-        let before = draft_key(self.page());
-        self.nav.go(page);
-        self.after_page_change(before, window, cx);
-    }
-
-    pub(crate) fn go_back(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let before = draft_key(self.page());
-        self.nav.back();
-        self.after_page_change(before, window, cx);
-    }
-
-    pub(crate) fn go_forward(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let before = draft_key(self.page());
-        self.nav.forward();
-        self.after_page_change(before, window, cx);
-    }
-
-    /// Keeps the box text for the page left and shows the draft of the page shown now.
-    fn switch_draft(&mut self, before: Option<String>, window: &mut Window, cx: &mut Context<Self>) {
-        let after = draft_key(self.page());
-        if before == after {
-            return;
-        }
-        if let Some(before) = before {
-            let text = self.composer.read(cx).value().to_string();
-            if text.trim().is_empty() {
-                self.drafts.remove(&before);
-            } else {
-                self.drafts.insert(before, text);
+    fn on_composer_event(&mut self, _: &Entity<TextareaState>, event: &InputEvent, window: &mut Window, cx: &mut Context<Self>) {
+        match event {
+            // Enter: at the agent's next step. Ctrl+Enter: after this turn.
+            InputEvent::PressEnter { shift: false, secondary } => {
+                if !self.pick_suggestion(window, cx) {
+                    self.send_from_composer(*secondary, window, cx);
+                }
             }
-        }
-        if let Some(after) = after {
-            let draft = self.drafts.remove(&after).unwrap_or_default();
-            self.composer.update(cx, |composer, cx| composer.set_value(draft, window, cx));
-        }
-    }
-
-    fn after_page_change(&mut self, before: Option<String>, window: &mut Window, cx: &mut Context<Self>) {
-        self.switch_draft(before, window, cx);
-        self.quick_switch = None;
-        self.review_file = None;
-        self.review.reset();
-        let shown = self.page().thread_id().map(String::from);
-        if let Some(thread_id) = &shown {
-            self.warm_thread(thread_id);
-            self.remember_tab(thread_id);
-        }
-        self.timeline.show(shown.as_deref());
-        self.sync_timeline();
-        self.refresh_unread();
-        if matches!(self.page(), Page::Home | Page::Thread(_)) {
-            self.focus_composer(window, cx);
-        }
-        cx.notify();
-    }
-
-    pub(crate) fn open_thread(&mut self, thread_id: String, window: &mut Window, cx: &mut Context<Self>) {
-        self.go_to(Page::Thread(thread_id), window, cx);
-    }
-
-    /// Home with an empty composer, in `folder` when given.
-    pub(crate) fn new_chat(&mut self, folder: Option<String>, window: &mut Window, cx: &mut Context<Self>) {
-        if folder.is_some() {
-            self.home_project = folder;
-        }
-        self.go_to(Page::Home, window, cx);
-    }
-
-    pub(crate) fn focus_composer(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.composer.update(cx, |composer, cx| composer.focus(window, cx));
-    }
-
-    /// Opens a thread's session ahead of time, so its models and modes are there for the pickers.
-    fn warm_thread(&self, thread_id: &str) {
-        let needs_session = self.hub.read().thread(thread_id).is_some_and(|thread| thread.session_id.is_none() && !thread.session_opening);
-        if needs_session {
-            self.hub.send(hub::HubCall::ThreadWarm { thread_id: thread_id.to_string() });
+            InputEvent::Change => {
+                self.mark.note_typing();
+                self.update_suggestions(cx);
+                self.redraw(Region::Frame, cx);
+            }
+            _ => {}
         }
     }
 
-    /// The folder the shown page is about: the thread's, else the Home pick, else the hub's working folder.
-    /// Locks the hub: with the hub already locked, call `folder_in` instead, or the window freezes.
-    pub(crate) fn current_folder(&self) -> String {
-        self.folder_in(&self.hub.read())
-    }
-
-    pub(crate) fn folder_in(&self, hub: &hub::Hub) -> String {
-        if let Some(thread) = self.page().thread_id().and_then(|thread_id| hub.thread(thread_id)) {
-            return thread.cwd.clone();
+    /// Marks move and pull requests are watched only while a Mirai window is in front.
+    fn on_activation(&mut self, active: bool, window_id: WindowId, cx: &mut Context<Self>) {
+        self.window_active = active;
+        animation_gate::set_window_active(window_id, active);
+        self.hub.send(HubCall::SetPrWatchActive { active: animation_gate::window_active() });
+        if active {
+            self.refresh_from_hub(cx);
         }
-        self.home_project.clone().unwrap_or_else(|| hub.working_folder.clone())
-    }
-
-    /// "Open IDE": the main window on this project and thread.
-    pub(crate) fn open_ide(&mut self, cx: &mut Context<Self>) {
-        let thread_id = self.page().thread_id().map(String::from);
-        let folder = Some(self.current_folder()).filter(|folder| !folder.is_empty());
-        cx.defer(move |cx| crate::open_ide(folder, thread_id, cx));
-    }
-
-    pub(crate) fn sync_timeline(&mut self) {
-        let hub = self.hub.read();
-        self.timeline.sync(&hub);
-    }
-}
-
-/// The draft a page's composer keeps: a thread's own, "" for Home; pages without a composer keep none.
-fn draft_key(page: &Page) -> Option<String> {
-    match page {
-        Page::Home => Some(String::new()),
-        Page::Thread(thread_id) => Some(thread_id.clone()),
-        Page::NeedsYou | Page::History => None,
     }
 }
 

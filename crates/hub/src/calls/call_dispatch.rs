@@ -54,22 +54,13 @@ impl Hub {
             HubCall::ThreadSendPrFixes { thread_id, include_checks, include_comments } => self.thread_send_pr_fixes(thread_id, include_checks, include_comments),
             HubCall::CompactThread { thread_id } => self.compact_thread(&thread_id),
             HubCall::RunAgain { thread_id } => self.run_again(&thread_id),
-            HubCall::FollowUpTake { thread_id, index } => {
-                let Some(thread_index) = self.thread_index_of(&thread_id) else { return error("no such thread") };
-                let thread = &mut self.threads[thread_index];
-                if index >= thread.follow_ups.len() {
-                    return error("no such queued message");
-                }
-                let text = thread.follow_ups.remove(index);
-                self.forget_live_item(thread_index, &text);
-                self.save();
-                json!({ "threadId": thread_id, "text": text })
-            }
-            HubCall::FollowUpSendNow { thread_id } => {
+            HubCall::QueueMessage { thread_id, prompt } => self.queue_message(thread_id, prompt),
+            HubCall::FollowUpTake { thread_id, index } => self.take_queued_message(&thread_id, index),
+            HubCall::FollowUpSendNow { thread_id, index: Some(index) } => self.send_queued_now(&thread_id, index),
+            HubCall::FollowUpSendNow { thread_id, index: None } => {
                 let Some(thread_index) = self.thread_index_of(&thread_id) else { return error("no such thread") };
                 if self.threads[thread_index].is_busy() {
                     self.cancel_turn(thread_index);
-                    return json!({ "threadId": thread_id, "stopRequested": true });
                 }
                 self.send_follow_ups(thread_index);
                 json!({ "threadId": thread_id, "sent": true })
@@ -144,6 +135,21 @@ impl Hub {
                 }
                 self.save();
                 json!({ "threadId": thread_id, "archived": archived })
+            }
+            HubCall::ThreadPin { thread_id, pinned } => {
+                let Some(thread_index) = self.thread_index_of(&thread_id) else { return error("no such thread") };
+                self.threads[thread_index].pinned = pinned;
+                self.save();
+                json!({ "threadId": thread_id, "pinned": pinned })
+            }
+            HubCall::ThreadSeen { thread_id } => {
+                let Some(thread_index) = self.thread_index_of(&thread_id) else { return error("no such thread") };
+                let turns = Some(self.threads[thread_index].turns);
+                if self.threads[thread_index].seen_turns != turns {
+                    self.threads[thread_index].seen_turns = turns;
+                    self.save();
+                }
+                json!({ "threadId": thread_id })
             }
             HubCall::ThreadExport { thread_id, folder } => {
                 let Some(thread) = self.thread(&thread_id) else { return error("no such thread") };
@@ -365,22 +371,18 @@ impl Hub {
             HubCall::TeamSeen { team_id } => self.team_mark_seen(&team_id),
             HubCall::PermissionAnswer { thread_id, request_id, option_id } => {
                 let Some(thread_index) = self.thread_index_of(&thread_id) else { return error("no such thread") };
-                let thread = &mut self.threads[thread_index];
-                thread.pending_permission = None;
                 let answer = match option_id {
                     Some(id) => agent::acp::PermissionAnswer::Selected(id),
                     None => agent::acp::PermissionAnswer::Cancelled,
                 };
-                let Some(session_id) = thread.session_id.clone() else { return error("no session") };
-                let agent_index = thread.agent_index;
-                let pool = self.pool.clone();
-                tokio::spawn(async move {
-                    if let Ok(connection) = pool.wake(agent_index).await {
-                        connection.answer_permission(&session_id, request_id, answer).await;
-                    }
-                });
+                if !self.send_permission_answer(thread_index, request_id, answer) {
+                    return error("no session");
+                }
                 json!({ "threadId": thread_id, "answered": true })
             }
+            HubCall::ThreadSetAccess { thread_id, level } => self.set_thread_access(&thread_id, level),
+            HubCall::AllowCommand { thread_id, command } => self.allow_command(&thread_id, &command),
+            HubCall::ForgetCommand { thread_id, command } => self.forget_command(&thread_id, &command),
             HubCall::RoadmapPropose { thread_id, steps } => self.propose_roadmap(&thread_id, steps),
             HubCall::RoadmapApprove { thread_id } => self.roadmap_approve(thread_id),
             HubCall::RoadmapEdit { thread_id } => self.roadmap_edit(&thread_id),

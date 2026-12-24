@@ -1,5 +1,6 @@
 //! Everything that runs worker agents, with no UI: how to start them, talk to them, and keep their threads.
 
+pub mod access;
 pub mod accounts;
 pub mod login_launch;
 pub mod api_keys;

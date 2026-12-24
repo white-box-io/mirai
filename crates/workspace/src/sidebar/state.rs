@@ -22,13 +22,8 @@ impl MiraiWindow {
     }
 
     pub(crate) fn toggle_pinned_thread(&mut self, thread_id: &str, cx: &mut Context<Self>) {
-        match self.pinned_threads.iter().position(|pinned| pinned == thread_id) {
-            Some(position) => {
-                self.pinned_threads.remove(position);
-            }
-            None => self.pinned_threads.push(thread_id.to_string()),
-        }
-        self.save_sidebar_preferences();
+        let Some(pinned) = self.hub.read().thread(thread_id).map(|thread| thread.pinned) else { return };
+        self.hub.send(HubCall::ThreadPin { thread_id: thread_id.to_string(), pinned: !pinned });
         cx.notify();
     }
 
@@ -46,11 +41,35 @@ impl MiraiWindow {
 
     pub(super) fn save_sidebar_preferences(&self) {
         let mut preferences = agent::store::load_preferences();
-        preferences.pinned_threads = self.pinned_threads.clone();
         preferences.expanded_thread_lists = self.expanded_thread_lists.clone();
         preferences.sort_projects_by_name = self.sort_projects_by_name;
         preferences.sidebar_show_all_projects = self.show_all_projects;
         preferences.sidebar_detailed_threads = self.detailed_threads;
         agent::store::save_preferences(&preferences);
     }
+}
+
+/// Pins this window saved before pins moved to the hub are handed over once. Each one leaves the
+/// preferences only after the hub has answered, so a failed call is tried again at the next start.
+pub(crate) fn move_window_pins_to_hub(hub: hub::HubHandle, cx: &mut App) {
+    let window_pins = agent::store::load_preferences().pinned_threads;
+    if window_pins.is_empty() {
+        return;
+    }
+    cx.spawn(async move |_| {
+        let mut moved = Vec::new();
+        for thread_id in window_pins {
+            if hub.call(HubCall::ThreadPin { thread_id: thread_id.clone(), pinned: true }).await.is_ok() {
+                moved.push(thread_id);
+            }
+        }
+        forget_window_pins(&moved);
+    })
+    .detach();
+}
+
+fn forget_window_pins(moved: &[String]) {
+    let mut preferences = agent::store::load_preferences();
+    preferences.pinned_threads.retain(|thread_id| !moved.contains(thread_id));
+    agent::store::save_preferences(&preferences);
 }

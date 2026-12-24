@@ -15,6 +15,7 @@ mod save;
 mod start;
 mod templates;
 
+pub(crate) use inbox::{drop_delivered, offer_inbox};
 pub(crate) use save::load_all;
 pub use templates::{save_team_template, team_templates};
 

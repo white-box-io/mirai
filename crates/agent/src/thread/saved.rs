@@ -25,6 +25,10 @@ pub struct SavedThread {
     pub review_notes: Vec<crate::review_notes::ReviewNote>,
     #[serde(default)]
     pub archived: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub pinned: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seen_turns: Option<usize>,
     #[serde(default)]
     pub owned_files: Vec<String>,
     #[serde(default)]
@@ -35,6 +39,9 @@ pub struct SavedThread {
     pub parent_thread_id: Option<String>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub started_by_task: bool,
+    /// None in threads saved before access levels.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub access: Option<crate::access::AccessLevel>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub session_file: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -43,6 +50,8 @@ pub struct SavedThread {
     pub last_active_unix: u64,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub follow_ups: Vec<String>,
+    #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
+    pub steered: std::collections::BTreeSet<usize>,
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub sent_at: std::collections::BTreeMap<usize, u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

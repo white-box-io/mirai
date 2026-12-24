@@ -36,6 +36,9 @@ impl Hub {
         let is_command = prompt.trim_start().starts_with('/');
         let carried = if self.carry_pending[thread_index] && !is_command { self.threads[thread_index].carried_context() } else { None };
         self.carry_pending[thread_index] &= is_command;
+        // Before the prompt goes out, so every tool call of this turn is judged by the current access.
+        self.sync_session_access(thread_index);
+        let mode_to_apply = self.take_asking_mode(thread_index);
         let thread = &self.threads[thread_index];
         let Some(session_id) = thread.session_id.clone() else { return };
         let agent_index = thread.agent_index;
@@ -108,7 +111,7 @@ impl Hub {
         let messages = self.messages.clone();
         let checkpoint = { let thread = &self.threads[thread_index]; (thread.cwd.clone(), thread.title.clone(), thread.id.clone()) };
         let generation = self.threads[thread_index].turn_generation;
-        let restore_point = self.threads[thread_index].items.iter().rposition(|item| matches!(item, ChatItem::User(_))).map(|turn| (checkpoint.0.clone(), checkpoint.2.clone(), turn));
+        let restore_point = self.threads[thread_index].turn_prompt_index().map(|turn| (checkpoint.0.clone(), checkpoint.2.clone(), turn));
         let stop = Arc::new(tokio::sync::Notify::new());
         self.stop_signals.insert(checkpoint.2.clone(), stop.clone());
         let agent_name = self.pool.agent(agent_index).spec.id.clone();
@@ -142,6 +145,9 @@ impl Hub {
                 if let Some(model) = &model_to_apply {
                     let _ = connection.set_model(&session_id, model, model_config_id.as_deref()).await;
                     agent::timing::log("set_model_done", turn_started, &thread_id, &agent_name);
+                }
+                if let Some((mode_id, mode_config_id)) = &mode_to_apply {
+                    let _ = connection.set_mode(&session_id, mode_id, mode_config_id.as_deref()).await;
                 }
                 agent::timing::expect_first_chunk(&session_id, turn_started, format!("thread={thread_id} agent={agent_name}"));
                 let turn = TurnInput { text: &full_prompt, model: codex_model.as_deref(), effort: codex_effort.as_deref(), attachments: &attachments };

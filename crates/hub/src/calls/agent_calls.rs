@@ -97,6 +97,7 @@ impl Hub {
             self.threads[thread_index].items.push(ChatItem::Note(note));
         }
         self.threads[thread_index].owned_files = owns;
+        self.threads[thread_index].access = self.child_access(parent_thread_id.as_deref());
         self.threads[thread_index].parent_thread_id = parent_thread_id;
         self.threads[thread_index].started_by_task = true;
         self.submit(thread_index, prompt);

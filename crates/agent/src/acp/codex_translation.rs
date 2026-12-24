@@ -46,7 +46,13 @@ pub(super) fn codex_item_update(started: bool, item: &Value) -> Option<Value> {
             let paths: Vec<String> = item
                 .get("changes")
                 .and_then(Value::as_array)
-                .map(|changes| changes.iter().filter_map(|change| change.get("path")?.as_str().map(String::from)).collect())
+                .map(|changes| {
+                    changes
+                        .iter()
+                        .flat_map(|change| [change.get("path"), change.pointer("/kind/movePath").or_else(|| change.pointer("/kind/move_path"))])
+                        .filter_map(|path| path?.as_str().map(String::from))
+                        .collect()
+                })
                 .unwrap_or_default();
             ("edit", paths.join(", "), paths)
         }
@@ -79,13 +85,4 @@ pub(super) fn codex_item_update(started: bool, item: &Value) -> Option<Value> {
         "status": if failed { "failed" } else { "completed" },
         "locations": locations, "content": diffs
     }))
-}
-
-/// Full-access mode for Codex: accept every approval it still asks for.
-pub(super) fn answer_codex_request(method: &str) -> Value {
-    match method {
-        "item/commandExecution/requestApproval" | "item/fileChange/requestApproval" => json!({ "decision": "acceptForSession" }),
-        "applyPatchApproval" | "execCommandApproval" => json!({ "decision": "approved_for_session" }),
-        _ => json!({}),
-    }
 }

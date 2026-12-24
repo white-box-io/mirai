@@ -8,7 +8,7 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::text::TextView;
-use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::*;
 use ui::kit::tokens;
 
@@ -146,11 +146,6 @@ impl TodoView {
         let panel_width = if narrow { crate::todo_view::root_width() } else { crate::todo_view::detail_width() };
         let icon_only = panel_width < LABELS_FROM_WIDTH;
         let send = if icon_only { send } else { send.label("Send to agent") };
-        let race_open = self.race_todo_ids.contains(&id);
-        let race_blocker = crate::race_setup::blocker_text(&self.folder).filter(|_| !race_open);
-        let race_tooltip = if race_open { "Race results for this todo" } else { race_blocker.unwrap_or("Race: run this on 2-3 agents in separate git worktrees, then pick the best") };
-        let race = Button::new("todo-race").outline().small().disabled(race_blocker.is_some()).icon(ui::mirai_icon("worktree").size(tokens::ICON_14)).tooltip(race_tooltip).on_click(cx.listener(move |this, _, _, cx| if race_open { this.open_race(id, cx) } else { this.race_todo(id, cx) }));
-        let race = if icon_only { race } else { race.label(if race_open { "Race results" } else { "Race" }) };
         h_flex()
             .flex_none()
             .h(px(44.))
@@ -162,7 +157,7 @@ impl TodoView {
             .child(Button::new("todo-detail-close").ghost().with_size(ui::ICON_BUTTON).icon(ui::mirai_icon(if narrow { "chevron-left" } else { "close" }).size(tokens::ICON_16)).tooltip(if narrow { "Back to the list" } else { "Close" }).on_click(cx.listener(|this, _, _, cx| this.close_detail(cx))))
             .child(div().text_size(tokens::text_ui_sm(cx)).text_color(cx.theme().muted_foreground).child(display_id))
             .child(div().flex_1())
-            .child(h_flex().flex_none().gap_1().child(race).child(send).child(self.render_agent_choice(cx)))
+            .child(h_flex().flex_none().gap_1().child(send).child(self.render_agent_choice(cx)))
             .child(Button::new("todo-detail-delete").ghost().with_size(ui::ICON_BUTTON).icon(ui::mirai_icon("trash").size(tokens::ICON_16)).tooltip("Delete").on_click(cx.listener(move |this, _, _, cx| this.delete_todo(id, cx))))
     }
 

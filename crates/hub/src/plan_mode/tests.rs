@@ -19,7 +19,7 @@ fn running_thread(steps: Vec<RoadmapStep>) -> Thread {
 }
 
 fn request(kind: Option<&str>, tool_call_id: Option<&str>) -> PermissionRequest {
-    PermissionRequest { request_id: 1, tool_call_id: tool_call_id.map(String::from), tool_kind: kind.map(String::from), title: "t".into(), description: None, options: Vec::new() }
+    PermissionRequest { request_id: 1, tool_call_id: tool_call_id.map(String::from), tool_kind: kind.map(String::from), title: "t".into(), description: None, options: Vec::new(), command: None, always_rule: None, paths: Vec::new() }
 }
 
 fn option(option_id: &str, kind: &str) -> PermissionOption {

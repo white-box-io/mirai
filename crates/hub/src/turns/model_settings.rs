@@ -124,6 +124,10 @@ impl Hub {
             AgentEvent::SessionUpdate { session_id, update } => match self.session_to_thread.get(&session_id) {
                 Some(&thread_index) => {
                     self.threads[thread_index].apply_update(&update);
+                    self.on_session_step(thread_index, &update);
+                    if update.get("sessionUpdate").and_then(|kind| kind.as_str()) == Some("current_mode_update") {
+                        self.keep_mode_asking(thread_index);
+                    }
                     self.refresh_disk_diffs(thread_index, false);
                 }
                 None => {

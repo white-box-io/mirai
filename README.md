@@ -16,7 +16,6 @@ Mirai is a fast native desktop IDE built with Rust and GPUI, with AI agent orche
 
 - **A real editor.** Syntax colors, language servers for go to definition, find references, rename, quick fix and problems, Zed extensions for more languages, format on save with Prettier, split editors and a command palette.
 - **Agents in parallel.** Every thread is its own agent on its own account and model. Run as many as you like and queue messages while they work.
-- **Race a task.** Send the same task to 2–3 accounts, each in its own git worktree, and keep the best result.
 - **Many accounts per provider.** Add as many Codex, OpenCode, Kiro, Qoder, Antigravity or Freebuff accounts as you have. Each gets its own data folder and login, so they never share a session.
 - **Quota-aware.** Accounts show quota, limits and a 30-day scorecard. Smart routing moves a thread to a free account before a turn would hit a limit.
 - **Restore points.** Each agent turn takes a snapshot first, so "Restore to here" puts your files back.
@@ -46,7 +45,7 @@ Run `target\release\mirai.exe`.
 1. Open a project folder (**File → Open folder…**).
 2. Add your accounts under **Accounts** (**Ctrl+Shift+A**). Adding one opens that provider's login in a terminal tab.
 3. Start a thread (**Ctrl+N**), pick the account, model and effort, and send your task.
-4. Start more threads for other tasks, or use **Race on 2–3 agents** in the message box to compare accounts on one task.
+4. Start more threads for other tasks.
 
 ## Agents and accounts
 

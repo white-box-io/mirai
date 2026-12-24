@@ -1,6 +1,6 @@
-//! A reply's working steps as one group, like Antigravity's: a header ("Worked for 2m · 9 steps", or the latest
-//! step while it runs) that opens a list of one-line steps. "Analyzed main.rs", "Edited cache.rs +138 −0",
-//! "Ran cargo test". A step with details opens in place into its IN/OUT or its diff.
+//! A reply's working steps: one line each, in columns (what it did, to what, how much). A step with details opens
+//! into its IN/OUT or its diff. While the turn runs only the newest steps show; a finished turn's steps open from
+//! the line under its answer.
 
 use agent::changes::FileChange;
 use agent::thread::{ChatItem, ToolDetails};
@@ -8,45 +8,57 @@ use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use super::rows::{change_for_tool, diff_box, io_box, markdown};
+use super::rows::{diff_box, io_box, markdown, note_line};
 use crate::MmwmWindow;
+use crate::kit::{Sound, play, plural};
 use crate::look;
+use crate::window::regions::Region;
+
+const VERB_WIDTH: Pixels = px(72.);
+/// Steps a running turn shows until you ask for all.
+const NEWEST_STEPS: usize = 6;
 
 /// One step, copied out of the hub.
 pub enum StepData {
-    Tool { id: String, verb: String, target: String, detail: Option<String>, status: String, details: ToolDetails, change: Option<FileChange> },
+    Tool { id: String, verb: String, target: String, status: String, details: ToolDetails, change: Option<FileChange> },
     Thought(String),
     Text(usize, String),
     Note(String),
 }
 
-/// A whole group, copied out of the hub.
 pub struct GroupData {
     pub key: usize,
     pub steps: Vec<StepData>,
-    pub summary: String,
     pub running: bool,
-    /// "2m 14s" for the last finished reply; the working time while it runs.
-    pub took: Option<String>,
+    /// An answer follows; the group opens from the line under it.
+    pub answered: bool,
 }
 
-/// "Analyzed", "Edited", "Ran"... from the tool's kind.
-pub fn verb(kind: &str, title: &str) -> String {
-    match kind {
-        "read" => "Analyzed".into(),
-        "edit" => "Edited".into(),
-        "delete" => "Deleted".into(),
-        "move" => "Moved".into(),
-        "execute" => "Ran".into(),
-        "search" => "Searched".into(),
-        "fetch" => "Fetched".into(),
-        "think" => "Thought".into(),
-        _ => title.split_whitespace().next().unwrap_or("Tool").to_string(),
-    }
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Shown {
+    None,
+    Newest,
+    All,
+}
+
+/// "Read", "Edited", "Ran"... from the tool's kind.
+fn verb(kind: &str, title: &str) -> String {
+    let word = match kind {
+        "read" => "Read",
+        "edit" => "Edited",
+        "delete" => "Deleted",
+        "move" => "Moved",
+        "execute" => "Ran",
+        "search" => "Searched",
+        "fetch" => "Fetched",
+        "think" => "Thought",
+        _ => title.split_whitespace().next().unwrap_or("Used"),
+    };
+    word.to_string()
 }
 
 /// What the step acted on: the one-line input, else the title without its first word.
-pub fn target(title: &str, details: &ToolDetails) -> String {
+fn target(title: &str, details: &ToolDetails) -> String {
     let input = details.input.trim();
     if !input.is_empty() && !input.contains('\n') && input.len() < 200 {
         return input.to_string();
@@ -58,7 +70,7 @@ pub fn target(title: &str, details: &ToolDetails) -> String {
 }
 
 /// A path's file name, and its folder (forward slashes) as a quieter note.
-pub fn split_path(target: &str) -> (String, Option<String>) {
+fn split_path(target: &str) -> (String, Option<String>) {
     let clean = target.replace('\\', "/");
     match clean.rsplit_once('/') {
         Some((folder, name)) if !name.is_empty() && !clean.contains(' ') => (name.to_string(), Some(folder.to_string())),
@@ -66,22 +78,22 @@ pub fn split_path(target: &str) -> (String, Option<String>) {
     }
 }
 
-/// "45s", "2m 14s", "1h 3m".
-pub fn duration_label(seconds: u64) -> String {
-    match seconds {
-        0..60 => format!("{seconds}s"),
-        60..3600 => format!("{}m {}s", seconds / 60, seconds % 60),
-        _ => format!("{}h {}m", seconds / 3600, seconds / 60 % 60),
-    }
+/// The change an edit tool made: the file whose path the call names.
+fn change_for_tool<'a>(changes: &'a [FileChange], details: &ToolDetails, title: &str) -> Option<&'a FileChange> {
+    let named = details.input.trim().replace('\\', "/");
+    let title = title.replace('\\', "/");
+    changes.iter().find(|change| {
+        let path = change.path.replace('\\', "/");
+        (!named.is_empty() && (path.ends_with(&named) || named.ends_with(&path))) || title.contains(&path)
+    })
 }
 
 pub fn step_of(item: &ChatItem, index: usize, changes: &[FileChange]) -> Option<StepData> {
     Some(match item {
         ChatItem::Tool { id, title, kind, status, details } => {
-            let verb = verb(kind, title);
-            let change = matches!(kind.as_str(), "edit" | "delete" | "move").then(|| change_for_tool(changes, details, title).cloned()).flatten();
-            let target = target(title, details);
-            StepData::Tool { id: id.clone(), verb, target, detail: change.as_ref().map(|change| format!("+{} −{}", change.added, change.removed)), status: status.clone(), details: details.clone(), change }
+            let edits = matches!(kind.as_str(), "edit" | "delete" | "move");
+            let change = edits.then(|| change_for_tool(changes, details, title).cloned()).flatten();
+            StepData::Tool { id: id.clone(), verb: verb(kind, title), target: target(title, details), status: status.clone(), details: details.clone(), change }
         }
         ChatItem::Thought(text) => StepData::Thought(text.clone()),
         ChatItem::Agent(text) => StepData::Text(index, text.clone()),
@@ -90,127 +102,139 @@ pub fn step_of(item: &ChatItem, index: usize, changes: &[FileChange]) -> Option<
     })
 }
 
+/// "140 lines" of output for a read, nothing for a call without output.
+fn output_size(verb: &str, details: &ToolDetails) -> Option<String> {
+    let lines = details.output.trim().lines().count();
+    (lines > 1 && matches!(verb, "Read" | "Searched" | "Fetched")).then(|| plural(lines, "line"))
+}
+
+/// How many steps are left out at the start.
+fn left_out(shown: Shown, count: usize) -> usize {
+    match shown {
+        Shown::None => count,
+        Shown::Newest => count.saturating_sub(NEWEST_STEPS),
+        Shown::All => 0,
+    }
+}
+
+/// A step's line: the verb column, then what it acted on.
+fn step_line(id: String, verb: &str, opens: bool, cx: &App) -> Stateful<Div> {
+    let hover = look::hover_fill(cx);
+    h_flex()
+        .id(SharedString::from(id))
+        .min_h(look::ROW_HEIGHT)
+        .w_full()
+        .items_center()
+        .gap(px(8.))
+        .when(opens, |line| line.cursor_pointer().hover(move |style| style.bg(hover)))
+        .child(div().w(VERB_WIDTH).flex_none().text_color(look::muted(cx)).child(verb.to_string()))
+}
+
 impl MmwmWindow {
-    fn group_key(&self, key: usize) -> String {
-        format!("{}:{key}", self.page().thread_id().unwrap_or_default())
-    }
-
-    /// Open while it runs, closed once done, unless you opened or closed it.
-    fn group_open(&self, key: usize, running: bool) -> bool {
-        self.open_groups.get(&self.group_key(key)).copied().unwrap_or(running)
-    }
-
-    pub(super) fn render_group(&self, row: usize, group: GroupData, cx: &mut Context<Self>) -> AnyElement {
-        let open = self.group_open(group.key, group.running);
-        let key = group.key;
-        let hover = look::hover_fill(cx);
-        let header = h_flex()
-            .id(SharedString::from(format!("mmwm-group-{key}")))
-            .gap(px(8.))
-            .py(px(4.))
-            .items_center()
-            .cursor_pointer()
-            .text_size(px(12.5))
-            .text_color(look::muted(cx))
-            .hover(move |style| style.bg(hover))
-            .when(group.running, |row| row.child(ui::spinner(look::muted(cx))))
-            .child(div().min_w_0().truncate().child(group.summary.clone()))
-            .children(group.took.clone().map(|took| look::mono_text(took, 11., look::faint(cx), cx).flex_none()))
-            .child(ui::mirai_icon(if open { "chevron-down" } else { "chevron-right" }).size(px(12.)).text_color(look::faint(cx)))
-            .on_click(cx.listener(move |this, _, _, cx| {
-                let group_key = this.group_key(key);
-                let now_open = !this.group_open(key, group.running);
-                this.open_groups.insert(group_key, now_open);
-                this.timeline.remeasure(row);
-                cx.notify();
-            }));
-        let thread_id = self.page().thread_id().unwrap_or_default().to_string();
-        let steps = open.then(|| {
-            let list = v_flex().pl(px(14.)).pb(px(4.)).gap(px(1.)).children(group.steps.into_iter().enumerate().map(|(position, step)| self.render_step(row, key, position, step, cx)));
-            ui::motion::enter(list, SharedString::from(format!("mmwm-steps-{thread_id}-{key}")), ui::motion::POP_ENTER, ui::motion::Easing::EaseOutCubic, ui::motion::Start::Below(3.))
-        });
-        v_flex().pb(px(6.)).child(header).children(steps).into_any_element()
-    }
-
-    fn render_step(&self, row: usize, key: usize, position: usize, step: StepData, cx: &mut Context<Self>) -> AnyElement {
-        match step {
-            StepData::Tool { id, verb, target, detail, status, details, change } => {
-                let open = self.open_steps.contains(&id);
-                let opens = change.is_some() || !details.is_empty();
-                let (name, folder) = split_path(&target);
-                let is_path = folder.is_some() && !matches!(verb.as_str(), "Ran" | "Searched" | "Fetched");
-                let failed = status == "failed";
-                let working = !matches!(status.as_str(), "completed" | "failed");
-                let hover = look::hover_fill(cx);
-                let line = h_flex()
-                    .id(SharedString::from(format!("mmwm-step-{key}-{position}")))
-                    .gap(px(6.))
-                    .py(px(3.))
-                    .items_center()
-                    .text_size(px(12.5))
-                    .when(opens, |line| line.cursor_pointer().hover(move |style| style.bg(hover)))
-                    .child(div().flex_none().text_color(look::muted(cx)).child(verb))
-                    .when(is_path, |line| {
-                        line.child(div().flex_none().max_w(px(260.)).truncate().font_weight(FontWeight::MEDIUM).text_color(look::ink(cx)).child(name.clone()))
-                            .children(folder.clone().map(|folder| div().min_w_0().truncate().font_family(look::mono(cx)).text_size(px(11.)).text_color(look::faint(cx)).child(folder)))
-                    })
-                    .when(!is_path, |line| line.child(div().min_w_0().truncate().font_family(look::mono(cx)).text_size(px(11.5)).text_color(look::ink(cx)).child(target.clone())))
-                    .children(detail.map(|detail| look::mono_text(detail, 11., look::muted(cx), cx).flex_none()))
-                    .when(failed, |line| line.child(look::mono_text("failed", 11., look::red(cx), cx).flex_none()))
-                    .when(working, |line| line.child(ui::spinner(look::faint(cx))))
-                    .when(opens, |line| line.child(ui::mirai_icon(if open { "chevron-down" } else { "chevron-right" }).size(px(11.)).text_color(look::faint(cx))))
-                    .when(opens, |line| {
-                        let id = id.clone();
-                        line.on_click(cx.listener(move |this, _, _, cx| {
-                            if !this.open_steps.remove(&id) {
-                                this.open_steps.insert(id.clone());
-                            }
-                            this.timeline.remeasure(row);
-                            cx.notify();
-                        }))
-                    });
-                let body = open.then(|| match &change {
-                    Some(change) => diff_box(change, cx).into_any_element(),
-                    None => io_box(&details, cx).into_any_element(),
-                });
-                v_flex().child(line).children(body.map(|body| div().pt(px(2.)).pb(px(6.)).child(body))).into_any_element()
-            }
-            StepData::Thought(text) => {
-                let id = format!("thought-{key}-{position}");
-                let open = self.open_steps.contains(&id);
-                let first = text.lines().map(str::trim).find(|line| !line.is_empty()).unwrap_or("Thinking").to_string();
-                let hover = look::hover_fill(cx);
-                let line = h_flex()
-                    .id(SharedString::from(format!("mmwm-step-{key}-{position}")))
-                    .gap(px(6.))
-                    .py(px(3.))
-                    .items_center()
-                    .cursor_pointer()
-                    .text_size(px(12.5))
-                    .text_color(look::muted(cx))
-                    .hover(move |style| style.bg(hover))
-                    .child(div().flex_none().child("Thought"))
-                    .child(div().min_w_0().truncate().text_color(look::faint(cx)).child(first))
-                    .on_click(cx.listener({
-                        let id = id.clone();
-                        move |this, _, _, cx| {
-                            if !this.open_steps.remove(&id) {
-                                this.open_steps.insert(id.clone());
-                            }
-                            this.timeline.remeasure(row);
-                            cx.notify();
-                        }
-                    }));
-                let thread_id = self.page().thread_id().unwrap_or_default().to_string();
-                v_flex().child(line).children(open.then(|| div().pl(px(10.)).pb(px(6.)).text_color(look::muted(cx)).child(markdown(&thread_id, 100_000 + key * 100 + position, &text, 12.)))).into_any_element()
-            }
-            StepData::Text(index, text) => {
-                let thread_id = self.page().thread_id().unwrap_or_default().to_string();
-                div().py(px(3.)).text_color(look::muted(cx)).child(markdown(&thread_id, index, &text, 12.5)).into_any_element()
-            }
-            StepData::Note(text) => div().py(px(2.)).text_size(px(12.)).text_color(look::faint(cx)).child(text).into_any_element(),
+    fn shown_steps(&self, thread_id: &str, key: usize, running: bool) -> Shown {
+        match self.open_groups.get(&format!("{thread_id}:{key}")) {
+            Some(true) => Shown::All,
+            Some(false) => Shown::None,
+            None if running => Shown::Newest,
+            None => Shown::None,
         }
     }
+
+    pub(super) fn steps_open(&self, thread_id: &str, key: usize) -> bool {
+        self.shown_steps(thread_id, key, false) != Shown::None
+    }
+
+    pub(super) fn open_steps_of(&mut self, thread_id: &str, key: usize, open: bool, row: usize, cx: &mut Context<Self>) {
+        play(Sound::Toggle);
+        self.open_groups.insert(format!("{thread_id}:{key}"), open);
+        self.timeline.remeasure(row);
+        self.redraw(Region::Page, cx);
+    }
+
+    fn toggle_step(&mut self, step_id: &str, row: usize, cx: &mut Context<Self>) {
+        play(Sound::Toggle);
+        if !self.open_steps.remove(step_id) {
+            self.open_steps.insert(step_id.to_string());
+        }
+        self.timeline.remeasure(row);
+        self.redraw(Region::Page, cx);
+    }
+
+    pub(super) fn render_group(&self, thread_id: &str, row: usize, group: GroupData, cx: &mut Context<Self>) -> AnyElement {
+        let shown = self.shown_steps(thread_id, group.key, group.running);
+        if group.answered && shown == Shown::None {
+            return div().into_any_element();
+        }
+        let skipped = left_out(shown, group.steps.len());
+        let head = (!group.answered && (skipped > 0 || !group.running || shown == Shown::All)).then(|| self.group_head(thread_id, row, &group, shown, skipped, cx));
+        let key = group.key;
+        let steps: Vec<AnyElement> = group.steps.into_iter().enumerate().skip(skipped).map(|(position, step)| self.render_step(thread_id, row, key, position, step, cx)).collect();
+        let list = v_flex().children(steps);
+        let list = match group.running {
+            true => list.into_any_element(),
+            false => ui::motion::pop_enter(list, SharedString::from(format!("mmwm-steps-{thread_id}-{key}"))),
+        };
+        v_flex().pb(px(10.)).children(head).child(list).into_any_element()
+    }
+
+    /// Over the steps of a turn without an answer: how many are hidden, or how many there are.
+    fn group_head(&self, thread_id: &str, row: usize, group: &GroupData, shown: Shown, skipped: usize, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let label = if shown == Shown::Newest { format!("{skipped} earlier") } else { plural(group.steps.len(), "step") };
+        let chevron = if shown == Shown::All { "chevron-down" } else { "chevron-right" };
+        let (thread_id, key, open) = (thread_id.to_string(), group.key, shown != Shown::All);
+        h_flex()
+            .id(SharedString::from(format!("mmwm-group-{key}")))
+            .h(look::ROW_HEIGHT)
+            .gap(px(4.))
+            .items_center()
+            .cursor_pointer()
+            .child(look::number(label, look::muted(cx), cx))
+            .child(ui::mirai_icon(chevron).size(px(11.)).text_color(look::muted(cx)))
+            .on_click(cx.listener(move |this, _, _, cx| this.open_steps_of(&thread_id, key, open, row, cx)))
+    }
+
+    fn render_step(&self, thread_id: &str, row: usize, key: usize, position: usize, step: StepData, cx: &mut Context<Self>) -> AnyElement {
+        let line_id = format!("mmwm-step-{key}-{position}");
+        match step {
+            StepData::Tool { id, verb, target, status, details, change } => {
+                let opens = change.is_some() || !details.is_empty();
+                let line = tool_line(line_id, &verb, &target, &status, &details, change.as_ref(), opens, cx);
+                let body = (opens && self.open_steps.contains(&id)).then(|| match &change {
+                    Some(change) => diff_box(change, cx),
+                    None => io_box(&details, cx),
+                });
+                let line = if opens { line.on_click(cx.listener(move |this, _, _, cx| this.toggle_step(&id, row, cx))) } else { line };
+                v_flex().child(line).children(body.map(|body| body.mt(px(2.)).mb(px(8.)))).into_any_element()
+            }
+            StepData::Thought(text) => {
+                let id = format!("thought-{thread_id}-{key}-{position}");
+                let first = text.lines().map(str::trim).find(|line| !line.is_empty()).unwrap_or("Thinking").to_string();
+                let body = self.open_steps.contains(&id).then(|| div().pl(VERB_WIDTH + px(8.)).pb(px(8.)).text_color(look::muted(cx)).child(markdown(format!("mmwm-{id}"), &text, look::TEXT_UI)));
+                let line = step_line(line_id, "Thought", true, cx).child(div().min_w_0().truncate().text_color(look::muted(cx)).child(first));
+                v_flex().child(line.on_click(cx.listener(move |this, _, _, cx| this.toggle_step(&id, row, cx)))).children(body).into_any_element()
+            }
+            StepData::Text(index, text) => div().py(px(4.)).child(markdown(format!("mmwm-{thread_id}-{index}"), &text, look::TEXT_UI)).into_any_element(),
+            StepData::Note(text) => note_line(&text, cx).into_any_element(),
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn tool_line(line_id: String, verb: &str, target: &str, status: &str, details: &ToolDetails, change: Option<&FileChange>, opens: bool, cx: &App) -> Stateful<Div> {
+    let (name, folder) = split_path(target);
+    let is_path = folder.is_some() && !matches!(verb, "Ran" | "Searched" | "Fetched");
+    let (name, folder) = if is_path { (name, folder) } else { (target.to_string(), None) };
+    let state = match status {
+        "failed" => Some(look::number("failed", look::red(cx), cx)),
+        "completed" => output_size(verb, details).map(|size| look::number(size, look::muted(cx), cx)),
+        _ => Some(look::number("now", look::working(cx), cx)),
+    };
+    step_line(line_id, verb, opens, cx)
+        .child(look::code(name, look::ink(cx), cx).when(is_path, |name| name.flex_none()).max_w(relative(0.7)).truncate())
+        .children(folder.map(|folder| look::code(folder, look::muted(cx), cx).min_w_0().truncate()))
+        .child(div().flex_1())
+        .children(change.map(|change| look::plus_minus(change.added, change.removed, cx)))
+        .children(state)
 }
 
 #[cfg(test)]
@@ -218,8 +242,8 @@ mod tests {
     use super::*;
 
     #[::core::prelude::v1::test]
-    fn steps_read_like_antigravity() {
-        assert_eq!(verb("read", "Read file"), "Analyzed");
+    fn steps_name_what_they_did() {
+        assert_eq!(verb("read", "Read file"), "Read");
         assert_eq!(verb("execute", "Run cargo"), "Ran");
         assert_eq!(verb("other", "Task strip"), "Task");
         let details = ToolDetails { input: "crates/mmwm/src/cache.rs".into(), output: String::new() };
@@ -229,9 +253,10 @@ mod tests {
     }
 
     #[::core::prelude::v1::test]
-    fn durations_are_short() {
-        assert_eq!(duration_label(45), "45s");
-        assert_eq!(duration_label(134), "2m 14s");
-        assert_eq!(duration_label(3780), "1h 3m");
+    fn a_running_turn_shows_its_newest_steps() {
+        assert_eq!(left_out(Shown::Newest, 9), 3);
+        assert_eq!(left_out(Shown::Newest, 2), 0);
+        assert_eq!(left_out(Shown::All, 9), 0);
+        assert_eq!(left_out(Shown::None, 9), 9);
     }
 }

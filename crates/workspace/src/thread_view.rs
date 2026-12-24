@@ -53,7 +53,7 @@ pub(crate) struct ThreadSnapshot {
     pub archived: bool,
     /// Smart routing on for this thread (its own switch, else the Settings one).
     pub smart_routing: bool,
-    pub follow_ups: Vec<String>,
+    pub follow_ups: Vec<crate::follow_ups::FollowUp>,
     pub pending_permission: Option<agent::acp::PermissionRequest>,
     pub modes: Vec<agent::acp::SessionMode>,
     pub current_mode: Option<String>,
@@ -126,7 +126,7 @@ impl MiraiWindow {
             has_session_file: thread.session_file.is_some(),
             archived: thread.archived,
             smart_routing: thread.route_override.unwrap_or_else(agent::routing_prefs::smart_routing_enabled),
-            follow_ups: thread.follow_ups.clone(),
+            follow_ups: thread.follow_ups.iter().enumerate().map(|(index, text)| crate::follow_ups::FollowUp { text: text.clone(), after_turn: thread.waits_for_end(index) }).collect(),
             pending_permission: thread.pending_permission.clone(),
             modes: thread.modes.clone(),
             current_mode: thread.current_mode.clone(),

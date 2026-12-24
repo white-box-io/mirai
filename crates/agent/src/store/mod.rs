@@ -90,6 +90,9 @@ pub struct Preferences {
     /// Workspace shown in the sidebar; empty = all.
     #[serde(default)]
     pub workspace: String,
+    /// The access level picked last; new threads you start get it.
+    #[serde(default)]
+    pub default_access: crate::access::AccessLevel,
     /// Agent id new threads start on.
     #[serde(default)]
     pub default_agent: String,

@@ -151,15 +151,13 @@ impl MiraiWindow {
         )
     }
 
-    /// "+": routing, attachments, races and templates.
+    /// "+": routing, attachments and templates.
     fn render_plus_button(&self, routing_state: Option<(String, bool)>, theme: &gpui_kit::component::theme::Theme, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let view = cx.entity();
         let hub = self.hub.clone();
         let draft_routing_on = self.draft_routing.unwrap_or_else(agent::routing_prefs::smart_routing_enabled);
         let project_root = self.project_root.clone();
         let current_text = self.composer.read(cx).value().to_string();
-        let open_races: Vec<(String, Entity<crate::race_view::RaceView>)> = self.races.iter().map(|race| (race.read(cx).subtitle(), race.clone())).collect();
-        let race_blocker = crate::race_setup::blocker_text(&self.project_root);
         composer_kit::add_button("composer-plus", theme).dropdown_menu_with_anchor(Anchor::BottomLeft, move |menu, window, cx| {
             let mut menu = menu.max_h(::theme::sizes::MENU_MAX_HEIGHT).scrollable(true);
             if let Some((thread_id, routing_on)) = routing_state.clone() {
@@ -176,17 +174,6 @@ impl MiraiWindow {
             }
             let attach_view = view.clone();
             menu = menu.item(PopupMenuItem::new("Attach files…").on_click(move |_, window, cx| attach_view.update(cx, |this, cx| this.attach_files(window, cx))));
-            let (race_view, race_project, race_prompt) = (view.clone(), project_root.clone(), current_text.clone());
-            for (subtitle, race) in &open_races {
-                let (view, race) = (view.clone(), race.clone());
-                menu = menu.item(PopupMenuItem::new(format!("Race results: {subtitle}")).on_click(move |_, window, cx| view.update(cx, |this, cx| this.open_race_results(race.clone(), window, cx))));
-            }
-            let race_label = match race_blocker {
-                Some(reason) => format!("Race on 2\u{2013}3 agents ({reason})"),
-                None => "Race on 2\u{2013}3 agents".to_string(),
-            };
-            let race_item = PopupMenuItem::new(race_label).disabled(race_blocker.is_some());
-            menu = menu.item(race_item.on_click(move |_, window, cx| race_view.update(cx, |this, cx| this.open_race_setup(race_project.clone(), race_prompt.clone(), None, window, cx))));
             menu = menu.label("Insert a template (~/.mirai/templates)");
             let names = agent::orchestration::template_names();
             if names.is_empty() {

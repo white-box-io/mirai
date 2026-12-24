@@ -15,12 +15,6 @@ use std::time::Duration;
 /// How long a stopped turn may take to wind down before its agent is restarted.
 const STOP_GRACE: Duration = Duration::from_secs(8);
 
-/// Permission prompts go to you only for a thread you started yourself (no parent thread); child threads
-/// auto-approve and their parent reviews the result.
-fn asks_permissions(thread: &Thread) -> bool {
-    thread.started_by_you()
-}
-
 /// Asks the agent to stop the turn; restarts the agent when it does not answer within `STOP_GRACE`.
 async fn stop_prompt(
     pool: &Arc<agent::pool::Pool>,
@@ -51,7 +45,10 @@ const LIMIT_PING_AFTER_RESET_EVERY: Duration = Duration::from_secs(5 * 60);
 mod thread_open;
 mod account_choice;
 mod session_open;
+mod session_access;
 mod turn_run;
+mod steer;
+pub(crate) use steer::AfterSteer;
 mod idle_watchdog;
 mod turn_done;
 mod model_settings;
