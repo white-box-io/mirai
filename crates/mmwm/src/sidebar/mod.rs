@@ -42,11 +42,18 @@ pub struct SidebarState {
     /// The thread row under the mouse, and the one whose card shows once the mouse has rested on it.
     hovered: Option<String>,
     card_for: Option<String>,
+    /// The row whose menu is open: it keeps its buttons and shows no card.
+    menu_for: Option<String>,
+    /// The row that was right-clicked, until the mouse comes back to a row.
+    context_for: Option<String>,
+    renaming: Option<thread_actions::Renaming>,
+    /// The row asking "Delete this thread?".
+    confirm_delete: Option<String>,
 }
 
 impl SidebarState {
     pub fn new(tab: SidebarTab) -> Self {
-        Self { tab, open_projects: HashSet::new(), all_archived: HashSet::new(), hovered: None, card_for: None }
+        Self { tab, open_projects: HashSet::new(), all_archived: HashSet::new(), hovered: None, card_for: None, menu_for: None, context_for: None, renaming: None, confirm_delete: None }
     }
 }
 

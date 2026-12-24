@@ -35,6 +35,7 @@ pub(super) fn thread_menu(menu: gpui_kit::component::menu::PopupMenu, view: &Ent
     let pin_view = view.clone();
     let is_pinned = view.read(cx).hub.read().thread(&clicked).is_some_and(|thread| thread.pinned);
     let copy_id = clicked.clone();
+    let copy_title = view.read(cx).hub.read().thread(&clicked).map(|thread| thread.title.clone()).unwrap_or_default();
     let can_continue = count == 1 && view.read(cx).has_session_file(&clicked);
     let (continue_view, continue_id) = (view.clone(), clicked.clone());
     let (select_view, select_id) = (view.clone(), clicked.clone());
@@ -43,6 +44,7 @@ pub(super) fn thread_menu(menu: gpui_kit::component::menu::PopupMenu, view: &Ent
         menu = menu
             .item(PopupMenuItem::new("Select").on_click(move |_, _, cx| select_view.update(cx, |this, cx| this.enter_select_mode(Some(select_id.clone()), cx))))
             .item(PopupMenuItem::new("Open").on_click(move |_, _, cx| open_view.update(cx, |this, cx| this.open_thread(clicked.clone(), cx))))
+            .item(PopupMenuItem::new("Copy title").on_click(move |_, _, cx| cx.write_to_clipboard(ClipboardItem::new_string(copy_title.clone()))))
             .item(PopupMenuItem::new("Copy thread ID").on_click(move |_, _, cx| cx.write_to_clipboard(ClipboardItem::new_string(copy_id.clone()))))
             .item(PopupMenuItem::new(if is_pinned { "Unpin" } else { "Pin" }).on_click(move |_, _, cx| pin_view.update(cx, |this, cx| this.toggle_pinned_thread(&pin_id, cx))))
             .item(PopupMenuItem::new("Rename…").on_click(move |_, window, cx| rename_view.update(cx, |this, cx| this.rename_thread(rename_id.clone(), window, cx))));
