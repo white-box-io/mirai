@@ -2,6 +2,7 @@
 
 pub mod ages;
 pub mod branches;
+pub mod draft_choice;
 pub mod needs_you;
 pub mod projects;
 pub mod restore_files;

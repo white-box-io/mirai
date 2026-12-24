@@ -46,6 +46,9 @@ impl ModelPicker {
             vec![self.sign_in_needed(&data.current_agent_id, cx)]
         } else if !data.models.is_empty() {
             self.model_rows(data, &query, cx)
+        } else if self.thread_id().is_none() {
+            self.shown_model_ids.clear();
+            vec![quiet_line("This account's models show after its first session. Until then it uses its own default.", cx).into_any_element()]
         } else if data.has_session {
             let name = data.model.clone().unwrap_or_else(|| "Default".into());
             vec![div().px(px(16.)).pt(px(14.)).child(name).into_any_element(), quiet_line("This agent offers no other models.", cx).into_any_element()]
@@ -63,8 +66,8 @@ impl ModelPicker {
             return quiet_line("This thread is running. Stop it to switch accounts.", cx).into_any_element();
         }
         let account_id = account_id.to_string();
-        let button = action("picker-use-account", "Use this account", cx).on_click(cx.listener(move |this, _, _, _| this.move_to_account(account_id.clone())));
-        with_action(quiet_line("Its models show once the thread is on this account.", cx), button)
+        let button = action("picker-use-account", "Use this account", cx).on_click(cx.listener(move |this, _, _, cx| this.move_to_account(account_id.clone(), cx)));
+        with_action(quiet_line("Its models show once you use this account.", cx), button)
     }
 
     /// The account is not logged in: say so and offer its login.
@@ -79,15 +82,20 @@ impl ModelPicker {
 
     /// Shown instead of endless loading when the account could not open a session.
     fn open_failure(&self, error: String, cx: &mut Context<Self>) -> AnyElement {
-        let (hub, thread_id) = (self.hub.clone(), self.thread_id.clone());
+        let (hub, thread_id) = (self.hub.clone(), self.thread_id().map(String::from));
         let note = quiet_line(format!("Could not load models: {error}"), cx).text_color(cx.theme().danger);
-        with_action(note, action("picker-retry", "Try again", cx).on_click(move |_, _, _| hub.send(HubCall::ThreadWarm { thread_id: thread_id.clone() })))
+        let retry = move |_: &ClickEvent, _: &mut Window, _: &mut App| {
+            if let Some(thread_id) = thread_id.clone() {
+                hub.send(HubCall::ThreadWarm { thread_id });
+            }
+        };
+        with_action(note, action("picker-retry", "Try again", cx).on_click(retry))
     }
 
     fn loading_rows(&mut self, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        if !self.warmed {
+        if let Some(thread_id) = self.thread_id().map(String::from).filter(|_| !self.warmed) {
             self.warmed = true;
-            self.hub.send(HubCall::ThreadWarm { thread_id: self.thread_id.clone() });
+            self.hub.send(HubCall::ThreadWarm { thread_id });
         }
         let skeletons = (0..4).map(|index| div().px(px(8.)).child(ui::synara::skeleton_row(index, cx)).into_any_element());
         std::iter::once(quiet_line("Loading models", cx).into_any_element()).chain(skeletons).collect()
@@ -133,7 +141,7 @@ impl ModelPicker {
             .children(is_current.then(|| ui::mirai_icon("check").size(px(14.)).text_color(theme.foreground)))
             .children((numbered && index < 9).then(|| mono((index + 1).to_string())))
             .on_click(cx.listener(move |this, _, window, cx| {
-                this.pick_model(picked.clone());
+                this.pick_model(picked.clone(), cx);
                 cx.stop_propagation();
                 this.close(window, cx);
             }))

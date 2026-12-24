@@ -86,7 +86,7 @@ impl ModelPicker {
                         play(Sound::TabSwitch);
                         this.show_account(account_id.clone(), window, cx);
                         if !running {
-                            this.move_to_account(account_id.clone());
+                            this.move_to_account(account_id.clone(), cx);
                         }
                     }))
                     .into_any_element()

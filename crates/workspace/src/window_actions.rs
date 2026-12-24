@@ -80,17 +80,19 @@ impl MiraiWindow {
         let selected = self.selected_thread.clone();
         let mention_folder = self.mention_folder();
         let draft_routing = self.draft_routing.take();
+        let starts_on = self.draft_choice.clone();
         cx.spawn(async move |this, cx| {
             let text = mention_expand::expand_in_background(cx, text, mention_folder).await;
             let thread_id = match selected {
                 Some(thread_id) => thread_id,
                 None => {
                     empty_chat_backdrop::next_picture();
-                    let Ok(answer) = hub.call(HubCall::NewThread { agent_id: None, cwd: None }).await else { return };
+                    let Ok(answer) = hub.call(HubCall::NewThread { agent_id: starts_on.agent_id.clone(), cwd: None }).await else { return };
                     let Some(thread_id) = answer.get("threadId").and_then(|id| id.as_str()).map(String::from) else {
                         hub.read_notice(answer.get("error").and_then(|error| error.as_str()).unwrap_or("could not open a thread").to_string());
                         return;
                     };
+                    starts_on.apply_to(&hub, &thread_id);
                     let opened = thread_id.clone();
                     let _ = this.update(cx, |this, cx| this.open_thread(opened, cx));
                     if let Some(on) = draft_routing {

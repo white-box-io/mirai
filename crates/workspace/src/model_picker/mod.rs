@@ -16,8 +16,27 @@ use gpui_kit::*;
 use hub::{HubCall, HubHandle};
 
 use crate::chat_pickers::capitalized;
-use data::{agent_groups, mark_current_sign_in, shown_account, thread_models};
+use data::{ThreadModels, agent_groups, draft_models, mark_current_sign_in, shown_account, thread_models};
+use mmwm::OnDraftPick;
+use mmwm::data::draft_choice::DraftChoice;
 pub(crate) use thinking::effort_dots;
+
+/// What the picker changes: an open thread, or the choice a new thread will start on.
+#[derive(Clone)]
+pub(crate) enum Target {
+    Thread(String),
+    Draft { choice: DraftChoice, on_pick: OnDraftPick },
+}
+
+impl Target {
+    fn same_kind(&self, other: &Target) -> bool {
+        match (self, other) {
+            (Target::Thread(left), Target::Thread(right)) => left == right,
+            (Target::Draft { .. }, Target::Draft { .. }) => true,
+            _ => false,
+        }
+    }
+}
 
 const PICKER_WIDTH: Pixels = px(656.);
 const LISTS_HEIGHT: Pixels = px(288.);
@@ -33,7 +52,7 @@ pub(crate) fn agent_label(provider: &str) -> String {
 /// The popover content's state: which agent and account are shown, and the search box.
 pub(crate) struct ModelPicker {
     hub: HubHandle,
-    thread_id: String,
+    target: Target,
     search: Entity<InputState>,
     agent_provider: Option<String>,
     account_id: Option<String>,
@@ -73,8 +92,8 @@ fn stepped_level(current: Option<usize>, count: usize, up: bool) -> Option<usize
     })
 }
 
-/// A pill that opens the picker for this thread. The pill is the trigger.
-pub(crate) fn model_picker_popover(id: &'static str, trigger: gpui_kit::component::button::Button, hub: HubHandle, thread_id: String) -> Popover {
+/// A pill that opens the picker for this thread, or for a new thread's choice. The pill is the trigger.
+pub(crate) fn model_picker_popover(id: &'static str, trigger: gpui_kit::component::button::Button, hub: HubHandle, target: Target) -> Popover {
     Popover::new(id)
         .anchor(Anchor::BottomLeft)
         .trigger(trigger)
@@ -82,10 +101,10 @@ pub(crate) fn model_picker_popover(id: &'static str, trigger: gpui_kit::componen
         .rounded(px(0.))
         .overflow_hidden()
         .content(move |_, window, cx| {
-            let picker = window.use_keyed_state(SharedString::from(format!("{id}-state")), cx, |window, cx| ModelPicker::new(hub.clone(), thread_id.clone(), window, cx));
+            let picker = window.use_keyed_state(SharedString::from(format!("{id}-state")), cx, |window, cx| ModelPicker::new(hub.clone(), target.clone(), window, cx));
             let popover_handle = cx.entity().downgrade();
             picker.update(cx, |picker, _| {
-                picker.follow_thread(&thread_id);
+                picker.follow_target(&target);
                 picker.close_popover = Some(Box::new(move |window, cx| {
                     let _ = popover_handle.update(cx, |popover, cx| popover.dismiss(window, cx));
                 }));
@@ -108,14 +127,14 @@ fn watch_hub(hub: HubHandle, cx: &mut Context<ModelPicker>) -> Task<()> {
 }
 
 impl ModelPicker {
-    fn new(hub: HubHandle, thread_id: String, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    fn new(hub: HubHandle, target: Target, window: &mut Window, cx: &mut Context<Self>) -> Self {
         play(Sound::MenuOpen);
         let search = cx.new(|cx| InputState::new(window, cx).placeholder("Search models"));
         search.update(cx, |search, cx| search.focus(window, cx));
         let watch = watch_hub(hub.clone(), cx);
         Self {
             hub,
-            thread_id,
+            target,
             search,
             agent_provider: None,
             account_id: None,
@@ -129,15 +148,37 @@ impl ModelPicker {
         }
     }
 
-    fn follow_thread(&mut self, thread_id: &str) {
-        if self.thread_id != thread_id {
-            self.thread_id = thread_id.to_string();
+    /// Another thread starts over; a draft keeps what is shown and takes the newest choice.
+    fn follow_target(&mut self, target: &Target) {
+        if !self.target.same_kind(target) {
             self.agent_provider = None;
             self.account_id = None;
             self.warmed = false;
             self.highlight = 0;
             self.keyboard_used = false;
         }
+        self.target = target.clone();
+    }
+
+    fn data(&self) -> Option<ThreadModels> {
+        match &self.target {
+            Target::Thread(thread_id) => thread_models(&self.hub, thread_id),
+            Target::Draft { choice, .. } => Some(draft_models(&self.hub, choice)),
+        }
+    }
+
+    fn thread_id(&self) -> Option<&str> {
+        match &self.target {
+            Target::Thread(thread_id) => Some(thread_id),
+            Target::Draft { .. } => None,
+        }
+    }
+
+    /// A draft is changed here at once, so the picker shows the pick before the window draws again.
+    fn change_draft(&mut self, change: impl FnOnce(&DraftChoice) -> DraftChoice, cx: &mut App) {
+        let Target::Draft { choice, on_pick } = &mut self.target else { return };
+        *choice = change(choice);
+        on_pick(choice.clone(), cx);
     }
 
     fn query(&self, cx: &App) -> String {
@@ -150,14 +191,20 @@ impl ModelPicker {
         }
     }
 
-    fn pick_model(&self, model: String) {
+    fn pick_model(&mut self, model: String, cx: &mut App) {
         play(Sound::Select);
-        self.hub.send(HubCall::ThreadSetModel { thread_id: self.thread_id.clone(), model });
+        match self.thread_id().map(String::from) {
+            Some(thread_id) => self.hub.send(HubCall::ThreadSetModel { thread_id, model }),
+            None => self.change_draft(|choice| choice.with_model(model), cx),
+        }
     }
 
-    fn pick_effort(&self, effort: String) {
+    fn pick_effort(&mut self, effort: String, cx: &mut App) {
         play(Sound::Toggle);
-        self.hub.send(HubCall::ThreadSetEffort { thread_id: self.thread_id.clone(), effort });
+        match self.thread_id().map(String::from) {
+            Some(thread_id) => self.hub.send(HubCall::ThreadSetEffort { thread_id, effort }),
+            None => self.change_draft(|choice| choice.with_effort(effort), cx),
+        }
     }
 
     fn show_account(&mut self, account_id: String, window: &mut Window, cx: &mut Context<Self>) {
@@ -169,14 +216,17 @@ impl ModelPicker {
         cx.notify();
     }
 
-    /// Puts the thread on the account; its models load next.
-    fn move_to_account(&self, account_id: String) {
-        self.hub.send(HubCall::ThreadMove { thread_id: self.thread_id.clone(), agent_id: account_id });
+    /// Puts the thread (or the new thread's choice) on the account; its models load next.
+    fn move_to_account(&mut self, account_id: String, cx: &mut App) {
+        match self.thread_id().map(String::from) {
+            Some(thread_id) => self.hub.send(HubCall::ThreadMove { thread_id, agent_id: account_id }),
+            None => self.change_draft(|choice| choice.on_account(account_id), cx),
+        }
     }
 
     /// Tab: shows the next account without moving the thread yet; Enter uses it.
     fn show_next_account(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(data) = thread_models(&self.hub, &self.thread_id) else { return };
+        let Some(data) = self.data() else { return };
         let provider = self.agent_provider.clone().unwrap_or_else(|| data.current_provider.clone());
         let groups = agent_groups(&self.hub);
         let Some(group) = groups.iter().find(|group| group.provider == provider) else { return };
@@ -193,10 +243,10 @@ impl ModelPicker {
         if !self.query(cx).is_empty() {
             return;
         }
-        let Some(data) = thread_models(&self.hub, &self.thread_id) else { return };
+        let Some(data) = self.data() else { return };
         let current = data.effort_index();
         if let Some(level) = stepped_level(current, data.efforts.len(), up).filter(|level| Some(*level) != current) {
-            self.pick_effort(data.efforts[level].clone());
+            self.pick_effort(data.efforts[level].clone(), cx);
         }
         cx.stop_propagation();
     }
@@ -205,14 +255,14 @@ impl ModelPicker {
     fn use_highlighted(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(model) = self.shown_model_ids.get(self.highlight).cloned() {
             if self.keyboard_used || !self.query(cx).is_empty() {
-                self.pick_model(model);
+                self.pick_model(model, cx);
             }
             self.close(window, cx);
             return;
         }
-        let Some(data) = thread_models(&self.hub, &self.thread_id) else { return };
+        let Some(data) = self.data() else { return };
         if let Some(account_id) = self.account_id.clone().filter(|account_id| !data.running && *account_id != data.current_agent_id) {
-            self.move_to_account(account_id);
+            self.move_to_account(account_id, cx);
         }
     }
 
@@ -224,7 +274,7 @@ impl ModelPicker {
         }
         let model = model_for_key(&event.keystroke.key).and_then(|index| self.shown_model_ids.get(index)).cloned();
         if let Some(model) = model {
-            self.pick_model(model);
+            self.pick_model(model, cx);
             self.close(window, cx);
             cx.stop_propagation();
         }
@@ -287,7 +337,7 @@ impl ModelPicker {
 
 impl Render for ModelPicker {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let Some(data) = thread_models(&self.hub, &self.thread_id) else {
+        let Some(data) = self.data() else {
             return div().p(px(16.)).child("No thread open.").into_any_element();
         };
         let mut groups = agent_groups(&self.hub);

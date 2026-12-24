@@ -403,6 +403,8 @@ pub struct MiraiWindow {
     composer_focus_wanted: std::cell::Cell<bool>,
     /// Smart routing picked in the "+" menu before any thread exists; sent with the first message.
     draft_routing: Option<bool>,
+    /// The account, model and thinking picked before any thread exists; the first message starts on them.
+    draft_choice: mmwm::data::draft_choice::DraftChoice,
     /// The last "Go back", while it can be undone.
     went_back: Option<go_back::WentBack>,
     /// Auto-start switch, read from the registry once (reg.exe is too slow for every draw).

@@ -309,6 +309,7 @@ impl MiraiWindow {
             composer_had_focus: std::cell::Cell::new(false),
             composer_focus_wanted: std::cell::Cell::new(false),
             draft_routing: None,
+            draft_choice: Default::default(),
             went_back: None,
             autostart_on: None,
             lsp_commands: None,

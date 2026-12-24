@@ -52,9 +52,10 @@ pub struct MmwmWindow {
     /// Needs you items put off: (item key, unix time it comes back).
     pub(crate) snoozed: HashMap<String, u64>,
 
-    /// Home: the folder the next thread starts in (None = the hub's working folder) and its account.
+    /// Home: the folder the next thread starts in (None = the hub's working folder), and its account, model and
+    /// thinking level, picked in the shared model picker.
     pub(crate) home_project: Option<String>,
-    pub(crate) home_agent: Option<String>,
+    pub(crate) home_draft: crate::data::draft_choice::DraftChoice,
     /// Home: the next thread gets a worktree of its own. Picked each time, off by default.
     pub(crate) home_worktree: bool,
 
@@ -118,7 +119,7 @@ impl MmwmWindow {
             brought_back: layout.brought_back.clone(),
             snoozed: layout.snoozed.clone(),
             home_project: None,
-            home_agent: None,
+            home_draft: Default::default(),
             home_worktree: false,
             composer,
             attached: Vec::new(),

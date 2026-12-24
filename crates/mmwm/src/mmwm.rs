@@ -65,6 +65,25 @@ pub(crate) fn model_chip(thread_id: &str, cx: &App) -> Option<AnyElement> {
     cx.try_global::<ModelChipHook>().map(|ModelChipHook(model_chip)| model_chip(thread_id.to_string(), cx))
 }
 
+/// Called with the new pick when the draft's account, model or thinking changes in the picker.
+pub type OnDraftPick = std::rc::Rc<dyn Fn(data::draft_choice::DraftChoice, &mut App)>;
+
+/// Draws the same chip and picker for a thread that does not exist yet (Home).
+pub type DraftModelChip = std::rc::Rc<dyn Fn(data::draft_choice::DraftChoice, OnDraftPick, &App) -> AnyElement>;
+
+struct DraftModelChipHook(DraftModelChip);
+
+impl Global for DraftModelChipHook {}
+
+/// The main window calls this once at start, so Home picks the account and model like an open thread.
+pub fn set_draft_model_chip(model_chip: DraftModelChip, cx: &mut App) {
+    cx.set_global(DraftModelChipHook(model_chip));
+}
+
+pub(crate) fn draft_model_chip(choice: data::draft_choice::DraftChoice, on_pick: OnDraftPick, cx: &App) -> Option<AnyElement> {
+    cx.try_global::<DraftModelChipHook>().map(|DraftModelChipHook(model_chip)| model_chip(choice, on_pick, cx))
+}
+
 struct MmwmWindowHandle(AnyWindowHandle);
 
 impl Global for MmwmWindowHandle {}

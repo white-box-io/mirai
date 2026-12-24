@@ -116,6 +116,28 @@ pub(super) fn thread_models(hub: &HubHandle, thread_id: &str) -> Option<ThreadMo
     })
 }
 
+/// What a thread started now would show: the picked account (else the default one) with the lists its last
+/// session had, and the picked model and thinking level.
+pub(super) fn draft_models(hub: &HubHandle, choice: &mmwm::data::draft_choice::DraftChoice) -> ThreadModels {
+    let hub = hub.read();
+    let agent_index = choice.agent_id.as_deref().and_then(|agent_id| hub.pool.index_of(agent_id)).unwrap_or(hub.default_agent);
+    let slot = hub.pool.agent(agent_index);
+    let cached = agent::model_cache::lookup(&slot.spec.id).unwrap_or_default();
+    ThreadModels {
+        needs_sign_in: crate::sign_in_needed::slot_needs_sign_in(&slot),
+        current_agent_id: slot.spec.id.clone(),
+        current_provider: slot.spec.provider.clone(),
+        models: cached.models,
+        notes: cached.model_notes,
+        model: choice.model.clone(),
+        has_session: false,
+        efforts: cached.efforts,
+        effort: choice.effort.clone(),
+        running: false,
+        session_error: None,
+    }
+}
+
 /// The account shown: the picked one, else the thread's own, else the agent's first.
 pub(super) fn shown_account(group: Option<&AgentGroup>, picked: Option<&String>, current: &str) -> String {
     let accounts = group.map(|group| group.accounts.as_slice()).unwrap_or_default();

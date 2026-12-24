@@ -106,7 +106,7 @@ impl ModelPicker {
                             .hover(|style| style.text_color(theme.foreground))
                             .child(capitalized(level)),
                     )
-                    .on_click(cx.listener(move |this, _, _, _| this.pick_effort(picked.clone())))
+                    .on_click(cx.listener(move |this, _, _, cx| this.pick_effort(picked.clone(), cx)))
                     .into_any_element()
             })
             .collect();

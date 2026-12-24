@@ -80,7 +80,8 @@ impl MmwmWindow {
         let after_turn = after_turn && self.shown.composer.running;
         // A worktree is picked for one thread at a time, never left on.
         let own_worktree = std::mem::take(&mut self.home_worktree) && existing.is_none();
-        let wanted = NewThread { folder: self.current_folder(), agent_id: self.home_agent.clone(), own_worktree };
+        let starts_on = self.home_draft.clone();
+        let wanted = NewThread { folder: self.current_folder(), agent_id: starts_on.agent_id.clone(), own_worktree };
         let access = self.access_menu.home_level;
         cx.spawn_in(window, async move |this, cx| {
             let typed = with_references(&draft.text, &draft.files);
@@ -91,6 +92,7 @@ impl MmwmWindow {
                     Ok(thread_id) => {
                         chat_transcript::empty_chat_backdrop::next_picture();
                         hub.send(HubCall::ThreadSetAccess { thread_id: thread_id.clone(), level: access });
+                        starts_on.apply_to(&hub, &thread_id);
                         let opened = thread_id.clone();
                         let _ = this.update_in(cx, |this, window, cx| this.open_thread(opened, window, cx));
                         thread_id

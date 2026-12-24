@@ -8,7 +8,7 @@ use agent::access::AccessLevel;
 use agent::thread::{ChatItem, Thread};
 use hub::Hub;
 
-use super::projects::{account_name, project_name, short_account_name, thread_title};
+use super::projects::{account_name, project_name, thread_title};
 use super::thread_status::{RowPhase, row_phase};
 
 /// Chat items at the end that can still change while a reply runs.
@@ -29,16 +29,6 @@ pub struct WorkingNow {
     pub since: Instant,
 }
 
-/// One account a new thread can start on.
-#[derive(Clone, Debug, PartialEq)]
-pub struct HomeAccount {
-    pub id: String,
-    pub name: String,
-    pub provider: String,
-    pub ready: bool,
-    pub checked: bool,
-}
-
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ComposerFacts {
     pub running: bool,
@@ -52,8 +42,8 @@ pub struct ComposerFacts {
     pub can_compact: bool,
     /// Tokens in the context now, and how many fit.
     pub context: Option<(u64, u64)>,
-    /// Home only: the accounts to start on, one provider after the other.
-    pub accounts: Vec<HomeAccount>,
+    /// Home only: the account, model and thinking the new thread starts on.
+    pub draft: super::draft_choice::DraftChoice,
     /// Moves when the model chip would look different.
     chip_stamp: u64,
 }
@@ -157,35 +147,14 @@ fn thread_composer(hub: &Hub, thread: &Thread) -> ComposerFacts {
         access: Some(thread.access),
         can_compact: thread.commands.iter().any(|command| command.name == "compact"),
         context: thread.context.used_tokens.zip(thread.context.window_tokens).filter(|(used, _)| *used > 0),
-        accounts: Vec::new(),
+        draft: Default::default(),
         chip_stamp: chip_stamp(hub, thread),
     }
 }
 
-fn home_accounts(hub: &Hub, picked: Option<&str>) -> Vec<HomeAccount> {
-    let chosen = picked.and_then(|agent_id| hub.pool.index_of(agent_id)).unwrap_or(hub.default_agent);
-    let mut accounts: Vec<HomeAccount> = hub
-        .pool
-        .all_agents()
-        .iter()
-        .enumerate()
-        .filter(|(_, slot)| !slot.hidden.load(std::sync::atomic::Ordering::Relaxed))
-        .map(|(index, slot)| HomeAccount {
-            id: slot.spec.id.clone(),
-            name: short_account_name(&slot.spec.display_name),
-            provider: slot.spec.provider.clone(),
-            ready: slot.status.lock().map(|status| status.limit.is_none()).unwrap_or(true),
-            checked: index == chosen,
-        })
-        .collect();
-    // Each provider's accounts together, in pool order.
-    accounts.sort_by(|left, right| left.provider.cmp(&right.provider));
-    accounts
-}
-
-fn home_composer(hub: &Hub, folder: &str, picked_agent: Option<&str>) -> ComposerFacts {
+fn home_composer(hub: &Hub, folder: &str, draft: &super::draft_choice::DraftChoice) -> ComposerFacts {
     let working = |thread: &&Thread| agent::projects::same_folder(&thread.cwd, folder) && row_phase(thread) == RowPhase::Working;
-    ComposerFacts { project: project_name(hub, folder), workers: hub.threads.iter().filter(working).count(), accounts: home_accounts(hub, picked_agent), ..Default::default() }
+    ComposerFacts { project: project_name(hub, folder), workers: hub.threads.iter().filter(working).count(), draft: draft.clone(), ..Default::default() }
 }
 
 fn panel_facts(hub: &Hub, thread: &Thread) -> PanelFacts {
@@ -237,10 +206,10 @@ fn chat_stamp(thread: &Thread) -> u64 {
     hasher.finish()
 }
 
-pub fn shown(hub: &Hub, thread_id: Option<&str>, home_folder: &str, home_agent: Option<&str>) -> Shown {
+pub fn shown(hub: &Hub, thread_id: Option<&str>, home_folder: &str, home_draft: &super::draft_choice::DraftChoice) -> Shown {
     match thread_id.and_then(|thread_id| hub.thread(thread_id)) {
         Some(thread) => Shown { composer: thread_composer(hub, thread), panel: panel_facts(hub, thread), chat_stamp: chat_stamp(thread) },
-        None => Shown { composer: home_composer(hub, home_folder, home_agent), ..Default::default() },
+        None => Shown { composer: home_composer(hub, home_folder, home_draft), ..Default::default() },
     }
 }
 

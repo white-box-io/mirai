@@ -21,6 +21,8 @@ pub(crate) fn register_main_window(handle: AnyWindowHandle, view: &Entity<MiraiW
     mmwm::set_open_ide(Rc::new(move |folder, thread_id, cx| show_in_main_window(open_hub.clone(), Shown::Thread { folder, thread_id }, cx)), cx);
     let chip_hub = hub.clone();
     mmwm::set_model_chip(Rc::new(move |thread_id, cx| crate::session_chips::model_chip_for_thread("mmwm-model-picker", &chip_hub, &thread_id, cx)), cx);
+    let draft_hub = hub.clone();
+    mmwm::set_draft_model_chip(Rc::new(move |choice, on_pick, cx| crate::session_chips::model_chip_for_draft("mmwm-draft-model-picker", &draft_hub, choice, on_pick, cx)), cx);
     mmwm::set_open_settings(Rc::new(move |cx| show_in_main_window(hub.clone(), Shown::Settings, cx)), cx);
 }
 

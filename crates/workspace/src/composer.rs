@@ -46,7 +46,10 @@ impl MiraiWindow {
             Some(_) => String::new(),
             None => "starts a new thread".to_string(),
         };
-        let mut controls = thread.map(|thread| self.render_session_controls(thread, cx)).unwrap_or_default();
+        let mut controls = match thread {
+            Some(thread) => self.render_session_controls(thread, cx),
+            None => vec![self.render_draft_model_chip(cx)],
+        };
         // Access (the same four levels for every agent, and Plan first), then quota news when there is any.
         controls.push(div().flex_none().child(self.render_access_pill(thread, cx)).into_any_element());
         if let Some(thread) = thread {
@@ -149,6 +152,18 @@ impl MiraiWindow {
                     .collect(),
                 )),
         )
+    }
+
+    /// No thread yet: the same model chip and picker, for the account, model and thinking the new thread starts on.
+    fn render_draft_model_chip(&self, cx: &mut Context<Self>) -> AnyElement {
+        let view = cx.entity().downgrade();
+        let on_pick: mmwm::OnDraftPick = std::rc::Rc::new(move |choice, cx| {
+            let _ = view.update(cx, |this, cx| {
+                this.draft_choice = choice;
+                cx.notify();
+            });
+        });
+        crate::session_chips::model_chip_for_draft("draft-model-picker", &self.hub, self.draft_choice.clone(), on_pick, cx)
     }
 
     /// "+": routing, attachments and templates.

@@ -7,7 +7,10 @@ use gpui_kit::*;
 
 use crate::MiraiWindow;
 use crate::composer_kit;
+use crate::model_picker::Target;
 use crate::thread_view::ThreadSnapshot;
+use mmwm::OnDraftPick;
+use mmwm::data::draft_choice::DraftChoice;
 
 /// `opencode/deepseek-v4.1-flash-free` → `deepseek-v4.1-flash-free`; the full id stays in the tooltip.
 pub(crate) fn short_model_name(model: Option<&str>) -> Option<String> {
@@ -51,9 +54,9 @@ fn model_pill_content(provider: &str, model: String, loading: bool, effort: Opti
         .when_some(effort, |row, (level, levels)| row.child(crate::model_picker::effort_dots(level, levels, theme.foreground)))
 }
 
-/// What the model chip shows, copied out of the thread.
+/// What the model chip shows, copied out of the thread (or the new thread's choice).
 pub(crate) struct ChipFacts<'a> {
-    pub thread_id: &'a str,
+    pub target: Target,
     pub agent_name: &'a str,
     pub provider: &'a str,
     pub models: &'a [(String, String)],
@@ -88,7 +91,7 @@ pub(crate) fn model_chip(id: &'static str, facts: ChipFacts, hub: hub::HubHandle
     let content = model_pill_content(facts.provider, shown_model, loading, effort, theme);
     let chip = composer_kit::pill(SharedString::from(format!("{id}-pill")), true, theme).child(content).tooltip(tooltip);
     // The merged model + effort pill is the one that gives way in a narrow panel.
-    let model_popover = crate::model_picker::model_picker_popover(id, chip, hub, facts.thread_id.to_string());
+    let model_popover = crate::model_picker::model_picker_popover(id, chip, hub, facts.target);
     div().min_w_0().flex_shrink(1.).overflow_hidden().child(model_popover).into_any_element()
 }
 
@@ -113,7 +116,27 @@ pub(crate) fn model_chip_for_thread(id: &'static str, hub: &hub::HubHandle, thre
         })
     };
     let Some((agent_name, provider, models, model, efforts, effort, session_opening, needs_sign_in)) = owned else { return div().into_any_element() };
-    let facts = ChipFacts { thread_id, agent_name: &agent_name, provider: &provider, models: &models, model: model.as_deref(), efforts: &efforts, effort: effort.as_deref(), session_opening, needs_sign_in };
+    let target = Target::Thread(thread_id.to_string());
+    let facts = ChipFacts { target, agent_name: &agent_name, provider: &provider, models: &models, model: model.as_deref(), efforts: &efforts, effort: effort.as_deref(), session_opening, needs_sign_in };
+    model_chip(id, facts, hub.clone(), &theme)
+}
+
+/// The same chip before the thread exists: the account, model and thinking a new thread starts on.
+pub(crate) fn model_chip_for_draft(id: &'static str, hub: &hub::HubHandle, choice: DraftChoice, on_pick: OnDraftPick, cx: &App) -> AnyElement {
+    let theme = cx.theme().clone();
+    let (agent_id, agent_name, provider, needs_sign_in) = {
+        let state = hub.read();
+        let agent_index = choice.agent_id.as_deref().and_then(|agent_id| state.pool.index_of(agent_id)).unwrap_or(state.default_agent);
+        let slot = state.pool.agent(agent_index);
+        (slot.spec.id.clone(), slot.spec.display_name.clone(), slot.spec.provider.clone(), crate::sign_in_needed::slot_needs_sign_in(&slot))
+    };
+    // The account's last known lists, so the chip can name the picked model and thinking level.
+    let cached = agent::model_cache::lookup(&agent_id).unwrap_or_default();
+    let (model, effort) = (choice.model.clone(), choice.effort.clone());
+    let target = Target::Draft { choice, on_pick };
+    // Without a picked model the chip names the account, as the new thread has no model of its own yet.
+    let shown_model = model.clone().or_else(|| Some(short_account_name(&agent_name)));
+    let facts = ChipFacts { target, agent_name: &agent_name, provider: &provider, models: &cached.models, model: shown_model.as_deref(), efforts: &cached.efforts, effort: effort.as_deref(), session_opening: false, needs_sign_in };
     model_chip(id, facts, hub.clone(), &theme)
 }
 
@@ -122,7 +145,7 @@ impl MiraiWindow {
     pub(crate) fn render_session_controls(&self, thread: &ThreadSnapshot, cx: &App) -> Vec<AnyElement> {
         let theme = cx.theme().clone();
         let facts = ChipFacts {
-            thread_id: &thread.id,
+            target: Target::Thread(thread.id.clone()),
             agent_name: &thread.agent_name,
             provider: &thread.provider,
             models: &thread.models,

@@ -54,7 +54,7 @@ impl MmwmWindow {
         let (snapshot, shown_now, revision, folder) = {
             let hub = self.hub.read();
             let folder = self.folder_in(&hub);
-            let shown_now = shown(&hub, self.page().thread_id(), &folder, self.home_agent.as_deref());
+            let shown_now = shown(&hub, self.page().thread_id(), &folder, &self.home_draft);
             (Snapshot::read(&hub, &self.tabs, &self.brought_back), shown_now, hub.revision(), folder)
         };
         self.hub_read = HubRead { revision, at: Some(Instant::now()) };
