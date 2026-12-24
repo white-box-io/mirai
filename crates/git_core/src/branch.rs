@@ -2,7 +2,6 @@
 
 use std::fs;
 use std::path::Path;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::cli::run;
 
@@ -127,6 +126,7 @@ pub fn cherry_pick(top: &Path, commit: &str) -> Result<(), String> {
 mod tests {
     use super::*;
     use std::process::Command;
+    use std::time::{SystemTime, UNIX_EPOCH};
 
     fn git(path: &Path, args: &[&str]) -> bool {
         Command::new("git").arg("-C").arg(path).args(args).output().is_ok_and(|output| output.status.success())

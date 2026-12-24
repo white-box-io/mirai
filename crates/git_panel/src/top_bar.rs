@@ -98,6 +98,7 @@ impl GitPanel {
         let count = (changed > 0).then(|| changed.to_string());
         let changes = self.underline_tab("git-tab-changes", "Changes", count, GitTab::Changes, cx);
         let history = self.underline_tab("git-tab-history", "History", None, GitTab::History, cx);
+        let branch = self.underline_tab("git-tab-branch", "Branch", None, GitTab::Branch, cx);
         h_flex()
             .flex_none()
             .h(theme::sizes::PANEL_HEADER_HEIGHT)
@@ -108,6 +109,7 @@ impl GitPanel {
             .border_color(theme.sidebar_border)
             .child(changes)
             .child(history)
+            .child(branch)
             .child(div().flex_1())
             .child(
                 Button::new("git-open-graph")

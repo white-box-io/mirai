@@ -3,6 +3,7 @@
 mod actions;
 mod atomic_write;
 mod branch_merge;
+mod branch_view;
 mod change_tree;
 mod changes_view;
 mod commit_card_resize;
@@ -66,6 +67,7 @@ pub enum GitPanelEvent {
 enum GitTab {
     Changes,
     History,
+    Branch,
 }
 
 pub struct GitPanel {
@@ -83,6 +85,8 @@ pub struct GitPanel {
     selected_commit: Option<Commit>,
     commit_files: Vec<(String, LineCounts)>,
     history_loaded: bool,
+    /// The Branch tab: this branch's commits and files against its base.
+    branch: branch_view::BranchReview,
     commit_files_loading: bool,
     last_commit_summary: Option<String>,
     summary: Entity<InputState>,
@@ -134,6 +138,7 @@ impl GitPanel {
             selected_commit: None,
             commit_files: Vec::new(),
             history_loaded: false,
+            branch: Default::default(),
             commit_files_loading: false,
             last_commit_summary: None,
             summary,
@@ -163,6 +168,7 @@ impl GitPanel {
         self.selected_commit = None;
         self.commit_files.clear();
         self.history_loaded = false;
+        self.branch = Default::default();
         self.last_commit_summary = None;
         self.refresh_task = None;
         self.refreshing = false;
@@ -226,6 +232,9 @@ impl GitPanel {
             }
         }
         if changed {
+            if self.tab == GitTab::Branch {
+                self.load_branch_review(cx);
+            }
             cx.notify();
         }
     }
@@ -274,6 +283,7 @@ impl Render for GitPanel {
         let body = match self.tab {
             GitTab::Changes => self.render_changes(cx).into_any_element(),
             GitTab::History => v_flex().size_full().child(div().flex_1().min_h_0().child(self.render_history(cx))).child(self.render_top_bar(cx)).into_any_element(),
+            GitTab::Branch => v_flex().size_full().child(div().flex_1().min_h_0().child(self.render_branch(cx))).child(self.render_top_bar(cx)).into_any_element(),
         };
         root.child(self.render_tabs(cx)).child(div().flex_1().min_h_0().child(body)).into_any_element()
     }

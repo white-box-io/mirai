@@ -11,6 +11,7 @@ path = "src/git_panel.rs"
 
 [dependencies]
 agent.workspace = true
+git_core = { path = "../git_core" }
 gpui-kit.workspace = true
 office.workspace = true
 remote_wsl.workspace = true

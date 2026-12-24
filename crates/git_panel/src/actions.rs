@@ -66,6 +66,9 @@ impl GitPanel {
     pub(crate) fn set_tab(&mut self, tab: GitTab, cx: &mut Context<Self>) {
         self.tab = tab;
         self.refresh(cx);
+        if tab == GitTab::Branch && !self.branch.loaded {
+            self.load_branch_review(cx);
+        }
         cx.notify();
     }
 

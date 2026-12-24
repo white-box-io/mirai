@@ -2667,6 +2667,7 @@ name = "git_panel"
 version = "0.1.0"
 dependencies = [
  "agent",
+ "git_core",
  "gpui-kit",
  "office",
  "remote_wsl",
