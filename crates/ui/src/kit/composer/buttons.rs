@@ -6,27 +6,17 @@ use gpui_kit::component::theme::Theme;
 use gpui_kit::component::{Sizable as _, Size};
 use gpui_kit::*;
 
-/// Send: 28 px. Empty: soft gray fill with a muted arrow. With text: bright fill with a dark arrow.
+/// Send and Stop are one matching pair, like work mode's: the same 28 px button with one flat fill and a small mark.
+/// Empty: soft gray fill with a muted arrow. With text: ink fill with an arrow. Running: ink fill with a stop square.
 pub fn send_button(id: impl Into<ElementId>, running: bool, has_text: bool, theme: &Theme) -> Button {
     let button = Button::new(id).ghost().with_size(Size::Size(ACTION)).rounded(tokens::button_radius());
+    let ink = |button: Button| button.bg(theme.foreground).text_color(theme.background).hover(|style| style.opacity(0.85));
     if running {
-        button
-            .bg(theme.foreground)
-            .text_color(theme.background)
-            .icon(crate::mirai_icon("stop").text_color(theme.background))
-            .tooltip("Stop (Esc). Typing and Enter queue your next message.")
+        ink(button).icon(crate::mirai_icon("stop").text_color(theme.background)).tooltip("Stop (Esc). Typing and Enter queue your next message.")
     } else if has_text {
-        button
-            .bg(theme.foreground)
-            .text_color(theme.background)
-            .icon(crate::mirai_icon("send").text_color(theme.background))
-            .tooltip("Send (Enter)")
+        ink(button).icon(crate::mirai_icon("arrow-up").text_color(theme.background)).tooltip("Send (Enter)")
     } else {
-        button
-            .bg(theme.secondary)
-            .text_color(theme.muted_foreground)
-            .icon(crate::mirai_icon("send").text_color(theme.muted_foreground))
-            .tooltip("Send (Enter)")
+        button.bg(theme.secondary).text_color(theme.muted_foreground).icon(crate::mirai_icon("arrow-up").text_color(theme.muted_foreground)).tooltip("Send (Enter)")
     }
 }
 
