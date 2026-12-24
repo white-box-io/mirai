@@ -88,7 +88,7 @@ pub fn launcher_icon(name: &'static str, active: bool, cx: &App) -> AnyElement {
 
 fn launcher_shortcut(keys: SharedString, cx: &App) -> Div {
     let theme = cx.theme();
-    div().flex_none().font_family(theme.mono_font_family.clone()).text_size(MONO_SIZE).text_color(theme.muted_foreground.opacity(0.75)).child(keys)
+    div().flex_none().font_family(theme.mono_font_family.clone()).text_size(MONO_SIZE).text_color(theme.muted_foreground).child(keys)
 }
 
 /// "ctrl-shift-f" becomes "Ctrl+Shift+F"; chords stay apart ("Ctrl+K Ctrl+S").

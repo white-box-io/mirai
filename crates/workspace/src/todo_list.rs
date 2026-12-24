@@ -150,7 +150,7 @@ impl TodoView {
             content = content.child(div().flex_none().text_size(tokens::text_ui_sm(cx)).text_color(due_color(due, cx)).child(due_label(due)));
         }
         if !compact {
-            content = content.child(div().flex_none().w(px(34.)).text_right().text_size(tokens::text_ui_sm(cx)).text_color(theme.muted_foreground.opacity(0.8)).child(relative_time(now_seconds().saturating_sub(row.updated))));
+            content = content.child(div().flex_none().w(px(34.)).text_right().text_size(tokens::text_ui_sm(cx)).text_color(theme.muted_foreground).child(relative_time(now_seconds().saturating_sub(row.updated))));
         }
         let actions = h_flex()
             .flex_none()

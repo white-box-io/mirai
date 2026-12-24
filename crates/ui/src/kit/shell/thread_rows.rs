@@ -60,7 +60,7 @@ pub fn thread_meta(meta: ThreadMeta, thread_id: &str, running_label: bool, theme
             .child(running_spinner(thread_id, theme.primary, cx))
             .child(div().text_size(small_text).text_color(theme.primary).child("Running"))
             .into_any_element(),
-        ThreadMeta::Idle(since) => div().flex_none().text_size(small_text).text_color(theme.muted_foreground.opacity(0.7)).child(since).into_any_element(),
+        ThreadMeta::Idle(since) => div().flex_none().text_size(small_text).text_color(theme.muted_foreground).child(since).into_any_element(),
     }
 }
 
@@ -95,7 +95,7 @@ pub fn detailed_thread_row(look: ThreadRowLook, lines: DetailLines, window: &mut
     let agent_text = div().w_full().pl(DETAIL_TEXT_INDENT).truncate().text_size(small_text).text_color(theme.muted_foreground).child(lines.agent_line);
     let has_reply = !lines.last_reply.is_empty();
     let body = v_flex().flex_1().min_w_0().gap_0p5().child(title_line).child(agent_text).when(has_reply, |column| {
-        column.child(div().w_full().pl(DETAIL_TEXT_INDENT).truncate().text_size(small_text).text_color(theme.muted_foreground.opacity(0.6)).child(lines.last_reply))
+        column.child(div().w_full().pl(DETAIL_TEXT_INDENT).truncate().text_size(small_text).text_color(theme.muted_foreground).child(lines.last_reply))
     });
     row.group("thread-row")
         .h_auto()

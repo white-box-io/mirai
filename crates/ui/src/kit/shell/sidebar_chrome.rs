@@ -112,7 +112,7 @@ pub fn show_more_row(folder: &str, label: String, indent: Pixels, window: &mut W
 
 /// Grey "No threads" line under a project.
 pub fn no_threads_row(indent: Pixels, theme: &Theme, cx: &App) -> Div {
-    h_flex().h(ROW_HEIGHT).pl(indent).items_center().text_size(synara::ui_size(cx)).text_color(theme.muted_foreground.opacity(0.6)).child("No threads")
+    h_flex().h(ROW_HEIGHT).pl(indent).items_center().text_size(synara::ui_size(cx)).text_color(theme.muted_foreground).child("No threads")
 }
 
 /// A project heading: chevron, folder, name, count when folded, hover actions. Chain `.on_click` on the result.
@@ -128,7 +128,7 @@ pub fn project_heading(look: ProjectHeadingLook, actions: Div, window: &mut Wind
         .child(crate::mirai_icon("folder").size(px(14.)).text_color(theme.muted_foreground))
         .child(div().flex_1().min_w_0().truncate().font_weight(name_weight).text_color(name_color).child(look.title))
         .when(look.folded, |row| {
-            row.child(div().flex_none().text_size(synara::ui_xs_size(cx)).text_color(theme.muted_foreground.opacity(0.7)).group_hover("project-heading", |style| style.invisible()).child(look.thread_count.to_string()))
+            row.child(div().flex_none().text_size(synara::ui_xs_size(cx)).text_color(theme.muted_foreground).group_hover("project-heading", |style| style.invisible()).child(look.thread_count.to_string()))
         })
         .child(actions)
 }

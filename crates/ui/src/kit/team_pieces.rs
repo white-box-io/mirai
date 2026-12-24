@@ -34,7 +34,7 @@ pub fn team_tones(cx: &App) -> TeamTones {
         line: ink.opacity(if dark { 0.10 } else { 0.07 }),
         card: ink.opacity(if dark { 0.04 } else { 0.02 }),
         track: ink.opacity(if dark { 0.07 } else { 0.05 }),
-        faint: theme.muted_foreground.opacity(0.75),
+        faint: theme.muted_foreground,
         accent: theme.accent_foreground,
         accent_soft: soft(theme.accent_foreground),
         ok: theme.success,

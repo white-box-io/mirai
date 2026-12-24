@@ -412,7 +412,7 @@ impl EditorPane {
             .truncate()
             .text_xs()
             .italic()
-            .text_color(theme.muted_foreground.opacity(0.7))
+            .text_color(theme.muted_foreground)
             .child(text.clone());
         Some(div().absolute().top_0().left_0().size_full().overflow_hidden().child(label).into_any_element())
     }

@@ -122,7 +122,7 @@ impl TodoView {
                 .on_click(cx.listener(move |this, _, window, cx| this.open_note(id, window, cx)))
                 .children(pinned.then(|| ui::mirai_icon("pin").size(tokens::ICON_12).text_color(theme.primary)))
                 .child(div().flex_1().min_w_0().truncate().text_size(tokens::text_ui(cx)).child(shown_title))
-                .child(div().flex_none().text_size(tokens::text_ui_sm(cx)).text_color(theme.muted_foreground.opacity(0.8)).child(relative_time(now_seconds().saturating_sub(updated))))
+                .child(div().flex_none().text_size(tokens::text_ui_sm(cx)).text_color(theme.muted_foreground).child(relative_time(now_seconds().saturating_sub(updated))))
         });
         let empty = self.store.notes.is_empty();
         let list = v_flex().w_full().children(rows);

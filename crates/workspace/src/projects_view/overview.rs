@@ -180,7 +180,7 @@ impl MiraiWindow {
                     .gap_1()
                     .child(h_flex().gap_2().items_center().child(self.render_project_page_switcher(rows, row, cx)).children(row.workspace.as_ref().map(|name| small_chip(name, cx))))
                     .child(div().px_1().text_sm().text_color(theme.muted_foreground).truncate().child(row.folder.clone()))
-                    .child(div().px_1().text_xs().text_color(theme.muted_foreground.opacity(0.8)).child(threads)),
+                    .child(div().px_1().text_xs().text_color(theme.muted_foreground).child(threads)),
             )
             .child(
                 h_flex()

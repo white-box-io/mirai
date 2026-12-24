@@ -190,7 +190,7 @@ fn note_line(text: &str, cx: &App) -> impl IntoElement {
 /// "Checks: php lint ✓ / cargo check ✗": each name with a check or cross icon, no dots.
 pub fn checks_line(results: &[(String, bool)], skipped: &[String], cx: &App) -> impl IntoElement {
     let theme = cx.theme();
-    let mut line = h_flex().w_full().flex_wrap().justify_center().items_center().gap_x_1p5().py_0p5().text_xs().text_color(theme.muted_foreground.opacity(0.8)).child("Checks:");
+    let mut line = h_flex().w_full().flex_wrap().justify_center().items_center().gap_x_1p5().py_0p5().text_xs().text_color(theme.muted_foreground).child("Checks:");
     for (position, (name, passed)) in results.iter().enumerate() {
         if position > 0 {
             line = line.child("/");
@@ -218,7 +218,7 @@ pub fn notice_line(text: &str, count: usize, cx: &App) -> impl IntoElement {
         .gap_1p5()
         .py_0p5()
         .text_xs()
-        .text_color(theme.muted_foreground.opacity(0.8))
+        .text_color(theme.muted_foreground)
         .child(crate::mirai_icon("refresh").xsmall())
         .child(label)
 }
@@ -263,7 +263,7 @@ pub fn tool_row(id: SharedString, title: &str, kind: &str, status: &str, open_pa
         _ => div().flex_1().truncate().font_family(mono).text_color(theme.foreground).child(title.to_string()).into_any_element(),
     };
     let status_part = match status {
-        "completed" => crate::mirai_icon("check").xsmall().text_color(theme.muted_foreground.opacity(0.8)).into_any_element(),
+        "completed" => crate::mirai_icon("check").xsmall().text_color(theme.muted_foreground).into_any_element(),
         "failed" => crate::mirai_icon("x-circle").xsmall().text_color(theme.danger).into_any_element(),
         _ => spinner(theme.muted_foreground).into_any_element(),
     };

@@ -180,12 +180,12 @@ pub(super) fn render_screen(mut screen: Screen, window: &Window, cx: &mut Contex
     let inline = screen.inline_actions;
     let (inline_actions, side_actions) = if inline { (actions, None) } else { (None, actions) };
 
-    let number = screen.number.take().map(|number| div().text_size(ui::kit::scale::TypeStyle::Display.size(cx)).line_height(px(28.)).text_color(theme.foreground.opacity(0.4)).child(number));
+    let number = screen.number.take().map(|number| div().text_size(ui::kit::scale::TypeStyle::Display.size(cx)).line_height(px(28.)).text_color(theme.muted_foreground).child(number));
     let title = v_flex()
         .text_size(px(title_size(window_width)))
         .line_height(relative(1.08))
         .text_color(theme.foreground)
-        .child(div().text_color(theme.foreground.opacity(0.4)).child(screen.lead.clone()))
+        .child(div().text_color(theme.muted_foreground).child(screen.lead.clone()))
         .child(div().child(screen.statement.clone()));
     let description = div().max_w(px(640.)).text_size(ui::synara::ui_lg_size(cx)).line_height(relative(1.625)).text_color(theme.muted_foreground).child(screen.description.clone());
     let text_column = v_flex().max_w(px(760.)).min_w_0().gap(px(16.)).children(number).child(title).child(description).children(inline_actions).children(screen.footnote.take());

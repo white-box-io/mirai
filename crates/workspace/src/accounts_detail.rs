@@ -51,7 +51,7 @@ impl MiraiWindow {
             cx.notify();
         }));
         let (title, _) = row.title_and_identity();
-        h_flex().gap_3().items_center().child(back).child(div().text_size(ui::synara::ui_sm_size(cx)).text_color(theme.muted_foreground.opacity(0.8)).child(format!("{}  /  {title}", provider_label(&row.provider))))
+        h_flex().gap_3().items_center().child(back).child(div().text_size(ui::synara::ui_sm_size(cx)).text_color(theme.muted_foreground).child(format!("{}  /  {title}", provider_label(&row.provider))))
     }
 
     fn render_detail_header(&self, row: &AccountRow, keeps_warm: bool, cx: &mut Context<Self>) -> impl IntoElement + use<> {
