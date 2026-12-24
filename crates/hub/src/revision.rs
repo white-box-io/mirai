@@ -128,7 +128,7 @@ fn hash_changes_brief(hasher: &mut DefaultHasher, changes: &[FileChange]) {
 }
 
 fn hash_thread_state(hasher: &mut DefaultHasher, thread: &Thread) {
-    (&thread.id, &thread.title, &thread.parent_thread_id, &thread.cwd).hash(hasher);
+    (&thread.id, &thread.title, &thread.parent_thread_id, &thread.cwd, &thread.group_id).hash(hasher);
     (state_id(thread.state), thread.turns, thread.archived).hash(hasher);
     (thread.queued_prompt.is_some(), thread.session_id.is_some(), thread.session_opening, thread.agent_index).hash(hasher);
     (&thread.model, &thread.wanted_model, &thread.effort, thread.efforts.len(), thread.follow_ups.len()).hash(hasher);
@@ -160,6 +160,9 @@ pub fn visible_digest(hub: &Hub) -> u64 {
         (&project.title, &project.folder, &project.worker_rules, &project.pinned_files, &project.check_command).hash(&mut hasher);
     }
     (&hub.own_projects, &hub.folded_projects, &hub.archived_projects, &hub.project_names).hash(&mut hasher);
+    for group in &hub.groups.groups {
+        (&group.id, &group.project, &group.name, std::mem::discriminant(&group.color)).hash(&mut hasher);
+    }
     (&hub.recent_folders, &hub.working_folder, hub.dark_theme, &hub.notice).hash(&mut hasher);
     hash_pool(&mut hasher, hub);
     hub.threads.len().hash(&mut hasher);

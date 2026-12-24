@@ -28,6 +28,8 @@ pub struct SavedThread {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub pinned: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub seen_turns: Option<usize>,
     #[serde(default)]
     pub owned_files: Vec<String>,

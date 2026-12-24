@@ -1,4 +1,20 @@
 use super::*;
+use crate::thread_groups;
+
+fn group_belongs_to_project(group_project: &str, thread_project: &str) -> bool {
+    projects::same_folder(group_project, thread_project)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::group_belongs_to_project;
+
+    #[test]
+    fn group_project_matches_thread_folder() {
+        assert!(group_belongs_to_project("C:\\Work\\Project", "c:/work/project/"));
+        assert!(!group_belongs_to_project("C:\\Work\\Project", "C:\\Work\\Other"));
+    }
+}
 
 impl Hub {
     pub fn call(&mut self, call: HubCall) -> Value {
@@ -142,6 +158,52 @@ impl Hub {
                 self.save();
                 json!({ "threadId": thread_id, "pinned": pinned })
             }
+            HubCall::GroupCreate { project, name, color } => {
+                let group = self.groups.create(&project, &name, color);
+                thread_groups::save_in_background(self.groups.clone());
+                json!({ "group": group })
+            }
+            HubCall::GroupRename { group_id, name } => {
+                if !self.groups.rename(&group_id, &name) { return error("no such group") }
+                thread_groups::save_in_background(self.groups.clone());
+                json!({ "group": self.groups.groups.iter().find(|group| group.id == group_id) })
+            }
+            HubCall::GroupSetColor { group_id, color } => {
+                if !self.groups.set_color(&group_id, color) { return error("no such group") }
+                thread_groups::save_in_background(self.groups.clone());
+                json!({ "group": self.groups.groups.iter().find(|group| group.id == group_id) })
+            }
+            HubCall::GroupDelete { group_id } => {
+                if !self.groups.delete(&group_id) { return error("no such group") }
+                let mut threads_changed = false;
+                for thread in &mut self.threads {
+                    if thread.group_id.as_deref() == Some(&group_id) {
+                        thread.group_id = None;
+                        threads_changed = true;
+                    }
+                }
+                thread_groups::save_in_background(self.groups.clone());
+                if threads_changed { self.save(); }
+                json!({ "groupId": group_id, "deleted": true })
+            }
+            HubCall::ThreadSetGroup { thread_id, group_id } => {
+                let Some(thread_index) = self.thread_index_of(&thread_id) else { return error("no such thread") };
+                if let Some(group_id) = &group_id {
+                    let Some(group_project) = self.groups.project_of(group_id) else { return error("no such group") };
+                    if !group_belongs_to_project(group_project, &self.threads[thread_index].cwd) {
+                        return error("group belongs to another project");
+                    }
+                }
+                self.threads[thread_index].group_id = group_id.clone();
+                thread_groups::save_in_background(self.groups.clone());
+                self.save();
+                json!({ "threadId": thread_id, "groupId": group_id })
+            }
+            HubCall::ListGroups { project } => {
+                let groups = project.map_or_else(|| self.groups.groups.clone(), |project| self.groups.in_project(&project));
+                json!({ "groups": groups })
+            }
+            HubCall::RecentThreads => json!({ "threadIds": self.recent_threads() }),
             HubCall::ThreadSeen { thread_id } => {
                 let Some(thread_index) = self.thread_index_of(&thread_id) else { return error("no such thread") };
                 let turns = Some(self.threads[thread_index].turns);
@@ -149,6 +211,8 @@ impl Hub {
                     self.threads[thread_index].seen_turns = turns;
                     self.save();
                 }
+                self.groups.touch_recent(&thread_id);
+                thread_groups::save_in_background(self.groups.clone());
                 json!({ "threadId": thread_id })
             }
             HubCall::ThreadExport { thread_id, folder } => {

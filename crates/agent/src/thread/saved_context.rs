@@ -92,6 +92,7 @@ impl Thread {
             review_notes: self.review_notes.clone(),
             archived: self.archived,
             pinned: self.pinned,
+            group_id: self.group_id.clone(),
             seen_turns: self.seen_turns,
             owned_files: self.owned_files.clone(),
             review: self.review,
@@ -125,6 +126,7 @@ impl Thread {
         thread.review_notes = saved.review_notes;
         thread.archived = saved.archived;
         thread.pinned = saved.pinned;
+        thread.group_id = saved.group_id.clone();
         thread.seen_turns = Some(saved.seen_turns.unwrap_or(saved.turns));
         thread.owned_files = saved.owned_files;
         thread.review = saved.review;

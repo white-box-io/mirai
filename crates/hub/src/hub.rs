@@ -24,11 +24,13 @@ mod reviewer;
 mod routing;
 mod runner;
 mod teams;
+mod thread_groups;
 mod turns;
 mod upload_groups;
 mod workspaces;
 
 pub use calls::{HubCall, ProjectCall, scorecard_json, windows_folder};
+pub use thread_groups::{GroupColor, ThreadGroup, next_recent};
 pub use chains::{ChainStep, WaitingStep};
 pub use plan_mode::{may_run_tool, plan_mode_json, steps_json};
 pub use project_checks::checks_json as project_checks_json;
@@ -75,6 +77,7 @@ pub enum HubMessage {
 pub struct Hub {
     pub pool: Arc<Pool>,
     pub threads: Vec<Thread>,
+    pub groups: thread_groups::GroupsFile,
     /// Agent teams, each with its room; saved one file per team in `~/.mirai/teams/`.
     pub teams: Vec<team::Team>,
     /// Project folder new threads open in.
@@ -245,6 +248,12 @@ impl Hub {
                 Some(thread)
             })
             .collect();
+        let groups = thread_groups::load(&thread_groups::default_path());
+        for thread in &mut threads {
+            if thread.group_id.as_ref().is_some_and(|group_id| groups.project_of(group_id).is_none()) {
+                thread.group_id = None;
+            }
+        }
         plan_mode::prepare_loaded_threads(&mut threads);
         let carry_pending = vec![true; threads.len()];
         let preferences = store::load_preferences();
@@ -252,6 +261,7 @@ impl Hub {
         let mut hub = Self {
             pool,
             threads,
+            groups,
             teams: teams::load_all(),
             working_folder: preferences
                 .recent_folders
@@ -413,6 +423,14 @@ impl Hub {
 
     pub fn thread_index_of(&self, thread_id: &str) -> Option<usize> {
         self.threads.iter().position(|thread| thread.id == thread_id)
+    }
+
+    pub fn groups_for(&self, project: &str) -> Vec<thread_groups::ThreadGroup> {
+        self.groups.in_project(project)
+    }
+
+    pub fn recent_threads(&self) -> Vec<String> {
+        self.groups.recent.clone()
     }
 
     pub fn thread(&self, thread_id: &str) -> Option<&Thread> {

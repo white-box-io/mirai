@@ -38,6 +38,13 @@ pub enum HubCall {
     ReviewWithWorker { thread_id: String, agent_id: Option<String> },
     ThreadArchive { thread_id: String, archived: bool },
     ThreadPin { thread_id: String, pinned: bool },
+    GroupCreate { project: String, name: String, color: crate::thread_groups::GroupColor },
+    GroupRename { group_id: String, name: String },
+    GroupSetColor { group_id: String, color: crate::thread_groups::GroupColor },
+    GroupDelete { group_id: String },
+    ThreadSetGroup { thread_id: String, group_id: Option<String> },
+    ListGroups { project: Option<String> },
+    RecentThreads,
     /// You have the thread open: its finished turns are read.
     ThreadSeen { thread_id: String },
     /// Points an idle thread at another folder (a worktree thread goes back to the main project). The chat carries over.

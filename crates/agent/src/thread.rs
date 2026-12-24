@@ -175,6 +175,7 @@ pub struct Thread {
     pub archived: bool,
     /// Kept at the top of its project in every window.
     pub pinned: bool,
+    pub group_id: Option<String>,
     /// Turns it had when you last had it open; None = never seen, counts as read.
     pub seen_turns: Option<usize>,
     /// Files or folders this worker may change (from MCP `owns`); empty = no rule.
@@ -348,6 +349,7 @@ impl Thread {
             scroll_from_bottom: 0,
             archived: false,
             pinned: false,
+            group_id: None,
             seen_turns: Some(0),
             owned_files: Vec::new(),
             checks: Vec::new(),
