@@ -38,20 +38,17 @@ pub(crate) fn short_account_name(display_name: &str) -> String {
     display_name.split(" · ").next().unwrap_or(display_name).to_string()
 }
 
-/// The single model + effort pill: logo, model name, effort word in mono xs, chevron.
-fn model_pill_content(provider: &str, model: String, loading: bool, effort: Option<&str>, theme: &gpui_kit::component::theme::Theme) -> Div {
+/// The single model + effort pill: logo, model name, the thinking level as a small block of dots.
+fn model_pill_content(provider: &str, model: String, loading: bool, effort: Option<(usize, usize)>, theme: &gpui_kit::component::theme::Theme) -> Div {
     let mark = if loading { ui::spinner(theme.muted_foreground).into_any_element() } else { composer_kit::provider_mark(provider, theme) };
     h_flex()
         .min_w_0()
-        .gap(px(6.))
+        .gap(px(8.))
         .items_center()
-        .text_size(px(14.))
+        .text_size(px(13.))
         .when(!composer_kit::is_compact(), |row| row.child(mark))
         .child(div().min_w_0().truncate().text_color(theme.foreground).child(model))
-        .when_some(effort, |row, effort| {
-            row.child(div().flex_none().font_family(theme.mono_font_family.clone()).text_xs().text_color(theme.muted_foreground).child(effort.to_lowercase()))
-        })
-        .child(ui::mirai_icon("chevron-down").text_color(theme.muted_foreground))
+        .when_some(effort, |row, (level, levels)| row.child(crate::model_picker::effort_dots(level, levels, theme.foreground)))
 }
 
 /// What the model chip shows, copied out of the thread.
@@ -61,7 +58,7 @@ pub(crate) struct ChipFacts<'a> {
     pub provider: &'a str,
     pub models: &'a [(String, String)],
     pub model: Option<&'a str>,
-    pub has_efforts: bool,
+    pub efforts: &'a [String],
     pub effort: Option<&'a str>,
     pub session_opening: bool,
     pub needs_sign_in: bool,
@@ -86,8 +83,9 @@ pub(crate) fn model_chip(id: &'static str, facts: ChipFacts, hub: hub::HubHandle
         (false, false) => model_name.clone(),
     };
     let tooltip = if facts.needs_sign_in { format!("{account_name} · sign in needed") } else { format!("{account_name} · {}", facts.model.unwrap_or(&model_name)) };
-    let effort_word = (!loading && facts.has_efforts).then_some(facts.effort).flatten();
-    let content = model_pill_content(facts.provider, shown_model, loading, effort_word, theme);
+    let level = facts.efforts.iter().position(|level| Some(level.as_str()) == facts.effort).filter(|_| !loading);
+    let effort = level.map(|level| (level, facts.efforts.len()));
+    let content = model_pill_content(facts.provider, shown_model, loading, effort, theme);
     let chip = composer_kit::pill(SharedString::from(format!("{id}-pill")), true, theme).child(content).tooltip(tooltip);
     // The merged model + effort pill is the one that gives way in a narrow panel.
     let model_popover = crate::model_picker::model_picker_popover(id, chip, hub, facts.thread_id.to_string());
@@ -107,15 +105,15 @@ pub(crate) fn model_chip_for_thread(id: &'static str, hub: &hub::HubHandle, thre
                 slot.spec.provider.clone(),
                 thread.models.clone(),
                 thread.model.clone().or_else(|| thread.wanted_model.clone()),
-                !thread.efforts.is_empty(),
+                thread.efforts.clone(),
                 thread.effort.clone(),
                 thread.session_opening,
                 needs_sign_in,
             )
         })
     };
-    let Some((agent_name, provider, models, model, has_efforts, effort, session_opening, needs_sign_in)) = owned else { return div().into_any_element() };
-    let facts = ChipFacts { thread_id, agent_name: &agent_name, provider: &provider, models: &models, model: model.as_deref(), has_efforts, effort: effort.as_deref(), session_opening, needs_sign_in };
+    let Some((agent_name, provider, models, model, efforts, effort, session_opening, needs_sign_in)) = owned else { return div().into_any_element() };
+    let facts = ChipFacts { thread_id, agent_name: &agent_name, provider: &provider, models: &models, model: model.as_deref(), efforts: &efforts, effort: effort.as_deref(), session_opening, needs_sign_in };
     model_chip(id, facts, hub.clone(), &theme)
 }
 
@@ -129,7 +127,7 @@ impl MiraiWindow {
             provider: &thread.provider,
             models: &thread.models,
             model: thread.model.as_deref(),
-            has_efforts: !thread.efforts.is_empty(),
+            efforts: &thread.efforts,
             effort: thread.effort.as_deref(),
             session_opening: thread.session_opening,
             needs_sign_in: thread.needs_sign_in,

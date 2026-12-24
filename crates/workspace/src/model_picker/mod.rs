@@ -1,0 +1,343 @@
+//! The model picker of both windows: agents on the left, the shown agent's accounts on top, its models below and
+//! the thinking level at the foot. Everything works from the keyboard while the search has the focus.
+
+mod agents;
+mod data;
+mod models;
+mod thinking;
+
+use std::time::Duration;
+
+use agent::sounds::{Sound, play};
+use gpui_kit::component::input::{IndentInline, Input, InputState, MoveLeft, MoveRight};
+use gpui_kit::component::popover::Popover;
+use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
+use gpui_kit::*;
+use hub::{HubCall, HubHandle};
+
+use crate::chat_pickers::capitalized;
+use data::{agent_groups, mark_current_sign_in, shown_account, thread_models};
+pub(crate) use thinking::effort_dots;
+
+const PICKER_WIDTH: Pixels = px(656.);
+const LISTS_HEIGHT: Pixels = px(288.);
+const HUB_READ_GAP: Duration = Duration::from_millis(150);
+
+pub(crate) fn agent_label(provider: &str) -> String {
+    match crate::accounts_view::provider_label(provider) {
+        label if label == provider => capitalized(provider),
+        label => label.to_string(),
+    }
+}
+
+/// The popover content's state: which agent and account are shown, and the search box.
+pub(crate) struct ModelPicker {
+    hub: HubHandle,
+    thread_id: String,
+    search: Entity<InputState>,
+    agent_provider: Option<String>,
+    account_id: Option<String>,
+    warmed: bool,
+    highlight: usize,
+    keyboard_used: bool,
+    shown_model_ids: Vec<String>,
+    scroll: ScrollHandle,
+    close_popover: Option<Box<dyn Fn(&mut Window, &mut App)>>,
+    _hub_watch: Task<()>,
+}
+
+fn next_highlight(key: &str, highlight: usize, count: usize) -> Option<usize> {
+    if count == 0 {
+        return None;
+    }
+    match key {
+        "down" => Some((highlight + 1) % count),
+        "up" => Some((highlight + count - 1) % count),
+        _ => None,
+    }
+}
+
+/// 0 for "1" up to 8 for "9".
+fn model_for_key(key: &str) -> Option<usize> {
+    let number: usize = key.parse().ok()?;
+    (1..=9).contains(&number).then(|| number - 1)
+}
+
+/// The level beside `current`, stopping at both ends; the lowest when none is set.
+fn stepped_level(current: Option<usize>, count: usize, up: bool) -> Option<usize> {
+    let last = count.checked_sub(1)?;
+    Some(match (current, up) {
+        (None, _) => 0,
+        (Some(current), true) => (current + 1).min(last),
+        (Some(current), false) => current.saturating_sub(1),
+    })
+}
+
+/// A pill that opens the picker for this thread. The pill is the trigger.
+pub(crate) fn model_picker_popover(id: &'static str, trigger: gpui_kit::component::button::Button, hub: HubHandle, thread_id: String) -> Popover {
+    Popover::new(id)
+        .anchor(Anchor::BottomLeft)
+        .trigger(trigger)
+        .p_0()
+        .rounded(px(0.))
+        .overflow_hidden()
+        .content(move |_, window, cx| {
+            let picker = window.use_keyed_state(SharedString::from(format!("{id}-state")), cx, |window, cx| ModelPicker::new(hub.clone(), thread_id.clone(), window, cx));
+            let popover_handle = cx.entity().downgrade();
+            picker.update(cx, |picker, _| {
+                picker.follow_thread(&thread_id);
+                picker.close_popover = Some(Box::new(move |window, cx| {
+                    let _ = popover_handle.update(cx, |popover, cx| popover.dismiss(window, cx));
+                }));
+            });
+            picker
+        })
+}
+
+/// Models load and accounts change while the picker is open.
+fn watch_hub(hub: HubHandle, cx: &mut Context<ModelPicker>) -> Task<()> {
+    let mut changes = hub;
+    cx.spawn(async move |this, cx| {
+        while changes.changed().await {
+            if this.update(cx, |_, cx| cx.notify()).is_err() {
+                break;
+            }
+            cx.background_executor().timer(HUB_READ_GAP).await;
+        }
+    })
+}
+
+impl ModelPicker {
+    fn new(hub: HubHandle, thread_id: String, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        play(Sound::MenuOpen);
+        let search = cx.new(|cx| InputState::new(window, cx).placeholder("Search models"));
+        search.update(cx, |search, cx| search.focus(window, cx));
+        let watch = watch_hub(hub.clone(), cx);
+        Self {
+            hub,
+            thread_id,
+            search,
+            agent_provider: None,
+            account_id: None,
+            warmed: false,
+            highlight: 0,
+            keyboard_used: false,
+            shown_model_ids: Vec::new(),
+            scroll: ScrollHandle::new(),
+            close_popover: None,
+            _hub_watch: watch,
+        }
+    }
+
+    fn follow_thread(&mut self, thread_id: &str) {
+        if self.thread_id != thread_id {
+            self.thread_id = thread_id.to_string();
+            self.agent_provider = None;
+            self.account_id = None;
+            self.warmed = false;
+            self.highlight = 0;
+            self.keyboard_used = false;
+        }
+    }
+
+    fn query(&self, cx: &App) -> String {
+        self.search.read(cx).value().trim().to_lowercase()
+    }
+
+    fn close(&self, window: &mut Window, cx: &mut App) {
+        if let Some(close) = &self.close_popover {
+            close(window, cx);
+        }
+    }
+
+    fn pick_model(&self, model: String) {
+        play(Sound::Select);
+        self.hub.send(HubCall::ThreadSetModel { thread_id: self.thread_id.clone(), model });
+    }
+
+    fn pick_effort(&self, effort: String) {
+        play(Sound::Toggle);
+        self.hub.send(HubCall::ThreadSetEffort { thread_id: self.thread_id.clone(), effort });
+    }
+
+    fn show_account(&mut self, account_id: String, window: &mut Window, cx: &mut Context<Self>) {
+        self.account_id = Some(account_id);
+        self.warmed = false;
+        self.highlight = 0;
+        self.keyboard_used = false;
+        self.search.update(cx, |search, cx| search.set_value("", window, cx));
+        cx.notify();
+    }
+
+    /// Puts the thread on the account; its models load next.
+    fn move_to_account(&self, account_id: String) {
+        self.hub.send(HubCall::ThreadMove { thread_id: self.thread_id.clone(), agent_id: account_id });
+    }
+
+    /// Tab: shows the next account without moving the thread yet; Enter uses it.
+    fn show_next_account(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(data) = thread_models(&self.hub, &self.thread_id) else { return };
+        let provider = self.agent_provider.clone().unwrap_or_else(|| data.current_provider.clone());
+        let groups = agent_groups(&self.hub);
+        let Some(group) = groups.iter().find(|group| group.provider == provider) else { return };
+        let shown = shown_account(Some(group), self.account_id.as_ref(), &data.current_agent_id);
+        let current = group.accounts.iter().position(|account| account.id == shown).unwrap_or(0);
+        if let Some(next) = group.accounts.get((current + 1) % group.accounts.len().max(1)) {
+            play(Sound::TabSwitch);
+            self.show_account(next.id.clone(), window, cx);
+        }
+    }
+
+    /// Left and Right change the thinking level while nothing is typed; else they move the caret.
+    fn step_effort(&mut self, up: bool, cx: &mut Context<Self>) {
+        if !self.query(cx).is_empty() {
+            return;
+        }
+        let Some(data) = thread_models(&self.hub, &self.thread_id) else { return };
+        let current = data.effort_index();
+        if let Some(level) = stepped_level(current, data.efforts.len(), up).filter(|level| Some(*level) != current) {
+            self.pick_effort(data.efforts[level].clone());
+        }
+        cx.stop_propagation();
+    }
+
+    /// Enter: the highlighted model, else the account Tab stopped on.
+    fn use_highlighted(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(model) = self.shown_model_ids.get(self.highlight).cloned() {
+            if self.keyboard_used || !self.query(cx).is_empty() {
+                self.pick_model(model);
+            }
+            self.close(window, cx);
+            return;
+        }
+        let Some(data) = thread_models(&self.hub, &self.thread_id) else { return };
+        if let Some(account_id) = self.account_id.clone().filter(|account_id| !data.running && *account_id != data.current_agent_id) {
+            self.move_to_account(account_id);
+        }
+    }
+
+    /// A number picks a model while nothing is typed; caught before it reaches the search box.
+    fn on_number_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let modifiers = event.keystroke.modifiers;
+        if modifiers.control || modifiers.alt || modifiers.shift || !self.query(cx).is_empty() {
+            return;
+        }
+        let model = model_for_key(&event.keystroke.key).and_then(|index| self.shown_model_ids.get(index)).cloned();
+        if let Some(model) = model {
+            self.pick_model(model);
+            self.close(window, cx);
+            cx.stop_propagation();
+        }
+    }
+
+    fn on_key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let key = event.keystroke.key.as_str();
+        if let Some(highlight) = next_highlight(key, self.highlight, self.shown_model_ids.len()) {
+            self.highlight = highlight;
+            self.keyboard_used = true;
+            self.scroll.scroll_to_item(highlight);
+        } else if key == "enter" {
+            self.use_highlighted(window, cx);
+        } else if key == "escape" {
+            self.close(window, cx);
+        } else {
+            return;
+        }
+        cx.stop_propagation();
+        cx.notify();
+    }
+
+    fn render_search(&self, cx: &App) -> impl IntoElement + use<> {
+        let theme = cx.theme();
+        h_flex()
+            .h(px(48.))
+            .flex_none()
+            .px(px(16.))
+            .gap(px(6.))
+            .items_center()
+            .border_b_1()
+            .border_color(ui::synara::hairline(theme))
+            .child(ui::mirai_icon("search").size(px(15.)).text_color(theme.muted_foreground))
+            .child(div().flex_1().child(Input::new(&self.search).appearance(false)))
+            .child(div().font_family(theme.mono_font_family.clone()).text_size(px(11.)).text_color(theme.muted_foreground).child("Esc"))
+    }
+
+    fn render_key_hints(&self, has_thinking: bool, cx: &App) -> impl IntoElement + use<> {
+        let theme = cx.theme().clone();
+        let hint = |keys: &'static str, does: &'static str| {
+            h_flex().gap(px(6.)).child(div().text_color(theme.foreground).child(keys)).child(div().text_color(theme.muted_foreground).child(does))
+        };
+        h_flex()
+            .h(px(36.))
+            .flex_none()
+            .px(px(16.))
+            .gap(px(20.))
+            .items_center()
+            .font_family(theme.mono_font_family.clone())
+            .text_size(px(11.))
+            .border_t_1()
+            .border_color(ui::synara::hairline(&theme))
+            .child(hint("1 to 9", "model"))
+            .child(hint("Tab", "account"))
+            .children(has_thinking.then(|| hint("Left, Right", "thinking")))
+            .child(div().flex_1())
+            .child(hint("Enter", "use"))
+    }
+}
+
+impl Render for ModelPicker {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let Some(data) = thread_models(&self.hub, &self.thread_id) else {
+            return div().p(px(16.)).child("No thread open.").into_any_element();
+        };
+        let mut groups = agent_groups(&self.hub);
+        mark_current_sign_in(&mut groups, &data);
+        let provider = self.agent_provider.clone().unwrap_or_else(|| data.current_provider.clone());
+        let group = groups.iter().find(|group| group.provider == provider);
+        let account = shown_account(group, self.account_id.as_ref(), &data.current_agent_id);
+        let thinking = if account == data.current_agent_id { self.render_thinking(&data, cx) } else { None };
+        let has_thinking = thinking.is_some();
+        let right = v_flex().flex_1().min_w_0().h_full().child(self.render_accounts(group, &account, data.running, cx)).child(self.render_models(&data, &account, cx));
+        let lists = h_flex().w_full().h(LISTS_HEIGHT).items_stretch().child(self.render_agents(&groups, &provider, cx)).child(right);
+        v_flex()
+            .w(PICKER_WIDTH)
+            .text_size(px(13.))
+            .text_color(cx.theme().foreground)
+            .capture_key_down(cx.listener(Self::on_number_key))
+            .capture_action(cx.listener(|this, _: &IndentInline, window, cx| {
+                cx.stop_propagation();
+                this.show_next_account(window, cx);
+            }))
+            .capture_action(cx.listener(|this, _: &MoveLeft, _, cx| this.step_effort(false, cx)))
+            .capture_action(cx.listener(|this, _: &MoveRight, _, cx| this.step_effort(true, cx)))
+            .on_key_down(cx.listener(Self::on_key_down))
+            .child(self.render_search(cx))
+            .child(lists)
+            .children(thinking)
+            .child(self.render_key_hints(has_thinking, cx))
+            .into_any_element()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[::core::prelude::v1::test]
+    fn highlight_wraps_both_ways() {
+        assert_eq!(next_highlight("down", 2, 3), Some(0));
+        assert_eq!(next_highlight("up", 0, 3), Some(2));
+        assert_eq!(next_highlight("down", 0, 0), None);
+        assert_eq!(next_highlight("a", 0, 3), None);
+    }
+
+    #[::core::prelude::v1::test]
+    fn number_keys_and_thinking_steps() {
+        assert_eq!(model_for_key("1"), Some(0));
+        assert_eq!(model_for_key("0"), None);
+        assert_eq!(stepped_level(Some(2), 3, true), Some(2));
+        assert_eq!(stepped_level(Some(0), 3, false), Some(0));
+        assert_eq!(stepped_level(None, 3, true), Some(0));
+        assert_eq!(stepped_level(None, 0, true), None);
+    }
+}
