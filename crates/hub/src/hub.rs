@@ -151,6 +151,7 @@ pub struct Hub {
     check_states: HashMap<String, project_checks::CheckState>,
     /// Smart routing: where each routed large task stands (plan or build), by thread id. Memory only.
     routes: HashMap<String, routing::RoutePhase>,
+    cross_provider_prompt: HashMap<String, usize>,
     /// Goes up only when something the window shows changed.
     revision: u64,
     revision_digest: u64,
@@ -301,6 +302,7 @@ impl Hub {
             skip_cache_once: Default::default(),
             check_states: HashMap::new(),
             routes: HashMap::new(),
+            cross_provider_prompt: HashMap::new(),
             revision: 0,
             revision_digest: 0,
             pr_watch: Default::default(),

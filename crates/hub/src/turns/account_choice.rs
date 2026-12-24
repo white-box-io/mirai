@@ -1,5 +1,13 @@
 use super::*;
 
+fn may_cross_provider(already_moved_for: Option<usize>, prompt_index: usize) -> bool {
+    already_moved_for != Some(prompt_index)
+}
+
+fn cross_provider_note(provider: &str, display_name: &str) -> String {
+    format!("limit hit on all {provider} accounts → moved to {display_name}")
+}
+
 impl Hub {
     /// Next account of the same provider that is up and not limited.
     pub(super) fn free_account_like(&self, agent_index: usize) -> Option<usize> {
@@ -14,14 +22,26 @@ impl Hub {
     /// A turn hit a usage limit: move the thread to a free account of the same provider and retry.
     pub(super) fn retry_on_free_account(&mut self, thread_index: usize) {
         let thread = &self.threads[thread_index];
-        let Some(ChatItem::User(prompt)) = thread.turn_prompt_index().and_then(|index| thread.items.get(index)).cloned() else { return };
-        let Some(next_agent) = self.free_account_like(thread.agent_index) else {
+        let Some(prompt_index) = thread.turn_prompt_index() else { return };
+        let Some(ChatItem::User(prompt)) = thread.items.get(prompt_index).cloned() else { return };
+        let current_agent = thread.agent_index;
+        let provider = self.pool.agent(current_agent).spec.provider.clone();
+        let next_agent = self.free_account_like(current_agent).or_else(|| {
+            let thread_id = self.threads[thread_index].id.clone();
+            if !may_cross_provider(self.cross_provider_prompt.get(&thread_id).copied(), prompt_index) { return None; }
+            let candidates: Vec<_> = self.routing_candidates().into_iter().filter(|candidate| candidate.index != current_agent).collect();
+            crate::routing::cheapest_account(&candidates, &agent::routing_prefs::cost_order())
+        });
+        let Some(next_agent) = next_agent else {
             self.threads[thread_index].items.push(ChatItem::Note("limit hit; no free account of this provider left".into()));
             return;
         };
+        let cross_provider = self.pool.agent(next_agent).spec.provider != provider;
+        let next_name = self.pool.agent(next_agent).spec.display_name.clone();
+        if cross_provider { self.cross_provider_prompt.insert(self.threads[thread_index].id.clone(), prompt_index); }
         self.move_thread(thread_index, next_agent);
-        let next_name = self.pool.agent(next_agent).spec.id.clone();
-        self.threads[thread_index].items.push(ChatItem::Note(format!("limit hit → retrying on {next_name}")));
+        let note = if cross_provider { cross_provider_note(&provider, &next_name) } else { format!("limit hit → retrying on {next_name}") };
+        self.threads[thread_index].items.push(ChatItem::Note(note));
         self.submit(thread_index, prompt);
     }
 
@@ -73,5 +93,22 @@ impl Hub {
                 let limited_turns = recent_scores.get(&self.pool.agent(*agent_index).spec.id).map(|score| score.limited_turns).unwrap_or(0);
                 (limited_turns, quota_step, frozen, self.turns_today_of(*agent_index))
             })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{cross_provider_note, may_cross_provider};
+
+    #[test]
+    fn allows_only_one_cross_provider_move_per_prompt() {
+        assert!(may_cross_provider(None, 4));
+        assert!(may_cross_provider(Some(3), 4));
+        assert!(!may_cross_provider(Some(4), 4));
+    }
+
+    #[test]
+    fn formats_cross_provider_note() {
+        assert_eq!(cross_provider_note("codex", "Claude"), "limit hit on all codex accounts → moved to Claude");
     }
 }

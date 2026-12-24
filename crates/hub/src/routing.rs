@@ -100,7 +100,7 @@ pub(crate) enum RoutePhase {
 }
 
 impl Hub {
-    fn routing_candidates(&self) -> Vec<Candidate> {
+    pub(crate) fn routing_candidates(&self) -> Vec<Candidate> {
         let busy: Vec<usize> = self.threads.iter().filter(|thread| thread.state == agent::thread::ThreadState::Running).map(|thread| thread.agent_index).collect();
         (0..self.pool.agent_count())
             .filter(|&index| {
