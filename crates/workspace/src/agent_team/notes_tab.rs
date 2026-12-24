@@ -36,8 +36,8 @@ impl MiraiWindow {
             .gap(px(8.))
             .items_center()
             .child(icon("pencil", 14., theme.muted_foreground))
-            .child(div().flex_1().min_w_0().text_size(px(13.)).text_color(theme.muted_foreground).child("Team memory. Every member reads these before each turn."))
-            .child(div().flex_none().font_family(mono.clone()).text_size(px(11.)).text_color(tones.faint).child(if live.len() == 1 { "1 note".to_string() } else { format!("{} notes", live.len()) }));
+            .child(div().flex_1().min_w_0().text_size(ui::kit::scale::TypeStyle::Body.size(cx)).text_color(theme.muted_foreground).child("Team memory. Every member reads these before each turn."))
+            .child(div().flex_none().font_family(mono.clone()).text_size(ui::kit::scale::TypeStyle::Caption.size(cx)).text_color(tones.faint).child(if live.len() == 1 { "1 note".to_string() } else { format!("{} notes", live.len()) }));
         let mut column = room_column().gap(px(22.)).child(intro);
         for kind in NoteKind::ALL {
             let notes: Vec<&TeamNote> = live.iter().copied().filter(|note| note.kind == kind).collect();
@@ -48,8 +48,8 @@ impl MiraiWindow {
                 .gap(px(6.))
                 .items_baseline()
                 .pb(px(8.))
-                .child(div().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).text_color(heading_color(kind, cx)).child(kind.heading()))
-                .child(div().font_family(mono.clone()).text_size(px(11.)).text_color(tones.faint).child(notes.len().to_string()));
+                .child(div().text_size(ui::kit::scale::TypeStyle::Body.size(cx)).font_weight(FontWeight::SEMIBOLD).text_color(heading_color(kind, cx)).child(kind.heading()))
+                .child(div().font_family(mono.clone()).text_size(ui::kit::scale::TypeStyle::Caption.size(cx)).text_color(tones.faint).child(notes.len().to_string()));
             let mut rows = v_flex().w_full().border_t_1().border_color(tones.line);
             for note in notes {
                 rows = rows.child(self.render_note_row(team, note, cx));
@@ -57,7 +57,7 @@ impl MiraiWindow {
             column = column.child(v_flex().w_full().child(heading).child(rows));
         }
         if live.is_empty() {
-            column = column.child(div().text_size(px(13.)).text_color(theme.muted_foreground).child("No notes yet. Add a decision, a fact or a to-do below; members add theirs as they work."));
+            column = column.child(div().text_size(ui::kit::scale::TypeStyle::Body.size(cx)).text_color(theme.muted_foreground).child("No notes yet. Add a decision, a fact or a to-do below; members add theirs as they work."));
         }
         div().id("team-notes").size_full().overflow_y_scrollbar().child(column)
     }
@@ -107,13 +107,13 @@ impl MiraiWindow {
                 div()
                     .flex_1()
                     .min_w_0()
-                    .text_size(px(14.))
+                    .text_size(ui::kit::scale::TypeStyle::Title.size(cx))
                     .font_weight(FontWeight::MEDIUM)
                     .when(note.done, |text| text.text_color(theme.muted_foreground).line_through())
                     .child(note.text.clone()),
             )
             .child(avatar(&note.author, hue_of(team, &note.author), px(20.), cx))
-            .child(div().flex_none().font_family(theme.mono_font_family.clone()).text_size(px(11.)).text_color(tones.faint).child(format!("{}{owner} · {time}", note.author)))
+            .child(div().flex_none().font_family(theme.mono_font_family.clone()).text_size(ui::kit::scale::TypeStyle::Caption.size(cx)).text_color(tones.faint).child(format!("{}{owner} · {time}", note.author)))
             .child(remove)
     }
 }

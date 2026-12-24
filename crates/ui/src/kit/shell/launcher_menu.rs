@@ -69,7 +69,7 @@ pub fn launcher_row(id: impl Into<ElementId>, icon: AnyElement, label: impl Into
         .items_center()
         .rounded(tokens::radius_picker_option())
         .cursor_pointer()
-        .text_size(px(13.))
+        .text_size(crate::kit::scale::TypeStyle::Body.size(cx))
         .font_weight(FontWeight::MEDIUM)
         .text_color(label_color)
         .when(active, |row| row.bg(theme.primary.opacity(0.08)))

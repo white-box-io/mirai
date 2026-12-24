@@ -20,10 +20,10 @@ impl MiraiWindow {
             .gap(px(8.))
             .items_center()
             .child(icon("shield", 14., tones.warn))
-            .child(div().text_size(px(14.)).font_weight(FontWeight::SEMIBOLD).child(file.to_string()))
-            .child(div().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).text_color(tones.warn).child("changes asked"))
+            .child(div().text_size(ui::kit::scale::TypeStyle::Title.size(cx)).font_weight(FontWeight::SEMIBOLD).child(file.to_string()))
+            .child(div().text_size(ui::kit::scale::TypeStyle::Small.size(cx)).font_weight(FontWeight::SEMIBOLD).text_color(tones.warn).child("changes asked"))
             .child(div().flex_1())
-            .child(div().font_family(mono.clone()).text_size(px(11.)).text_color(tones.faint).child(finding_counts(findings)));
+            .child(div().font_family(mono.clone()).text_size(ui::kit::scale::TypeStyle::Caption.size(cx)).text_color(tones.faint).child(finding_counts(findings)));
         let rows: Vec<AnyElement> = findings
             .iter()
             .enumerate()
@@ -42,7 +42,7 @@ impl MiraiWindow {
                         .items_center()
                         .cursor_pointer()
                         .child(icon("file", 12., theme.muted_foreground))
-                        .child(div().font_family(mono.clone()).text_size(px(11.)).text_color(theme.muted_foreground).child(at.clone()))
+                        .child(div().font_family(mono.clone()).text_size(ui::kit::scale::TypeStyle::Caption.size(cx)).text_color(theme.muted_foreground).child(at.clone()))
                         .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| this.open_room_file(&at, event.modifiers().control, window, cx)))
                 });
                 h_flex()
@@ -51,7 +51,7 @@ impl MiraiWindow {
                     .gap(px(12.))
                     .items_center()
                     .child(soft_tag(finding.severity.label(), color, fill))
-                    .child(div().flex_1().min_w_0().text_size(px(14.)).text_color(if finding.severity == Severity::LooksGood { theme.muted_foreground } else { theme.foreground }).child(finding.text.clone()))
+                    .child(div().flex_1().min_w_0().text_size(ui::kit::scale::TypeStyle::Title.size(cx)).text_color(if finding.severity == Severity::LooksGood { theme.muted_foreground } else { theme.foreground }).child(finding.text.clone()))
                     .when_some(location, |row, location| row.child(location))
                     .into_any_element()
             })

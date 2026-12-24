@@ -21,7 +21,7 @@ pub(super) fn plus_minus(added: usize, removed: usize, cx: &App) -> Div {
         .flex_none()
         .gap(px(6.))
         .font_family(theme.mono_font_family.clone())
-        .text_size(px(12.))
+        .text_size(ui::kit::scale::TypeStyle::Small.size(cx))
         .child(div().text_color(tones.ok).child(format!("+{added}")))
         .child(div().text_color(tones.bad).child(format!("\u{2212}{removed}")))
 }
@@ -49,7 +49,7 @@ impl MiraiWindow {
             .cursor_pointer()
             .hover(|style| style.bg(tones.track))
             .child(icon("file", 14., theme.muted_foreground))
-            .child(div().text_size(px(13.)).font_weight(FontWeight::MEDIUM).child(label))
+            .child(div().text_size(ui::kit::scale::TypeStyle::Body.size(cx)).font_weight(FontWeight::MEDIUM).child(label))
             .child(plus_minus(added, removed, cx))
             .child(icon(if open { "chevron-up" } else { "chevron-down" }, 14., theme.muted_foreground))
             .on_click(cx.listener(move |this, _, _, cx| {
@@ -75,7 +75,7 @@ impl MiraiWindow {
                         .items_center()
                         .cursor_pointer()
                         .hover(|style| style.bg(tones.card))
-                        .child(div().flex_1().min_w_0().truncate().font_family(theme.mono_font_family.clone()).text_size(px(12.)).child(hub::relative_path(&file.path, &cwd)))
+                        .child(div().flex_1().min_w_0().truncate().font_family(theme.mono_font_family.clone()).text_size(ui::kit::scale::TypeStyle::Small.size(cx)).child(hub::relative_path(&file.path, &cwd)))
                         .child(plus_minus(file.added, file.removed, cx))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.team_ui.diff = target.clone();
@@ -89,7 +89,7 @@ impl MiraiWindow {
                     div()
                         .id(SharedString::from(format!("team-change-more-{post_id}")))
                         .py(px(5.))
-                        .text_size(px(13.))
+                        .text_size(ui::kit::scale::TypeStyle::Body.size(cx))
                         .text_color(theme.muted_foreground)
                         .cursor_pointer()
                         .hover(|style| style.text_color(theme.foreground))

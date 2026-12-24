@@ -33,7 +33,7 @@ impl MiraiWindow {
             .gap(px(10.))
             .items_center()
             .child(line())
-            .child(div().flex_none().font_family(theme.mono_font_family.clone()).text_size(px(11.)).text_color(tones.accent).child(label))
+            .child(div().flex_none().font_family(theme.mono_font_family.clone()).text_size(ui::kit::scale::TypeStyle::Caption.size(cx)).text_color(tones.accent).child(label))
             .child(line())
             .into_any_element()
     }
@@ -60,7 +60,7 @@ impl MiraiWindow {
             .rounded(px(14.))
             .bg(ink)
             .text_color(paper)
-            .text_size(px(13.))
+            .text_size(ui::kit::scale::TypeStyle::Body.size(cx))
             .font_weight(FontWeight::MEDIUM)
             .shadow_md()
             .cursor_pointer()

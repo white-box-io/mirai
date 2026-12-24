@@ -166,8 +166,8 @@ impl MiraiWindow {
                 v_flex()
                     .flex_1()
                     .min_w_0()
-                    .child(div().truncate().text_size(px(14.)).font_weight(FontWeight::SEMIBOLD).child(drawer.title.clone()))
-                    .child(div().truncate().text_size(px(12.)).text_color(muted).child(drawer.subtitle.clone())),
+                    .child(div().truncate().text_size(ui::kit::scale::TypeStyle::Title.size(cx)).font_weight(FontWeight::SEMIBOLD).child(drawer.title.clone()))
+                    .child(div().truncate().text_size(ui::kit::scale::TypeStyle::Small.size(cx)).text_color(muted).child(drawer.subtitle.clone())),
             )
             .children(drawer.header_extras.clone())
             .child(Button::new("drawer-expand").ghost().icon(ui::mirai_icon("expand").text_color(muted)).tooltip(expand_tooltip).on_click(cx.listener(|this, _, _, cx| this.toggle_drawer_expanded(cx))))

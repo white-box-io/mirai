@@ -81,7 +81,7 @@ pub(crate) fn field(label: &str, hint: &str, control: impl IntoElement, cx: &App
                 .flex_none()
                 .gap_0p5()
                 .child(div().text_size(ui::synara::ui_size(cx)).child(label.to_string()))
-                .when(!hint.is_empty(), |column| column.child(div().text_size(px(12.)).text_color(theme.muted_foreground).child(hint.to_string()))),
+                .when(!hint.is_empty(), |column| column.child(div().text_size(ui::kit::scale::TypeStyle::Small.size(cx)).text_color(theme.muted_foreground).child(hint.to_string()))),
         )
         .child(div().flex_1().min_w(px(200.)).child(control))
 }

@@ -15,7 +15,7 @@ const DOTS_SHOWN: usize = 8;
 fn account_dots(accounts: &[Account], theme: &gpui_kit::component::theme::Theme) -> Div {
     if accounts.len() > DOTS_SHOWN {
         let ready = accounts.iter().filter(|account| account.is_ready()).count();
-        return div().flex_none().font_family(theme.mono_font_family.clone()).text_size(px(11.)).text_color(theme.muted_foreground).child(format!("{ready}/{}", accounts.len()));
+        return div().flex_none().font_family(theme.mono_font_family.clone()).text_size(px(ui::kit::scale::TypeStyle::Caption.base_px())).text_color(theme.muted_foreground).child(format!("{ready}/{}", accounts.len()));
     }
     let mut ready_first: Vec<bool> = accounts.iter().map(Account::is_ready).collect();
     ready_first.sort_by_key(|ready| !ready);
@@ -80,7 +80,7 @@ impl ModelPicker {
                     .text_color(if shown { theme.foreground } else { theme.muted_foreground })
                     .when(!shown, |tab| tab.hover(|style| style.text_color(theme.foreground)))
                     .child(div().whitespace_nowrap().child(account.short_name()))
-                    .child(div().font_family(theme.mono_font_family.clone()).text_size(px(11.)).text_color(state_color).child(account.state_word()))
+                    .child(div().font_family(theme.mono_font_family.clone()).text_size(ui::kit::scale::TypeStyle::Caption.size(cx)).text_color(state_color).child(account.state_word()))
                     .children(underline)
                     .on_click(cx.listener(move |this, _, window, cx| {
                         play(Sound::TabSwitch);

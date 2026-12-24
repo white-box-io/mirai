@@ -70,13 +70,13 @@ pub fn segmented(id: impl Into<SharedString>, segments: &[(String, Option<String
             .border_1()
             .border_color(if selected { tones.line } else { transparent_black() })
             .when(selected, |segment| segment.bg(theme.background))
-            .text_size(px(12.))
+            .text_size(crate::kit::scale::TypeStyle::Small.size(cx))
             .font_weight(FontWeight::MEDIUM)
             .text_color(if selected { theme.foreground } else { theme.muted_foreground })
             .cursor_pointer()
             .hover(|style| style.text_color(theme.foreground))
             .child(label.clone())
-            .when_some(count.clone(), |segment, count| segment.child(div().font_family(theme.mono_font_family.clone()).text_size(px(11.)).text_color(tones.faint).child(count)))
+            .when_some(count.clone(), |segment, count| segment.child(div().font_family(theme.mono_font_family.clone()).text_size(crate::kit::scale::TypeStyle::Caption.size(cx)).text_color(tones.faint).child(count)))
             .on_click(move |_, window, cx| on_select(index, window, cx));
         track = track.child(segment);
     }
@@ -85,7 +85,7 @@ pub fn segmented(id: impl Into<SharedString>, segments: &[(String, Option<String
 
 /// "Must fix" / "Should fix" / "Looks good": fixed width 84, radius 4, padding 3/8, semi-bold 12.
 pub fn soft_tag(text: impl Into<SharedString>, color: Hsla, fill: Hsla) -> Div {
-    div().w(px(84.)).flex_none().px(px(8.)).py(px(3.)).rounded(px(4.)).bg(fill).text_color(color).text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).text_center().child(text.into())
+    div().w(px(84.)).flex_none().px(px(8.)).py(px(3.)).rounded(px(4.)).bg(fill).text_color(color).text_size(px(crate::kit::scale::TypeStyle::Small.base_px())).font_weight(FontWeight::SEMIBOLD).text_center().child(text.into())
 }
 
 /// An event row: a hairline on each side of a centred block. No box, no buttons.

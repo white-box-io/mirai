@@ -72,7 +72,7 @@ impl MiraiWindow {
             .pr_1()
             .gap_1()
             .items_center()
-            .text_size(px(13.))
+            .text_size(ui::kit::scale::TypeStyle::Body.size(cx))
             .border_b_1()
             .border_color(ui::synara::inset_border(cx))
             .bg(theme.tab_bar)

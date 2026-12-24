@@ -27,8 +27,8 @@ impl MiraiWindow {
             .items_center()
             .cursor_pointer()
             .child(icon("reply", 14., tones.accent))
-            .child(div().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).text_color(tones.accent).child(if count == 1 { "1 reply".to_string() } else { format!("{count} replies") }))
-            .child(div().font_family(theme.mono_font_family.clone()).text_size(px(11.)).text_color(tones.faint).child(format!("last {last}")))
+            .child(div().text_size(ui::kit::scale::TypeStyle::Small.size(cx)).font_weight(FontWeight::SEMIBOLD).text_color(tones.accent).child(if count == 1 { "1 reply".to_string() } else { format!("{count} replies") }))
+            .child(div().font_family(theme.mono_font_family.clone()).text_size(ui::kit::scale::TypeStyle::Caption.size(cx)).text_color(tones.faint).child(format!("last {last}")))
             .on_click(cx.listener(move |this, _, _, cx| this.reply_in_room(top_id, cx)));
         let mut rows = v_flex().w_full().pl(px(13.));
         for (index, reply) in replies.iter().enumerate() {

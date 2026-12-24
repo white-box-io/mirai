@@ -25,7 +25,7 @@ fn title_block(name: String, sub: String, state: &str, state_color: Hsla, cx: &A
     let theme = cx.theme();
     spread_row()
         .items_start()
-        .child(v_flex().flex_1().min_w_0().gap(px(3.)).child(div().truncate().text_size(px(14.)).font_weight(FontWeight::MEDIUM).child(name)).child(mono(sub, theme.muted_foreground, cx).truncate()))
+        .child(v_flex().flex_1().min_w_0().gap(px(3.)).child(div().truncate().text_size(ui::kit::scale::TypeStyle::Title.size(cx)).font_weight(FontWeight::MEDIUM).child(name)).child(mono(sub, theme.muted_foreground, cx).truncate()))
         .child(div().max_w(px(150.)).child(mono(state.to_string(), state_color, cx).truncate()))
 }
 

@@ -46,7 +46,7 @@ fn name_chip(left: f32, top: f32) -> impl IntoElement {
         .rounded(px(0.))
         .bg(rgb(AGENT_FILL))
         .text_color(rgb(AGENT_INK))
-        .text_size(px(10.))
+        .text_size(px(ui::kit::scale::TypeStyle::Caption.base_px()))
         .font_family(theme::CODE_FONT)
         .child(AGENT_NAME)
 }

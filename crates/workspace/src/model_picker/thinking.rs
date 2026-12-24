@@ -100,7 +100,7 @@ impl ModelPicker {
                     .child(
                         div()
                             .truncate()
-                            .text_size(px(12.))
+                            .text_size(ui::kit::scale::TypeStyle::Small.size(cx))
                             .text_color(theme.muted_foreground)
                             .when(is_chosen, |label| label.text_color(theme.foreground).font_weight(FontWeight::MEDIUM))
                             .hover(|style| style.text_color(theme.foreground))
@@ -114,8 +114,8 @@ impl ModelPicker {
             .w(px(168.))
             .flex_none()
             .gap(px(4.))
-            .child(div().text_size(px(12.)).text_color(theme.muted_foreground).child("Thinking"))
-            .child(div().text_size(px(20.)).font_weight(FontWeight::SEMIBOLD).child(word));
+            .child(div().text_size(ui::kit::scale::TypeStyle::Small.size(cx)).text_color(theme.muted_foreground).child("Thinking"))
+            .child(div().text_size(ui::kit::scale::TypeStyle::Display.size(cx)).font_weight(FontWeight::SEMIBOLD).child(word));
         Some(h_flex().w_full().px(px(16.)).py(px(14.)).gap(px(16.)).items_start().border_t_1().border_color(ui::synara::hairline(&theme)).child(name).child(h_flex().flex_1().min_w_0().gap(px(4.)).children(parts)))
     }
 }

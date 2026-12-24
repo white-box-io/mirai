@@ -67,7 +67,7 @@ impl MiraiWindow {
                 .items_center()
                 .invisible()
                 .group_hover(group.clone(), |style| style.visible())
-                .text_size(px(12.))
+                .text_size(ui::kit::scale::TypeStyle::Small.size(cx))
                 .text_color(theme.muted_foreground)
                 .cursor_pointer()
                 .hover(|style| style.text_color(theme.foreground))
@@ -78,8 +78,8 @@ impl MiraiWindow {
         let header = h_flex()
             .gap(px(8.))
             .items_baseline()
-            .child(div().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).text_color(colors.name).child(post.from.clone()))
-            .child(div().font_family(mono).text_size(px(11.)).text_color(tones.faint).child(meta))
+            .child(div().text_size(ui::kit::scale::TypeStyle::Body.size(cx)).font_weight(FontWeight::SEMIBOLD).text_color(colors.name).child(post.from.clone()))
+            .child(div().font_family(mono).text_size(ui::kit::scale::TypeStyle::Caption.size(cx)).text_color(tones.faint).child(meta))
             .child(div().flex_1())
             .children(reply);
         let (text, cut) = match post.text.strip_suffix(MORE_SUFFIX) {
@@ -90,7 +90,7 @@ impl MiraiWindow {
         let more_link = cut.then(|| member_thread.clone()).flatten().map(|thread_id| {
             div()
                 .id(SharedString::from(format!("team-more-{}", post.id)))
-                .text_size(px(13.))
+                .text_size(ui::kit::scale::TypeStyle::Body.size(cx))
                 .text_color(theme.link)
                 .cursor_pointer()
                 .hover(|style| style.underline())
@@ -140,11 +140,11 @@ fn render_join(team: &Team, post: &RoomPost, cx: &App) -> AnyElement {
         .gap_2()
         .items_center()
         .child(avatar(&post.from, hue_of(team, &post.from), px(20.), cx))
-        .child(div().flex_1().min_w_0().text_size(px(13.)).text_color(theme.muted_foreground).child(post.text.clone()))
+        .child(div().flex_1().min_w_0().text_size(ui::kit::scale::TypeStyle::Body.size(cx)).text_color(theme.muted_foreground).child(post.text.clone()))
         .into_any_element()
 }
 
 fn render_note(post: &RoomPost, cx: &App) -> AnyElement {
     let theme = cx.theme();
-    div().w_full().font_family(theme.mono_font_family.clone()).text_size(px(11.)).text_color(theme.muted_foreground).child(post.text.clone()).into_any_element()
+    div().w_full().font_family(theme.mono_font_family.clone()).text_size(ui::kit::scale::TypeStyle::Caption.size(cx)).text_color(theme.muted_foreground).child(post.text.clone()).into_any_element()
 }

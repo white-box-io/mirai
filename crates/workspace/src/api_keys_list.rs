@@ -201,7 +201,7 @@ impl MiraiWindow {
         let (state, state_color) = self.key_state(&provider_id, cx);
         let top = spread_row()
             .items_start()
-            .child(v_flex().flex_1().min_w_0().gap(px(3.)).child(div().truncate().text_size(px(15.)).font_weight(FontWeight::MEDIUM).child(title)).when(!text(row, "account").is_empty(), |column| column.child(mono(text(row, "account"), theme.muted_foreground, cx).truncate())))
+            .child(v_flex().flex_1().min_w_0().gap(px(3.)).child(div().truncate().text_size(ui::kit::scale::TypeStyle::Title.size(cx)).font_weight(FontWeight::MEDIUM).child(title)).when(!text(row, "account").is_empty(), |column| column.child(mono(text(row, "account"), theme.muted_foreground, cx).truncate())))
             .child(div().max_w(px(150.)).child(mono(state, state_color, cx).truncate()));
         let key_line = spread_row().child(mono("key", theme.muted_foreground.opacity(0.7), cx)).child(div().flex_1()).child(mono(text(row, "key"), theme.foreground, cx));
         let usage = has_daily_usage(row).then(|| self.render_key_usage(&provider_id, self.api_keys.usage.get(&provider_id), cx));

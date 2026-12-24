@@ -51,7 +51,7 @@ pub(super) fn pieces(text: &str) -> Vec<Piece> {
 impl MiraiWindow {
     pub(super) fn render_post_body(&self, text: &str, post_id: u64, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme().clone();
-        let body = |content: Div| content.text_size(px(14.)).font_weight(FontWeight::MEDIUM).text_color(theme.foreground);
+        let body = |content: Div| content.text_size(ui::kit::scale::TypeStyle::Title.size(cx)).font_weight(FontWeight::MEDIUM).text_color(theme.foreground);
         let pieces = pieces(text);
         if !pieces.iter().any(|piece| matches!(piece, Piece::File(_))) {
             return body(div()).child(text.to_string()).into_any_element();
@@ -82,7 +82,7 @@ impl MiraiWindow {
             .cursor_pointer()
             .hover(|style| style.bg(tones.line))
             .child(icon("file", 12., theme.muted_foreground))
-            .child(div().font_family(theme.mono_font_family.clone()).text_size(px(12.)).text_color(theme.foreground).child(label))
+            .child(div().font_family(theme.mono_font_family.clone()).text_size(ui::kit::scale::TypeStyle::Small.size(cx)).text_color(theme.foreground).child(label))
             .tooltip(|window, cx| Tooltip::new("Click to open · Ctrl+click opens beside").build(window, cx))
             .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| this.open_room_file(&path, event.modifiers().control, window, cx)))
     }

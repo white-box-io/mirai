@@ -358,7 +358,7 @@ pub fn settings_section_with_action(title: impl Into<SharedString>, description:
 pub fn list_header(columns: &[&str], cx: &App) -> AnyElement {
     let mut header = h_flex().w_full().h(LIST_HEADER_HEIGHT).px(space(3.)).gap(space(2.5)).items_center();
     for (position, name) in columns.iter().enumerate() {
-        let cell = div().text_size(px(10.)).font_weight(FontWeight::MEDIUM).text_color(foreground_secondary(cx)).child(name.to_uppercase());
+        let cell = div().text_size(crate::kit::scale::TypeStyle::Caption.size(cx)).font_weight(FontWeight::MEDIUM).text_color(foreground_secondary(cx)).child(name.to_uppercase());
         header = header.child(if position == 0 { cell.flex_1().min_w_0() } else { cell.flex_none() });
     }
     header.into_any_element()

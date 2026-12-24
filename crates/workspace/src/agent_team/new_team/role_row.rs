@@ -29,9 +29,9 @@ impl NewTeamPage {
         let names = v_flex()
             .flex_1()
             .min_w_0()
-            .child(div().text_size(px(14.)).font_weight(FontWeight::SEMIBOLD).text_color(colors.name).child(Input::new(&row.name).appearance(false).with_size(gpui_kit::component::Size::Small)))
+            .child(div().text_size(ui::kit::scale::TypeStyle::Title.size(cx)).font_weight(FontWeight::SEMIBOLD).text_color(colors.name).child(Input::new(&row.name).appearance(false).with_size(gpui_kit::component::Size::Small)))
             .when(helper.is_some(), |column| {
-                column.child(div().font_family(theme.mono_font_family.clone()).text_size(px(11.)).text_color(tones.faint).child(Input::new(&row.role).appearance(false).with_size(gpui_kit::component::Size::XSmall)))
+                column.child(div().font_family(theme.mono_font_family.clone()).text_size(ui::kit::scale::TypeStyle::Caption.size(cx)).text_color(tones.faint).child(Input::new(&row.role).appearance(false).with_size(gpui_kit::component::Size::XSmall)))
             });
         let remove = helper.map(|index| {
             div()

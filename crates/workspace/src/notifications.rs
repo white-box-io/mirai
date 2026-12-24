@@ -200,7 +200,7 @@ impl MiraiWindow {
                         .rounded_full()
                         .bg(theme.primary)
                         .text_color(theme.primary_foreground)
-                        .text_size(px(10.))
+                        .text_size(ui::kit::scale::TypeStyle::Caption.size(cx))
                         .flex()
                         .items_center()
                         .justify_center()

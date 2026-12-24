@@ -245,7 +245,7 @@ impl ClaudePanel {
             .items_center()
             .gap_1()
             .child(ui::mirai_icon("terminal").size(px(24.)).text_color(theme.muted_foreground))
-            .child(div().text_size(px(16.)).font_weight(FontWeight::SEMIBOLD).child("New terminal"))
+            .child(div().text_size(ui::kit::scale::TypeStyle::Heading.size(cx)).font_weight(FontWeight::SEMIBOLD).child("New terminal"))
             .child(div().text_sm().text_center().text_color(theme.muted_foreground).child("Pick where it runs and what starts in it."));
 
         let error = self.terminal_error.clone().map(|message| div().text_sm().text_color(theme.danger).child(message));

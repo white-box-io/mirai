@@ -101,7 +101,7 @@ impl MiraiWindow {
                     .flex_1()
                     .min_w_0()
                     .gap(px(3.))
-                    .child(div().truncate().text_size(px(15.)).font_weight(FontWeight::MEDIUM).when_some(accent, |name, color| name.text_color(color)).child(title))
+                    .child(div().truncate().text_size(ui::kit::scale::TypeStyle::Title.size(cx)).font_weight(FontWeight::MEDIUM).when_some(accent, |name, color| name.text_color(color)).child(title))
                     .when(!identity.is_empty(), |column| column.child(mono(identity, theme.muted_foreground, cx).truncate())),
             )
             .when(row.is_default, |line| line.child(mono("default", theme.primary, cx)))

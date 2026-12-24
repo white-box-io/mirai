@@ -104,5 +104,5 @@ fn group_or_note(rows: Vec<AnyElement>, note: &'static str, cx: &App) -> Vec<Any
         return rows;
     }
     let theme = cx.theme();
-    vec![div().px(px(8.)).py(px(6.)).text_size(px(12.)).text_color(theme.muted_foreground).child(note).into_any_element()]
+    vec![div().px(px(8.)).py(px(6.)).text_size(ui::kit::scale::TypeStyle::Small.size(cx)).text_color(theme.muted_foreground).child(note).into_any_element()]
 }

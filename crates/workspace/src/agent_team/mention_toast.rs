@@ -71,7 +71,7 @@ impl MiraiWindow {
             .w_full()
             .gap(px(8.))
             .items_center()
-            .child(div().flex_1().font_family(theme.mono_font_family.clone()).text_size(px(11.)).text_color(tones.faint).child("Mirai · Team room"))
+            .child(div().flex_1().font_family(theme.mono_font_family.clone()).text_size(ui::kit::scale::TypeStyle::Caption.size(cx)).text_color(tones.faint).child("Mirai · Team room"))
             .child(icon("volume", 13., theme.muted_foreground))
             .child(
                 div()
@@ -92,8 +92,8 @@ impl MiraiWindow {
                 v_flex()
                     .flex_1()
                     .min_w_0()
-                    .child(div().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).child(format!("{} asks you", toast.from)))
-                    .child(div().text_size(px(13.)).text_color(theme.muted_foreground).line_clamp(2).child(toast.text.clone())),
+                    .child(div().text_size(ui::kit::scale::TypeStyle::Body.size(cx)).font_weight(FontWeight::SEMIBOLD).child(format!("{} asks you", toast.from)))
+                    .child(div().text_size(ui::kit::scale::TypeStyle::Body.size(cx)).text_color(theme.muted_foreground).line_clamp(2).child(toast.text.clone())),
             );
         let buttons = h_flex()
             .gap(px(8.))

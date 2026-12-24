@@ -25,7 +25,7 @@ enum Part<'a> {
 
 fn title(team: &Team, parts: Vec<Part<'_>>, cx: &App) -> Div {
     let theme = cx.theme();
-    let mut row = h_flex().flex_wrap().justify_center().items_baseline().gap(px(4.)).text_size(px(13.));
+    let mut row = h_flex().flex_wrap().justify_center().items_baseline().gap(px(4.)).text_size(ui::kit::scale::TypeStyle::Body.size(cx));
     for part in parts {
         row = row.child(match part {
             Part::Name(name) => div().font_weight(FontWeight::SEMIBOLD).text_color(member_colors(hue_of(team, name), cx).name).child(name.to_string()),
@@ -38,7 +38,7 @@ fn title(team: &Team, parts: Vec<Part<'_>>, cx: &App) -> Div {
 }
 
 fn sub_line(text: String, color: Hsla, cx: &App) -> Div {
-    div().font_family(cx.theme().mono_font_family.clone()).text_size(px(11.)).text_color(color).text_center().child(text)
+    div().font_family(cx.theme().mono_font_family.clone()).text_size(ui::kit::scale::TypeStyle::Caption.size(cx)).text_color(color).text_center().child(text)
 }
 
 fn face(team: &Team, name: &str, cx: &App) -> Div {

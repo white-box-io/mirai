@@ -48,7 +48,7 @@ fn model_pill_content(provider: &str, model: String, loading: bool, effort: Opti
         .min_w_0()
         .gap(px(8.))
         .items_center()
-        .text_size(px(13.))
+        .text_size(px(ui::kit::scale::TypeStyle::Body.base_px()))
         .when(!composer_kit::is_compact(), |row| row.child(mark))
         .child(div().min_w_0().truncate().text_color(theme.foreground).child(model))
         .when_some(effort, |row, (level, levels)| row.child(crate::model_picker::effort_dots(level, levels, theme.foreground)))

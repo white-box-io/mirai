@@ -109,7 +109,7 @@ impl MiraiWindow {
         div()
             .relative()
             .flex_none()
-            .text_size(px(13.))
+            .text_size(ui::kit::scale::TypeStyle::Body.size(cx))
             .child(width_probe)
             .child(body)
             .mx(-BOX_PADDING)

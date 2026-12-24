@@ -17,7 +17,7 @@ impl ChatList {
             .gap_1p5()
             .items_center()
             .cursor_pointer()
-            .text_size(px(13.))
+            .text_size(ui::kit::scale::TypeStyle::Body.size(cx))
             .text_color(theme.muted_foreground)
             .hover(|style| style.text_color(theme.foreground))
             .child(ui::mirai_icon(if open { "chevron-down" } else { "chevron-right" }))

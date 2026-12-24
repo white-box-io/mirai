@@ -49,7 +49,7 @@ impl MiraiWindow {
         let groups = self.member_changes(team);
         let mut column = room_column().gap(px(18.));
         if groups.is_empty() {
-            column = column.child(div().text_size(px(13.)).text_color(theme.muted_foreground).child("No file changes yet."));
+            column = column.child(div().text_size(ui::kit::scale::TypeStyle::Body.size(cx)).text_color(theme.muted_foreground).child("No file changes yet."));
         }
         for group in groups {
             let (added, removed) = group.files.iter().fold((0, 0), |(added, removed), (_, plus, minus)| (added + plus, removed + minus));
@@ -59,8 +59,8 @@ impl MiraiWindow {
                 .gap(px(8.))
                 .items_center()
                 .child(avatar(&group.name, group.hue, px(24.), cx))
-                .child(div().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).text_color(member_colors(group.hue, cx).name).child(group.name.clone()))
-                .child(div().font_family(theme.mono_font_family.clone()).text_size(px(11.)).text_color(tones.faint).child(if count == 1 { "1 file".to_string() } else { format!("{count} files") }))
+                .child(div().text_size(ui::kit::scale::TypeStyle::Body.size(cx)).font_weight(FontWeight::SEMIBOLD).text_color(member_colors(group.hue, cx).name).child(group.name.clone()))
+                .child(div().font_family(theme.mono_font_family.clone()).text_size(ui::kit::scale::TypeStyle::Caption.size(cx)).text_color(tones.faint).child(if count == 1 { "1 file".to_string() } else { format!("{count} files") }))
                 .child(div().flex_1())
                 .child(plus_minus(added, removed, cx));
             let rows: Vec<AnyElement> = group
@@ -81,7 +81,7 @@ impl MiraiWindow {
                         .cursor_pointer()
                         .when(selected, |row| row.bg(tones.track))
                         .hover(|style| style.bg(tones.card))
-                        .child(div().flex_1().min_w_0().truncate().font_family(theme.mono_font_family.clone()).text_size(px(12.)).child(hub::relative_path(path, &group.cwd)))
+                        .child(div().flex_1().min_w_0().truncate().font_family(theme.mono_font_family.clone()).text_size(ui::kit::scale::TypeStyle::Small.size(cx)).child(hub::relative_path(path, &group.cwd)))
                         .child(plus_minus(*plus, *minus, cx))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.team_ui.diff = Some(target.clone());

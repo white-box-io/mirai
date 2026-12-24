@@ -194,7 +194,7 @@ impl NewTeamPage {
             .px(px(20.))
             .pb(px(16.))
             .gap(px(10.))
-            .child(div().font_family(theme.mono_font_family.clone()).text_size(px(11.)).text_color(tones.faint).child("The team waits for your first message in the room."))
+            .child(div().font_family(theme.mono_font_family.clone()).text_size(ui::kit::scale::TypeStyle::Caption.size(cx)).text_color(tones.faint).child("The team waits for your first message in the room."))
             .children(naming)
             .child(
                 h_flex()
@@ -212,7 +212,7 @@ impl NewTeamPage {
 }
 
 fn section_label(text: &'static str, cx: &App) -> Div {
-    div().text_size(px(13.)).font_weight(FontWeight::MEDIUM).text_color(cx.theme().muted_foreground).child(text)
+    div().text_size(ui::kit::scale::TypeStyle::Body.size(cx)).font_weight(FontWeight::MEDIUM).text_color(cx.theme().muted_foreground).child(text)
 }
 
 impl Render for NewTeamPage {
@@ -232,12 +232,12 @@ impl Render for NewTeamPage {
             .pt(px(16.))
             .pb(px(20.))
             .gap(px(10.))
-            .child(div().text_size(px(16.)).font_weight(FontWeight::SEMIBOLD).child("New team"))
-            .child(h_flex().w_full().items_baseline().child(section_label("Start from", cx)).child(div().flex_1()).child(div().font_family(mono.clone()).text_size(px(11.)).text_color(tones.faint).child("or build below")))
+            .child(div().text_size(ui::kit::scale::TypeStyle::Heading.size(cx)).font_weight(FontWeight::SEMIBOLD).child("New team"))
+            .child(h_flex().w_full().items_baseline().child(section_label("Start from", cx)).child(div().flex_1()).child(div().font_family(mono.clone()).text_size(ui::kit::scale::TypeStyle::Caption.size(cx)).text_color(tones.faint).child("or build below")))
             .child(cards)
             .child(section_label("Leader", cx))
             .child(leader)
-            .child(h_flex().w_full().items_baseline().child(section_label("Helpers", cx)).child(div().flex_1()).child(div().font_family(mono.clone()).text_size(px(11.)).text_color(tones.faint).child(format!("{} of {}", self.helpers.len(), self.max_size))))
+            .child(h_flex().w_full().items_baseline().child(section_label("Helpers", cx)).child(div().flex_1()).child(div().font_family(mono.clone()).text_size(ui::kit::scale::TypeStyle::Caption.size(cx)).text_color(tones.faint).child(format!("{} of {}", self.helpers.len(), self.max_size))))
             .children(helpers)
             .when(can_add, |form| {
                 form.child(
@@ -246,7 +246,7 @@ impl Render for NewTeamPage {
                         .gap(px(6.))
                         .py(px(4.))
                         .items_center()
-                        .text_size(px(13.))
+                        .text_size(ui::kit::scale::TypeStyle::Body.size(cx))
                         .font_weight(FontWeight::MEDIUM)
                         .cursor_pointer()
                         .hover(|style| style.text_color(theme.muted_foreground))

@@ -104,7 +104,7 @@ impl MiraiWindow {
         };
         let top = spread_row()
             .items_start()
-            .child(v_flex().flex_1().min_w_0().gap(px(3.)).child(div().truncate().text_size(px(14.)).font_weight(FontWeight::MEDIUM).child(group_title(group))).child(mono(command_label(command.as_deref()), theme.muted_foreground, cx).truncate()))
+            .child(v_flex().flex_1().min_w_0().gap(px(3.)).child(div().truncate().text_size(ui::kit::scale::TypeStyle::Title.size(cx)).font_weight(FontWeight::MEDIUM).child(group_title(group))).child(mono(command_label(command.as_deref()), theme.muted_foreground, cx).truncate()))
             .child(mono(state, state_color, cx));
         let switch = Switch::new(SharedString::from(format!("lsp-{group}"))).checked(enabled).on_click(cx.listener(move |this, on: &bool, _, cx| {
             agent::sounds::play(agent::sounds::Sound::Toggle);
@@ -141,7 +141,7 @@ fn running_server_card(server: &ServerInfo, cx: &App) -> AnyElement {
     let ram_mb = agent::winproc::usage(server.process_id).ram_bytes / BYTES_PER_MB;
     let top = spread_row()
         .items_start()
-        .child(v_flex().flex_1().min_w_0().gap(px(3.)).child(div().truncate().text_size(px(14.)).font_weight(FontWeight::MEDIUM).child(server.name.clone())).child(mono(root_label(server), theme.muted_foreground, cx).truncate()))
+        .child(v_flex().flex_1().min_w_0().gap(px(3.)).child(div().truncate().text_size(ui::kit::scale::TypeStyle::Title.size(cx)).font_weight(FontWeight::MEDIUM).child(server.name.clone())).child(mono(root_label(server), theme.muted_foreground, cx).truncate()))
         .child(mono("running", theme.success, cx));
     let footer = mono(server_detail(server, ram_mb), theme.muted_foreground, cx);
     language_card(cx).child(top).child(key_value_line("pid", server.process_id.to_string(), cx)).child(div().flex_1()).child(footer).into_any_element()

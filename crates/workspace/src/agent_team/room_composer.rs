@@ -101,8 +101,8 @@ impl MiraiWindow {
                 .overflow_hidden()
                 .gap_2()
                 .items_center()
-                .child(div().text_size(px(13.)).font_weight(FontWeight::MEDIUM).child("Team"))
-                .child(div().font_family(theme.mono_font_family.clone()).text_size(px(11.)).text_color(tones.accent).child(target))
+                .child(div().text_size(ui::kit::scale::TypeStyle::Body.size(cx)).font_weight(FontWeight::MEDIUM).child("Team"))
+                .child(div().font_family(theme.mono_font_family.clone()).text_size(ui::kit::scale::TypeStyle::Caption.size(cx)).text_color(tones.accent).child(target))
                 .children(cancel_reply)
                 .children(hint)
                 .into_any_element()
@@ -166,8 +166,8 @@ impl MiraiWindow {
                     .when(position == highlighted, |row| row.bg(tones.track))
                     .hover(|style| style.bg(tones.card))
                     .child(icon(glyph, 14., theme.muted_foreground))
-                    .child(div().text_size(px(13.)).font_weight(FontWeight::MEDIUM).child(format!("@{name}")))
-                    .child(div().font_family(theme.mono_font_family.clone()).text_size(px(11.)).text_color(tones.faint).child(detail))
+                    .child(div().text_size(ui::kit::scale::TypeStyle::Body.size(cx)).font_weight(FontWeight::MEDIUM).child(format!("@{name}")))
+                    .child(div().font_family(theme.mono_font_family.clone()).text_size(ui::kit::scale::TypeStyle::Caption.size(cx)).text_color(tones.faint).child(detail))
                     .on_click(cx.listener(move |this, _, window, cx| this.choose_file(chosen.clone(), window, cx))),
             );
         }

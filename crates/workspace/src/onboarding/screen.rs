@@ -180,7 +180,7 @@ pub(super) fn render_screen(mut screen: Screen, window: &Window, cx: &mut Contex
     let inline = screen.inline_actions;
     let (inline_actions, side_actions) = if inline { (actions, None) } else { (None, actions) };
 
-    let number = screen.number.take().map(|number| div().text_size(px(20.)).line_height(px(28.)).text_color(theme.foreground.opacity(0.4)).child(number));
+    let number = screen.number.take().map(|number| div().text_size(ui::kit::scale::TypeStyle::Display.size(cx)).line_height(px(28.)).text_color(theme.foreground.opacity(0.4)).child(number));
     let title = v_flex()
         .text_size(px(title_size(window_width)))
         .line_height(relative(1.08))

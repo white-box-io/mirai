@@ -10,7 +10,7 @@ use super::data::{ThreadModels, matching_models};
 use crate::session_chips::model_label;
 
 fn quiet_line(text: impl Into<SharedString>, cx: &App) -> Div {
-    div().px(px(16.)).py(px(12.)).text_size(px(12.)).text_color(cx.theme().muted_foreground).child(text.into())
+    div().px(px(16.)).py(px(12.)).text_size(ui::kit::scale::TypeStyle::Small.size(cx)).text_color(cx.theme().muted_foreground).child(text.into())
 }
 
 /// A small outlined button for the one thing you can do here.
@@ -118,7 +118,7 @@ impl ModelPicker {
         let is_current = data.model.as_ref() == Some(model_id);
         let note = data.notes.iter().find(|(note_id, _)| note_id == model_id).map(|(_, note)| note.clone()).filter(|note| !note.is_empty());
         let picked = model_id.clone();
-        let mono = |text: String| div().flex_none().w(px(12.)).text_right().font_family(theme.mono_font_family.clone()).text_size(px(11.)).text_color(theme.muted_foreground).child(text);
+        let mono = |text: String| div().flex_none().w(px(12.)).text_right().font_family(theme.mono_font_family.clone()).text_size(ui::kit::scale::TypeStyle::Caption.size(cx)).text_color(theme.muted_foreground).child(text);
         h_flex()
             .id(SharedString::from(format!("picker-model-{model_id}")))
             .min_h(px(if note.is_some() { 52. } else { 40. }))
@@ -135,8 +135,8 @@ impl ModelPicker {
                     .flex_1()
                     .min_w_0()
                     .gap(px(2.))
-                    .child(div().truncate().text_size(px(14.)).when(is_current, |name| name.font_weight(FontWeight::MEDIUM)).child(model_label(&data.current_provider, model_id, name)))
-                    .children(note.map(|note| div().truncate().text_size(px(12.)).text_color(theme.muted_foreground).child(note))),
+                    .child(div().truncate().text_size(ui::kit::scale::TypeStyle::Title.size(cx)).when(is_current, |name| name.font_weight(FontWeight::MEDIUM)).child(model_label(&data.current_provider, model_id, name)))
+                    .children(note.map(|note| div().truncate().text_size(ui::kit::scale::TypeStyle::Small.size(cx)).text_color(theme.muted_foreground).child(note))),
             )
             .children(is_current.then(|| ui::mirai_icon("check").size(px(14.)).text_color(theme.foreground)))
             .children((numbered && index < 9).then(|| mono((index + 1).to_string())))

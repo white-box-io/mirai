@@ -41,7 +41,7 @@ impl MiraiWindow {
                     .min_w_0()
                     .truncate()
                     .font_family(mono.clone())
-                    .text_size(px(12.))
+                    .text_size(ui::kit::scale::TypeStyle::Small.size(cx))
                     .cursor_pointer()
                     .hover(|style| style.underline())
                     .child(hub::relative_path(path, &cwd))
@@ -59,7 +59,7 @@ impl MiraiWindow {
                         cx.notify();
                     })),
             );
-        let mut lines = v_flex().w_full().py(px(6.)).font_family(mono).text_size(px(12.));
+        let mut lines = v_flex().w_full().py(px(6.)).font_family(mono).text_size(ui::kit::scale::TypeStyle::Small.size(cx));
         match &change {
             Some(change) => {
                 for (kind, text) in &change.lines {

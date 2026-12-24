@@ -309,7 +309,7 @@ impl ModelPicker {
             .border_color(ui::synara::hairline(theme))
             .child(ui::mirai_icon("search").size(px(15.)).text_color(theme.muted_foreground))
             .child(div().flex_1().child(Input::new(&self.search).appearance(false)))
-            .child(div().font_family(theme.mono_font_family.clone()).text_size(px(11.)).text_color(theme.muted_foreground).child("Esc"))
+            .child(div().font_family(theme.mono_font_family.clone()).text_size(ui::kit::scale::TypeStyle::Caption.size(cx)).text_color(theme.muted_foreground).child("Esc"))
     }
 
     fn render_key_hints(&self, has_thinking: bool, cx: &App) -> impl IntoElement + use<> {
@@ -324,7 +324,7 @@ impl ModelPicker {
             .gap(px(20.))
             .items_center()
             .font_family(theme.mono_font_family.clone())
-            .text_size(px(11.))
+            .text_size(ui::kit::scale::TypeStyle::Caption.size(cx))
             .border_t_1()
             .border_color(ui::synara::hairline(&theme))
             .child(hint("1 to 9", "model"))
@@ -351,7 +351,7 @@ impl Render for ModelPicker {
         let lists = h_flex().w_full().h(LISTS_HEIGHT).items_stretch().child(self.render_agents(&groups, &provider, cx)).child(right);
         v_flex()
             .w(PICKER_WIDTH)
-            .text_size(px(13.))
+            .text_size(ui::kit::scale::TypeStyle::Body.size(cx))
             .text_color(cx.theme().foreground)
             .capture_key_down(cx.listener(Self::on_number_key))
             .capture_action(cx.listener(|this, _: &IndentInline, window, cx| {

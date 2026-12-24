@@ -36,7 +36,7 @@ pub fn brand_block(width: Pixels, mark: impl IntoElement, cx: &App) -> Div {
         .gap_2()
         .pl((::theme::sizes::ACTIVITY_BAR_WIDTH - px(16.)) / 2.)
         .child(mark)
-        .child(div().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).text_color(cx.theme().foreground).child("Mirai"))
+        .child(div().text_size(crate::kit::scale::TypeStyle::Body.size(cx)).font_weight(FontWeight::SEMIBOLD).text_color(cx.theme().foreground).child("Mirai"))
 }
 
 /// Ghost label button, as the project name and the File / Edit / View menu titles.

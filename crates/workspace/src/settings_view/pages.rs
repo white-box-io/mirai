@@ -57,7 +57,7 @@ impl MiraiWindow {
                 .min_w(px(340.))
                 .p(px(18.))
                 .gap(px(12.))
-                .child(div().truncate().text_size(px(14.)).font_weight(FontWeight::MEDIUM).child(name.clone()))
+                .child(div().truncate().text_size(ui::kit::scale::TypeStyle::Title.size(cx)).font_weight(FontWeight::MEDIUM).child(name.clone()))
                 .child(mono(detail, theme.muted_foreground, cx))
                 .child(div().flex_1())
                 .child(footer);

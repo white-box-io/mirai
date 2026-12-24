@@ -54,9 +54,9 @@ impl MiraiWindow {
                             .gap_2()
                             .items_center()
                             .child(avatar(&request.post.from, hue_of(request.team, &request.post.from), px(20.), cx))
-                            .child(div().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).child(format!("{} wants to add {}", request.post.from, request.name))),
+                            .child(div().text_size(ui::kit::scale::TypeStyle::Body.size(cx)).font_weight(FontWeight::SEMIBOLD).child(format!("{} wants to add {}", request.post.from, request.name))),
                     )
-                    .child(div().text_size(px(13.)).text_color(theme.muted_foreground).line_clamp(3).child(detail))
+                    .child(div().text_size(ui::kit::scale::TypeStyle::Body.size(cx)).text_color(theme.muted_foreground).line_clamp(3).child(detail))
                     .child(footer),
             )
             .into_any_element()
@@ -64,5 +64,5 @@ impl MiraiWindow {
 }
 
 fn status_word(word: &'static str, color: Hsla, mono: SharedString) -> AnyElement {
-    div().font_family(mono).text_size(px(11.)).text_color(color).child(word).into_any_element()
+    div().font_family(mono).text_size(px(ui::kit::scale::TypeStyle::Caption.base_px())).text_color(color).child(word).into_any_element()
 }

@@ -26,7 +26,7 @@ pub fn item_card(facts: CardFacts, actions: impl IntoElement, cx: &App) -> AnyEl
                 .flex_1()
                 .min_w_0()
                 .gap(px(3.))
-                .child(div().truncate().text_size(px(14.)).font_weight(FontWeight::MEDIUM).child(facts.name))
+                .child(div().truncate().text_size(crate::kit::scale::TypeStyle::Title.size(cx)).font_weight(FontWeight::MEDIUM).child(facts.name))
                 .child(mono(facts.sub, theme.muted_foreground, cx).truncate()),
         )
         .child(mono(facts.state, state_color, cx));

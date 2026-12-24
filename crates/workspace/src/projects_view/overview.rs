@@ -119,7 +119,7 @@ impl MiraiWindow {
         let trigger = h_flex()
             .gap_1p5()
             .items_center()
-            .child(div().text_size(px(22.)).font_weight(FontWeight::SEMIBOLD).text_color(theme.foreground).truncate().child(chosen.name.clone()))
+            .child(div().text_size(ui::kit::scale::TypeStyle::Display.size(cx)).font_weight(FontWeight::SEMIBOLD).text_color(theme.foreground).truncate().child(chosen.name.clone()))
             .child(ui::mirai_icon("chevron-down").text_color(theme.muted_foreground));
         Button::new("project-switcher").ghost().child(trigger).dropdown_menu(move |menu, _, _| {
             let mut menu = menu;

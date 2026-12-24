@@ -42,7 +42,7 @@ impl NewTeamPage {
                     .chain(template.helpers.iter().enumerate().map(|(position, helper)| (helper.name.clone(), team::hue_for_member(position + 1))))
                     .collect();
                 card(SharedString::from(format!("team-template-{index}")), self.picked == Some(index))
-                    .child(div().truncate().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).child(template.name.clone()))
+                    .child(div().truncate().text_size(ui::kit::scale::TypeStyle::Small.size(cx)).font_weight(FontWeight::SEMIBOLD).child(template.name.clone()))
                     .child(avatar_stack(&faces, px(18.), px(5.), theme.background, cx))
                     .on_click(cx.listener(move |this, _, window, cx| this.pick_template(Some(index), window, cx)))
                     .into_any_element()
@@ -50,7 +50,7 @@ impl NewTeamPage {
             .collect();
         cards.push(
             card("team-template-blank".into(), self.picked.is_none())
-                .child(h_flex().gap(px(8.)).items_center().child(icon("plus", 14., theme.foreground)).child(div().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).child(team::BLANK_TEMPLATE)))
+                .child(h_flex().gap(px(8.)).items_center().child(icon("plus", 14., theme.foreground)).child(div().text_size(ui::kit::scale::TypeStyle::Small.size(cx)).font_weight(FontWeight::SEMIBOLD).child(team::BLANK_TEMPLATE)))
                 .on_click(cx.listener(|this, _, window, cx| this.pick_template(None, window, cx)))
                 .into_any_element(),
         );
