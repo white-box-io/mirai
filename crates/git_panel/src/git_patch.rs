@@ -31,6 +31,13 @@ pub fn unstage_lines(top: &Path, path: &str, chosen_new: &[usize], chosen_old: &
     Ok(())
 }
 
+/// Whether the index holds the same text as HEAD for this file (nothing staged yet).
+pub fn index_matches_head(top: &Path, path: &str) -> bool {
+    let head = git_cli::run(top, ["show", &format!("HEAD:{path}")]).unwrap_or_default();
+    let index = git_cli::run(top, ["show", &format!(":{path}")]).unwrap_or_default();
+    head == index
+}
+
 pub fn revert_patch(top: &Path, patch: &str) -> Result<(), String> {
     apply_patch(top, patch, &REVERT_ARGS)
 }

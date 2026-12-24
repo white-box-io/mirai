@@ -2,7 +2,7 @@
 //! Used for "Diff with Server", git and thread diffs, and comparing two local files.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{ActiveTheme as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Sizable as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use office::diff_hunks::group_hunks;
@@ -214,6 +214,51 @@ impl DiffView {
             .child(Button::new(("hunk-revert", hunk_index)).label("Revert").ghost().on_click(cx.listener(move |this, _, window, cx| this.confirm_revert_hunk(hunk_index, window, cx))))
     }
 
+    /// A changed row of a working-copy diff, with a "Stage line" button that shows on hover.
+    fn render_stageable_row(&self, row: &SideRow, cx: &mut Context<Self>) -> AnyElement {
+        let key = (row.left.as_ref().map_or(0, |line| line.number), row.right.as_ref().map_or(0, |line| line.number));
+        let group = SharedString::from(format!("diff-line-{}-{}", key.0, key.1));
+        let chosen = row.clone();
+        div()
+            .relative()
+            .w_full()
+            .group(group.clone())
+            .child(render_row(row, cx))
+            .child(
+                div().absolute().top_0().right_1().h(ROW_HEIGHT).flex().items_center().invisible().group_hover(group, |style| style.visible()).child(
+                    Button::new(SharedString::from(format!("stage-line-{}-{}", key.0, key.1)))
+                        .ghost()
+                        .xsmall()
+                        .label("Stage line")
+                        .tooltip("Stage only this line")
+                        .on_click(cx.listener(move |this, _, _, cx| this.stage_row(&chosen, cx))),
+                ),
+            )
+            .into_any_element()
+    }
+
+    /// Stages the added and removed lines of one row. A removed line is staged only while the index still matches
+    /// HEAD, since its line number is HEAD's.
+    fn stage_row(&mut self, row: &SideRow, cx: &mut Context<Self>) {
+        let Some(repo) = self.local_repo.clone() else { return };
+        let added: Vec<usize> = row.right.as_ref().filter(|_| matches!(row.kind, RowKind::Added | RowKind::Modified)).map(|line| line.number - 1).into_iter().collect();
+        let removed: Vec<usize> = row.left.as_ref().filter(|_| matches!(row.kind, RowKind::Removed | RowKind::Modified)).map(|line| line.number - 1).into_iter().collect();
+        cx.spawn(async move |this, cx| {
+            let outcome = cx
+                .background_executor()
+                .spawn(async move {
+                    if !removed.is_empty() && !git_panel::git_patch::index_matches_head(&repo.top, &repo.path) {
+                        return Err("This file already has staged changes: stage the whole block instead".to_string());
+                    }
+                    git_panel::git_patch::stage_lines(&repo.top, &repo.path, &added, &removed)?;
+                    Ok(git_panel::git_patch::working_rows(&repo.top, &repo.path))
+                })
+                .await;
+            let _ = this.update(cx, |this, cx| this.finish_hunk_action(outcome, cx));
+        })
+        .detach();
+    }
+
     fn compute_change_map(&mut self) {
         self.items = match &self.state {
             DiffState::Ready { rows, .. } if self.unified => unified_items(&diff_items(rows, self.whole_file)),
@@ -359,6 +404,7 @@ impl DiffView {
         for item in range.filter_map(|index| self.items.get(index)) {
             elements.push(match item {
                 DiffItem::Header { text, hunk_index } => self.render_hunk_header(text, *hunk_index, cx).into_any_element(),
+                DiffItem::Row(row) if self.local_repo.is_some() && !self.whole_file && row.kind != RowKind::Same => self.render_stageable_row(row, cx),
                 DiffItem::Row(row) => render_row(row, cx).into_any_element(),
                 DiffItem::Unified { kind, old_number, new_number, text, parts } => render_unified_line(*kind, *old_number, *new_number, text, parts, cx).into_any_element(),
             });
