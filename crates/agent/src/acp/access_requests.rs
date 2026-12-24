@@ -76,6 +76,25 @@ mod tests {
         assert_eq!(command_text(&json!(["bash", "-lc", "ls && rm x"])).as_deref(), Some("bash -lc 'ls && rm x'"));
     }
 
+    /// The shape Mirai's own agents (mirai_agent, mini_agent) send: the command is read from rawInput,
+    /// not from the title, which they cut at 120 characters.
+    #[::core::prelude::v1::test]
+    fn mirai_agent_requests_are_judged_by_the_whole_command() {
+        use crate::access::{judge, AccessLevel, SessionAccess, Verdict};
+        let command = format!("git status && del /q {}", "x".repeat(200));
+        let shell = json!({ "toolCallId": "c1", "title": "git status", "kind": "execute", "rawInput": { "command": command }, "locations": [] });
+        let request = acp_access_request(&shell);
+        assert_eq!(request.command.as_deref(), Some(command.as_str()));
+        let access = SessionAccess { level: AccessLevel::Edit, allowed_commands: vec!["git status".into()], project_root: "F:/mirai".into(), hold_changes: false };
+        assert_eq!(judge(&access, &request), Verdict::AskUser);
+        let edit = json!({ "toolCallId": "c2", "kind": "edit", "rawInput": { "path": "src/a.rs" }, "locations": [{ "path": "F:/mirai/src/a.rs" }] });
+        assert_eq!(judge(&access, &acp_access_request(&edit)), Verdict::Allow);
+        let outside = json!({ "toolCallId": "c3", "kind": "edit", "locations": [{ "path": "C:/Windows/a.txt" }] });
+        assert_eq!(judge(&access, &acp_access_request(&outside)), Verdict::AskUser);
+        let read_only = SessionAccess { level: AccessLevel::ReadOnly, ..access };
+        assert_eq!(judge(&read_only, &acp_access_request(&edit)), Verdict::Deny);
+    }
+
     #[::core::prelude::v1::test]
     fn a_file_change_without_known_files_has_no_paths() {
         let params = json!({ "itemId": "1", "grantRoot": "F:/mirai" });

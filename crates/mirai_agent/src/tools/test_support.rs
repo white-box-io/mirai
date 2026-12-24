@@ -21,7 +21,7 @@ impl TestDir {
         let path = std::env::temp_dir().join(format!("mirai_agent_test_{}_{unique}", std::process::id()));
         std::fs::create_dir_all(&path).expect("create test folder");
         let (cancel_sender, cancel) = watch::channel(false);
-        let ctx = ToolContext { cwd: path.clone(), cancel, read_only: false, reads: Default::default() };
+        let ctx = ToolContext { cwd: path.clone(), cancel, read_only: false, reads: Default::default(), approver: None };
         Self { path, cancel_sender: Arc::new(cancel_sender), ctx }
     }
 

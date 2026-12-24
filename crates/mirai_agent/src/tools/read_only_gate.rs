@@ -4,9 +4,14 @@ use super::context::ToolOutput;
 
 const CHANGING_TOOLS: &[&str] = &["write", "edit", "shell"];
 
+/// The built-in tools that change files or run commands.
+pub fn changes_things(tool_name: &str) -> bool {
+    CHANGING_TOOLS.contains(&tool_name)
+}
+
 /// The refusal to hand the model, or None when the tool may run.
 pub fn refusal(tool_name: &str, read_only: bool) -> Option<ToolOutput> {
-    if !read_only || !CHANGING_TOOLS.contains(&tool_name) {
+    if !read_only || !changes_things(tool_name) {
         return None;
     }
     Some(ToolOutput::error(format!(

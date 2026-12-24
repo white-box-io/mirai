@@ -98,7 +98,7 @@ impl<B: ChatBackend + 'static> Server<B> {
         }
     }
 
-    pub(super) async fn prompt(&self, params: &Value) -> MethodResult {
+    pub(super) async fn prompt(self: &Rc<Self>, params: &Value) -> MethodResult {
         let session = self.find_session(params)?;
         if session.running.replace(true) {
             return Err("a prompt is already running in this session".into());
@@ -108,14 +108,20 @@ impl<B: ChatBackend + 'static> Server<B> {
         outcome
     }
 
-    async fn run_prompt(&self, session: &Session, text: &str) -> MethodResult {
+    async fn run_prompt(self: &Rc<Self>, session: &Session, text: &str) -> MethodResult {
         session.cancel.send_replace(false);
         let tools = self.session_tools(session).await;
         let choice = session.provider.borrow().clone();
         let mut history = session.history.borrow_mut();
         let pushed_before = history.pushed_count();
         history.push(ChatMessage::User { content: text.to_string() });
-        let ctx = ToolContext { cwd: session.cwd.clone(), cancel: session.cancel.subscribe(), read_only: session.read_only.get(), reads: session.reads.clone() };
+        let ctx = ToolContext {
+            cwd: session.cwd.clone(),
+            cancel: session.cancel.subscribe(),
+            read_only: session.read_only.get(),
+            reads: session.reads.clone(),
+            approver: Some(self.approver(session)),
+        };
         let settings = TurnSettings { context_window: choice.context_window, ..TurnSettings::default() };
         let mut rotator = SingleKeyRotator;
         let mut backend = (self.deps.new_backend)(&choice);

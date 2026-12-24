@@ -13,6 +13,8 @@ use std::time::Duration;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::sync::Mutex;
 
+mod approval;
+
 pub const AGENT_ID: &str = "kaggle-mini";
 pub const MODEL: &str = "qwen3.8:27b";
 const CONTEXT_SIZE: u64 = 131_072;
@@ -50,16 +52,21 @@ type Output = Arc<Mutex<tokio::io::Stdout>>;
 pub async fn run() -> Result<()> {
     let output: Output = Arc::new(Mutex::new(tokio::io::stdout()));
     let sessions: Sessions = Arc::default();
+    let replies: approval::Replies = Arc::default();
     let mut lines = BufReader::new(tokio::io::stdin()).lines();
     while let Some(line) = lines.next_line().await? {
         let Ok(message) = serde_json::from_str::<Value>(&line) else { continue };
-        let (output, sessions) = (output.clone(), sessions.clone());
-        tokio::spawn(async move { handle(message, output, sessions).await });
+        if message.get("method").is_none() {
+            approval::take_reply(&replies, message).await;
+            continue;
+        }
+        let (output, sessions, replies) = (output.clone(), sessions.clone(), replies.clone());
+        tokio::spawn(async move { handle(message, output, sessions, replies).await });
     }
     Ok(())
 }
 
-async fn handle(message: Value, output: Output, sessions: Sessions) {
+async fn handle(message: Value, output: Output, sessions: Sessions, replies: approval::Replies) {
     let Some(method) = message.get("method").and_then(Value::as_str).map(String::from) else { return };
     let params = message.get("params").cloned().unwrap_or_default();
     let Some(id) = message.get("id").cloned() else {
@@ -74,7 +81,7 @@ async fn handle(message: Value, output: Output, sessions: Sessions) {
         "initialize" => Ok(json!({ "protocolVersion": 1, "agentCapabilities": { "loadSession": false }, "authMethods": [] })),
         "session/new" => Ok(new_session(&params, &sessions).await),
         "session/set_model" => Ok(json!({})),
-        "session/prompt" => prompt(&params, &sessions, &output).await,
+        "session/prompt" => prompt(&params, &sessions, &output, &replies).await,
         _ => Err(anyhow!("method not found: {method}")),
     };
     let reply = match result {
@@ -102,7 +109,7 @@ async fn new_session(params: &Value, sessions: &Sessions) -> Value {
 }
 
 /// One turn: ask the model, run the tools it calls, repeat until it answers without tools.
-async fn prompt(params: &Value, sessions: &Sessions, output: &Output) -> Result<Value> {
+async fn prompt(params: &Value, sessions: &Sessions, output: &Output, replies: &approval::Replies) -> Result<Value> {
     let session = find_session(params, sessions).await.context("unknown session")?;
     let session_id = params.get("sessionId").and_then(Value::as_str).unwrap_or_default().to_string();
     session.cancelled.store(false, Ordering::Relaxed);
@@ -151,7 +158,11 @@ async fn prompt(params: &Value, sessions: &Sessions, output: &Output) -> Result<
                 "kind": tool_kind(name), "status": "in_progress", "locations": locations
             }))
             .await;
-            let result = run_tool(name, &arguments, &session.cwd, &session.cancelled).await;
+            let asked = approval::Asked { session_id: &session_id, call_id: &call_id, tool_name: name, arguments: &arguments, cwd: &session.cwd };
+            let result = match approval::ask(output, replies, &asked, &session.cancelled).await {
+                Some(refusal) => Err(anyhow!(refusal)),
+                None => run_tool(name, &arguments, &session.cwd, &session.cancelled).await,
+            };
             let (status, text, diff) = match result {
                 Ok(done) => ("completed", done.text, done.diff),
                 Err(error) => ("failed", format!("error: {error}"), None),

@@ -205,6 +205,9 @@ async fn run_one_tool(
         }
     };
     on_update(TurnUpdate::ToolStarted { id: call.id.clone(), name: call.name.clone(), args: args.clone() });
+    if let Some(refusal) = crate::tools::approval::check(ctx, &call.id, &call.name, &args).await {
+        return refusal;
+    }
     tools.run(&call.name, args, ctx).await
 }
 

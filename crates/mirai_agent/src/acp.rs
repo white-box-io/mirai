@@ -1,3 +1,4 @@
+mod approval;
 mod methods;
 mod rotator;
 mod server;

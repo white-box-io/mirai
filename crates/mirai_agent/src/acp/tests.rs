@@ -155,6 +155,57 @@ fn cancel_ends_a_running_prompt_and_second_prompt_is_rejected() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+fn write_call(path: &str) -> Vec<StreamEvent> {
+    let call = ToolCall { id: "call1".into(), name: "write".into(), arguments: json!({ "path": path, "content": "new" }).to_string() };
+    vec![StreamEvent::ToolCallDone(call), StreamEvent::Finished { reason: "tool_calls".into() }]
+}
+
+/// Mirai's side of a permission request: answers it with `option_id` and returns the request.
+async fn answer_permission(client: &mut Client, option_id: &str) -> Value {
+    loop {
+        let message = client.read().await;
+        if message["method"] == "session/request_permission" {
+            let reply = json!({ "jsonrpc": "2.0", "id": message["id"], "result": { "outcome": { "outcome": "selected", "optionId": option_id } } });
+            client.send(reply).await;
+            return message;
+        }
+    }
+}
+
+fn write_with_answer(name: &str, option_id: &str) -> (bool, Value, Value) {
+    let dir = temp_dir(name);
+    let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+    let outcome = LocalSet::new().block_on(&runtime, async {
+        let mut client = start(vec![write_call("b.txt"), text_then_done("done")], false, dir.join("store"));
+        let session_id = open_session(&mut client, &dir.display().to_string()).await;
+        client.send(prompt_request(3, &session_id, "write it")).await;
+        let request = answer_permission(&mut client, option_id).await;
+        let (updates, reply) = client.read_until_reply(3).await;
+        assert_eq!(reply["result"]["stopReason"], "end_turn");
+        let finished = updates.into_iter().find(|update| update["sessionUpdate"] == "tool_call_update").unwrap();
+        (dir.join("b.txt").exists(), request, finished)
+    });
+    let _ = std::fs::remove_dir_all(dir);
+    outcome
+}
+
+#[::core::prelude::v1::test]
+fn a_write_asks_mirai_and_a_refusal_changes_nothing() {
+    let (written, request, finished) = write_with_answer("refused", "reject_once");
+    assert!(!written);
+    assert_eq!(request["params"]["toolCall"]["kind"], "edit");
+    assert_eq!(request["params"]["toolCall"]["toolCallId"], "call1");
+    assert_eq!(finished["status"], "failed");
+    assert!(finished["content"][0]["content"]["text"].as_str().unwrap().contains("refused"));
+}
+
+#[::core::prelude::v1::test]
+fn an_allowed_write_runs() {
+    let (written, _, finished) = write_with_answer("allowed", "allow_once");
+    assert!(written);
+    assert_eq!(finished["status"], "completed");
+}
+
 #[::core::prelude::v1::test]
 fn loaded_session_replays_history_and_continues() {
     let dir = temp_dir("load");

@@ -15,6 +15,8 @@ pub struct ToolContext {
     /// Plan-first research: tools that change things are refused.
     pub read_only: bool,
     pub reads: ReadMemory,
+    /// Asks Mirai before write, edit and shell; None runs them without asking.
+    pub approver: Option<super::approval::Approver>,
 }
 
 #[derive(Debug, Clone, PartialEq)]

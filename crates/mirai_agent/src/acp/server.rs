@@ -5,7 +5,7 @@ use std::rc::Rc;
 
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufRead, AsyncBufReadExt, AsyncWrite, AsyncWriteExt, BufReader};
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, oneshot};
 use tokio::task::LocalSet;
 
 use crate::keys::{ProviderChoice, load_choice};
@@ -28,6 +28,9 @@ pub struct Server<B> {
     pub(super) sessions: RefCell<HashMap<String, Rc<Session>>>,
     pub(super) counter: Cell<u64>,
     output: mpsc::UnboundedSender<String>,
+    /// Requests this agent sent to Mirai, by id, waiting for the reply message.
+    replies: RefCell<HashMap<u64, oneshot::Sender<Value>>>,
+    next_request_id: Cell<u64>,
 }
 
 type MethodResult = Result<Value, String>;
@@ -49,8 +52,27 @@ impl<B: ChatBackend + 'static> Server<B> {
         self.send(reply);
     }
 
+    /// Sends a request to Mirai; the receiver gets its whole reply message, or fails when Mirai goes away.
+    pub(super) fn request(&self, method: &str, params: Value) -> oneshot::Receiver<Value> {
+        let id = self.next_request_id.get() + 1;
+        self.next_request_id.set(id);
+        let (sender, receiver) = oneshot::channel();
+        self.replies.borrow_mut().insert(id, sender);
+        self.send(json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params }));
+        receiver
+    }
+
+    fn on_reply(&self, message: Value) {
+        let Some(id) = message.get("id").and_then(Value::as_u64) else { return };
+        if let Some(sender) = self.replies.borrow_mut().remove(&id) {
+            let _ = sender.send(message);
+        }
+    }
+
     fn handle_message(self: &Rc<Self>, message: Value) {
-        let Some(method) = message.get("method").and_then(Value::as_str).map(String::from) else { return };
+        let Some(method) = message.get("method").and_then(Value::as_str).map(String::from) else {
+            return self.on_reply(message);
+        };
         let params = message.get("params").cloned().unwrap_or_default();
         let Some(id) = message.get("id").cloned() else {
             if method == "session/cancel" {
@@ -87,6 +109,7 @@ impl<B: ChatBackend + 'static> Server<B> {
         self.sessions.borrow().values().for_each(|session| {
             session.cancel.send_replace(true);
         });
+        self.replies.borrow_mut().clear();
     }
 }
 
@@ -98,7 +121,14 @@ where
 {
     let (sender, receiver) = mpsc::unbounded_channel();
     let writer = tokio::task::spawn_local(write_lines(receiver, output));
-    let server = Rc::new(Server { deps, sessions: RefCell::default(), counter: Cell::new(0), output: sender });
+    let server = Rc::new(Server {
+        deps,
+        sessions: RefCell::default(),
+        counter: Cell::new(0),
+        output: sender,
+        replies: RefCell::default(),
+        next_request_id: Cell::new(0),
+    });
     let mut lines = input.lines();
     while let Ok(Some(line)) = lines.next_line().await {
         if let Ok(message) = serde_json::from_str::<Value>(&line) {
