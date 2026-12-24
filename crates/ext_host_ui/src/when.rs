@@ -87,6 +87,11 @@ fn tokenize(text: &str) -> Vec<Token> {
                 while index < chars.len() && !matches!(chars[index], ' ' | '\t' | '&' | '|' | '=' | '!' | '(' | ')') {
                     index += 1;
                 }
+                // A lone `&`, `|` or `=` (as in `=~ /regex/`, which this evaluator does not know) is a word of its
+                // own, so the loop always moves on.
+                if index == start {
+                    index += 1;
+                }
                 tokens.push(Token::Word(chars[start..index].iter().collect()));
             }
         }
@@ -209,5 +214,16 @@ mod tests {
         assert!(!holds("zero", &context));
         assert!(holds("!(b && a)", &context));
         assert!(holds("!claude-code:doesNotSupportSecondarySidebar", &context));
+    }
+
+    /// Keybindings use operators this evaluator does not know; they must end, not loop.
+    #[test]
+    fn unknown_operators_end() {
+        let context = context();
+        assert!(!holds("resourceFilename =~ /\\.php$/", &context));
+        assert!(!holds("b & a", &context));
+        assert!(!holds("b | b", &context));
+        assert!(!holds("b = c", &context));
+        assert_eq!(tokenize("a =~ /x/").len(), 4);
     }
 }
