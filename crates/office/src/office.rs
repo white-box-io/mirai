@@ -9,6 +9,7 @@
 
 pub mod backup;
 pub mod checks;
+pub mod check_problems;
 pub mod connection;
 pub mod database;
 pub mod db;
