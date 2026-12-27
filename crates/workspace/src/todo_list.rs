@@ -5,7 +5,7 @@ use agent::todos::{Priority, Status, now_seconds};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::Input;
 use gpui_kit::component::menu::DropdownMenu as _;
-use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use ui::kit::tokens;
@@ -61,8 +61,8 @@ impl TodoView {
             .gap_2()
             .items_center()
             .border_b_1()
-            .border_color(ui::synara::inset_border(cx))
-            .child(ui::mirai_icon("plus").size(tokens::ICON_16).text_color(cx.theme().muted_foreground))
+            .border_color(::theme::palette(cx).line)
+            .child(ui::mirai_icon("plus").size(tokens::ICON_16).text_color(::theme::palette(cx).text_muted))
             .child(div().flex_1().min_w_0().child(Input::new(&self.quick_add).appearance(false)))
     }
 
@@ -101,24 +101,24 @@ impl TodoView {
     }
 
     fn render_group_header(&self, index: usize, status: Status, count: usize, folded: bool, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
+        let palette = ::theme::palette(cx);
         h_flex()
             .id(("todo-group", index))
             .h(px(32.))
             .px_3()
             .gap_2()
             .items_center()
-            .bg(tokens::muted_fill(cx))
+            .bg(palette.recess)
             .cursor_pointer()
-            .child(ui::mirai_icon(if folded { "chevron-right" } else { "chevron-down" }).size(tokens::ICON_14).text_color(theme.muted_foreground))
+            .child(ui::mirai_icon(if folded { "chevron-right" } else { "chevron-down" }).size(tokens::ICON_14).text_color(palette.text_muted))
             .child(status_glyph(status, cx))
             .child(div().text_size(tokens::text_ui(cx)).font_weight(FontWeight::MEDIUM).child(status.label()))
-            .child(div().text_size(tokens::text_ui_sm(cx)).text_color(theme.muted_foreground).child(count.to_string()))
+            .child(div().text_size(tokens::text_ui_sm(cx)).text_color(palette.text_muted).child(count.to_string()))
             .on_click(cx.listener(move |this, _, _, cx| this.toggle_group(status, cx)))
     }
 
     fn render_row(&self, row: &RowData, compact: bool, cx: &mut Context<Self>) -> AnyElement {
-        let theme = cx.theme().clone();
+        let palette = ::theme::palette(cx);
         let id = row.id;
         let view = cx.entity();
         let group = SharedString::from(format!("todo-row-{id}"));
@@ -141,8 +141,8 @@ impl TodoView {
             .gap_2()
             .items_center()
             .cursor_pointer()
-            .child(div().flex_none().w(ID_WIDTH).text_size(tokens::text_ui_sm(cx)).text_color(theme.muted_foreground).child(row.display_id.clone()))
-            .child(div().flex_1().min_w_0().truncate().text_size(tokens::text_ui(cx)).when(matches!(row.status, Status::Done | Status::Cancelled), |title| title.text_color(theme.muted_foreground)).child(row.title.clone()))
+            .child(div().flex_none().w(ID_WIDTH).text_size(tokens::text_ui_sm(cx)).text_color(palette.text_muted).child(row.display_id.clone()))
+            .child(div().flex_1().min_w_0().truncate().text_size(tokens::text_ui(cx)).when(matches!(row.status, Status::Done | Status::Cancelled), |title| title.text_color(palette.text_muted)).child(row.title.clone()))
             .on_click(cx.listener(move |this, _, window, cx| this.open_detail(id, window, cx)));
         if !compact {
             content = content.children(row.labels.iter().take(3).map(|label| label_chip(label, cx)));
@@ -151,7 +151,7 @@ impl TodoView {
             content = content.child(div().flex_none().text_size(tokens::text_ui_sm(cx)).text_color(due_color(due, cx)).child(due_label(due)));
         }
         if !compact {
-            content = content.child(div().flex_none().w(px(34.)).text_right().text_size(tokens::text_ui_sm(cx)).text_color(theme.muted_foreground).child(relative_time(now_seconds().saturating_sub(row.updated))));
+            content = content.child(div().flex_none().w(px(34.)).text_right().text_size(tokens::text_ui_sm(cx)).text_color(palette.text_muted).child(relative_time(now_seconds().saturating_sub(row.updated))));
         }
         let actions = h_flex()
             .flex_none()
@@ -159,7 +159,6 @@ impl TodoView {
             .group_hover(group.clone(), |style| style.visible())
             .child(Button::new(("todo-row-done", id as usize)).ghost().with_size(px(24.)).icon(ui::mirai_icon("check").size(tokens::ICON_14)).tooltip("Mark done").on_click(cx.listener(move |this, _, _, cx| this.toggle_done(id, cx))))
             .child(Button::new(("todo-row-delete", id as usize)).ghost().with_size(px(24.)).icon(ui::mirai_icon("trash").size(tokens::ICON_14)).tooltip("Delete").on_click(cx.listener(move |this, _, _, cx| this.delete_todo(id, cx))));
-        let palette = ::theme::palette(cx);
         let hover_fill = palette.hover;
         h_flex()
             .group(group)
@@ -171,7 +170,7 @@ impl TodoView {
             .border_b_1()
             .border_color(palette.line)
             .when(is_cursor, |row| row.bg(palette.hover))
-            .when(is_selected, |row| row.bg(palette.accent.opacity(0.1)))
+            .when(is_selected, |row| row.bg(palette.active))
             .when(is_open, |row| row.bg(palette.active))
             .hover(move |style| style.bg(hover_fill))
             .child(status_picker)

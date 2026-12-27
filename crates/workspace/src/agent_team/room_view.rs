@@ -2,7 +2,7 @@
 //! top posts with their replies, the "new since" line, typing rows and the jump pill. A file's diff opens beside.
 
 use gpui_kit::component::scroll::ScrollableElement as _;
-use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
+use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::*;
 use team::{RoomPost, Team};
 
@@ -21,7 +21,7 @@ fn is_top_post(team: &Team, post: &RoomPost) -> bool {
 
 impl MiraiWindow {
     pub(crate) fn render_team_room(&self, team: &Team, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
+        let palette = ::theme::palette(cx);
         let changed_files = self.room_changed_file_count(team);
         let body = match self.team_ui.tab {
             RoomTab::Chat => self.render_room_chat(team, cx).into_any_element(),
@@ -33,7 +33,7 @@ impl MiraiWindow {
         v_flex()
             .flex_1()
             .min_h_0()
-            .bg(theme.background)
+            .bg(palette.panel)
             .child(self.render_room_header(team, changed_files, cx))
             .child(h_flex().flex_1().min_h_0().w_full().child(div().relative().flex_1().min_w_0().h_full().child(body)).children(diff))
     }

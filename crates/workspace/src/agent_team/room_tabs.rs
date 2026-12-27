@@ -51,7 +51,7 @@ impl MiraiWindow {
             .child(segmented("team-room-tabs", &segments, active, on_select, cx))
             .child(div().flex_1())
             .when(team.paused, |row| row.child(div().flex_none().font_family(theme.mono_font_family.clone()).text_size(ui::kit::scale::TypeStyle::Caption.size(cx)).text_color(theme.warning).child("paused")))
-            .child(avatar_stack(&members, px(22.), px(6.), theme.background, cx))
+            .child(avatar_stack(&members, px(22.), px(6.), ::theme::palette(cx).panel, cx))
             .child(div().flex_none().font_family(theme.mono_font_family.clone()).text_size(ui::kit::scale::TypeStyle::Caption.size(cx)).text_color(theme.muted_foreground).child(members.len().to_string()))
     }
 }

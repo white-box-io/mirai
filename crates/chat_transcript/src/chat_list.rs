@@ -10,6 +10,7 @@ use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::*;
 use hub::{HubCall, HubHandle};
+use ui::kit::shell::icon_button::small_icon_button;
 
 #[path = "compacted_item.rs"]
 mod compacted_item;
@@ -55,15 +56,12 @@ pub trait ChatActions: Sized {
 }
 
 fn action_button<V: ChatActions + 'static>(id: String, icon: &'static str, tooltip: &'static str, on_click: impl Fn(&mut V, &mut Window, &mut Context<V>) + 'static, cx: &mut Context<V>) -> AnyElement {
-    Button::new(SharedString::from(id)).ghost().with_size(ui::ICON_BUTTON).icon(ui::mirai_icon(icon)).tooltip(tooltip).on_click(cx.listener(move |view, _, window, cx| on_click(view, window, cx))).into_any_element()
+    small_icon_button(SharedString::from(id), icon, cx).tooltip(tooltip).on_click(cx.listener(move |view, _, window, cx| on_click(view, window, cx))).into_any_element()
 }
 
 /// Puts your message back into the message box; sending it again is your choice.
 fn edit_button<V: ChatActions + 'static>(id: String, text: String, cx: &mut Context<V>) -> AnyElement {
-    Button::new(SharedString::from(id))
-        .ghost()
-        .with_size(ui::ICON_BUTTON)
-        .icon(ui::mirai_icon("pencil"))
+    small_icon_button(SharedString::from(id), "pencil", cx)
         .tooltip("Edit message")
         .on_click(cx.listener(move |_, _, _, cx| {
             crate::composer_handoff::request_edit(&text);
@@ -103,7 +101,7 @@ fn message_actions<V: ChatActions + 'static>(index: usize, item: &ChatItem, thre
         actions.push(action_button(format!("{thread_id}-restore-{index}"), "undo", "Restore files to here", move |view: &mut V, window, cx| view.restore_to(thread_id.clone(), index, window, cx), cx));
     }
     if let ChatItem::Agent(reply) = item {
-        actions.extend(crate::voice_speaker::speak_button(thread_id, index, reply));
+        actions.extend(crate::voice_speaker::speak_button(thread_id, index, reply, cx));
     }
     let thread_id = thread_id.to_string();
     actions.push(action_button(format!("{thread_id}-branch-{index}"), "branch", "Branch from here", move |view: &mut V, window, cx| view.branch_from(thread_id.clone(), index, window, cx), cx));

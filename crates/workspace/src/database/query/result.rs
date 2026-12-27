@@ -184,26 +184,26 @@ fn preview_row(grid: &Grid, position: usize, stripe: Hsla) -> Option<AnyElement>
 
 /// Only the rows on screen are built. The header and rows share one wide box that scrolls sideways.
 pub(crate) fn render_grid(grid: std::sync::Arc<Grid>, cx: &App) -> impl IntoElement + use<> {
-    let theme = cx.theme();
-    let shown = grid.rows.len().min(GRID_ROWS_SHOWN);
+    let palette = ::theme::palette(cx);
+    let shown =grid.rows.len().min(GRID_ROWS_SHOWN);
     let width = GRID_COLUMN_WIDTH * grid.columns.len().max(1) as f32;
-    let header = h_flex().w(width).h(px(28.)).items_center().bg(theme.secondary).border_b_1().border_color(theme.border).children(grid.columns.iter().map(|column| preview_cell(column.clone(), true)));
-    let stripe = theme.secondary.opacity(0.5);
+    let header = h_flex().w(width).h(px(28.)).items_center().bg(palette.raised).border_b_1().border_color(palette.line).children(grid.columns.iter().map(|column| preview_cell(column.clone(), true)));
+    let stripe = palette.recess.opacity(0.5);
     let rows_height = (shown as f32 * PREVIEW_ROW_HEIGHT).min(PREVIEW_MAX_HEIGHT);
     let rows_grid = grid.clone();
     let rows = uniform_list("db-grid-rows", shown, move |range, _, _| range.filter_map(|position| preview_row(&rows_grid, position, stripe)).collect::<Vec<_>>()).w(width).h(px(rows_height));
     let summary = if grid.rows.len() > shown { format!("{} rows · showing {shown} · {} ms", grid.rows.len(), grid.millis) } else { format!("{} rows · {} ms", grid.rows.len(), grid.millis) };
     v_flex()
         .gap_1()
-        .child(div().text_xs().text_color(theme.muted_foreground).child(summary))
+        .child(div().text_xs().text_color(palette.text_muted).child(summary))
         .child(
             div()
                 .id("db-grid")
                 .overflow_x_scroll()
-                .rounded(theme.radius_lg)
+                .rounded(ui::kit::tokens::radius_xl())
                 .border_1()
-                .border_color(theme.border)
-                .font_family(theme.mono_font_family.clone())
+                .border_color(palette.line)
+                .font_family(::theme::CODE_FONT)
                 .text_xs()
                 .child(v_flex().w(width).child(header).child(rows)),
         )

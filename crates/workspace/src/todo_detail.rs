@@ -8,10 +8,12 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::text::TextView;
-use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Sizable as _, h_flex, v_flex};
 use gpui_kit::*;
 use ui::kit::shell::icon_button::small_icon_button;
 use ui::kit::tokens;
+
+use crate::settings_kit::CONTROL_HEIGHT;
 
 use crate::todo_view::{TodoView, due_color, due_label, priority_glyph, priority_items, status_glyph, status_items};
 
@@ -143,7 +145,7 @@ impl TodoView {
     }
 
     fn render_detail_header(&self, id: u64, display_id: String, narrow: bool, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let send = Button::new("todo-send-agent").outline().small().icon(ui::mirai_icon("send").size(tokens::ICON_14)).tooltip("Send to agent: start a thread with this issue").on_click(cx.listener(move |this, _, _, cx| this.send_to_agent(id, cx)));
+        let send = Button::new("todo-send-agent").outline().small().h(CONTROL_HEIGHT).icon(ui::mirai_icon("send").size(tokens::ICON_14)).tooltip("Send to agent: start a thread with this issue").on_click(cx.listener(move |this, _, _, cx| this.send_to_agent(id, cx)));
         let panel_width = if narrow { crate::todo_view::root_width() } else { crate::todo_view::detail_width() };
         let icon_only = panel_width < LABELS_FROM_WIDTH;
         let send = if icon_only { send } else { send.label("Send to agent") };
@@ -156,7 +158,7 @@ impl TodoView {
             .border_b_1()
             .border_color(::theme::palette(cx).line)
             .child(small_icon_button("todo-detail-close", if narrow { "chevron-left" } else { "close" }, cx).tooltip(if narrow { "Back to the list" } else { "Close" }).on_click(cx.listener(|this, _, _, cx| this.close_detail(cx))))
-            .child(div().text_size(tokens::text_ui_sm(cx)).text_color(cx.theme().muted_foreground).child(display_id))
+            .child(div().text_size(tokens::text_ui_sm(cx)).text_color(::theme::palette(cx).text_muted).child(display_id))
             .child(div().flex_1())
             .child(h_flex().flex_none().gap_1().child(send).child(self.render_agent_choice(cx)))
             .child(small_icon_button("todo-detail-delete", "trash", cx).tooltip("Delete").on_click(cx.listener(move |this, _, _, cx| this.delete_todo(id, cx))))
@@ -169,18 +171,18 @@ impl TodoView {
         let status_button = {
             let view = view.clone();
             let current = todo.status;
-            Button::new("todo-detail-status").outline().icon(status_glyph(todo.status, cx)).label(todo.status.label()).dropdown_menu(move |menu, _, _| status_items(menu, &view, id, current))
+            Button::new("todo-detail-status").outline().h(CONTROL_HEIGHT).icon(status_glyph(todo.status, cx)).label(todo.status.label()).dropdown_menu(move |menu, _, _| status_items(menu, &view, id, current))
         };
         let priority_button = {
             let view = view.clone();
             let current = todo.priority;
-            Button::new("todo-detail-priority").outline().icon(priority_glyph(todo.priority, cx)).label(todo.priority.label()).dropdown_menu(move |menu, _, _| priority_items(menu, &view, id, current))
+            Button::new("todo-detail-priority").outline().h(CONTROL_HEIGHT).icon(priority_glyph(todo.priority, cx)).label(todo.priority.label()).dropdown_menu(move |menu, _, _| priority_items(menu, &view, id, current))
         };
         let due_text = todo.due.as_deref().map(due_label).unwrap_or_else(|| "Due date".to_string());
         let due_button = {
             let view = view.clone();
-            let due_icon = ui::mirai_icon("clock").size(tokens::ICON_14).text_color(todo.due.as_deref().map(|due| due_color(due, cx)).unwrap_or(cx.theme().muted_foreground));
-            Button::new("todo-detail-due").outline().icon(due_icon).label(due_text).dropdown_menu(move |menu, _, _| {
+            let due_icon = ui::mirai_icon("clock").size(tokens::ICON_14).text_color(todo.due.as_deref().map(|due| due_color(due, cx)).unwrap_or(::theme::palette(cx).text_muted));
+            Button::new("todo-detail-due").outline().h(CONTROL_HEIGHT).icon(due_icon).label(due_text).dropdown_menu(move |menu, _, _| {
                 let preset = |label: &'static str, days: Option<i64>, view: Entity<TodoView>| {
                     PopupMenuItem::new(label).on_click(move |_, window, cx| view.update(cx, |this, cx| this.set_due(id, days.map(date_in_days), window, cx)))
                 };
@@ -198,21 +200,21 @@ impl TodoView {
                 .items_center()
                 .rounded(tokens::radius_sm())
                 .border_1()
-                .border_color(tokens::border(cx))
+                .border_color(::theme::palette(cx).line_strong)
                 .text_size(tokens::text_ui_sm(cx))
                 .cursor_pointer()
                 .hover(|style| style.opacity(0.7))
                 .tooltip(|window, cx| gpui_kit::component::tooltip::Tooltip::new("Remove label").build(window, cx))
                 .on_click(cx.listener(move |this, _, _, cx| this.remove_label(id, &name_for_remove, cx)))
                 .child(name.clone())
-                .child(ui::mirai_icon("close").size(tokens::ICON_12).text_color(cx.theme().muted_foreground))
+                .child(ui::mirai_icon("close").size(tokens::ICON_12).text_color(::theme::palette(cx).text_muted))
         });
         Some(
             v_flex()
                 .gap_2()
                 .child(h_flex().gap_2().flex_wrap().child(status_button).child(priority_button).child(due_button))
                 .child(h_flex().gap_2().flex_wrap().items_center().children(label_chips).child(div().w(px(130.)).child(Input::new(&detail.label))))
-                .child(h_flex().gap_2().items_center().child(div().text_size(tokens::text_ui_sm(cx)).text_color(cx.theme().muted_foreground).child("Custom due date")).child(div().w(px(130.)).child(Input::new(&detail.due))))
+                .child(h_flex().gap_2().items_center().child(div().text_size(tokens::text_ui_sm(cx)).text_color(::theme::palette(cx).text_muted).child("Custom due date")).child(div().w(px(130.)).child(Input::new(&detail.due))))
                 .into_any_element(),
         )
     }
@@ -227,8 +229,8 @@ impl TodoView {
             Some(ThreadState::Failed) => "The agent stopped with an error",
             None => "The thread was deleted",
         };
-        let open = state.is_some().then(|| Button::new("todo-open-thread").outline().icon(ui::mirai_icon("external-link").size(tokens::ICON_14)).label("Open thread").on_click(cx.listener(move |this, _, _, cx| this.open_thread(id, cx))));
-        Some(h_flex().gap_2().items_center().child(div().flex_1().min_w_0().truncate().text_size(tokens::text_ui_sm(cx)).text_color(cx.theme().muted_foreground).child(text)).children(open).into_any_element())
+        let open = state.is_some().then(|| Button::new("todo-open-thread").outline().h(CONTROL_HEIGHT).icon(ui::mirai_icon("external-link").size(tokens::ICON_14)).label("Open thread").on_click(cx.listener(move |this, _, _, cx| this.open_thread(id, cx))));
+        Some(h_flex().gap_2().items_center().child(div().flex_1().min_w_0().truncate().text_size(tokens::text_ui_sm(cx)).text_color(::theme::palette(cx).text_muted).child(text)).children(open).into_any_element())
     }
 
     pub(crate) fn render_detail(&mut self, narrow: bool, cx: &mut Context<Self>) -> AnyElement {
@@ -253,7 +255,7 @@ impl TodoView {
             .child(
                 v_flex()
                     .gap_1()
-                    .child(h_flex().items_center().child(div().flex_1().text_size(tokens::text_ui_sm(cx)).text_color(cx.theme().muted_foreground).child("Description")).child(toggle))
+                    .child(h_flex().items_center().child(div().flex_1().text_size(tokens::text_ui_sm(cx)).text_color(::theme::palette(cx).text_muted).child("Description")).child(toggle))
                     .child(editor),
             );
         v_flex()

@@ -3,19 +3,19 @@ use crate::database::prelude::*;
 const CELL_WIDTH: Pixels = px(160.);
 
 fn table_row(cells: Vec<String>, header: bool, cx: &App) -> Div {
-    let theme = cx.theme();
-    let row = h_flex().h(px(GRID_ROW_HEIGHT)).items_center().border_b_1().border_color(theme.border).when(header, |row| row.bg(theme.secondary).font_weight(FontWeight::MEDIUM));
+    let palette = ::theme::palette(cx);
+    let row = h_flex().h(px(GRID_ROW_HEIGHT)).items_center().border_b_1().border_color(palette.line).when(header, |row| row.bg(palette.raised).font_weight(FontWeight::MEDIUM));
     cells.into_iter().fold(row, |row, cell| row.child(div().w(CELL_WIDTH).flex_none().px_2().truncate().child(cell)))
 }
 
 fn bordered_table(rows: Vec<Div>, cx: &App) -> impl IntoElement + use<> {
-    let theme = cx.theme();
-    v_flex().w_full().border_1().border_color(theme.border).font_family(theme.mono_font_family.clone()).text_xs().children(rows)
+    let line = ::theme::palette(cx).line;
+    v_flex().w_full().border_1().border_color(line).font_family(::theme::CODE_FONT).text_xs().children(rows)
 }
 
 fn empty_note(text: &str, cx: &App) -> Div {
-    let theme = cx.theme();
-    v_flex().w_full().h(px(120.)).items_center().justify_center().border_1().border_color(theme.border).text_xs().text_color(theme.muted_foreground).child(text.to_string())
+    let palette = ::theme::palette(cx);
+    v_flex().w_full().h(px(120.)).items_center().justify_center().border_1().border_color(palette.line).text_xs().text_color(palette.text_muted).child(text.to_string())
 }
 
 impl MiraiWindow {
@@ -76,7 +76,7 @@ impl MiraiWindow {
         if !self.mysql.tool_output.is_empty() {
             lines.push(self.mysql.tool_output.clone());
         }
-        let theme = cx.theme();
-        v_flex().w_full().p_3().gap_1().border_1().border_color(theme.border).font_family(theme.mono_font_family.clone()).text_xs().children(lines)
+        let line = ::theme::palette(cx).line;
+        v_flex().w_full().p_3().gap_1().border_1().border_color(line).font_family(::theme::CODE_FONT).text_xs().children(lines)
     }
 }

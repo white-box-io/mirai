@@ -59,7 +59,7 @@ impl MiraiWindow {
     }
 
     fn agents_status_bar(&self, rows: &[AgentRow], cx: &mut Context<Self>) -> AnyElement {
-        let theme = cx.theme().clone();
+        let palette = ::theme::palette(cx);
         let summary = summarize(rows);
         let text = format!("{} connected \u{00B7} {} need sign-in \u{00B7} {} not installed", summary.connected, summary.needs_sign_in, summary.not_installed);
         let size = ui::synara::ui_size(cx);
@@ -73,9 +73,9 @@ impl MiraiWindow {
             .px(px(SECTION_PADDING_X))
             .border_b_1()
             .border_color(hairline(cx))
-            .bg(theme.background)
+            .bg(palette.panel)
             .text_size(size)
-            .text_color(theme.muted_foreground)
+            .text_color(palette.text_muted)
             .child(text)
             .child(
                 h_flex()
@@ -83,8 +83,8 @@ impl MiraiWindow {
                     .gap(px(6.))
                     .items_center()
                     .cursor_pointer()
-                    .text_color(theme.foreground.opacity(0.7))
-                    .hover(move |button| button.text_color(theme.foreground))
+                    .text_color(palette.text_soft)
+                    .hover(move |button| button.text_color(palette.text))
                     .child(ui::mirai_icon("refresh").size(px(14.)))
                     .child("Re-detect")
                     .on_click(cx.listener(|this, _, window, cx| this.onboarding_do(Action::Redetect, window, cx))),
@@ -93,15 +93,15 @@ impl MiraiWindow {
     }
 
     fn agent_cell(&self, index: usize, row: &AgentRow, dark: bool, cx: &mut Context<Self>) -> AnyElement {
-        let theme = cx.theme().clone();
         let installed = matches!(row.state, AgentState::Connected | AgentState::NeedsSignIn | AgentState::Disabled);
         let enabled = row.state != AgentState::Disabled;
         let lit = installed && enabled;
+        let palette = ::theme::palette(cx);
         let background = if lit {
-            theme.popover
+            palette.raised
         } else {
             let tint = if dark { white() } else { black() };
-            theme.background.blend(tint.opacity(0.03))
+            palette.panel.blend(tint.opacity(0.03))
         };
         let glyph = img(self.onboarding.artwork.glyph(row.family.key, dark)).size(px(28.)).flex_none().opacity(if lit { 1. } else { 0.55 });
         let switchable = matches!(row.state, AgentState::Connected | AgentState::Disabled);
@@ -112,11 +112,11 @@ impl MiraiWindow {
 
         let (label, dot) = match row.state {
             AgentState::Connected => ("Connected", live_color(cx)),
-            AgentState::NeedsSignIn => ("Needs sign-in", theme.warning),
-            AgentState::NotInstalled => ("Not installed", theme.muted_foreground.opacity(0.4)),
-            AgentState::Disabled => ("Disabled", theme.muted_foreground.opacity(0.4)),
+            AgentState::NeedsSignIn => ("Needs sign-in", palette.amber),
+            AgentState::NotInstalled => ("Not installed", palette.text_muted.opacity(0.4)),
+            AgentState::Disabled => ("Disabled", palette.text_muted.opacity(0.4)),
         };
-        let name = div().truncate().text_size(ui::synara::ui_lg_size(cx)).text_color(if lit { theme.foreground } else { theme.foreground.opacity(0.6) }).child(row.family.name);
+        let name = div().truncate().text_size(ui::synara::ui_lg_size(cx)).text_color(if lit { palette.text } else { palette.text_muted }).child(row.family.name);
         let status = h_flex()
             .gap(px(6.))
             .items_center()

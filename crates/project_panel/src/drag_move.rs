@@ -14,7 +14,7 @@ impl Render for DraggedPaths {
             .px_2()
             .py_1()
             .text_sm()
-            .rounded(theme.radius)
+            .rounded(ui::kit::tokens::radius_md())
             .bg(theme.tab_active)
             .text_color(theme.tab_active_foreground)
             .border_1()

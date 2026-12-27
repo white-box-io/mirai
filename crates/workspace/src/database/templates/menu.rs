@@ -10,8 +10,7 @@ pub(crate) fn first_line(sql: &str) -> String {
 pub(crate) fn template_row(template: &DbTemplate, on_click: impl Fn(&mut Window, &mut App) + 'static) -> PopupMenuItem {
     let (name, preview, key) = (template.name.clone(), first_line(&template.sql), template.key);
     PopupMenuItem::element(move |_, cx| {
-        let theme = cx.theme();
-        let (mono, muted) = (theme.mono_font_family.clone(), theme.muted_foreground);
+        let muted = ::theme::palette(cx).text_muted;
         h_flex()
             .w_full()
             .gap_3()
@@ -21,7 +20,7 @@ pub(crate) fn template_row(template: &DbTemplate, on_click: impl Fn(&mut Window,
                     .flex_1()
                     .min_w_0()
                     .child(div().text_sm().truncate().child(name.clone()))
-                    .child(div().text_xs().truncate().font_family(mono).text_color(muted).child(preview.clone())),
+                    .child(div().text_xs().truncate().font_family(::theme::CODE_FONT).text_color(muted).child(preview.clone())),
             )
             .when_some(key, |row, key| row.child(div().text_xs().text_color(muted).child(key.to_string())))
     })

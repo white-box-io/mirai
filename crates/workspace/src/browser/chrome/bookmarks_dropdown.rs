@@ -1,17 +1,14 @@
 //! The toolbar's Bookmarks button: bookmark this page and move it to a folder, search, organise, folders
 //! with their links, import and export.
 
-use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::Placement;
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
-use gpui_kit::component::{ActiveTheme as _, Placement, Sizable as _};
 use gpui_kit::*;
-use ui::kit::tokens;
+use ui::kit::shell::icon_button::small_icon_button;
 
 use super::bookmark_organiser::{bookmark_folders, bookmark_move_items};
 use crate::MiraiWindow;
 use crate::browser::library::{Bookmark, EntryPath};
-
-const BOOKMARKS_ICON: Pixels = px(18.);
 
 pub(super) fn link_label(bookmark: &Bookmark) -> String {
     let text = if bookmark.title.trim().is_empty() { &bookmark.url } else { &bookmark.title };
@@ -86,11 +83,7 @@ fn build_bookmarks_menu(menu: PopupMenu, view: &Entity<MiraiWindow>, id: u32, wi
 impl MiraiWindow {
     pub(super) fn render_bookmarks_button(&mut self, id: u32, cx: &mut Context<Self>) -> AnyElement {
         let view = cx.entity();
-        Button::new("browser-bookmarks")
-            .ghost()
-            .with_size(ui::ICON_BUTTON)
-            .rounded(tokens::button_radius())
-            .icon(ui::mirai_icon("browser-bookmarks").size(BOOKMARKS_ICON).text_color(cx.theme().muted_foreground))
+        small_icon_button("browser-bookmarks", "browser-bookmarks", cx)
             .tooltip("Bookmarks")
             .tooltip_placement(Placement::Bottom)
             .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, window, cx| build_bookmarks_menu(menu, &view, id, window, cx))

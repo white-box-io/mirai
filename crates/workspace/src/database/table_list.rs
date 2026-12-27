@@ -1,8 +1,9 @@
 use crate::database::prelude::*;
+use crate::drawer::list_row;
 
 impl MiraiWindow {
     pub(crate) fn render_table_list(&self, tables: &[String], checkable: bool, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
+        let palette = ::theme::palette(cx);
         let query = self.mysql.table_search.read(cx).value().trim().to_lowercase();
         let shown: Vec<&String> = tables.iter().filter(|table| query.is_empty() || table.to_lowercase().contains(&query)).collect();
         let shown_names: Vec<String> = shown.iter().map(|table| (*table).clone()).collect();
@@ -13,8 +14,8 @@ impl MiraiWindow {
             .gap_1()
             .items_center()
             .border_b_1()
-            .border_color(theme.border)
-            .child(div().flex_1().text_xs().text_color(theme.muted_foreground).child(format!("{picked_count} of {} picked", tables.len())))
+            .border_color(palette.line)
+            .child(div().flex_1().text_xs().text_color(palette.text_muted).child(format!("{picked_count} of {} picked", tables.len())))
             .child(Button::new("db-select-all").ghost().label(if query.is_empty() { "Select all" } else { "Select shown" }).on_click(cx.listener(move |this, _, _, cx| {
                 this.mysql.picked.extend(shown_names.iter().cloned());
                 cx.notify();
@@ -35,18 +36,8 @@ impl MiraiWindow {
             let selected = if checkable { self.mysql.picked.contains(table) } else { self.mysql.table.as_deref() == Some(table.as_str()) };
             let name = table.clone();
             list = list.child(
-                h_flex()
-                    .id(SharedString::from(format!("db-table-{table}")))
-                    .h(theme::sizes::ROW_HEIGHT)
-                    .px_2()
-                    .gap_2()
-                    .items_center()
-                    .rounded(theme.radius)
-                    .text_sm()
-                    .cursor_pointer()
-                    .when(selected, |row| row.bg(theme.list_active))
-                    .when(!selected, |row| row.hover(|style| style.bg(theme.list_hover)))
-                    .when(checkable, |row| row.child((if selected { ui::mirai_icon("check-circle") } else { ui::mirai_icon("circle") }).small().text_color(if selected { theme.primary } else { theme.muted_foreground })))
+                list_row(SharedString::from(format!("db-table-{table}")), selected, cx)
+                    .when(checkable, |row| row.child((if selected { ui::mirai_icon("check-circle") } else { ui::mirai_icon("circle") }).small().text_color(if selected { palette.text } else { palette.text_muted })))
                     .child(div().truncate().child(table.clone()))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         if checkable {
@@ -63,10 +54,11 @@ impl MiraiWindow {
         v_flex()
             .w(px(240.))
             .flex_none()
-            .rounded(theme.radius_lg)
+            .rounded(ui::kit::tokens::radius_2xl())
             .border_1()
-            .border_color(theme.border)
-            .child(div().p_1().border_b_1().border_color(theme.border).child(Input::new(&self.mysql.table_search).appearance(false).cleanable(true)))
+            .border_color(palette.line)
+            .bg(palette.raised)
+            .child(div().p_1().border_b_1().border_color(palette.line).child(Input::new(&self.mysql.table_search).appearance(false).cleanable(true)))
             .when(checkable && !tables.is_empty(), |column| column.child(select_bar))
             .child(list)
     }

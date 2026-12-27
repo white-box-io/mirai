@@ -127,7 +127,7 @@ impl EditorPane {
             .px_2()
             .py_1()
             .occlude()
-            .rounded(theme.radius)
+            .rounded(ui::kit::tokens::radius_lg())
             .border_1()
             .border_color(theme.border)
             .bg(theme.popover)

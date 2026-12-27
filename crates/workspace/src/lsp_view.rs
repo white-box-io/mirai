@@ -1,6 +1,6 @@
 //! Language servers in the window: switches in Settings → Look, the running list in Settings → Language servers.
 
-use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::button::Button;
 use gpui_kit::component::switch::Switch;
 use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
 use gpui_kit::*;

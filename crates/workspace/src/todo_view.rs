@@ -11,7 +11,7 @@ use agent::todos::{Filter, Priority, Status, Todo, TodoStore, file_stamp};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
-use gpui_kit::component::{ActiveTheme as _, Icon, Selectable as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Icon, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use hub::{HubCall, HubHandle};
@@ -94,20 +94,20 @@ pub(crate) fn priority_icon_name(priority: Priority) -> &'static str {
 }
 
 pub(crate) fn status_glyph(status: Status, cx: &App) -> Icon {
-    let theme = cx.theme();
+    let palette = ::theme::palette(cx);
     let color = match status {
-        Status::Backlog | Status::Done | Status::Cancelled => theme.muted_foreground,
-        Status::Todo | Status::InProgress => theme.foreground,
+        Status::Backlog | Status::Done | Status::Cancelled => palette.text_muted,
+        Status::Todo | Status::InProgress => palette.text,
     };
     ui::mirai_icon(status_icon_name(status)).size(tokens::ICON_16).text_color(color)
 }
 
 pub(crate) fn priority_glyph(priority: Priority, cx: &App) -> Icon {
-    let theme = cx.theme();
+    let palette = ::theme::palette(cx);
     let color = match priority {
-        Priority::Urgent => theme.danger,
-        Priority::None => theme.muted_foreground.opacity(0.6),
-        _ => theme.muted_foreground,
+        Priority::Urgent => palette.red,
+        Priority::None => palette.text_muted.opacity(0.6),
+        _ => palette.text_muted,
     };
     ui::mirai_icon(priority_icon_name(priority)).size(tokens::ICON_16).text_color(color)
 }
@@ -132,17 +132,17 @@ pub(crate) fn due_label(due: &str) -> String {
 }
 
 pub(crate) fn due_color(due: &str, cx: &App) -> Hsla {
-    let theme = cx.theme();
+    let palette = ::theme::palette(cx);
     match agent::todos::days_until(due) {
-        Some(days) if days < 0 => theme.danger,
-        Some(days) if days <= 1 => theme.warning,
-        _ => theme.muted_foreground,
+        Some(days) if days < 0 => palette.red,
+        Some(days) if days <= 1 => palette.amber,
+        _ => palette.text_muted,
     }
 }
 
 pub(crate) fn label_chip(label: &str, cx: &App) -> Div {
-    let theme = cx.theme();
-    div().flex_none().px_1p5().h(px(18.)).flex().items_center().text_size(tokens::text_ui_2xs(cx)).rounded(tokens::radius_sm()).border_1().border_color(tokens::border(cx)).text_color(theme.muted_foreground).child(label.to_string())
+    let palette = ::theme::palette(cx);
+    div().flex_none().px_1p5().h(px(18.)).flex().items_center().text_size(tokens::text_ui_2xs(cx)).rounded(tokens::radius_sm()).border_1().border_color(palette.line_strong).text_color(palette.text_muted).child(label.to_string())
 }
 
 pub(crate) fn detail_width() -> f32 {

@@ -6,10 +6,10 @@ use agent::todos::now_seconds;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
 use gpui_kit::component::text::TextView;
-use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use ui::kit::shell::icon_button::small_icon_button;
+use ui::kit::shell::icon_button::{held_icon_button, small_icon_button};
 use ui::kit::tokens;
 
 use crate::drawer::{list_row, meta_text, state_note};
@@ -122,7 +122,7 @@ impl TodoView {
         v_flex()
             .flex_none()
             .when(full_width, |column| column.w_full())
-            .when(!full_width, |column| column.w(LIST_WIDTH).border_r_1().border_color(ui::synara::inset_border(cx)))
+            .when(!full_width, |column| column.w(LIST_WIDTH).border_r_1().border_color(palette.line))
             .h_full()
             .child(div().id("todo-note-list").flex_1().min_h_0().overflow_y_scrollbar().child(list).when(empty, |scroll| scroll.child(state_note("file-text", "No notes yet. Press C or New to write one.", None, cx))))
             .into_any_element()
@@ -148,14 +148,14 @@ impl TodoView {
             .gap_1()
             .items_center()
             .border_b_1()
-            .border_color(ui::synara::inset_border(cx))
+            .border_color(::theme::palette(cx).line)
             .children(narrow.then(|| small_icon_button("todo-note-back", "chevron-left", cx).tooltip("Back to notes").on_click(cx.listener(|this, _, _, cx| {
                 this.note = None;
                 cx.notify();
             }))))
             .child(div().flex_1().min_w_0().child(Input::new(&note_inputs.title).appearance(false).text_size(tokens::TEXT_LG)))
-            .child(Button::new("todo-note-preview").ghost().label(if note_inputs.preview { "Edit" } else { "Preview" }).on_click(cx.listener(|this, _, _, cx| this.toggle_note_preview(cx))))
-            .child(Button::new("todo-note-pin").ghost().with_size(ui::ICON_BUTTON).icon(ui::mirai_icon("pin").size(tokens::ICON_16).text_color(if note.pinned { cx.theme().primary } else { cx.theme().muted_foreground })).tooltip(if note.pinned { "Unpin" } else { "Pin" }).on_click(cx.listener(move |this, _, _, cx| this.toggle_pin(id, cx))))
+            .child(Button::new("todo-note-preview").ghost().h(CONTROL_HEIGHT).label(if note_inputs.preview { "Edit" } else { "Preview" }).on_click(cx.listener(|this, _, _, cx| this.toggle_note_preview(cx))))
+            .child(held_icon_button("todo-note-pin", "pin", note.pinned, cx).tooltip(if note.pinned { "Unpin" } else { "Pin" }).on_click(cx.listener(move |this, _, _, cx| this.toggle_pin(id, cx))))
             .child(small_icon_button("todo-note-delete", "trash", cx).tooltip("Delete note").on_click(cx.listener(move |this, _, _, cx| this.delete_note(id, cx))));
         v_flex().flex_1().min_w_0().h_full().child(header).child(div().id("todo-note-body").flex_1().min_h_0().overflow_y_scrollbar().child(div().p_4().child(editor))).into_any_element()
     }

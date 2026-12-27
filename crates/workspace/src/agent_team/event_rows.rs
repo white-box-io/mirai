@@ -47,7 +47,6 @@ fn face(team: &Team, name: &str, cx: &App) -> Div {
 
 impl MiraiWindow {
     pub(super) fn render_event_row(&self, team: &Team, post: &RoomPost, cx: &mut Context<Self>) -> AnyElement {
-        let theme = cx.theme().clone();
         let tones = team_tones(cx);
         let block = match &post.kind {
             PostKind::Handoff { task, from, to, reason, files } => {
@@ -64,7 +63,7 @@ impl MiraiWindow {
                 h_flex().gap(px(8.)).items_center().child(face(team, &post.from, cx)).child(line).child(sub_line(format!("{fixed} fixed · round {round}"), tones.ok, cx))
             }
             PostKind::Conflict { file, holder, waiting } => {
-                let faces = avatar_stack(&[(holder.clone(), hue_of(team, holder)), (waiting.clone(), hue_of(team, waiting))], px(20.), px(5.), theme.background, cx);
+                let faces = avatar_stack(&[(holder.clone(), hue_of(team, holder)), (waiting.clone(), hue_of(team, waiting))], px(20.), px(5.), ::theme::palette(cx).panel, cx);
                 h_flex()
                     .flex_col()
                     .items_center()

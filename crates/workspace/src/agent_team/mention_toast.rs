@@ -110,7 +110,7 @@ impl MiraiWindow {
                 .rounded(ui::kit::tokens::radius_2xl())
                 .border_1()
                 .border_color(tones.line)
-                .bg(theme.popover)
+                .bg(::theme::palette(cx).menu)
                 .shadow_lg()
                 .child(head)
                 .child(body)

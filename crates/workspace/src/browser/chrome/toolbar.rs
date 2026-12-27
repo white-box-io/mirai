@@ -4,9 +4,10 @@
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
-use gpui_kit::component::{ActiveTheme as _, Disableable as _, Icon, Selectable as _, Sizable as _, h_flex};
+use gpui_kit::component::{ActiveTheme as _, Disableable as _, Selectable as _, Sizable as _, h_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use ui::kit::shell::icon_button::{held_icon_button, small_icon_button};
 use ui::kit::tokens;
 
 use crate::MiraiWindow;
@@ -15,10 +16,10 @@ use crate::browser_engine::BrowserEngine;
 use crate::browser_pane::Device;
 
 pub(crate) const TOOLBAR_HEIGHT: f32 = 44.;
-const BROWSER_ICON: Pixels = px(18.);
+const TEXT_BUTTON_HEIGHT: Pixels = px(26.);
 
-fn tool_button(id: &'static str, icon: Icon, tooltip: &'static str, cx: &App) -> Button {
-    Button::new(id).ghost().with_size(ui::ICON_BUTTON).rounded(tokens::button_radius()).icon(icon.size(BROWSER_ICON).text_color(cx.theme().muted_foreground)).tooltip(tooltip)
+fn tool_button(id: &'static str, icon: &'static str, tooltip: &'static str, cx: &App) -> Button {
+    small_icon_button(id, icon, cx).tooltip(tooltip)
 }
 
 impl MiraiWindow {
@@ -37,9 +38,9 @@ impl MiraiWindow {
         let loading = browser.loading;
         let can_go_forward = engine.as_ref().is_some_and(|engine| engine.can_go_forward());
         let reload_or_stop = if loading {
-            tool_button("browser-stop", ui::mirai_icon("browser-stop"), "Stop loading", cx).on_click(cx.listener(move |this, _, _, cx| this.browser_stop(id, cx)))
+            tool_button("browser-stop", "browser-stop", "Stop loading", cx).on_click(cx.listener(move |this, _, _, cx| this.browser_stop(id, cx)))
         } else {
-            tool_button("browser-reload", ui::mirai_icon("browser-reload"), "Reload (F5)", cx).on_click(engine_for(|engine| engine.reload()))
+            tool_button("browser-reload", "browser-reload", "Reload (F5)", cx).on_click(engine_for(|engine| engine.reload()))
         };
         h_flex()
             .h(px(TOOLBAR_HEIGHT))
@@ -51,8 +52,8 @@ impl MiraiWindow {
             .bg(cx.theme().background)
             .border_b_1()
             .border_color(ui::synara::inset_border(cx))
-            .child(tool_button("browser-back", ui::mirai_icon("browser-back"), "Back", cx).on_click(engine_for(|engine| engine.go_back())))
-            .child(tool_button("browser-forward", ui::mirai_icon("browser-forward"), "Forward", cx).disabled(!can_go_forward).on_click(engine_for(|engine| engine.go_forward())))
+            .child(tool_button("browser-back", "browser-back", "Back", cx).on_click(engine_for(|engine| engine.go_back())))
+            .child(tool_button("browser-forward", "browser-forward", "Forward", cx).disabled(!can_go_forward).when(!can_go_forward, |button| button.opacity(tokens::DISABLED_OPACITY)).on_click(engine_for(|engine| engine.go_forward())))
             .child(reload_or_stop)
             .child(self.render_address_field(id, window, cx))
             .children(self.render_zoom_reset(id, cx))
@@ -73,7 +74,7 @@ impl MiraiWindow {
         let button = Button::new("browser-zoom")
             .ghost()
             .xsmall()
-            .h(ui::ICON_BUTTON)
+            .h(TEXT_BUTTON_HEIGHT)
             .px_1p5()
             .rounded(tokens::button_radius())
             .label(label)
@@ -85,12 +86,13 @@ impl MiraiWindow {
     fn render_device_menu(&mut self, id: u32, cx: &mut Context<Self>) -> AnyElement {
         let device = self.browsers.get(&id).map(|browser| browser.device).unwrap_or(Device::Responsive);
         let view = cx.entity();
-        Button::new("browser-device")
-            .ghost()
-            .map(|button| if device == Device::Responsive { button.with_size(ui::ICON_BUTTON) } else { button.xsmall().h(ui::ICON_BUTTON).px_1p5() })
-            .rounded(tokens::button_radius())
-            .icon(ui::mirai_icon("browser-devices").size(BROWSER_ICON).text_color(cx.theme().muted_foreground))
-            .when(device != Device::Responsive, |button| button.label(device.label()))
+        let button = if device == Device::Responsive {
+            small_icon_button("browser-device", "browser-devices", cx)
+        } else {
+            let icon = ui::mirai_icon("browser-devices").text_color(cx.theme().muted_foreground);
+            Button::new("browser-device").ghost().xsmall().h(TEXT_BUTTON_HEIGHT).px_1p5().rounded(tokens::button_radius()).icon(icon).label(device.label())
+        };
+        button
             .tooltip("Page width")
             .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {
                 let mut menu = menu;
@@ -105,23 +107,23 @@ impl MiraiWindow {
 
     fn render_pick_button(&mut self, id: u32, cx: &mut Context<Self>) -> AnyElement {
         let picking = self.browsers.get(&id).is_some_and(|browser| browser.picking);
-        tool_button("browser-pick", ui::mirai_icon("browser-pick"), "Pick an element and send it to the chat", cx)
-            .selected(picking)
+        held_icon_button("browser-pick", "browser-pick", picking, cx)
+            .tooltip("Pick an element and send it to the chat")
             .on_click(cx.listener(move |this, _, _, cx| this.browser_toggle_pick(id, cx)))
             .into_any_element()
     }
 
     fn render_errors_button(&mut self, id: u32, cx: &mut Context<Self>) -> AnyElement {
         let (error_count, errors_open) = self.browsers.get(&id).map(|browser| (browser.errors.len(), browser.errors_open)).unwrap_or_default();
-        let color = if error_count > 0 { cx.theme().danger } else { cx.theme().muted_foreground };
-        Button::new("browser-errors")
-            .ghost()
-            // With a count it grows wider, but keeps the other icons' height.
-            .map(|button| if error_count > 0 { button.h(ui::ICON_BUTTON).px_1p5().label(error_count.to_string()) } else { button.with_size(ui::ICON_BUTTON) })
-            .rounded(tokens::button_radius())
-            .icon(ui::mirai_icon("browser-errors").size(BROWSER_ICON).text_color(color))
+        // With a count it grows wider, but keeps the other icons' height.
+        let button = if error_count > 0 {
+            let icon = ui::mirai_icon("browser-errors").text_color(cx.theme().danger);
+            Button::new("browser-errors").ghost().h(TEXT_BUTTON_HEIGHT).px_1p5().rounded(tokens::button_radius()).icon(icon).label(error_count.to_string()).selected(errors_open)
+        } else {
+            held_icon_button("browser-errors", "browser-errors", errors_open, cx)
+        };
+        button
             .tooltip("Console and network errors")
-            .selected(errors_open)
             .on_click(cx.listener(move |this, _, _, cx| {
                 if let Some(browser) = this.browsers.get_mut(&id) {
                     browser.errors_open = !browser.errors_open;
@@ -139,12 +141,7 @@ impl MiraiWindow {
         }
         let running = downloads.iter().any(|download| download.finished.is_none());
         let view = cx.entity();
-        let color = if running { cx.theme().primary } else { cx.theme().muted_foreground };
-        let button = Button::new("browser-downloads")
-            .ghost()
-            .with_size(ui::ICON_BUTTON)
-            .rounded(tokens::button_radius())
-            .icon(ui::mirai_icon("browser-download").size(BROWSER_ICON).text_color(color))
+        let button = held_icon_button("browser-downloads", "browser-download", running, cx)
             .tooltip("Downloads")
             .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {
                 let mut menu = menu.min_w(px(280.)).max_h(px(480.)).scrollable(true);
@@ -172,11 +169,7 @@ impl MiraiWindow {
         let site = self.browser_site(id);
         let has_site = site.is_some();
         let permissions_site = site.clone();
-        Button::new("browser-more")
-            .ghost()
-            .with_size(ui::ICON_BUTTON)
-            .rounded(tokens::button_radius())
-            .icon(ui::mirai_icon("browser-more").size(BROWSER_ICON).text_color(cx.theme().muted_foreground))
+        small_icon_button("browser-more", "browser-more", cx)
             .tooltip("More")
             .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, window, cx| {
                 // Read when the menu opens, not on every frame of the toolbar: these look at files on disk.

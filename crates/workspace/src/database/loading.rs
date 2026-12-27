@@ -133,7 +133,7 @@ impl MiraiWindow {
         let side = if other { &self.mysql.other } else { &self.mysql.main };
         let connection_pick: fn(&mut MiraiWindow, String, &mut Context<MiraiWindow>) = if other { |this, id, cx| this.pick_connection(true, id, cx) } else { |this, id, cx| this.pick_connection(false, id, cx) };
         let database_picker = if other { &self.mysql.other_database_picker } else { &self.mysql.main_database_picker };
-        let muted = cx.theme().muted_foreground;
+        let muted = ::theme::palette(cx).text_muted;
         let suffix = if other { "b" } else { "a" };
         let database_part = if side.loading_databases {
             h_flex().gap_2().items_center().text_xs().text_color(muted).child(ui::spinner(muted)).child("Loading databases…").into_any_element()

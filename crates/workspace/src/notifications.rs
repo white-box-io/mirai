@@ -6,10 +6,11 @@ use std::time::{Duration, Instant};
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::scroll::ScrollableElement as _;
-use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
+use ui::kit::shell::icon_button::small_icon_button;
 use ui_probe::ProbeExt as _;
 
 use crate::sidebar::relative_time;
@@ -221,16 +222,13 @@ impl MiraiWindow {
                     .border_color(theme::palette(cx).line)
                     .child(div().flex_1().text_sm().font_weight(FontWeight::MEDIUM).child("Notifications"))
                     .when(center.unread() > 0, |header| {
-                        header.child(Button::new("notifications-read").ghost().label("Mark all read").on_click(cx.listener(|this, _, _, cx| this.mark_notifications_read(cx))))
+                        header.child(Button::new("notifications-read").ghost().h(px(26.)).label("Mark all read").on_click(cx.listener(|this, _, _, cx| this.mark_notifications_read(cx))))
                     })
                     .when(!center.entries.is_empty(), |header| {
-                        header.child(Button::new("notifications-clear").ghost().label("Clear").on_click(cx.listener(|this, _, _, cx| this.clear_notifications(cx))))
+                        header.child(Button::new("notifications-clear").ghost().h(px(26.)).label("Clear").on_click(cx.listener(|this, _, _, cx| this.clear_notifications(cx))))
                     })
                     .child(
-                        Button::new("notifications-close")
-                            .ghost()
-                            .with_size(ui::ICON_BUTTON)
-                            .icon(ui::mirai_icon("close"))
+                        small_icon_button("notifications-close", "close", cx)
                             .tooltip("Close")
                             .on_click(cx.listener(|this, _, window, cx| this.close_notifications(window, cx))),
                     ),

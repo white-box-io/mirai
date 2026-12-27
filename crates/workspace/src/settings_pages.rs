@@ -1,7 +1,7 @@
 //! Settings pages for the editor, notifications and sounds, keyboard shortcuts, models, rules and prompts,
 //! language servers, import and export, and the Kaggle fallback model (a card inside Accounts).
 
-use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::button::Button;
 use gpui_kit::component::input::Input;
 use gpui_kit::component::kbd::Kbd;
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};

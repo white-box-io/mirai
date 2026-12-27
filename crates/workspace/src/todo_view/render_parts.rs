@@ -1,4 +1,6 @@
 use super::*;
+use crate::settings_kit::{CONTROL_HEIGHT, segment, segment_track};
+use ui::kit::shell::icon_button::held_icon_button;
 
 impl TodoView {
     pub(super) fn render_project_picker(&self, compact: bool, cx: &mut Context<Self>) -> impl IntoElement + use<> {
@@ -17,13 +19,13 @@ impl TodoView {
     }
 
     pub(super) fn render_tabs(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let tab_button = |id: &'static str, label: &'static str, tab: Tab, first: bool, cx: &mut Context<Self>| {
-            ui::segment(id, label, self.tab == tab, first, cx).on_click(cx.listener(move |this, _, _, cx| {
+        let tab_button = |id: &'static str, label: &'static str, tab: Tab, cx: &mut Context<Self>| {
+            segment(id, self.tab == tab, cx).child(label).on_click(cx.listener(move |this, _, _, cx| {
                 this.tab = tab;
                 cx.notify();
             }))
         };
-        ui::segmented(cx).child(tab_button("todo-tab-issues", "Issues", Tab::Issues, true, cx)).child(tab_button("todo-tab-notes", "Notes", Tab::Notes, false, cx))
+        segment_track(cx).child(tab_button("todo-tab-issues", "Issues", Tab::Issues, cx)).child(tab_button("todo-tab-notes", "Notes", Tab::Notes, cx))
     }
 
     pub(super) fn render_filter_button(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
@@ -31,7 +33,7 @@ impl TodoView {
         let filter = self.filter.clone();
         let labels = self.store.labels();
         let active = !(filter.status.is_none() && filter.priority.is_none() && filter.label.is_none());
-        let button = Button::new("todo-filter").ghost().with_size(ui::ICON_BUTTON).icon(ui::mirai_icon("filter").size(tokens::ICON_16)).tooltip("Filter").selected(active);
+        let button = held_icon_button("todo-filter", "filter", active, cx).tooltip("Filter");
         button.dropdown_menu(move |menu, _, _| {
             let mut menu = ui::picker_menu(menu).label("Status");
             for status in Status::ALL {
@@ -83,7 +85,7 @@ impl TodoView {
     }
 
     pub(super) fn render_top_bar(&self, compact: bool, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let new_button = Button::new("todo-new").primary().small().icon(ui::mirai_icon("plus").size(tokens::ICON_16)).tooltip("New (C)").on_click(cx.listener(|this, _, window, cx| {
+        let new_button = Button::new("todo-new").primary().small().h(CONTROL_HEIGHT).icon(ui::mirai_icon("plus").size(tokens::ICON_16)).tooltip("New (C)").on_click(cx.listener(|this, _, window, cx| {
             if this.tab == Tab::Notes { this.new_note(window, cx) } else { this.focus_quick_add(window, cx) }
         }));
         let new_button = if compact { new_button } else { new_button.label("New") };
@@ -95,7 +97,7 @@ impl TodoView {
             .h(px(44.))
             .items_center()
             .border_b_1()
-            .border_color(ui::synara::inset_border(cx))
+            .border_color(::theme::palette(cx).line)
             .child(self.render_project_picker(compact, cx))
             .child(self.render_tabs(cx))
             .child(div().flex_1().min_w_0())
@@ -106,6 +108,6 @@ impl TodoView {
 
     pub(super) fn render_notice(&self, cx: &mut Context<Self>) -> Option<Div> {
         let message = self.message.clone()?;
-        Some(div().px_3().py_1().text_size(tokens::text_ui_sm(cx)).text_color(cx.theme().muted_foreground).child(message))
+        Some(div().px_3().py_1().text_size(tokens::text_ui_sm(cx)).text_color(::theme::palette(cx).text_muted).child(message))
     }
 }

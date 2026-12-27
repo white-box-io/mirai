@@ -4,14 +4,17 @@
 use gpui_kit::component::scroll::ScrollableElement as _;
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{ActiveTheme as _, Disableable as _, Selectable as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use ui::kit::shell::icon_button::small_icon_button;
+use ui::kit::tokens;
 use usage::Report;
 
 use crate::MiraiWindow;
+use crate::drawer::card;
+use crate::settings_kit::{segment, segment_track};
 
 const PERIODS: [(u32, &str); 3] = [(7, "7d"), (14, "14d"), (30, "30d")];
 const ACCENT: u32 = 0xE8722F;
@@ -121,21 +124,21 @@ impl MiraiWindow {
     }
 
     pub(crate) fn render_usage_page(&mut self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
+        let palette = ::theme::palette(cx);
         let state = &self.usage;
-        let mut periods = ui::segmented(cx);
-        for (index, (days, label)) in PERIODS.into_iter().enumerate() {
-            periods = periods.child(ui::segment(format!("usage-days-{days}"), label, state.days == days, index == 0, cx).on_click(cx.listener(move |this, _, _, cx| {
+        let mut periods = segment_track(cx);
+        for (days, label) in PERIODS {
+            periods = periods.child(segment(SharedString::from(format!("usage-days-{days}")), state.days == days, cx).child(label).on_click(cx.listener(move |this, _, _, cx| {
                 this.usage.days = days;
                 this.refresh_usage(cx);
             })));
         }
-        let metric_toggle = ui::segmented(cx)
-            .child(ui::segment("usage-cost", "Cost", state.show_cost, true, cx).on_click(cx.listener(|this, _, _, cx| {
+        let metric_toggle = segment_track(cx)
+            .child(segment("usage-cost", state.show_cost, cx).child("Cost").on_click(cx.listener(|this, _, _, cx| {
                 this.usage.show_cost = true;
                 cx.notify();
             })))
-            .child(ui::segment("usage-tokens", "Tokens", !state.show_cost, false, cx).on_click(cx.listener(|this, _, _, cx| {
+            .child(segment("usage-tokens", !state.show_cost, cx).child("Tokens").on_click(cx.listener(|this, _, _, cx| {
                 this.usage.show_cost = false;
                 cx.notify();
             })));
@@ -143,14 +146,11 @@ impl MiraiWindow {
             .gap_2()
             .flex_wrap()
             .items_center()
-            .child(div().flex_1().min_w_0().text_size(ui::kit::tokens::text_ui_lg(cx)).font_weight(FontWeight::MEDIUM).child("Usage"))
+            .child(div().flex_1().min_w_0().text_size(tokens::text_ui_lg(cx)).font_weight(FontWeight::MEDIUM).text_color(palette.text).child("Usage"))
             .child(periods)
             .child(metric_toggle)
             .child(
-                Button::new("usage-refresh")
-                    .ghost()
-                    .with_size(ui::ICON_BUTTON)
-                    .icon(if state.loading { IconName::LoaderCircle } else { IconName::RotateCw })
+                small_icon_button("usage-refresh", if state.loading { "loader" } else { "refresh" }, cx)
                     .tooltip("Read new log lines")
                     .disabled(state.loading)
                     .on_click(cx.listener(|this, _, _, cx| this.refresh_usage(cx))),
@@ -191,7 +191,8 @@ impl MiraiWindow {
             .relative()
             .size_full()
             .overflow_y_scrollbar()
-            .bg(theme.background)
+            .bg(palette.panel)
+            .text_color(palette.text)
             .child(width_probe)
             .child(v_flex().w_full().p_5().gap_5().child(header).child(body))
     }
@@ -202,7 +203,7 @@ impl MiraiWindow {
     }
 
     fn render_usage_report(&self, report: Report, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
+        let palette = ::theme::palette(cx);
         let show_cost = self.usage.show_cost;
         let value_of = |totals: &usage_totals::Totals| if show_cost { totals.cost } else { totals.tokens() as f64 };
         let format_value = |value: f64| if show_cost { format_usd(value) } else { format_tokens(value as u64) };
@@ -213,7 +214,7 @@ impl MiraiWindow {
         let summary = v_flex()
             .gap_1()
             .child(div().text_3xl().font_weight(FontWeight::MEDIUM).child(format_value(total_value)))
-            .child(div().text_xs().text_color(theme.muted_foreground).child(if show_cost {
+            .child(div().text_xs().text_color(palette.text_muted).child(if show_cost {
                 format!("{} tokens · API estimate", format_tokens(report.totals.tokens()))
             } else {
                 format!("{} · API estimate", format_usd(report.totals.cost))
@@ -221,12 +222,12 @@ impl MiraiWindow {
 
         let peak = report.days.iter().map(|day| value_of(&day.totals)).fold(0.0_f64, f64::max).max(f64::EPSILON);
         let chart_height: f32 = 140.0;
-        let mut bars = h_flex().h(px(chart_height)).items_end().gap(px(3.)).border_b_1().border_color(theme.border);
+        let mut bars = h_flex().h(px(chart_height)).items_end().gap(px(3.)).border_b_1().border_color(palette.line);
         for day in &report.days {
             let value = value_of(&day.totals);
             let fill_height = (value / peak) as f32 * chart_height;
             let fill = div().w_full().h(px(if value > 0.0 { fill_height.max(2.0) } else { 0.0 })).rounded_t(px(0.)).bg(rgb(ACCENT));
-            let track = v_flex().size_full().justify_end().rounded_t(px(0.)).bg(theme.muted.opacity(0.5)).child(fill);
+            let track = v_flex().size_full().justify_end().rounded_t(px(0.)).bg(palette.recess).child(fill);
             let label = format!("{} · {}", day.day, format_value(value));
             bars = bars.child(div().flex_1().min_w(px(2.)).h_full().id(SharedString::from(format!("bar-{}", day.day))).tooltip(move |window, cx| {
                 gpui_kit::component::tooltip::Tooltip::new(label.clone()).build(window, cx)
@@ -240,12 +241,12 @@ impl MiraiWindow {
             .gap_2()
             .child(div().text_sm().font_weight(FontWeight::MEDIUM).child(if show_cost { "Daily cost" } else { "Daily tokens" }))
             .child(bars)
-            .child(h_flex().text_xs().text_color(theme.muted_foreground).child(div().flex_1().child(first_day)).child(last_day));
+            .child(h_flex().text_xs().text_color(palette.text_muted).child(div().flex_1().child(first_day)).child(last_day));
 
         let workers = self.render_usage_workers(&report, narrow, cx);
 
         // Totals row.
-        let metric = |label: &str, value: String| v_flex().flex_1().gap_1().child(div().text_xs().text_color(theme.muted_foreground).child(label.to_string())).child(div().text_base().font_weight(FontWeight::MEDIUM).child(value));
+        let metric = |label: &str, value: String| v_flex().flex_1().gap_1().child(div().text_xs().text_color(palette.text_muted).child(label.to_string())).child(div().text_base().font_weight(FontWeight::MEDIUM).child(value));
         let totals = h_flex()
             .gap_4()
             .child(metric("Processed tokens", format_tokens(report.totals.tokens())))
@@ -268,16 +269,16 @@ impl MiraiWindow {
     }
 
     fn render_usage_workers(&self, report: &Report, narrow: bool, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
+        let palette = ::theme::palette(cx);
         let show_cost = self.usage.show_cost;
         let cell = |width: f32, text: String| div().w(px(width)).flex_none().text_right().child(text);
-        let header_cell = |width: f32, text: &str| cell(width, text.to_string()).text_xs().text_color(theme.muted_foreground);
+        let header_cell = |width: f32, text: &str| cell(width, text.to_string()).text_xs().text_color(palette.text_muted);
         let mut header = h_flex()
             .gap_3()
             .py_1()
             .border_b_1()
-            .border_color(theme.border)
-            .child(div().flex_1().min_w_0().text_xs().text_color(theme.muted_foreground).child("Worker"));
+            .border_color(palette.line)
+            .child(div().flex_1().min_w_0().text_xs().text_color(palette.text_muted).child("Worker"));
         if !narrow {
             header = header
                 .child(header_cell(70., "Requests"))
@@ -298,37 +299,40 @@ impl MiraiWindow {
                 .child(div().truncate().child(provider_label(&provider.provider).to_string()));
             let last_used = if provider.last_day.is_empty() { "-".to_string() } else { provider.last_day.clone() };
             let total = if show_cost { format_usd(totals.cost) } else { format_tokens(totals.tokens()) };
-            let mut line = h_flex().gap_3().py_2().items_center().text_sm().border_b_1().border_color(theme.border.opacity(0.5)).child(name);
+            let mut line = h_flex().gap_3().py_2().items_center().text_sm().border_b_1().border_color(palette.line).child(name);
             if !narrow {
                 line = line
                     .child(cell(70., totals.requests.to_string()))
                     .child(cell(70., format_tokens(totals.input + totals.cache_read + totals.cache_write)))
                     .child(cell(70., format_tokens(totals.output)))
-                    .child(cell(80., last_used).text_xs().text_color(theme.muted_foreground));
+                    .child(cell(80., last_used).text_xs().text_color(palette.text_muted));
             }
             table = table.child(line.child(cell(80., total).font_weight(FontWeight::MEDIUM)));
         }
-        v_flex().gap_2().child(div().text_sm().font_weight(FontWeight::MEDIUM).child("Workers")).child(table)
+        v_flex().gap_2().child(div().text_sm().font_weight(FontWeight::MEDIUM).child("Workers")).child(card(cx).px(px(12.)).py(px(4.)).child(table))
     }
 
     fn render_usage_breakdown(&self, report: &Report, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
+        let palette = ::theme::palette(cx);
         let show_cost = self.usage.show_cost;
         let by_model = self.usage.by_model;
         let header = h_flex()
             .gap_2()
             .items_center()
             .child(div().flex_1().text_sm().font_weight(FontWeight::MEDIUM).child("Breakdown"))
-            .child(Button::new("usage-by-model").ghost().label("Model").selected(by_model).on_click(cx.listener(|this, _, _, cx| {
-                this.usage.by_model = true;
-                cx.notify();
-            })))
-            .child(Button::new("usage-by-day").ghost().label("Day").selected(!by_model).on_click(cx.listener(|this, _, _, cx| {
-                this.usage.by_model = false;
-                cx.notify();
-            })));
+            .child(
+                segment_track(cx)
+                    .child(segment("usage-by-model", by_model, cx).child("Model").on_click(cx.listener(|this, _, _, cx| {
+                        this.usage.by_model = true;
+                        cx.notify();
+                    })))
+                    .child(segment("usage-by-day", !by_model, cx).child("Day").on_click(cx.listener(|this, _, _, cx| {
+                        this.usage.by_model = false;
+                        cx.notify();
+                    }))),
+            );
         let row = |cells: Vec<AnyElement>| {
-            let mut line = h_flex().gap_4().py_2().items_center().border_b_1().border_color(theme.border.opacity(0.5)).text_sm();
+            let mut line = h_flex().gap_4().py_2().items_center().border_b_1().border_color(palette.line).text_sm();
             for cell in cells {
                 line = line.child(cell);
             }
@@ -340,9 +344,9 @@ impl MiraiWindow {
                 .gap_4()
                 .py_1()
                 .text_xs()
-                .text_color(theme.muted_foreground)
+                .text_color(palette.text_muted)
                 .border_b_1()
-                .border_color(theme.border)
+                .border_color(palette.line)
                 .child(div().flex_1().child(if by_model { "Model" } else { "Day" }))
                 .child(div().w(px(90.)).text_right().child("Cost"))
                 .child(div().w(px(70.)).text_right().child("Share"))
@@ -376,7 +380,7 @@ impl MiraiWindow {
         if report.totals.tokens() == 0 {
             table = table.child(ui::muted_row("No activity in this window.", cx).py_4());
         }
-        v_flex().gap_2().child(header).child(table)
+        v_flex().gap_2().child(header).child(card(cx).px(px(12.)).py(px(4.)).child(table))
     }
 }
 

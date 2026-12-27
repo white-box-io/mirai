@@ -128,7 +128,3 @@ pub(crate) fn field(label: &str, hint: &str, control: impl IntoElement, cx: &App
         .child(div().flex_1().min_w(px(200.)).child(control))
 }
 
-/// A quiet line for an empty table, centred, with room to breathe.
-pub(crate) fn empty_state(text: &str, cx: &App) -> Div {
-    div().w_full().py_6().flex().justify_center().text_sm().text_color(cx.theme().muted_foreground).child(text.to_string())
-}

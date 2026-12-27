@@ -1,6 +1,6 @@
 //! "Context nearly full — Compact": offered above the composer when a thread's context passes the threshold.
 
-use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::button::Button;
 use gpui_kit::component::theme::Theme;
 use gpui_kit::component::h_flex;
 use gpui_kit::*;

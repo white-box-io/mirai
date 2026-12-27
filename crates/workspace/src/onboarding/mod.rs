@@ -17,7 +17,6 @@ mod screen;
 mod tokens;
 mod welcome_step;
 
-use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::*;
 use std::time::Instant;
 
@@ -209,7 +208,7 @@ impl MiraiWindow {
         };
 
         let dark = theme::is_dark(cx);
-        let background = cx.theme().background;
+        let background = ::theme::palette(cx).panel;
         let header = header::render_header(&number, &step_total(&steps), cx);
         let landscape = backdrop::landscape(self.onboarding.artwork.backdrop(dark), dark, window);
         let body = div().relative().flex().flex_col().flex_1().min_h_0().child(render_screen(screen, window, cx));

@@ -41,10 +41,12 @@ pub(crate) use rows::{note_line, picker_command, picker_row, row_detail, row_ico
 
 #[cfg(test)]
 use hits::highlight_runs;
+#[cfg(test)]
+use tasks::rank_tasks;
 use hits::{Hit, make_hit};
 use listing::{cached_files, store_files, walk_files};
 use rows::{command_row, file_row, symbol_row, task_row, text_row};
-use tasks::{TaskRow, rank_tasks};
+use tasks::TaskRow;
 
 pub(crate) fn remember_recent(path: &Path) {
     crate::recent_files::remember(path);

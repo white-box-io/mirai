@@ -1,4 +1,5 @@
 use crate::database::prelude::*;
+use ui::kit::shell::tabs::small_tab_shell;
 
 fn stats_text(result: &QueryResult, loading: bool) -> String {
     let rows_on_page = result.shown.len();
@@ -28,7 +29,7 @@ impl MiraiWindow {
     }
 
     fn render_result_toolbar(&self, result: &QueryResult, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let muted = cx.theme().muted_foreground;
+        let muted = ::theme::palette(cx).text_muted;
         let columns_label = format!("Columns {} / {}", result.visible.len(), result.grid.columns.len());
         h_flex()
             .gap_2()
@@ -42,15 +43,16 @@ impl MiraiWindow {
     }
 
     fn render_result_tabs(&self, active: ResultTab, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let border = cx.theme().border;
-        let tabs = ResultTab::ALL.into_iter().map(|tab| {
-            Button::new(SharedString::from(format!("db-result-tab-{}", tab.label()))).ghost().small().label(tab.label()).selected(tab == active).on_click(cx.listener(move |this, _, _, cx| {
+        let border = ::theme::palette(cx).line;
+        let tabs: Vec<_> = ResultTab::ALL.into_iter().map(|tab| {
+            let id = SharedString::from(format!("db-result-tab-{}", tab.label()));
+            small_tab_shell(id, tab == active, cx).child(tab.label()).on_click(cx.listener(move |this, _, _, cx| {
                 if let Some(result) = this.mysql.grid.as_mut() {
                     result.tab = tab;
                 }
                 cx.notify();
             }))
-        });
-        h_flex().gap_1().flex_wrap().border_b_1().border_color(border).children(tabs)
+        }).collect();
+        h_flex().gap(px(2.)).pb(px(4.)).flex_wrap().border_b_1().border_color(border).children(tabs)
     }
 }

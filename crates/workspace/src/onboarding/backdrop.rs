@@ -2,7 +2,6 @@
 //! The four SVG layers of Synara's backdrop are pre-composited into one picture per theme
 //! (top fade mask and dark opacity baked in); it fades in over 700 ms and then stays still.
 
-use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::*;
 use std::sync::Arc;
 use std::time::Duration;
@@ -35,7 +34,7 @@ pub(super) fn landscape(picture: Arc<Image>, dark: bool, window: &Window) -> Any
 
 /// `h-[400px]` from background/90 through background/80 at 65% to transparent.
 pub(super) fn copy_fade(cx: &App) -> AnyElement {
-    let background = cx.theme().background;
+    let background = ::theme::palette(cx).panel;
     let upper = linear_gradient(180., linear_color_stop(background.opacity(0.9), 0.), linear_color_stop(background.opacity(0.8), 1.));
     let lower = linear_gradient(180., linear_color_stop(background.opacity(0.8), 0.), linear_color_stop(background.opacity(0.), 1.));
     div()

@@ -1,9 +1,9 @@
 //! The list of places a symbol is used: rows grouped by file, and how the list is drawn.
 
 use crate::EditorPane;
-use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::scroll::ScrollableElement as _;
-use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
+use ui::kit::shell::icon_button::small_icon_button;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use lsp_types::Position;
@@ -89,7 +89,7 @@ pub fn render_references(list: &ReferenceList, cx: &mut Context<EditorPane>) -> 
         .border_b_1()
         .border_color(theme.border)
         .child(div().flex_1().min_w_0().truncate().text_sm().child(title))
-        .child(Button::new("references-close").ghost().with_size(ui::ICON_BUTTON).icon(ui::mirai_icon("close")).tooltip("Close").on_click(cx.listener(|pane, _, window, cx| pane.close_overlay(window, cx))));
+        .child(small_icon_button("references-close", "close", cx).tooltip("Close").on_click(cx.listener(|pane, _, window, cx| pane.close_overlay(window, cx))));
     let body = div().relative().flex_1().min_h_0().child(
         uniform_list("reference-rows", rows.len(), cx.processor(move |_, range: Range<usize>, _, cx| render_rows(&rows, range, cx))).track_scroll(&list.scroll).size_full(),
     );
@@ -109,7 +109,7 @@ fn render_row(index: usize, row: &ReferenceRow, cx: &mut Context<EditorPane>) ->
             .w_full()
             .px_2()
             .items_center()
-            .child(div().text_xs().font_weight(FontWeight::SEMIBOLD).text_color(theme.muted_foreground).child(label.clone()))
+            .child(div().text_xs().font_weight(FontWeight::MEDIUM).text_color(theme.muted_foreground).child(label.clone()))
             .into_any_element(),
         ReferenceRow::File { name, folder } => h_flex()
             .id(("reference-file", index))
@@ -118,7 +118,7 @@ fn render_row(index: usize, row: &ReferenceRow, cx: &mut Context<EditorPane>) ->
             .px_2()
             .gap_2()
             .items_center()
-            .child(div().min_w_0().truncate().text_sm().font_weight(FontWeight::SEMIBOLD).child(name.clone()))
+            .child(div().min_w_0().truncate().text_sm().font_weight(FontWeight::MEDIUM).child(name.clone()))
             .child(div().flex_1().min_w_0().truncate().text_xs().text_color(theme.muted_foreground).child(folder.clone()))
             .into_any_element(),
         ReferenceRow::Code { path, position, text, focus } => {

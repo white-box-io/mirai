@@ -61,7 +61,6 @@ pub fn thread_meta(meta: ThreadMeta, thread_id: &str, running_label: bool, theme
 /// One line per thread. Chain `.probe`, `.on_click` and `.context_menu` on the result.
 pub fn compact_thread_row(look: ThreadRowLook, window: &mut Window, cx: &mut App) -> Stateful<Div> {
     let row = synara::sidebar_row(format!("thread-{}", look.id), look.selected, window, cx);
-    let theme = cx.theme().clone();
     let palette = theme::palette(cx);
     let title_color = if look.selected { palette.text } else { palette.text_soft };
     let title_weight = if look.selected { FontWeight::MEDIUM } else { FontWeight::NORMAL };

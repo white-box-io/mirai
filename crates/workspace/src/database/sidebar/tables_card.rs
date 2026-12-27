@@ -22,7 +22,7 @@ pub(crate) fn row_count_label(raw: &str) -> String {
 impl MiraiWindow {
     /// Tables of the picked database: search, row counts, click to open, right-click for the table menu.
     pub(crate) fn render_tables_card(&mut self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
+        let palette = ::theme::palette(cx);
         let query = self.mysql.table_search.read(cx).value().trim().to_lowercase();
         let side = &self.mysql.main;
         let names: Vec<String> = side.tables.iter().filter(|name| query.is_empty() || name.to_lowercase().contains(&query)).cloned().collect();
@@ -44,7 +44,7 @@ impl MiraiWindow {
         }
         v_flex()
             .child(div().p_1().child(Input::new(&self.mysql.table_search).cleanable(true)))
-            .child(div().px_2().pb_1().text_xs().text_color(theme.muted_foreground).child(format!("{} of {total} tables", names.len())))
+            .child(div().px_2().pb_1().text_xs().text_color(palette.text_muted).child(format!("{} of {total} tables", names.len())))
             .child(list)
     }
 

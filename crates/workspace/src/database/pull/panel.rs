@@ -2,14 +2,15 @@ use super::format::{bytes_per_second, format_bytes, format_seconds, fraction_don
 use super::jobs::{Job, JobKind, JobStatus};
 use crate::database::prelude::*;
 use office::db_jobs::JobProgress;
+use ui::kit::shell::icon_button::small_icon_button;
 
-fn icon_button(id: String, icon: &'static str, tooltip: &'static str) -> Button {
-    Button::new(SharedString::from(id)).ghost().with_size(ui::ICON_BUTTON).icon(ui::mirai_icon(icon)).tooltip(tooltip)
+fn job_button(id: String, icon: &'static str, tooltip: &'static str, cx: &App) -> Button {
+    small_icon_button(SharedString::from(id), icon, cx).tooltip(tooltip)
 }
 
 fn progress_bar(fraction: f32, cx: &App) -> Div {
-    let theme = cx.theme();
-    div().h(px(4.)).w_full().bg(theme.secondary).child(div().h_full().w(relative(fraction)).bg(theme.primary))
+    let palette = ::theme::palette(cx);
+    div().h(px(4.)).w_full().rounded_full().bg(palette.field).child(div().h_full().w(relative(fraction)).rounded_full().bg(palette.accent))
 }
 
 fn running_numbers(job: &Job, progress: &JobProgress) -> Vec<String> {
@@ -40,20 +41,20 @@ fn running_numbers(job: &Job, progress: &JobProgress) -> Vec<String> {
 }
 
 fn job_row(title: String, subtitle: String, cx: &App) -> Div {
-    let theme = cx.theme();
+    let palette = ::theme::palette(cx);
     v_flex()
         .px_3()
         .py_2()
         .gap_1()
         .border_t_1()
-        .border_color(theme.border)
+        .border_color(palette.line)
         .child(div().text_sm().font_weight(FontWeight::MEDIUM).truncate().child(title))
-        .child(div().text_xs().text_color(theme.muted_foreground).truncate().child(subtitle))
+        .child(div().text_xs().text_color(palette.text_muted).truncate().child(subtitle))
 }
 
 impl MiraiWindow {
     fn render_running_job(&self, job: &Job, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
+        let palette = ::theme::palette(cx);
         let id = job.id;
         let progress = job.latest_progress();
         let numbers = progress.as_ref().map(|progress| running_numbers(job, progress).join(" · ")).unwrap_or_else(|| "Starting…".into());
@@ -61,17 +62,17 @@ impl MiraiWindow {
         let fraction = progress.as_ref().and_then(fraction_done).unwrap_or(0.0);
         job_row(job.title(), job.subtitle(), cx)
             .child(progress_bar(fraction, cx))
-            .child(div().text_xs().text_color(theme.foreground).child(numbers))
-            .child(h_flex().gap_2().items_center().child(div().flex_1().min_w_0().truncate().text_xs().text_color(theme.muted_foreground).child(stage)).child(icon_button(format!("db-job-cancel-{id}"), "stop", "Cancel").on_click(cx.listener(move |this, _, _, cx| this.cancel_job(id, cx)))))
+            .child(div().text_xs().text_color(palette.text).child(numbers))
+            .child(h_flex().gap_2().items_center().child(div().flex_1().min_w_0().truncate().text_xs().text_color(palette.text_muted).child(stage)).child(job_button(format!("db-job-cancel-{id}"), "stop", "Cancel", cx).on_click(cx.listener(move |this, _, _, cx| this.cancel_job(id, cx)))))
     }
 
     fn render_queued_job(&self, job: &Job, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let id = job.id;
-        job_row(job.title(), job.subtitle(), cx).child(h_flex().justify_end().child(icon_button(format!("db-job-remove-{id}"), "close", "Remove from queue").on_click(cx.listener(move |this, _, _, cx| this.cancel_job(id, cx)))))
+        job_row(job.title(), job.subtitle(), cx).child(h_flex().justify_end().child(job_button(format!("db-job-remove-{id}"), "close", "Remove from queue", cx).on_click(cx.listener(move |this, _, _, cx| this.cancel_job(id, cx)))))
     }
 
     fn render_finished_job(&self, job: &Job, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
+        let palette = ::theme::palette(cx);
         let id = job.id;
         let (label, tone, detail) = match &job.status {
             JobStatus::Done(note) => ("Done", settings_kit::Tone::Good, note.clone()),
@@ -81,7 +82,7 @@ impl MiraiWindow {
         };
         let done = matches!(job.status, JobStatus::Done(_));
         job_row(job.title(), job.subtitle(), cx)
-            .when(!detail.is_empty(), |row| row.child(div().text_xs().font_family(theme.mono_font_family.clone()).text_color(theme.muted_foreground).child(detail)))
+            .when(!detail.is_empty(), |row| row.child(div().text_xs().font_family(::theme::CODE_FONT).text_color(palette.text_muted).child(detail)))
             .child(
                 h_flex()
                     .gap_1()
@@ -89,19 +90,19 @@ impl MiraiWindow {
                     .child(div().flex_1().child(settings_kit::status_badge(label, tone, cx)))
                     .when(done, |row| row.child(Button::new(SharedString::from(format!("db-job-open-{id}"))).ghost().label("Open").on_click(cx.listener(move |this, _, _, cx| this.open_job_database(id, cx)))))
                     .child(Button::new(SharedString::from(format!("db-job-retry-{id}"))).ghost().label("Retry").on_click(cx.listener(move |this, _, _, cx| this.retry_job(id, cx))))
-                    .child(icon_button(format!("db-job-clear-{id}"), "close", "Remove from list").on_click(cx.listener(move |this, _, _, cx| this.remove_job(id, cx)))),
+                    .child(job_button(format!("db-job-clear-{id}"), "close", "Remove from list", cx).on_click(cx.listener(move |this, _, _, cx| this.remove_job(id, cx)))),
             )
     }
 
     fn render_saved_record(&self, record: &office::db_job_history::FinishedRecord, cx: &App) -> AnyElement {
-        let theme = cx.theme();
+        let palette = ::theme::palette(cx);
         let tone = match record.label.as_str() {
             "Done" => settings_kit::Tone::Good,
             "Failed" => settings_kit::Tone::Bad,
             _ => settings_kit::Tone::Warn,
         };
         job_row(record.title.clone(), record.subtitle.clone(), cx)
-            .when(!record.detail.is_empty(), |row| row.child(div().text_xs().font_family(theme.mono_font_family.clone()).text_color(theme.muted_foreground).child(record.detail.clone())))
+            .when(!record.detail.is_empty(), |row| row.child(div().text_xs().font_family(::theme::CODE_FONT).text_color(palette.text_muted).child(record.detail.clone())))
             .child(h_flex().child(settings_kit::status_badge(record.label.clone(), tone, cx)))
             .into_any_element()
     }
@@ -117,8 +118,8 @@ impl MiraiWindow {
     }
 
     fn jobs_section(&self, title: &'static str, rows: Vec<AnyElement>, cx: &App) -> Div {
-        let theme = cx.theme();
-        v_flex().gap_1().child(div().text_xs().font_weight(FontWeight::MEDIUM).text_color(theme.muted_foreground).child(format!("{title} ({})", rows.len()))).child(settings_kit::table(cx).children(rows))
+        let palette = ::theme::palette(cx);
+        v_flex().gap_1().child(div().text_xs().font_weight(FontWeight::MEDIUM).text_color(palette.text_muted).child(format!("{title} ({})", rows.len()))).child(settings_kit::table(cx).children(rows))
     }
 
     /// Running, queued and finished jobs. Shown in the Pull tab; the drawer can call it too.
@@ -133,7 +134,7 @@ impl MiraiWindow {
         let nothing = jobs.is_empty() && self.mysql.tools.earlier.is_empty();
         v_flex()
             .gap_3()
-            .when(nothing, |column| column.child(settings_kit::table(cx).child(settings_kit::empty_state("No pulls or imports yet. Start one above.", cx))))
+            .when(nothing, |column| column.child(settings_kit::table(cx).child(crate::drawer::state_note("download", "No pulls or imports yet. Start one above.", None, cx))))
             .when(!running.is_empty(), |column| column.child(self.jobs_section("Running", running, cx)))
             .when(!queued.is_empty(), |column| column.child(self.jobs_section("Queued", queued, cx)))
             .when(!finished.is_empty(), |column| column.child(self.jobs_section("Finished today", finished, cx)))

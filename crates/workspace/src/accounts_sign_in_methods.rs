@@ -2,7 +2,7 @@
 //! or which command gets copied, plus the install command for npm-based CLIs.
 
 use agent::login_launch::{LOGIN_METHODS, LoginMethod};
-use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
 use gpui_kit::*;
 

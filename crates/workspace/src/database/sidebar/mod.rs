@@ -13,7 +13,7 @@ const SIDEBAR_WIDTH: Pixels = px(288.);
 
 impl MiraiWindow {
     pub(crate) fn db_render_sidebar(&mut self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
+        let line = ::theme::palette(cx).line;
         let shown: Vec<PanelPref> = self.mysql.page.prefs.panels.iter().filter(|panel| panel.shown).cloned().collect();
         let mut cards = v_flex().gap_2().p_2();
         for (position, panel) in shown.iter().enumerate() {
@@ -24,8 +24,8 @@ impl MiraiWindow {
             .flex_none()
             .h_full()
             .border_r_1()
-            .border_color(theme.border)
-            .child(h_flex().h(px(36.)).px_2().flex_none().items_center().border_b_1().border_color(theme.border).child(self.render_panel_picker(cx)))
+            .border_color(line)
+            .child(h_flex().h(::theme::sizes::TAB_BAR_HEIGHT).px_2().flex_none().items_center().border_b_1().border_color(line).child(self.render_panel_picker(cx)))
             .child(div().id("db-sidebar-cards").flex_1().min_h_0().overflow_y_scrollbar().child(cards))
     }
 

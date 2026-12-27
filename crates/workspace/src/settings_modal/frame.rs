@@ -1,5 +1,6 @@
 use super::*;
 use ui::kit::menu::dialog_edge_shadow;
+use ui::kit::shell::icon_button::small_icon_button;
 use ui::kit::tokens::{border, corner, foreground, is_dark, space, text_ui_sm};
 
 const MODAL_MAX_WIDTH: f32 = 1200.;
@@ -62,10 +63,7 @@ impl MiraiWindow {
 
     fn render_settings_close_button(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         div().absolute().top(px(CLOSE_BUTTON_INSET)).right(px(CLOSE_BUTTON_INSET)).child(
-            Button::new("settings-close")
-                .ghost()
-                .with_size(ui::ICON_BUTTON)
-                .icon(ui::mirai_icon("close").text_color(cx.theme().muted_foreground))
+            small_icon_button("settings-close", "close", cx)
                 .tooltip("Close (Esc)")
                 .on_click(cx.listener(|this, _, _, cx| this.close_settings_modal(cx))),
         )

@@ -4,8 +4,6 @@
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::command::Command;
 use gpui_kit::component::kbd::Kbd;
-use gpui_kit::prelude::FluentBuilder as _;
-use gpui_kit::*;
 use ui::kit::tokens::{corner, text_ui, text_ui_sm};
 
 use super::*;

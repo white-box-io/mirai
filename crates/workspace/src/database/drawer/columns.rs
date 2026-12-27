@@ -2,6 +2,7 @@
 
 use crate::database::prelude::*;
 use gpui_kit::component::checkbox::Checkbox;
+use ui::kit::shell::icon_button::small_icon_button;
 
 impl MiraiWindow {
     /// The prefs key of the table this tab shows, if any.
@@ -82,7 +83,7 @@ impl MiraiWindow {
     }
 
     fn render_column_row(&self, place: usize, position: usize, name: &str, last_place: usize, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
+        let palette = ::theme::palette(cx);
         let checked = self.mysql.page.columns_draft.checked.contains(&position);
         let tick = Checkbox::new(("db-column-tick", position)).checked(checked).on_click(cx.listener(move |this, _, _, cx| {
             this.edit_columns_draft(|draft, _| if !draft.checked.remove(&position) { draft.checked.insert(position); }, cx)
@@ -94,9 +95,9 @@ impl MiraiWindow {
             .items_center()
             .child(tick)
             .child(div().flex_1().min_w_0().truncate().text_xs().child(name.to_string()))
-            .child(div().text_xs().text_color(theme.muted_foreground).truncate().max_w(px(80.)).child(self.column_type_of(name)))
-            .child(Button::new(("db-column-up", position)).ghost().with_size(ui::ICON_BUTTON).icon(ui::mirai_icon("arrow-up")).tooltip("Move up").disabled(place == 0).on_click(cx.listener(move |this, _, _, cx| this.move_draft_column(place, true, cx))))
-            .child(Button::new(("db-column-down", position)).ghost().with_size(ui::ICON_BUTTON).icon(ui::mirai_icon("arrow-down")).tooltip("Move down").disabled(place == last_place).on_click(cx.listener(move |this, _, _, cx| this.move_draft_column(place, false, cx))))
+            .child(div().text_xs().text_color(palette.text_muted).truncate().max_w(px(80.)).child(self.column_type_of(name)))
+            .child(small_icon_button(("db-column-up", position), "arrow-up", cx).tooltip("Move up").disabled(place == 0).when(place == 0, |button| button.opacity(ui::kit::tokens::DISABLED_OPACITY)).on_click(cx.listener(move |this, _, _, cx| this.move_draft_column(place, true, cx))))
+            .child(small_icon_button(("db-column-down", position), "arrow-down", cx).tooltip("Move down").disabled(place == last_place).when(place == last_place, |button| button.opacity(ui::kit::tokens::DISABLED_OPACITY)).on_click(cx.listener(move |this, _, _, cx| this.move_draft_column(place, false, cx))))
     }
 
     fn render_remember_row(&self, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
@@ -107,9 +108,9 @@ impl MiraiWindow {
     }
 
     pub(crate) fn render_columns_drawer(&self, cx: &mut Context<Self>) -> AnyElement {
-        let theme = cx.theme().clone();
+        let palette = ::theme::palette(cx);
         let Some(result) = self.mysql.grid.as_ref() else {
-            return div().p_3().text_xs().text_color(theme.muted_foreground).child("Run a query to choose its columns.").into_any_element();
+            return div().p_3().text_xs().text_color(palette.text_muted).child("Run a query to choose its columns.").into_any_element();
         };
         let search = self.mysql.columns_search.read(cx).value().trim().to_lowercase();
         let draft = &self.mysql.page.columns_draft;
@@ -129,7 +130,7 @@ impl MiraiWindow {
             .py_2()
             .child(div().px_3().child(Input::new(&self.mysql.columns_search).cleanable(true)))
             .child(self.render_columns_actions(cx))
-            .child(div().px_3().text_xs().text_color(theme.muted_foreground).child(summary))
+            .child(div().px_3().text_xs().text_color(palette.text_muted).child(summary))
             .child(div().id("db-columns-list").flex_1().min_h_0().overflow_y_scrollbar().child(v_flex().children(rows)))
             .children(self.render_remember_row(cx))
             .child(div().px_3().child(Button::new("db-columns-apply").primary().label("Apply").on_click(cx.listener(|this, _, _, cx| this.apply_columns(cx)))))

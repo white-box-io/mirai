@@ -6,7 +6,7 @@ impl Render for TodoView {
             self.wants_focus = false;
             window.focus(&self.focus, cx);
         }
-        let theme = cx.theme().clone();
+        let palette = ::theme::palette(cx);
         let width = root_width();
         let compact = width > 0. && width < COMPACT_BELOW;
         let narrow = width > 0. && width < NARROW_BELOW;
@@ -30,8 +30,8 @@ impl Render for TodoView {
             .track_focus(&self.focus)
             .relative()
             .size_full()
-            .bg(theme.background)
-            .text_color(theme.foreground)
+            .bg(palette.panel)
+            .text_color(palette.text)
             .on_key_down(cx.listener(Self::on_key_down))
             .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, _, cx| this.resize_detail(event.position.x, cx)))
             .on_mouse_up(MouseButton::Left, cx.listener(|this, _, _, _| this.stop_resize()))
@@ -53,8 +53,9 @@ impl crate::MiraiWindow {
 impl TodoView {
     /// The 5px strip on the detail panel's left edge that starts a resize drag.
     fn render_detail_divider(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let line = ui::synara::inset_border(cx);
-        let hover = cx.theme().primary.opacity(0.25);
+        let palette = ::theme::palette(cx);
+        let line = palette.line;
+        let hover = palette.line_strong;
         div()
             .id("todo-detail-divider")
             .w(px(5.))

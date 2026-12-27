@@ -34,7 +34,7 @@ pub(crate) fn day_label(day: chrono::NaiveDate, today: chrono::NaiveDate) -> Str
 
 impl MiraiWindow {
     pub(crate) fn render_activity(&mut self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
+        let palette = ::theme::palette(cx);
         let range = self.mysql.activity_range;
         let oldest_first = self.mysql.activity_oldest_first;
         let today = chrono::Local::now().date_naive();
@@ -62,7 +62,7 @@ impl MiraiWindow {
             })));
         let mut table = settings_kit::table(cx);
         if log.is_empty() {
-            table = table.child(settings_kit::empty_state("No queries here. Yours, Claude's and the workers' show as they run.", cx));
+            table = table.child(crate::drawer::state_note("clock", "No queries here. Yours, Claude's and the workers' show as they run.", None, cx));
         }
         let mut last_day = None;
         for (position, entry) in log.iter().enumerate() {
@@ -73,21 +73,21 @@ impl MiraiWindow {
                     div()
                         .px_3()
                         .py_1()
-                        .when(position > 0, |row| row.border_t_1().border_color(theme.border))
-                        .bg(theme.secondary)
+                        .when(position > 0, |row| row.border_t_1().border_color(palette.line))
+                        .bg(palette.recess)
                         .text_xs()
                         .font_weight(FontWeight::MEDIUM)
-                        .text_color(theme.muted_foreground)
+                        .text_color(palette.text_muted)
                         .child(day_label(day, today)),
                 );
             }
             table = table.child(self.render_activity_entry(entry, cx));
         }
-        v_flex().gap_2().child(toolbar).child(div().text_xs().text_color(theme.muted_foreground).child(format!("{} queries this session. Click one to see its result.", log.len()))).child(table)
+        v_flex().gap_2().child(toolbar).child(div().text_xs().text_color(palette.text_muted).child(format!("{} queries this session. Click one to see its result.", log.len()))).child(table)
     }
 
     pub(crate) fn render_activity_entry(&self, entry: &office::mysql::QueryLogEntry, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
+        let palette = ::theme::palette(cx);
         let id = entry.id;
         let open = self.mysql.expanded.contains(&id);
         let (label, tone) = match &entry.error {
@@ -98,7 +98,7 @@ impl MiraiWindow {
         let sql = entry.sql.clone();
         v_flex()
             .border_t_1()
-            .border_color(theme.border)
+            .border_color(palette.line)
             .child(
                 v_flex()
                     .id(SharedString::from(format!("db-log-{id}")))
@@ -106,7 +106,7 @@ impl MiraiWindow {
                     .py_2()
                     .gap_1()
                     .cursor_pointer()
-                    .hover(|style| style.bg(theme.list_hover))
+                    .hover(|style| style.bg(palette.hover))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         if !this.mysql.expanded.remove(&id) {
                             this.mysql.expanded.insert(id);
@@ -118,9 +118,9 @@ impl MiraiWindow {
                             .gap_2()
                             .items_center()
                             .text_xs()
-                            .child((if open { ui::mirai_icon("chevron-down") } else { ui::mirai_icon("chevron-right") }).xsmall().text_color(theme.muted_foreground))
+                            .child((if open { ui::mirai_icon("chevron-down") } else { ui::mirai_icon("chevron-right") }).xsmall().text_color(palette.text_muted))
                             .child(div().font_weight(FontWeight::MEDIUM).child(entry.source.clone()))
-                            .child(div().text_color(theme.muted_foreground).child(format!("{} · {} · {time} · {} ms", entry.connection, entry.database, entry.millis)))
+                            .child(div().text_color(palette.text_muted).child(format!("{} · {} · {time} · {} ms", entry.connection, entry.database, entry.millis)))
                             .when(entry.live, |row| row.child(settings_kit::status_badge("Live", settings_kit::Tone::Warn, cx)))
                             .child(div().flex_1())
                             .child(settings_kit::status_badge(label, tone, cx))
@@ -129,17 +129,17 @@ impl MiraiWindow {
                                 this.open_query_tab(sql.clone(), false, window, cx);
                             }))),
                     )
-                    .child(div().font_family(theme.mono_font_family.clone()).text_xs().when(!open, |text| text.truncate()).child(entry.sql.clone()))
-                    .when_some(entry.error.clone(), |row, error| row.child(div().text_xs().text_color(theme.danger).child(error))),
+                    .child(div().font_family(::theme::CODE_FONT).text_xs().when(!open, |text| text.truncate()).child(entry.sql.clone()))
+                    .when_some(entry.error.clone(), |row, error| row.child(div().text_xs().text_color(palette.red).child(error))),
             )
             .when(open, |column| {
                 column.child(div().px_3().pb_3().child(match &entry.preview {
                     Some(grid) if !grid.columns.is_empty() => {
                         let note = if entry.rows > grid.rows.len() { format!("First {} of {} rows. Open in Query for all.", grid.rows.len(), entry.rows) } else { String::new() };
-                        v_flex().gap_1().child(render_grid(grid.clone(), cx)).when(!note.is_empty(), |column| column.child(div().text_xs().text_color(theme.muted_foreground).child(note))).into_any_element()
+                        v_flex().gap_1().child(render_grid(grid.clone(), cx)).when(!note.is_empty(), |column| column.child(div().text_xs().text_color(palette.text_muted).child(note))).into_any_element()
                     }
-                    Some(_) => div().text_xs().text_color(theme.muted_foreground).child("Done. No rows returned.").into_any_element(),
-                    None => div().text_xs().text_color(theme.muted_foreground).child("No result (the query failed).").into_any_element(),
+                    Some(_) => div().text_xs().text_color(palette.text_muted).child("Done. No rows returned.").into_any_element(),
+                    None => div().text_xs().text_color(palette.text_muted).child("No result (the query failed).").into_any_element(),
                 }))
             })
     }

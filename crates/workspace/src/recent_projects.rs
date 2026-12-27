@@ -39,7 +39,7 @@ impl MiraiWindow {
         window.defer(cx, move |window, cx| focus_palette.read(cx).focus_handle(cx).focus(window, cx));
         window.open_dialog(cx, move |dialog, _, _| {
             let (palette, projects, current, hub) = (palette.clone(), projects.clone(), current.clone(), hub.clone());
-            dialog.close_button(false).p_0().content(move |content, _, cx| {
+            dialog.close_button(false).p_0().content(move |content, _, _| {
                 let items = projects.iter().map(|(folder, name)| {
                     let (row_name, row_folder, is_current) = (name.clone(), folder.clone(), agent::projects::same_folder(folder, &current));
                     CommandItem::new().label(name.clone()).keywords([folder.clone()]).child(move |_, cx| project_row(row_name.clone(), row_folder.clone(), is_current, cx))

@@ -1,4 +1,5 @@
 use crate::database::prelude::*;
+use ui::kit::shell::icon_button::small_icon_button;
 
 /// Page positions to show: first, last, and the current page with its neighbours. `None` is a gap.
 pub(crate) fn page_numbers(current: usize, last: usize) -> Vec<Option<usize>> {
@@ -32,11 +33,11 @@ fn export_menu(menu: PopupMenu, view: &Entity<MiraiWindow>) -> PopupMenu {
 
 impl MiraiWindow {
     fn db_page_button(&self, page: usize, current: usize, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        Button::new(("db-page", page)).ghost().label((page + 1).to_string()).selected(page == current).disabled(self.mysql.tool_busy).on_click(cx.listener(move |this, _, _, cx| this.load_page(page, cx)))
+        Button::new(("db-page", page)).ghost().h(px(26.)).label((page + 1).to_string()).selected(page == current).disabled(self.mysql.tool_busy).on_click(cx.listener(move |this, _, _, cx| this.load_page(page, cx)))
     }
 
     fn render_pager(&self, result: &QueryResult, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
+        let palette = ::theme::palette(cx);
         let current = result.page;
         let busy = self.mysql.tool_busy;
         let last = result.total_pages().map(|pages| pages - 1);
@@ -46,18 +47,20 @@ impl MiraiWindow {
             None => vec![Some(current)],
         };
         let mut pager = h_flex().gap_1().items_center();
-        pager = pager.child(Button::new("db-page-prev").ghost().with_size(ui::ICON_BUTTON).icon(ui::mirai_icon("chevron-left")).tooltip("Previous page").disabled(busy || current == 0).on_click(cx.listener(move |this, _, _, cx| this.load_page(current.saturating_sub(1), cx))));
+        let no_previous = busy || current == 0;
+        pager = pager.child(small_icon_button("db-page-prev", "chevron-left", cx).tooltip("Previous page").disabled(no_previous).when(no_previous, |button| button.opacity(ui::kit::tokens::DISABLED_OPACITY)).on_click(cx.listener(move |this, _, _, cx| this.load_page(current.saturating_sub(1), cx))));
         for number in numbers {
             pager = match number {
                 Some(page) => pager.child(self.db_page_button(page, current, cx)),
-                None => pager.child(div().px_1().text_color(theme.muted_foreground).child("…")),
+                None => pager.child(div().px_1().text_color(palette.text_muted).child("…")),
             };
         }
-        pager.child(Button::new("db-page-next").ghost().with_size(ui::ICON_BUTTON).icon(ui::mirai_icon("chevron-right")).tooltip("Next page").disabled(busy || !has_next).on_click(cx.listener(move |this, _, _, cx| this.load_page(current + 1, cx))))
+        let no_next = busy || !has_next;
+        pager.child(small_icon_button("db-page-next", "chevron-right", cx).tooltip("Next page").disabled(no_next).when(no_next, |button| button.opacity(ui::kit::tokens::DISABLED_OPACITY)).on_click(cx.listener(move |this, _, _, cx| this.load_page(current + 1, cx))))
     }
 
     fn render_selection_info(&self, result: &QueryResult, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let muted = cx.theme().muted_foreground;
+        let muted = ::theme::palette(cx).text_muted;
         let select_all_label = result.total.map(|total| format!("Select all {total}"));
         h_flex()
             .gap_2()
@@ -70,7 +73,7 @@ impl MiraiWindow {
 
     /// Footer: selection, pager, page size, copy and the export menu.
     pub(crate) fn render_result_footer(&self, result: &QueryResult, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
+        let palette = ::theme::palette(cx);
         let view = cx.entity();
         let (size_view, export_view) = (view.clone(), view);
         h_flex()
@@ -81,13 +84,13 @@ impl MiraiWindow {
             .flex_wrap()
             .items_center()
             .border_t_1()
-            .border_color(theme.border)
+            .border_color(palette.line)
             .child(self.render_selection_info(result, cx))
             .child(div().flex_1())
             .child(self.render_pager(result, cx))
             .child(div().flex_1())
             .child(Button::new("db-page-size").outline().h(px(28.)).label(format!("{} / page", result.page_size)).dropdown_caret(true).dropdown_menu(move |menu, _, _| page_size_menu(menu, &size_view)))
-            .child(Button::new("db-copy-rows").ghost().with_size(ui::ICON_BUTTON).icon(ui::mirai_icon("copy")).tooltip("Copy the ticked rows, or this page").on_click(cx.listener(|this, _, _, cx| this.copy_result(cx))))
+            .child(small_icon_button("db-copy-rows", "copy", cx).tooltip("Copy the ticked rows, or this page").on_click(cx.listener(|this, _, _, cx| this.copy_result(cx))))
             .child(Button::new("db-export").outline().h(px(28.)).icon(ui::mirai_icon("download")).label("Export xlsx").dropdown_caret(true).dropdown_menu(move |menu, _, _| export_menu(menu, &export_view)))
     }
 

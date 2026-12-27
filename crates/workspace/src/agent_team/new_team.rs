@@ -257,7 +257,7 @@ impl Render for NewTeamPage {
             })
             .child(section_label("When the leader wants more helpers", cx))
             .child(self.render_growth(cx));
-        v_flex().size_full().bg(theme.background).child(div().id("new-team-form").flex_1().min_h_0().overflow_y_scrollbar().child(form)).child(self.render_footer(cx))
+        v_flex().size_full().bg(::theme::palette(cx).panel).child(div().id("new-team-form").flex_1().min_h_0().overflow_y_scrollbar().child(form)).child(self.render_footer(cx))
     }
 }
 

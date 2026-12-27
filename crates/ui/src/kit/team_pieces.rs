@@ -28,13 +28,13 @@ pub struct TeamTones {
 pub fn team_tones(cx: &App) -> TeamTones {
     let theme = cx.theme();
     let dark = theme.mode.is_dark();
-    let ink = if dark { white() } else { black() };
+    let palette = theme::palette(cx);
     let soft = |color: Hsla| color.opacity(if dark { 0.18 } else { 0.10 });
     TeamTones {
-        line: ink.opacity(if dark { 0.10 } else { 0.07 }),
-        card: ink.opacity(if dark { 0.04 } else { 0.02 }),
-        track: ink.opacity(if dark { 0.07 } else { 0.05 }),
-        faint: theme.muted_foreground,
+        line: palette.line,
+        card: palette.raised,
+        track: palette.active,
+        faint: palette.text_muted,
         accent: theme.accent_foreground,
         accent_soft: soft(theme.accent_foreground),
         ok: theme.success,
@@ -55,7 +55,7 @@ pub fn segmented(id: impl Into<SharedString>, segments: &[(String, Option<String
     let theme = cx.theme();
     let tones = team_tones(cx);
     let id: SharedString = id.into();
-    let mut track = h_flex().flex_none().p(px(2.)).gap(px(2.)).rounded(crate::kit::tokens::radius_md()).bg(tones.track);
+    let mut track = h_flex().flex_none().p(px(2.)).gap(px(2.)).rounded(crate::kit::tokens::radius_md()).bg(theme::palette(cx).field);
     for (index, (label, count)) in segments.iter().enumerate() {
         let selected = index == active;
         let on_select = on_select.clone();
@@ -69,7 +69,7 @@ pub fn segmented(id: impl Into<SharedString>, segments: &[(String, Option<String
             .rounded(crate::kit::tokens::radius_md())
             .border_1()
             .border_color(if selected { tones.line } else { transparent_black() })
-            .when(selected, |segment| segment.bg(theme.background))
+            .when(selected, |segment| segment.bg(theme::palette(cx).active))
             .text_size(crate::kit::scale::TypeStyle::Small.size(cx))
             .font_weight(FontWeight::MEDIUM)
             .text_color(if selected { theme.foreground } else { theme.muted_foreground })

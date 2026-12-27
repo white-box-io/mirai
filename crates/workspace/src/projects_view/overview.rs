@@ -3,11 +3,12 @@
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
-use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use hub::{HubCall, ProjectCall};
 use office::ProjectLink;
+use ui::kit::shell::icon_button::small_icon_button;
 
 use super::{ProjectRow, group_box};
 use crate::settings_kit::{CONTROL_HEIGHT, segment, segment_track};
@@ -55,7 +56,7 @@ pub(super) fn source_chip(this_project: bool, cx: &App) -> Div {
 
 fn small_chip(label: &str, cx: &App) -> Div {
     let theme = cx.theme();
-    div().flex_none().px_2().py(px(1.)).text_xs().rounded(theme.radius).bg(theme.muted_foreground.opacity(0.12)).text_color(theme.muted_foreground).child(label.to_string())
+    div().flex_none().px_2().py(px(1.)).text_xs().rounded(ui::kit::tokens::radius_sm()).bg(theme.muted_foreground.opacity(0.12)).text_color(theme.muted_foreground).child(label.to_string())
 }
 
 /// One Overview line: label, value, then "This project" or "Default" and a chevron. The whole line clicks.
@@ -120,7 +121,7 @@ impl MiraiWindow {
         let trigger = h_flex()
             .gap_1p5()
             .items_center()
-            .child(div().text_size(ui::kit::scale::TypeStyle::Title.size(cx)).font_weight(FontWeight::SEMIBOLD).text_color(theme.foreground).truncate().child(chosen.name.clone()))
+            .child(div().text_size(ui::kit::scale::TypeStyle::Title.size(cx)).font_weight(FontWeight::MEDIUM).text_color(theme.foreground).truncate().child(chosen.name.clone()))
             .child(ui::mirai_icon("chevron-down").text_color(theme.muted_foreground));
         Button::new("project-switcher").ghost().child(trigger).dropdown_menu(move |menu, _, _| {
             let mut menu = menu;
@@ -154,7 +155,7 @@ impl MiraiWindow {
         let hub = self.hub.clone();
         let folder = row.folder.clone();
         let archived = row.archived;
-        Button::new("project-more").ghost().with_size(ui::ICON_BUTTON).icon(ui::mirai_icon("more")).tooltip("More").dropdown_menu(move |menu, _, _| {
+        small_icon_button("project-more", "more", cx).tooltip("More").dropdown_menu(move |menu, _, _| {
             let archive_hub = hub.clone();
             let archive_folder = folder.clone();
             let remove_view = view.clone();

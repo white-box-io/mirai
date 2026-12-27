@@ -1,5 +1,6 @@
 use crate::database::prelude::*;
 use gpui_kit::component::checkbox::Checkbox;
+use ui::kit::shell::icon_button::small_icon_button;
 
 const MAX_GRID_VIEW_WIDTH: f32 = 3000.;
 
@@ -18,14 +19,14 @@ fn column_spacer(count: usize) -> Div {
 
 impl MiraiWindow {
     fn grid_header(&self, result: &QueryResult, width: Pixels, columns: std::ops::Range<usize>, cx: &mut Context<Self>) -> Div {
-        let theme = cx.theme().clone();
+        let palette = ::theme::palette(cx);
         let all_box = Checkbox::new("db-grid-all").checked(result.all_shown_selected()).indeterminate(!result.all_shown_selected() && result.selected_on_page() > 0).on_click(cx.listener(|this, _, _, cx| {
             if let Some(result) = this.mysql.grid.as_mut() {
                 result.toggle_all_shown();
             }
             cx.notify();
         }));
-        let mut header = h_flex().w(width).h(px(28.)).items_center().bg(theme.secondary).border_b_1().border_color(theme.border).child(div().w(GRID_INDEX_WIDTH).flex_none().px_2().child(all_box));
+        let mut header = h_flex().w(width).h(px(28.)).items_center().bg(palette.raised).border_b_1().border_color(palette.line).child(div().w(GRID_INDEX_WIDTH).flex_none().px_2().child(all_box));
         header = header.child(column_spacer(columns.start));
         for name in result.visible_names().into_iter().skip(columns.start).take(columns.len()) {
             header = header.child(div().w(GRID_COLUMN_WIDTH).flex_none().px_2().truncate().font_weight(FontWeight::MEDIUM).child(name));
@@ -35,19 +36,19 @@ impl MiraiWindow {
 
     /// The row number; on hover, or while ticked or open, an "open row details" button takes its place.
     fn row_number_cell(&self, result: &QueryResult, index: usize, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
-        let group = SharedString::from(format!("db-row-{index}"));
+        let palette = ::theme::palette(cx);
+        let group =SharedString::from(format!("db-row-{index}"));
         let pinned = result.selected.contains(&index) || self.mysql.page.drawer == DrawerContent::RowDetails(index);
-        let number = div().absolute().inset_0().flex().items_center().justify_center().text_color(theme.muted_foreground).child(result.row_number(index).to_string());
+        let number = div().absolute().inset_0().flex().items_center().justify_center().text_color(palette.text_muted).child(result.row_number(index).to_string());
         let number = if pinned { number.opacity(0.) } else { number.group_hover(group.clone(), |style| style.opacity(0.)) };
-        let open = Button::new(("db-row-open", index)).ghost().with_size(ui::ICON_BUTTON).icon(ui::mirai_icon("expand")).tooltip("Open row details").on_click(cx.listener(move |this, _, _, cx| this.open_row_drawer(index, cx)));
+        let open = small_icon_button(("db-row-open", index), "expand", cx).tooltip("Open row details").on_click(cx.listener(move |this, _, _, cx| this.open_row_drawer(index, cx)));
         let open = div().absolute().inset_0().opacity(if pinned { 1. } else { 0. }).group_hover(group.clone(), |style| style.opacity(1.)).child(open);
         div().group(group).relative().size(px(28.)).flex_none().child(number).child(open)
     }
 
     fn grid_row(&self, result: &QueryResult, position: usize, width: Pixels, columns: std::ops::Range<usize>, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
-        let theme = cx.theme().clone();
-        let index = *result.shown.get(position)?;
+        let palette = ::theme::palette(cx);
+        let index =*result.shown.get(position)?;
         let row = result.grid.rows.get(index)?;
         let tick_checked = result.selected.contains(&index);
         let tick = Checkbox::new(SharedString::from(format!("db-grid-row-{index}"))).checked(tick_checked).on_click(cx.listener(move |this, _, _, cx| {
@@ -60,7 +61,7 @@ impl MiraiWindow {
             .w(width)
             .h(px(GRID_ROW_HEIGHT))
             .items_center()
-            .when(position % 2 == 1, |line| line.bg(theme.secondary.opacity(0.5)))
+            .when(position % 2 == 1, |line| line.bg(palette.recess.opacity(0.5)))
             .child(h_flex().w(GRID_INDEX_WIDTH).flex_none().px_2().gap_1().items_center().child(tick).child(self.row_number_cell(result, index, cx)));
         line = line.child(column_spacer(columns.start));
         for column in &result.visible[columns] {
@@ -71,8 +72,8 @@ impl MiraiWindow {
 
     /// A virtual grid: only the visible rows are drawn. Scrolls both ways, so 250+ columns fit.
     pub(crate) fn render_result_grid(&self, result: &QueryResult, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
-        let width = GRID_COLUMN_WIDTH * result.visible.len().max(1) as f32 + GRID_INDEX_WIDTH;
+        let palette = ::theme::palette(cx);
+        let width =GRID_COLUMN_WIDTH * result.visible.len().max(1) as f32 + GRID_INDEX_WIDTH;
         let offset = self.mysql.grid_scroll.offset();
         let first = ((-offset.y.as_f32()) / GRID_ROW_HEIGHT).floor().max(0.) as usize;
         let last = (first + (GRID_HEIGHT / GRID_ROW_HEIGHT) as usize + 4).min(result.shown.len());
@@ -88,8 +89,8 @@ impl MiraiWindow {
             .min_w_0()
             .overflow_hidden()
             .border_1()
-            .border_color(theme.border)
-            .font_family(theme.mono_font_family.clone())
+            .border_color(palette.line)
+            .font_family(::theme::CODE_FONT)
             .text_xs()
             .child(div().w_full().overflow_hidden().child(self.grid_header(result, width, columns, cx).ml(offset.x)))
             .child(div().relative().w_full().child(body).vertical_scrollbar(&self.mysql.grid_scroll).horizontal_scrollbar(&self.mysql.grid_scroll))

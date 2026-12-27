@@ -1,13 +1,13 @@
 //! The tree's upload mode: only files waiting to go to the server, grouped (one group per thread, or one
 //! group for a full server compare). The window fills the groups; upload itself asks in the window.
 
-use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenu, PopupMenuItem};
 use gpui_kit::component::spinner::Spinner;
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, h_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use std::path::{Path, PathBuf};
+use ui::kit::shell::icon_button::small_icon_button;
 
 use crate::tree::name_of;
 use crate::{INDENT, ProjectPanel, ProjectPanelEvent, ROW_PADDING, TREE_ROW_HEIGHT};
@@ -156,13 +156,10 @@ impl ProjectPanel {
             .items_center()
             .text_size(ui::synara::ui_size(cx))
             .child(ui::mirai_icon("message").small().text_color(theme.muted_foreground))
-            .child(div().flex_1().min_w_0().truncate().font_weight(FontWeight::SEMIBOLD).child(group.title))
+            .child(div().flex_1().min_w_0().truncate().font_weight(FontWeight::MEDIUM).child(group.title))
             .child(div().text_xs().text_color(theme.muted_foreground).child(count.to_string()))
             .child(
-                Button::new(("upload-group-button", index))
-                    .ghost()
-                    .with_size(ui::ICON_BUTTON)
-                    .icon(ui::mirai_icon("upload"))
+                small_icon_button(("upload-group-button", index), "upload", cx)
                     .tooltip("Upload this group (asks first)")
                     .on_click(cx.listener(move |_, _, _, cx| cx.emit(ProjectPanelEvent::UploadFiles(files.clone())))),
             )

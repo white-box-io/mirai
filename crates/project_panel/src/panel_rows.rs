@@ -30,7 +30,7 @@ impl ProjectPanel {
             .gap(px(2.))
             .items_center()
             .text_color(palette.text_soft)
-            .child(div().flex_1().min_w_0().truncate().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).child(title))
+            .child(div().flex_1().min_w_0().truncate().text_size(px(12.)).font_weight(FontWeight::MEDIUM).child(title))
             .when(!to_upload.is_empty(), |header| {
                 header.child(
                     Button::new("project-panel-upload")

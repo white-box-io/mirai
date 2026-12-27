@@ -47,7 +47,7 @@ pub(crate) fn render_wrap_box(prompt: &WrapBox, cx: &App) -> AnyElement {
         .p_2()
         .gap_1()
         .occlude()
-        .rounded(theme.radius)
+        .rounded(ui::kit::tokens::radius_2xl())
         .border_1()
         .border_color(theme.border)
         .bg(theme.popover)

@@ -40,13 +40,10 @@ pub(crate) struct ThreadSnapshot {
     /// The account must log in before a session opens.
     pub needs_sign_in: bool,
     pub running_seconds: Option<u64>,
-    pub context: String,
     pub context_used: Option<u64>,
     pub context_window: Option<u64>,
     /// The agent has its own /compact command.
     pub can_compact: bool,
-    pub has_session_file: bool,
-    pub archived: bool,
     /// Smart routing on for this thread (its own switch, else the Settings one).
     pub smart_routing: bool,
     pub follow_ups: Vec<crate::follow_ups::FollowUp>,
@@ -106,11 +103,6 @@ impl MiraiWindow {
             return Some(cached);
         }
         thread_snapshot_cache::retain_thread_lists(&thread.id);
-        let context = match (thread.context.used_tokens, thread.context.window_tokens) {
-            (Some(used), Some(window)) if window > 0 => format!("{}k / {}k", used / 1000, window / 1000),
-            (Some(used), _) => format!("{}k tokens", used / 1000),
-            _ => String::new(),
-        };
         let snapshot = std::rc::Rc::new(ThreadSnapshot {
             id: thread.id.clone(),
             cwd: thread.cwd.clone(),
@@ -130,12 +122,9 @@ impl MiraiWindow {
             session_opening: thread.session_opening,
             needs_sign_in,
             running_seconds,
-            context,
             context_used: thread.context.used_tokens,
             context_window: thread.context.window_tokens,
             can_compact: thread.commands.iter().any(|command| command.name == "compact"),
-            has_session_file: thread.session_file.is_some(),
-            archived: thread.archived,
             smart_routing: thread.route_override.unwrap_or_else(agent::routing_prefs::smart_routing_enabled),
             follow_ups: thread.follow_ups.iter().enumerate().map(|(index, text)| crate::follow_ups::FollowUp { text: text.clone(), after_turn: thread.waits_for_end(index) }).collect(),
             pending_permission: thread.pending_permission.clone(),

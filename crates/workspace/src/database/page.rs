@@ -48,14 +48,15 @@ impl MiraiWindow {
         if std::mem::take(&mut self.mysql.focus_page_pending) && !self.mysql.page_focus.contains_focused(window, cx) {
             self.mysql.page_focus.focus(window, cx);
         }
-        let theme = cx.theme().clone();
+        let palette = ::theme::palette(cx);
         let (sidebar_open, drawer_open) = (self.mysql.page.prefs.sidebar_open, self.mysql.page.prefs.drawer_open);
         let sidebar = sidebar_open.then(|| self.db_render_sidebar(cx));
         let drawer = drawer_open.then(|| self.db_render_drawer(cx));
         let page = v_flex().id("database-page").key_context(super::templates::keys::PAGE_CONTEXT).track_focus(&self.mysql.page_focus);
         super::templates::keys::with_page_actions(page, cx)
             .size_full()
-            .bg(theme.background)
+            .bg(palette.panel)
+            .text_color(palette.text)
             .child(self.render_top_bar(cx))
             .child(self.render_tab_row(cx))
             .child(h_flex().flex_1().min_h_0().w_full().children(sidebar).child(self.render_tab_content(cx)).children(drawer))

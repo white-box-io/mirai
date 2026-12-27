@@ -80,7 +80,7 @@ impl MiraiWindow {
             .h_full()
             .border_l_1()
             .border_color(tones.line)
-            .bg(theme.background)
+            .bg(::theme::palette(cx).panel)
             .child(head)
             .child(div().id("team-diff-lines").flex_1().min_h_0().overflow_y_scrollbar().child(lines))
             .into_any_element()

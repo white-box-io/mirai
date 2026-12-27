@@ -93,7 +93,7 @@ impl MiraiWindow {
                     .gap_2()
                     .child(Button::new("mysql-test").outline().h(CONTROL_HEIGHT).label(if inputs.busy { "Testing…" } else { "Test" }).disabled(inputs.busy).on_click(cx.listener(|this, _, window, cx| this.test_mysql(window, cx))))
                     .when(inputs.editing.is_some(), |row| {
-                        row.child(Button::new("mysql-delete").ghost().h(CONTROL_HEIGHT).text_color(cx.theme().danger).label("Delete").icon(ui::mirai_icon("trash")).on_click(cx.listener(|this, _, window, cx| {
+                        row.child(Button::new("mysql-delete").ghost().h(CONTROL_HEIGHT).text_color(::theme::palette(cx).red).label("Delete").icon(ui::mirai_icon("trash")).on_click(cx.listener(|this, _, window, cx| {
                             let Some(id) = this.mysql.editing.clone() else { return };
                             let remaining: Vec<MysqlConnection> = office::mysql::load().into_iter().filter(|connection| connection.id != id).collect();
                             this.mysql.output = match office::mysql::save(&remaining) {
@@ -175,12 +175,12 @@ impl MiraiWindow {
     pub(crate) fn confirm_delete_database(&mut self, connection: MysqlConnection, used_count: usize, window: &mut Window, cx: &mut Context<Self>) {
         let view = cx.entity();
         window.open_dialog(cx, move |dialog, _, cx| {
-            let theme = cx.theme().clone();
+            let palette = ::theme::palette(cx);
             let (view, connection) = (view.clone(), connection.clone());
             let warning = if used_count > 0 { format!("Used by {}. They will lose their database link.", settings_list::plural_projects(used_count)) } else { "Not used by any project.".to_string() };
             dialog
                 .title(format!("Delete {}?", connection.name))
-                .child(div().text_sm().text_color(theme.muted_foreground).child(warning))
+                .child(div().text_sm().text_color(palette.text_muted).child(warning))
                 .footer(
                     h_flex()
                         .gap_2()

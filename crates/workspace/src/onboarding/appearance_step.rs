@@ -1,6 +1,6 @@
 //! Step 4: pick light, dark or the system look. Applies at once and can be changed later in Settings.
 
-use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
+use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -42,7 +42,7 @@ impl MiraiWindow {
 
     fn appearance_card(&self, appearance: Appearance, label: &'static str, cx: &mut Context<Self>) -> AnyElement {
         let selected = self.onboarding.appearance == appearance;
-        let theme = cx.theme().clone();
+        let palette = ::theme::palette(cx);
         let (background, text) = swatch_colors(appearance);
         let swatch = div()
             .relative()
@@ -70,7 +70,7 @@ impl MiraiWindow {
             .p(px(12.))
             .cursor_pointer()
             .child(swatch)
-            .child(div().text_size(ui::synara::ui_lg_size(cx)).text_color(theme.foreground).child(label))
+            .child(div().text_size(ui::synara::ui_lg_size(cx)).text_color(palette.text).child(label))
             .on_click(cx.listener(move |this, _, window, cx| this.onboarding_do(Action::ChooseAppearance(appearance), window, cx)));
         let ring = if selected { live_color(cx) } else { gpui_kit::transparent_black() };
         v_flex().rounded(ui::kit::tokens::radius_2xl()).border_2().border_color(ring).child(card).into_any_element()

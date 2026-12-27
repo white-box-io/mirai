@@ -1,7 +1,7 @@
 //! The list on the left, like VS Code's Extensions side bar: a title with its actions, the search box, then the
 //! INSTALLED section and the marketplace section (POPULAR without a search), each folding open and shut.
 
-use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::button::Button;
 use gpui_kit::component::input::Input;
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};

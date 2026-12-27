@@ -18,6 +18,7 @@ hub.workspace = true
 ignore = "0.4"
 office.workspace = true
 paths.workspace = true
+theme.workspace = true
 ui.workspace = true
 voice.workspace = true
 

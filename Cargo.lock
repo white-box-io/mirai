@@ -1348,6 +1348,7 @@ dependencies = [
  "office",
  "paths",
  "tempfile",
+ "theme",
  "ui",
  "voice",
  "windows-sys 0.59.0",

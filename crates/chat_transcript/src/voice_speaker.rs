@@ -5,21 +5,17 @@ use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
 use agent::thread::ChatItem;
-use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::Sizable as _;
 use gpui_kit::*;
+use ui::kit::shell::icon_button::small_icon_button;
 
 /// A speaker under a reply. None while voice is off.
-pub fn speak_button(thread_id: &str, index: usize, reply: &str) -> Option<AnyElement> {
+pub fn speak_button(thread_id: &str, index: usize, reply: &str, cx: &App) -> Option<AnyElement> {
     if !voice::is_enabled() {
         return None;
     }
     let reply = reply.to_string();
     Some(
-        Button::new(SharedString::from(format!("{thread_id}-speak-{index}")))
-            .ghost()
-            .with_size(ui::ICON_BUTTON)
-            .icon(ui::mirai_icon("volume"))
+        small_icon_button(SharedString::from(format!("{thread_id}-speak-{index}")), "volume", cx)
             .tooltip("Read aloud")
             .on_click(move |_, _, _| voice::speak_in_background(&reply))
             .into_any_element(),

@@ -68,7 +68,7 @@ impl ImportForm {
     }
 
     fn render_summary(&self, cx: &App) -> AnyElement {
-        let muted = cx.theme().muted_foreground;
+        let muted = ::theme::palette(cx).text_muted;
         if self.reading {
             return h_flex().gap_2().items_center().text_xs().text_color(muted).child(ui::spinner(muted)).child("Reading the file…").into_any_element();
         }
@@ -77,7 +77,7 @@ impl ImportForm {
                 let charset = summary.charset.clone().unwrap_or_else(|| "unknown".into());
                 div().text_xs().text_color(muted).child(format!("{} · {} tables · charset {charset}", format_bytes(summary.bytes), summary.create_tables)).into_any_element()
             }
-            Some(Err(error)) => div().text_xs().text_color(cx.theme().danger).child(error.clone()).into_any_element(),
+            Some(Err(error)) => div().text_xs().text_color(::theme::palette(cx).red).child(error.clone()).into_any_element(),
             None => div().text_xs().text_color(muted).child("Pick a .sql file (a mysqldump). Nothing is read from live.").into_any_element(),
         }
     }
@@ -106,22 +106,22 @@ impl ImportForm {
 
 impl Render for ImportForm {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.theme().clone();
+        let palette = ::theme::palette(cx);
         let file_label = self.file.as_ref().map(|file| file.display().to_string()).unwrap_or_else(|| "No file picked".into());
         let target_name = self.target.read(cx).value().trim().to_string();
         let will_replace = self.replace && self.databases.iter().any(|name| *name == target_name);
         v_flex()
             .id("import-drop")
             .gap_3()
-            .drag_over::<ExternalPaths>(|style, _, _, cx| style.bg(cx.theme().primary.opacity(0.08)))
+            .drag_over::<ExternalPaths>(|style, _, _, cx| style.bg(::theme::palette(cx).hover))
             .on_drop(cx.listener(|form, dropped: &ExternalPaths, window, cx| form.use_dropped_file(dropped, window, cx)))
-            .child(h_flex().gap_2().items_center().child(Button::new("import-pick").outline().h(px(28.)).icon(ui::mirai_icon("file-text")).label("Choose .sql file").on_click(cx.listener(|form, _, window, cx| form.pick_file(window, cx)))).child(div().flex_1().min_w_0().truncate().text_xs().text_color(theme.muted_foreground).child(file_label)))
+            .child(h_flex().gap_2().items_center().child(Button::new("import-pick").outline().h(px(28.)).icon(ui::mirai_icon("file-text")).label("Choose .sql file").on_click(cx.listener(|form, _, window, cx| form.pick_file(window, cx)))).child(div().flex_1().min_w_0().truncate().text_xs().text_color(palette.text_muted).child(file_label)))
             .child(self.render_summary(cx))
-            .child(v_flex().gap_1().child(div().text_xs().text_color(theme.muted_foreground).child("Target local database (existing, or a new name)")).child(h_flex().gap_2().child(div().flex_1().child(Input::new(&self.target).h(px(28.)))).child(self.existing_menu(cx))))
+            .child(v_flex().gap_1().child(div().text_xs().text_color(palette.text_muted).child("Target local database (existing, or a new name)")).child(h_flex().gap_2().child(div().flex_1().child(Input::new(&self.target).h(px(28.)))).child(self.existing_menu(cx))))
             .child(self.option_row("import-replace", "Replace the database if it exists", self.replace, |form| form.replace = !form.replace, cx))
             .child(self.option_row("import-utf8", "Read the file as utf8mb4 (off = latin1)", self.utf8mb4, |form| form.utf8mb4 = !form.utf8mb4, cx))
             .child(self.option_row("import-structure", "Structure only (skip INSERT rows)", self.structure_only, |form| form.structure_only = !form.structure_only, cx))
-            .when(will_replace, |column| column.child(h_flex().gap_2().items_start().text_xs().text_color(theme.danger).child(ui::mirai_icon("warning").small()).child(format!("{target_name} will be dropped and created again. Its current tables are lost."))))
+            .when(will_replace, |column| column.child(h_flex().gap_2().items_start().text_xs().text_color(palette.red).child(ui::mirai_icon("warning").small()).child(format!("{target_name} will be dropped and created again. Its current tables are lost."))))
     }
 }
 

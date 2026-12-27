@@ -1,6 +1,6 @@
 //! Step 5: a receipt of what was set up, the ring lit for every connected agent, and the first project.
 
-use gpui_kit::component::{ActiveTheme as _, h_flex};
+use gpui_kit::component::h_flex;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -39,15 +39,15 @@ impl MiraiWindow {
     }
 
     fn receipt(&self, cx: &App) -> AnyElement {
-        let theme = cx.theme();
+        let palette = ::theme::palette(cx);
         let rows = self.receipt_rows();
         let last = rows.len().saturating_sub(1);
         let size = ui::synara::ui_size(cx);
         let lines = rows.into_iter().enumerate().map(|(index, row)| {
             let mark = if row.done {
-                ui::mirai_icon("check").size(px(14.)).text_color(theme.success).into_any_element()
+                ui::mirai_icon("check").size(px(14.)).text_color(palette.green).into_any_element()
             } else {
-                div().w(px(10.)).h(px(1.5)).bg(theme.muted_foreground.opacity(0.6)).into_any_element()
+                div().w(px(10.)).h(px(1.5)).bg(palette.text_muted.opacity(0.6)).into_any_element()
             };
             h_flex()
                 .h(px(40.))
@@ -57,8 +57,8 @@ impl MiraiWindow {
                 .text_size(size)
                 .when(index != last, |line| line.border_b_1().border_color(super::tokens::hairline(cx)))
                 .child(div().w(px(14.)).flex_none().flex().justify_center().child(mark))
-                .child(div().flex_1().text_color(theme.foreground).child(row.label))
-                .child(div().truncate().text_color(theme.muted_foreground).child(row.value))
+                .child(div().flex_1().text_color(palette.text).child(row.label))
+                .child(div().truncate().text_color(palette.text_muted).child(row.value))
         });
         stage_card(cx).w(px(320.)).max_w_full().children(lines).into_any_element()
     }

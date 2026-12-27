@@ -53,20 +53,20 @@ impl MiraiWindow {
         } else {
             screen.primary = Some(ButtonSpec::primary("Continue", Action::Next));
         }
-        screen.stage_background = Some(cx.theme().background.opacity(0.85));
+        screen.stage_background = Some(::theme::palette(cx).panel.opacity(0.85));
         screen.stage = Some(self.import_stage(&projects, cx));
         screen
     }
 
     fn import_stage(&self, projects: &[KnownProject], cx: &App) -> AnyElement {
-        let theme = cx.theme();
+        let palette = ::theme::palette(cx);
         let mut column = v_flex().w_full().max_w(px(STAGE_MAX_WIDTH)).mx_auto().gap(px(16.)).px(px(32.)).pt(px(40.)).pb(px(40.));
         if !projects.is_empty() {
             column = column.child(self.project_preview(projects, cx));
         }
         match &self.onboarding.import {
-            ImportProgress::Done(message) => column = column.child(div().text_size(ui::synara::ui_size(cx)).text_color(theme.muted_foreground).child(message.clone())),
-            ImportProgress::Failed(message) => column = column.child(div().text_size(ui::synara::ui_size(cx)).text_color(theme.danger).child(message.clone())),
+            ImportProgress::Done(message) => column = column.child(div().text_size(ui::synara::ui_size(cx)).text_color(palette.text_muted).child(message.clone())),
+            ImportProgress::Failed(message) => column = column.child(div().text_size(ui::synara::ui_size(cx)).text_color(palette.red).child(message.clone())),
             ImportProgress::Idle | ImportProgress::Running => {}
         }
         column.into_any_element()
@@ -74,6 +74,7 @@ impl MiraiWindow {
 
     fn project_preview(&self, projects: &[KnownProject], cx: &App) -> AnyElement {
         let theme = cx.theme();
+        let palette = ::theme::palette(cx);
         let rows = projects.iter().take(PREVIEW_LIMIT).map(|project| {
             h_flex()
                 .items_center()
@@ -91,11 +92,11 @@ impl MiraiWindow {
                         .bg(theme.primary)
                         .child(ui::mirai_icon("check").size(px(12.)).text_color(theme.primary_foreground)),
                 )
-                .child(div().w(px(176.)).flex_none().truncate().text_size(ui::synara::ui_size(cx)).font_weight(FontWeight::MEDIUM).text_color(theme.foreground).child(project.title.clone()))
-                .child(div().flex_1().min_w_0().truncate().text_size(ui::synara::ui_sm_size(cx)).text_color(theme.muted_foreground).child(project.folder.clone()))
+                .child(div().w(px(176.)).flex_none().truncate().text_size(ui::synara::ui_size(cx)).font_weight(FontWeight::MEDIUM).text_color(palette.text).child(project.title.clone()))
+                .child(div().flex_1().min_w_0().truncate().text_size(ui::synara::ui_sm_size(cx)).text_color(palette.text_muted).child(project.folder.clone()))
         });
         let remaining = projects.len().saturating_sub(PREVIEW_LIMIT);
-        let note = (remaining > 0).then(|| div().pl(px(40.)).pr(px(12.)).pt(px(4.)).pb(px(8.)).text_size(ui::synara::ui_sm_size(cx)).text_color(theme.muted_foreground).child(format!("{remaining} more")));
+        let note = (remaining > 0).then(|| div().pl(px(40.)).pr(px(12.)).pt(px(4.)).pb(px(8.)).text_size(ui::synara::ui_sm_size(cx)).text_color(palette.text_muted).child(format!("{remaining} more")));
         stage_card(cx).p(px(8.)).children(rows).children(note).into_any_element()
     }
 

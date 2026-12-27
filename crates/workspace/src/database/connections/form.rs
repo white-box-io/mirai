@@ -107,8 +107,8 @@ pub(crate) fn connection_name(id: &Option<String>) -> String {
     connection_by_id(id).map(|connection| format!("{} ({})", connection.name, kind_short(&connection.kind))).unwrap_or_else(|| "Pick a connection".into())
 }
 pub(crate) fn mono_box(text: &str, id: &'static str, cx: &App) -> impl IntoElement {
-    let theme = cx.theme();
-    div().id(id).max_h(px(260.)).overflow_y_scrollbar().p_2().rounded(theme.radius).bg(theme.secondary).font_family(theme.mono_font_family.clone()).text_xs().child(text.to_string())
+    let recess = ::theme::palette(cx).recess;
+    div().id(id).max_h(px(260.)).overflow_y_scrollbar().p_2().rounded(ui::kit::tokens::radius_md()).bg(recess).font_family(::theme::CODE_FONT).text_xs().child(text.to_string())
 }
 
 /// A dropdown button that lists every option and calls `pick` with the chosen value.

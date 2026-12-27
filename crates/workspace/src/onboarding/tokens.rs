@@ -1,6 +1,6 @@
 //! Sizes and colours the tour shares, taken from Synara's onboarding (`stage/stageTokens.ts`).
 
-use gpui_kit::component::{ActiveTheme as _, v_flex};
+use gpui_kit::component::v_flex;
 use gpui_kit::*;
 
 /// The column every screen shares (`max-w-[1200px]`).
@@ -17,12 +17,12 @@ pub(super) fn live_color(cx: &App) -> Hsla {
 
 /// Hairlines and column guides (`border-foreground/8`).
 pub(super) fn hairline(cx: &App) -> Hsla {
-    cx.theme().foreground.opacity(0.08)
+    ::theme::palette(cx).line
 }
 
 /// Floating faux-window card (`rounded-[14px] border bg-popover shadow`).
 pub(super) fn stage_card(cx: &App) -> Div {
-    v_flex().rounded(ui::kit::tokens::radius_2xl()).border_1().border_color(hairline(cx)).bg(cx.theme().popover).shadow(vec![
+    v_flex().rounded(ui::kit::tokens::radius_2xl()).border_1().border_color(hairline(cx)).bg(::theme::palette(cx).raised).shadow(vec![
         BoxShadow { color: black().opacity(0.05), offset: point(px(0.), px(1.)), blur_radius: px(2.), spread_radius: px(0.), inset: false },
         BoxShadow { color: black().opacity(0.35), offset: point(px(0.), px(24.)), blur_radius: px(48.), spread_radius: px(-20.), inset: false },
     ])

@@ -50,10 +50,11 @@ fn capsule_button(index: usize, spec: ButtonSpec, cx: &mut Context<MiraiWindow>)
     let theme = cx.theme().clone();
     let action = spec.action;
     let hint_size = ui::synara::ui_sm_size(cx);
+    let palette = ::theme::palette(cx);
     let (background, text, border, hover_background) = match spec.kind {
         ButtonKind::Primary => (theme.primary, theme.primary_foreground, gpui_kit::transparent_black(), theme.primary.opacity(0.9)),
-        ButtonKind::Outline => (theme.background.opacity(0.7), theme.foreground, theme.border, theme.secondary),
-        ButtonKind::Ghost => (gpui_kit::transparent_black(), theme.muted_foreground, gpui_kit::transparent_black(), theme.secondary),
+        ButtonKind::Outline => (palette.raised, palette.text, palette.line_strong, palette.hover),
+        ButtonKind::Ghost => (gpui_kit::transparent_black(), palette.text_muted, gpui_kit::transparent_black(), palette.hover),
     };
     let button = h_flex()
         .id(SharedString::from(format!("onboarding-button-{index}")))
@@ -174,20 +175,20 @@ fn actions_row(screen: &mut Screen, cx: &mut Context<MiraiWindow>) -> Option<Div
 }
 
 pub(super) fn render_screen(mut screen: Screen, window: &Window, cx: &mut Context<MiraiWindow>) -> AnyElement {
-    let theme = cx.theme().clone();
+    let palette = ::theme::palette(cx);
     let window_width = f32::from(window.viewport_size().width);
     let actions = actions_row(&mut screen, cx);
     let inline = screen.inline_actions;
     let (inline_actions, side_actions) = if inline { (actions, None) } else { (None, actions) };
 
-    let number = screen.number.take().map(|number| div().text_size(ui::kit::scale::TypeStyle::Display.size(cx)).line_height(px(28.)).text_color(theme.muted_foreground).child(number));
+    let number = screen.number.take().map(|number| div().text_size(ui::kit::scale::TypeStyle::Display.size(cx)).line_height(px(28.)).text_color(palette.text_muted).child(number));
     let title = v_flex()
         .text_size(px(title_size(window_width)))
         .line_height(relative(1.08))
-        .text_color(theme.foreground)
-        .child(div().text_color(theme.muted_foreground).child(screen.lead.clone()))
+        .text_color(palette.text)
+        .child(div().text_color(palette.text_muted).child(screen.lead.clone()))
         .child(div().child(screen.statement.clone()));
-    let description = div().max_w(px(640.)).text_size(ui::synara::ui_lg_size(cx)).line_height(relative(1.625)).text_color(theme.muted_foreground).child(screen.description.clone());
+    let description = div().max_w(px(640.)).text_size(ui::synara::ui_lg_size(cx)).line_height(relative(1.625)).text_color(palette.text_muted).child(screen.description.clone());
     let text_column = v_flex().max_w(px(760.)).min_w_0().gap(px(16.)).children(number).child(title).child(description).children(inline_actions).children(screen.footnote.take());
 
     let hero = h_flex().flex_wrap().items_end().justify_between().gap_x(px(40.)).gap_y(px(24.)).child(text_column).children(side_actions).children(screen.aside.take());
