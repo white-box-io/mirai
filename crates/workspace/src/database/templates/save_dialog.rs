@@ -9,8 +9,8 @@ fn new_template_id() -> String {
 
 fn dialog_footer() -> DialogFooter {
     DialogFooter::new()
-        .child(DialogClose::new().child(Button::new("template-cancel").label("Cancel").outline()))
-        .child(DialogAction::new().child(Button::new("template-save").label("Save template").primary()))
+        .child(DialogClose::new().child(crate::dialogs::quiet_button("template-cancel", "Cancel")))
+        .child(DialogAction::new().child(crate::dialogs::dialog_button("template-save", "Save template").primary()))
 }
 
 /// A key is one digit 1–9, or empty for none.
@@ -51,14 +51,14 @@ impl MiraiWindow {
             let hint = "Placeholders: {table} {columns} {database} {selection}";
             dialog
                 .title(title)
-                .w(px(560.))
+                .w(px(480.))
                 .child(
                     v_flex()
                         .gap_2()
-                        .child(Input::new(&name))
-                        .child(Input::new(&key))
+                        .child(Input::new(&name).h(px(28.)))
+                        .child(Input::new(&key).h(px(28.)))
                         .child(Textarea::new(&body))
-                        .child(div().text_xs().text_color(cx.theme().muted_foreground).child(hint)),
+                        .child(crate::dialogs::body_text(hint, cx)),
                 )
                 .footer(dialog_footer())
                 .on_ok(move |_, window, cx| {

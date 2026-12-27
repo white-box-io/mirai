@@ -29,6 +29,7 @@ impl MiraiWindow {
         window.open_dialog(cx, move |dialog, _, cx| {
             let query = input.read(cx).value().to_string();
             let theme = cx.theme().clone();
+            let hover_fill = ::theme::palette(cx).menu_hover;
             let rows: Vec<AnyElement> = matching(&bookmarks, &query)
                 .into_iter()
                 .enumerate()
@@ -37,10 +38,11 @@ impl MiraiWindow {
                     let label = if bookmark.title.trim().is_empty() { bookmark.url.clone() } else { bookmark.title.clone() };
                     div()
                         .id(("bookmark-search-row", index))
-                        .px_2()
-                        .py_1()
+                        .px(px(10.))
+                        .py(px(4.))
+                        .rounded(ui::kit::tokens::radius_md())
                         .cursor_pointer()
-                        .hover(|row| row.bg(theme.secondary_hover))
+                        .hover(move |row| row.bg(hover_fill))
                         .child(div().truncate().text_sm().text_color(theme.foreground).child(label))
                         .child(div().truncate().text_xs().text_color(theme.muted_foreground).child(bookmark.url))
                         .on_click(move |_, window, cx| {
@@ -53,7 +55,7 @@ impl MiraiWindow {
                 })
                 .collect();
             let empty = rows.is_empty().then(|| div().px_2().py_1().text_sm().text_color(theme.muted_foreground).child("No bookmarks found"));
-            dialog.title("Search bookmarks").w(px(420.)).child(Input::new(&input)).child(v_flex().mt_2().max_h(px(360.)).overflow_hidden().children(rows).children(empty))
+            dialog.title("Search bookmarks").w(px(420.)).child(Input::new(&input).h(px(28.))).child(v_flex().mt_2().max_h(px(360.)).overflow_hidden().children(rows).children(empty))
         });
     }
 }

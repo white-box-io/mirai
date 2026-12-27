@@ -38,11 +38,11 @@ impl MiraiWindow {
             dialog
                 .title(title)
                 .w(px(360.))
-                .child(Input::new(&input))
+                .child(Input::new(&input).h(px(28.)))
                 .footer(
                     DialogFooter::new()
-                        .child(DialogClose::new().child(Button::new("bookmark-name-cancel").label("Cancel").outline()))
-                        .child(DialogAction::new().child(Button::new("bookmark-name-ok").label(ok_label).primary())),
+                        .child(DialogClose::new().child(crate::dialogs::quiet_button("bookmark-name-cancel", "Cancel")))
+                        .child(DialogAction::new().child(crate::dialogs::dialog_button("bookmark-name-ok", ok_label).primary())),
                 )
                 .on_ok(move |_, _, cx| {
                     let text = input.read(cx).value().to_string();

@@ -8,6 +8,7 @@ use gpui_kit::*;
 use super::encoders::{base64_decode, base64_encode, url_decode, url_encode};
 use super::timestamp::{dates_to_timestamp, timestamp_to_dates};
 use crate::MiraiWindow;
+use crate::settings_kit::{segment, segment_track};
 use crate::browser::tools::dev::close_footer;
 
 #[derive(Clone, Copy, PartialEq)]
@@ -83,17 +84,17 @@ impl Render for EncodeView {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let muted = cx.theme().muted_foreground;
         let danger = cx.theme().danger;
-        let tabs = h_flex().gap_1().children(MODES.iter().enumerate().map(|(index, (label, mode))| {
+        let mut track = segment_track(cx);
+        for (index, (label, mode)) in MODES.iter().enumerate() {
             let mode = *mode;
-            let button = Button::new(("encode-tab", index)).label(*label);
-            let button = if mode == self.mode { button.primary() } else { button.outline() };
-            button.on_click(cx.listener(move |this, _, _, cx| this.pick_mode(mode, cx)))
-        }));
+            track = track.child(segment(("encode-tab", index), mode == self.mode, cx).child(*label).on_click(cx.listener(move |this, _, _, cx| this.pick_mode(mode, cx))));
+        }
+        let tabs = h_flex().child(track);
         let actions = h_flex()
             .gap_2()
-            .child(Button::new("encode-run").label(self.mode.encode_label()).primary().on_click(cx.listener(|this, _, window, cx| this.run(true, window, cx))))
-            .child(Button::new("decode-run").label(self.mode.decode_label()).outline().on_click(cx.listener(|this, _, window, cx| this.run(false, window, cx))))
-            .child(Button::new("encode-copy").label("Copy").outline().on_click(cx.listener(|this, _, _, cx| this.copy_output(cx))));
+            .child(Button::new("encode-run").label(self.mode.encode_label()).primary().h(px(28.)).on_click(cx.listener(|this, _, window, cx| this.run(true, window, cx))))
+            .child(Button::new("decode-run").label(self.mode.decode_label()).outline().h(px(28.)).on_click(cx.listener(|this, _, window, cx| this.run(false, window, cx))))
+            .child(Button::new("encode-copy").label("Copy").outline().h(px(28.)).on_click(cx.listener(|this, _, _, cx| this.copy_output(cx))));
         let hint = match self.mode {
             Mode::Timestamp => "Type a Unix time (seconds or milliseconds) or a date like 2024-05-17T10:30:00Z. Empty means now.",
             _ => "Type or paste text.",
@@ -114,6 +115,6 @@ impl MiraiWindow {
         let input = cx.new(|cx| TextareaState::new(window, cx).rows(5).placeholder("Input"));
         let output = cx.new(|cx| TextareaState::new(window, cx).rows(5).placeholder("Output"));
         let view = cx.new(|_| EncodeView { mode: Mode::Base64, input, output, error: None });
-        window.open_dialog(cx, move |dialog, _, _| dialog.title("Encode / decode, timestamps").w(px(560.)).child(view.clone()).footer(close_footer()));
+        window.open_dialog(cx, move |dialog, _, _| dialog.title("Encode / decode, timestamps").w(px(480.)).child(view.clone()).footer(close_footer()));
     }
 }

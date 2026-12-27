@@ -25,12 +25,12 @@ fn access_word(connection: &MysqlConnection) -> &'static str {
 }
 
 fn connection_facts(connection: &MysqlConnection, connectors: &[(String, String)], used: &[String]) -> CardFacts {
-    let (state, state_good) = test_state(&database_test_key(&connection.id));
+    let (state, state_tone) = test_state(&database_test_key(&connection.id));
     let mut lines = vec![("engine", "MySQL".to_string()), ("connect by", method_label(&connection.method).to_string()), ("access", access_word(connection).to_string())];
     if !connection.default_database.is_empty() {
         lines.push(("database", connection.default_database.clone()));
     }
-    CardFacts { name: connection.name.clone(), sub: connection_sub(connection, connectors), state, state_good, lines, note: settings_list::used_by_text(used) }
+    CardFacts { name: connection.name.clone(), sub: connection_sub(connection, connectors), state, state_tone, lines, note: settings_list::used_by_text(used) }
 }
 
 pub(super) fn database_figures(connections: &[MysqlConnection], links: &[office::ProjectLink], cx: &App) -> Div {

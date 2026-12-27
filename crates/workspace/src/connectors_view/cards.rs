@@ -18,13 +18,13 @@ fn login_word(connector: &Connector) -> String {
 }
 
 fn server_facts(connector: &Connector, used: &[String]) -> CardFacts {
-    let (state, state_good) = test_state(&test_key(&connector.id));
+    let (state, state_tone) = test_state(&test_key(&connector.id));
     let protocol = office::connection::effective_protocol(&connector.protocol).to_uppercase();
     CardFacts {
         name: connector.name.clone(),
         sub: format!("{}@{}:{}", connector.user, connector.host, connector.port),
         state,
-        state_good,
+        state_tone,
         lines: vec![("protocol", protocol), ("login with", login_word(connector))],
         note: used_by_text(used),
     }

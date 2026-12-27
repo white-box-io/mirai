@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use serde_json::{Value, json};
@@ -147,55 +148,41 @@ impl ExtHost {
         let mut cards = Vec::new();
         for notice in self.notices.list.iter().rev().take(4) {
             let id = notice.id;
-            let color = match notice.severity {
-                3 => theme.danger,
-                2 => theme.warning,
-                _ => theme.primary,
+            let (icon, color) = match notice.severity {
+                3 => ("x-circle", theme.danger),
+                2 => ("warning", theme.warning),
+                _ => ("info", theme.muted_foreground),
             };
+            let secondary_text = ui::kit::tokens::foreground_secondary(cx);
             let buttons = notice.buttons.iter().enumerate().map(|(index, (title, handle))| {
                 let handle = handle.clone();
-                div()
-                    .id(SharedString::from(format!("ext-notice-{id}-{index}")))
-                    .px_2()
-                    .py_0p5()
-                    .rounded_sm()
-                    .cursor_pointer()
-                    .text_xs()
-                    .bg(theme.secondary)
-                    .hover(|button| button.bg(theme.secondary_hover))
-                    .child(title.clone())
+                Button::new(SharedString::from(format!("ext-notice-{id}-{index}")))
+                    .label(title.clone())
+                    .outline()
+                    .h(px(28.))
                     .on_click(cx.listener(move |this, _, _, cx| this.dismiss_notice(id, Some(handle.clone()), cx)))
             });
-            let card = div()
+            let close = div()
+                .id(SharedString::from(format!("ext-notice-close-{id}")))
+                .flex_none()
+                .cursor_pointer()
+                .child(ui::mirai_icon("close").text_color(theme.muted_foreground))
+                .on_click(cx.listener(move |this, _, _, cx| this.dismiss_notice(id, None, cx)));
+            let card = ui::kit::menu::popover_surface(cx)
                 .w(px(360.))
-                .p_3()
-                .rounded_md()
-                .border_1()
-                .border_color(theme.border)
-                .bg(theme.popover)
-                .shadow_md()
-                .flex()
-                .flex_col()
-                .gap_2()
+                .p(px(12.))
+                .gap(px(8.))
                 .child(
                     div()
                         .flex()
-                        .gap_2()
+                        .gap(px(10.))
                         .items_start()
-                        .child(div().mt_1().size(px(8.)).rounded_full().bg(color).flex_none())
-                        .child(div().flex_1().min_w_0().text_sm().text_color(theme.foreground).child(notice.text.clone()))
-                        .child(
-                            div()
-                                .id(SharedString::from(format!("ext-notice-close-{id}")))
-                                .cursor_pointer()
-                                .text_xs()
-                                .text_color(theme.muted_foreground)
-                                .child("✕")
-                                .on_click(cx.listener(move |this, _, _, cx| this.dismiss_notice(id, None, cx))),
-                        ),
+                        .child(ui::mirai_icon(icon).text_color(color).flex_none())
+                        .child(div().flex_1().min_w_0().text_size(ui::kit::tokens::text_ui(cx)).child(notice.text.clone()))
+                        .child(close),
                 )
-                .when(!notice.detail.is_empty(), |card| card.child(div().text_xs().text_color(theme.muted_foreground).child(notice.detail.clone())))
-                .when(!notice.buttons.is_empty(), |card| card.child(div().flex().flex_wrap().gap_1().justify_end().children(buttons)));
+                .when(!notice.detail.is_empty(), |card| card.child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(secondary_text).child(notice.detail.clone())))
+                .when(!notice.buttons.is_empty(), |card| card.child(div().flex().flex_wrap().gap(px(8.)).justify_end().children(buttons.collect::<Vec<_>>())));
             cards.push(card.into_any_element());
         }
         cards

@@ -50,7 +50,7 @@ impl ProjectPanel {
         let title = delete_prompt(&names);
         let listing = delete_listing(&names);
         let view = cx.entity();
-        window.open_dialog(cx, move |dialog, _, _| {
+        window.open_dialog(cx, move |dialog, _, cx| {
             let view = view.clone();
             let paths = paths.clone();
             dialog
@@ -58,13 +58,13 @@ impl ProjectPanel {
                 .child(
                     v_flex()
                         .gap_2()
-                        .child(div().text_sm().child("The items move to the Recycle Bin."))
-                        .child(div().text_sm().child(listing.clone())),
+                        .child(div().text_size(ui::kit::tokens::text_ui(cx)).text_color(::theme::palette(cx).text_soft).child("The items move to the Recycle Bin."))
+                        .child(div().text_size(ui::kit::tokens::text_ui(cx)).text_color(::theme::palette(cx).text_soft).child(listing.clone())),
                 )
                 .footer(
                     DialogFooter::new()
-                        .child(DialogClose::new().child(Button::new("delete-cancel").label("Cancel").outline()))
-                        .child(DialogAction::new().child(Button::new("delete-ok").label("Delete").danger())),
+                        .child(DialogClose::new().child(Button::new("delete-cancel").label("Cancel").ghost().h(px(28.))))
+                        .child(DialogAction::new().child(Button::new("delete-ok").label("Delete items").danger().h(px(28.)))),
                 )
                 .on_ok(move |_, _, cx| {
                     view.update(cx, |panel, cx| panel.delete_many(paths.clone(), cx));

@@ -3,16 +3,32 @@
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::dialog::{DialogAction, DialogClose, DialogFooter};
 use gpui_kit::component::input::{Input, InputState, Textarea, TextareaState};
-use gpui_kit::component::{ActiveTheme as _, WindowExt as _, v_flex};
+use gpui_kit::component::{WindowExt as _, v_flex};
 use gpui_kit::*;
 use hub::{HubCall, ProjectCall};
 
+use crate::settings_kit::CONTROL_HEIGHT;
 use crate::{MiraiWindow, short_folder_name};
+
+/// A 28 px dialog button; give it `.primary()` or `.danger()`.
+pub(crate) fn dialog_button(id: &'static str, label: impl Into<SharedString>) -> Button {
+    Button::new(id).label(label.into()).h(CONTROL_HEIGHT)
+}
+
+/// The quiet "Cancel" (or "Close") left of the main action.
+pub(crate) fn quiet_button(id: &'static str, label: &'static str) -> Button {
+    dialog_button(id, label).ghost()
+}
+
+/// The explaining text of a dialog.
+pub(crate) fn body_text(text: impl Into<SharedString>, cx: &App) -> Div {
+    div().text_size(ui::kit::tokens::text_ui(cx)).text_color(::theme::palette(cx).text_soft).child(text.into())
+}
 
 pub(crate) fn footer(ok_label: &'static str) -> DialogFooter {
     DialogFooter::new()
-        .child(DialogClose::new().child(Button::new("dialog-cancel").label("Cancel").outline()))
-        .child(DialogAction::new().child(Button::new("dialog-ok").label(ok_label).primary()))
+        .child(DialogClose::new().child(quiet_button("dialog-cancel", "Cancel")))
+        .child(DialogAction::new().child(dialog_button("dialog-ok", ok_label).primary()))
 }
 
 impl MiraiWindow {
@@ -25,7 +41,7 @@ impl MiraiWindow {
             let input_for_ok = input.clone();
             let hub = hub.clone();
             let thread_id = thread_id.clone();
-            dialog.title("Rename thread").child(Input::new(&input)).footer(footer("Rename")).on_ok(move |_, _, cx| {
+            dialog.title("Rename thread").child(Input::new(&input).h(CONTROL_HEIGHT)).footer(footer("Rename")).on_ok(move |_, _, cx| {
                 agent::sounds::play(agent::sounds::Sound::Confirm);
                 let title = input_for_ok.read(cx).value().to_string();
                 hub.send(HubCall::ThreadRename { thread_id: thread_id.clone(), title });
@@ -41,7 +57,7 @@ impl MiraiWindow {
         window.open_dialog(cx, move |dialog, _, _| {
             let input_for_ok = input.clone();
             let hub = hub.clone();
-            dialog.title("New workspace").child(Input::new(&input)).footer(footer("Create")).on_ok(move |_, _, cx| {
+            dialog.title("New workspace").child(Input::new(&input).h(CONTROL_HEIGHT)).footer(footer("Create")).on_ok(move |_, _, cx| {
                 let name = input_for_ok.read(cx).value().trim().to_string();
                 if name.is_empty() {
                     return false;
@@ -70,11 +86,11 @@ impl MiraiWindow {
             let folder = folder.clone();
             dialog
                 .title(title.clone())
-                .w(px(640.))
+                .w(px(480.))
                 .child(
                     v_flex()
                         .gap_2()
-                        .child(div().text_xs().text_color(cx.theme().muted_foreground).child("One path per line, inside the project. Attached to the first message of each new session."))
+                        .child(body_text("One path per line, inside the project. Attached to the first message of each new session.", cx))
                         .child(Textarea::new(&editor)),
                 )
                 .footer(footer("Save"))

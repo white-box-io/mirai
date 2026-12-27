@@ -1,12 +1,13 @@
 //! What the Accounts pages do: hide, remove, start/stop, log in, add, share SSH keys.
 
-use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{ActiveTheme as _, WindowExt as _, h_flex};
+use gpui_kit::component::button::ButtonVariants as _;
+use gpui_kit::component::{WindowExt as _, h_flex};
 use gpui_kit::*;
 use hub::HubCall;
 use serde_json::Value;
 
 use crate::MiraiWindow;
+use crate::dialogs::{body_text, dialog_button, quiet_button};
 
 impl MiraiWindow {
     pub(crate) fn set_account_hidden(&mut self, agent_id: &str, hidden: bool) {
@@ -27,18 +28,17 @@ impl MiraiWindow {
         let view = cx.entity();
         agent::sounds::play(agent::sounds::Sound::DialogOpen);
         window.open_dialog(cx, move |dialog, _, cx| {
-            let theme = cx.theme().clone();
             let id_for_remove = agent_id.clone();
             let view = view.clone();
             dialog
                 .title("Remove account?")
-                .child(div().text_sm().text_color(theme.muted_foreground).child(format!("Remove '{agent_id}' from Mirai? Its login files stay on disk, so adding it again reuses them.")))
+                .child(body_text(format!("Remove '{agent_id}' from Mirai? Its login files stay on disk, so adding it again reuses them."), cx))
                 .footer(
                     h_flex()
                         .gap_2()
                         .justify_end()
-                        .child(Button::new("cancel-remove-account").outline().label("Cancel").on_click(|_, window, cx| window.close_dialog(cx)))
-                        .child(Button::new("confirm-remove-account").danger().label("Remove").on_click(move |_, window, cx| {
+                        .child(quiet_button("cancel-remove-account", "Cancel").on_click(|_, window, cx| window.close_dialog(cx)))
+                        .child(dialog_button("confirm-remove-account", "Remove account").danger().on_click(move |_, window, cx| {
                             window.close_dialog(cx);
                             agent::sounds::play(agent::sounds::Sound::Deleted);
                             view.update(cx, |this, cx| {

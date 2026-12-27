@@ -70,7 +70,7 @@ fn build_bookmarks_menu(menu: PopupMenu, view: &Entity<MiraiWindow>, id: u32, wi
         .item(PopupMenuItem::new("Search bookmarks…").on_click(move |_, window, cx| search_view.update(cx, |this, cx| this.open_bookmark_search(window, cx))))
         .item(PopupMenuItem::new("Organise bookmarks…").on_click(move |_, window, cx| organise_view.update(cx, |this, cx| this.open_bookmark_organiser(window, cx))))
         .separator()
-        .label("FOLDERS")
+        .label("Folders")
         .item(PopupMenuItem::new("New folder…").icon(ui::mirai_icon("folder-plus")).on_click(move |_, window, cx| folder_view.update(cx, |this, cx| this.new_bookmark_folder(window, cx))));
     for (top, entry) in entries.iter().enumerate().filter(|(_, entry)| entry.folder) {
         menu = folder_submenu(menu, view, top, entry, window, cx);

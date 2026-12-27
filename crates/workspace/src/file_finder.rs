@@ -3,14 +3,12 @@
 //! "task " to the project's tasks.json tasks (Run task…).
 
 use gpui_kit::component::command::{Command, CommandItem, CommandState};
-use gpui_kit::component::kbd::Kbd;
-use gpui_kit::component::{ActiveTheme as _, Sizable as _, WindowExt as _, h_flex};
+use gpui_kit::component::WindowExt as _;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::sync::{Arc, LazyLock, Mutex};
+use std::sync::Arc;
 
 use editor_pane::symbols::{Symbol, SymbolJob};
 
@@ -19,18 +17,7 @@ use crate::fuzzy;
 use crate::keymap::{self, GoToLine, GoToSymbol, GoToWorkspaceSymbol, OpenCommandPalette, OpenFileFinder, ShowShortcuts};
 use crate::MiraiWindow;
 
-const MAX_FILES: usize = 50_000;
 const MAX_SHOWN: usize = 50;
-const SKIPPED_FOLDERS: [&str; 2] = [".git", "node_modules"];
-
-const MAX_CACHED_FILE_LISTS: usize = 3;
-static FILE_LISTS: LazyLock<Mutex<FileLists>> = LazyLock::new(Default::default);
-
-#[derive(Default)]
-struct FileLists {
-    entries: HashMap<PathBuf, Arc<Vec<String>>>,
-    order: VecDeque<PathBuf>,
-}
 
 type OpenFile = Rc<dyn Fn(PathBuf, &mut Window, &mut App)>;
 type OpenFileAt = Rc<dyn Fn(PathBuf, Option<u32>, &mut Window, &mut App)>;
@@ -48,6 +35,17 @@ struct Callbacks {
     run_task: RunTaskNamed,
 }
 
+pub(crate) use hits::bold_matches;
+pub(crate) use listing::forget_cached_file_lists;
+pub(crate) use rows::{note_line, picker_command, picker_row, row_detail, row_icon, row_mono};
+
+#[cfg(test)]
+use hits::highlight_runs;
+use hits::{Hit, make_hit};
+use listing::{cached_files, store_files, walk_files};
+use rows::{command_row, file_row, symbol_row, task_row, text_row};
+use tasks::{TaskRow, rank_tasks};
+
 pub(crate) fn remember_recent(path: &Path) {
     crate::recent_files::remember(path);
 }
@@ -55,59 +53,6 @@ pub(crate) fn remember_recent(path: &Path) {
 fn recent_relative(root: &Path) -> Vec<String> {
     let recent = crate::recent_files::recent_under(root);
     recent.iter().filter_map(|path| path.strip_prefix(root).ok()).map(|relative| relative.to_string_lossy().replace('\\', "/")).collect()
-}
-
-fn cached_files(root: &Path) -> Option<Arc<Vec<String>>> {
-    let mut lists = FILE_LISTS.lock().ok()?;
-    let files = lists.entries.get(root).cloned()?;
-    lists.touch(root);
-    Some(files)
-}
-
-fn store_files(root: &Path, files: Arc<Vec<String>>) {
-    if let Ok(mut lists) = FILE_LISTS.lock() {
-        lists.entries.insert(root.to_path_buf(), files);
-        lists.touch(root);
-        while lists.entries.len() > MAX_CACHED_FILE_LISTS {
-            let Some(oldest) = lists.order.pop_front() else { break };
-            lists.entries.remove(&oldest);
-        }
-    }
-}
-
-impl FileLists {
-    fn touch(&mut self, root: &Path) {
-        self.order.retain(|known| known != root);
-        self.order.push_back(root.to_path_buf());
-    }
-}
-
-/// Forgets the cached file lists, so the next Ctrl+P reads the folders again (the exclude list changed).
-pub(crate) fn forget_cached_file_lists() {
-    if let Ok(mut lists) = FILE_LISTS.lock() {
-        lists.entries.clear();
-        lists.order.clear();
-    }
-}
-
-fn walk_files(root: &Path) -> Vec<String> {
-    let exclude = project_panel::ExcludeSnapshot::for_root(root);
-    let walker = ignore::WalkBuilder::new(root)
-        .hidden(false)
-        .require_git(false)
-        .filter_entry(move |entry| {
-            let skipped = SKIPPED_FOLDERS.iter().any(|skipped| entry.file_name() == *skipped);
-            !skipped && !exclude.is_excluded(entry.path(), entry.file_type().is_some_and(|kind| kind.is_dir()))
-        })
-        .build();
-    let mut files: Vec<String> = walker
-        .flatten()
-        .filter(|entry| entry.file_type().is_some_and(|kind| kind.is_file()))
-        .filter_map(|entry| entry.path().strip_prefix(root).ok().map(|relative| relative.to_string_lossy().replace('\\', "/")))
-        .take(MAX_FILES)
-        .collect();
-    files.sort();
-    files
 }
 
 /// A typed full path to a file on disk (like VS Code's Ctrl+P), with `/` separators.
@@ -119,91 +64,6 @@ fn existing_absolute_file(query: &str) -> Option<String> {
 
 fn path_under(root: &Path, relative: &str) -> PathBuf {
     relative.split('/').fold(root.to_path_buf(), |path, part| path.join(part))
-}
-
-#[derive(Clone)]
-struct Hit {
-    relative: String,
-    name: String,
-    folder: String,
-    name_positions: Vec<usize>,
-}
-
-fn make_hit(relative: &str, positions: &[usize]) -> Hit {
-    let (folder, name) = relative.rsplit_once('/').unwrap_or(("", relative));
-    let name_offset = if folder.is_empty() { 0 } else { folder.chars().count() + 1 };
-    let name_positions = positions.iter().filter(|position| **position >= name_offset).map(|position| position - name_offset).collect();
-    Hit { relative: relative.to_string(), name: name.to_string(), folder: folder.to_string(), name_positions }
-}
-
-/// The name cut into (text, matched) pieces so matched letters can be drawn bold.
-fn highlight_runs(name: &str, positions: &[usize]) -> Vec<(String, bool)> {
-    let mut runs: Vec<(String, bool)> = Vec::new();
-    for (index, character) in name.chars().enumerate() {
-        let matched = positions.contains(&index);
-        match runs.last_mut() {
-            Some((text, last_matched)) if *last_matched == matched => text.push(character),
-            _ => runs.push((character.to_string(), matched)),
-        }
-    }
-    runs
-}
-
-pub(crate) fn bold_matches(text: &str, positions: &[usize]) -> impl IntoElement + use<> {
-    let runs = highlight_runs(text, positions);
-    h_flex().flex_none().children(runs.into_iter().map(|(text, matched)| div().when(matched, |piece| piece.font_weight(FontWeight::BOLD)).child(text)))
-}
-
-fn file_row(hit: &Hit, cx: &App) -> impl IntoElement + use<> {
-    let theme = cx.theme();
-    h_flex()
-        .flex_1()
-        .min_w_0()
-        .gap_2()
-        .items_center()
-        .child(ui::mirai_icon("file").small().text_color(theme.muted_foreground))
-        .child(bold_matches(&hit.name, &hit.name_positions))
-        .child(div().flex_1().min_w_0().truncate().text_xs().opacity(0.7).child(hit.folder.clone()))
-}
-
-fn command_row(label: &'static str, key: Option<SharedString>, positions: &[usize]) -> impl IntoElement + use<> {
-    let keystrokes = key.map(|key| keymap::keystrokes_of(&key)).unwrap_or_default();
-    h_flex()
-        .flex_1()
-        .min_w_0()
-        .gap_2()
-        .items_center()
-        .child(div().flex_1().min_w_0().child(bold_matches(label, positions)))
-        .when(!keystrokes.is_empty(), |row| row.child(h_flex().gap_1().children(keystrokes.into_iter().map(Kbd::new))))
-}
-
-fn symbol_row(symbol: &Symbol, positions: &[usize], cx: &App) -> impl IntoElement + use<> {
-    let theme = cx.theme();
-    h_flex()
-        .flex_1()
-        .min_w_0()
-        .gap_2()
-        .items_center()
-        .pl(px(f32::from(symbol.depth) * 10.))
-        .child(bold_matches(&symbol.name, positions))
-        .child(div().flex_1().min_w_0().truncate().text_xs().text_color(theme.muted_foreground).child(symbol.kind))
-        .child(div().flex_none().text_xs().text_color(theme.muted_foreground).child(format!("{}", symbol.line)))
-}
-
-fn task_row(task: &TaskRow, positions: &[usize], cx: &App) -> impl IntoElement + use<> {
-    let theme = cx.theme();
-    h_flex()
-        .flex_1()
-        .min_w_0()
-        .gap_2()
-        .items_center()
-        .child(bold_matches(&task.label, positions))
-        .child(div().flex_1().min_w_0().truncate().text_xs().text_color(theme.muted_foreground).child(task.detail.clone()))
-        .when(task.default_build, |row| row.child(div().flex_none().text_xs().text_color(theme.muted_foreground).child("default build")))
-}
-
-fn text_row(text: String) -> impl IntoElement + use<> {
-    div().flex_1().min_w_0().truncate().child(text)
 }
 
 /// What the typed text asks for: a file name, a command (after ">") or a line (after ":").
@@ -252,35 +112,6 @@ enum Row {
     Task { index: usize, positions: Vec<usize> },
     WorkspaceSymbol { index: usize, positions: Vec<usize> },
     Message(String),
-}
-
-/// A tasks.json task as the picker lists it.
-#[derive(Clone, Debug)]
-struct TaskRow {
-    label: String,
-    detail: String,
-    default_build: bool,
-}
-
-/// The tasks matching the query, best first; with no query the default build task leads, the rest in file order.
-fn rank_tasks(tasks: &[TaskRow], query: &str) -> Vec<(usize, Vec<usize>)> {
-    let query = query.trim();
-    if query.is_empty() {
-        let mut all: Vec<(usize, Vec<usize>)> = (0..tasks.len()).map(|index| (index, Vec::new())).collect();
-        all.sort_by_key(|(index, _)| !tasks[*index].default_build);
-        return all;
-    }
-    let lower = query.to_lowercase();
-    let mut found: Vec<(i32, usize, Vec<usize>)> = tasks
-        .iter()
-        .enumerate()
-        .filter_map(|(index, task)| {
-            let (score, positions) = vscode_fuzzy::scorer::score_fuzzy(&task.label, query, &lower, true);
-            (score > 0).then_some((score, index, positions))
-        })
-        .collect();
-    found.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
-    found.into_iter().map(|(_, index, positions)| (index, positions)).collect()
 }
 
 /// What Enter does on a row.
@@ -504,33 +335,6 @@ impl FileFinder {
             .collect()
     }
 
-    fn load_tasks_if_wanted(&mut self) {
-        if self.tasks.is_some() || !matches!(mode_of(&self.query), Mode::Tasks(_)) {
-            return;
-        }
-        let Some(root) = &self.root else {
-            self.tasks = Some(Vec::new());
-            return;
-        };
-        let (tasks, problems) = vscode_tasks::run::load_tasks(root);
-        self.task_problem = problems.into_iter().next();
-        let rows = vscode_tasks::run::picker_rows(&tasks).into_iter().map(|(label, detail, default_build)| TaskRow { label, detail, default_build }).collect();
-        self.tasks = Some(rows);
-    }
-
-    fn task_rows(&self, query: &str) -> Vec<Row> {
-        let tasks = self.tasks.as_deref().unwrap_or_default();
-        if tasks.is_empty() {
-            let message = match (&self.root, &self.task_problem) {
-                (None, _) => "Open a project folder first".to_string(),
-                (_, Some(problem)) => problem.clone(),
-                _ => "No tasks yet. Add them in .vscode/tasks.json, as in VS Code".to_string(),
-            };
-            return vec![Row::Message(message)];
-        }
-        rank_tasks(tasks, query).into_iter().map(|(index, positions)| Row::Task { index, positions }).collect()
-    }
-
     fn line_rows(&self, query: &str) -> Vec<Row> {
         let Some(name) = &self.editor_name else { return vec![Row::Message("Open a file to go to a line".to_string())] };
         match parse_line_target(query) {
@@ -560,7 +364,7 @@ impl FileFinder {
 
     fn placeholder(&self) -> &'static str {
         match mode_of(&self.query) {
-            Mode::Files(_) => "Go to file… (type > for commands, : for a line, # for a symbol)",
+            Mode::Files(_) => "Go to file…",
             Mode::Commands(_) => "Type a command…",
             Mode::Shortcuts(_) => "Keyboard shortcuts…",
             Mode::Line(_) => "Type a line number…",
@@ -594,11 +398,11 @@ impl FileFinder {
                 }
                 Row::Command { index, positions } => {
                     let (label, key, positions) = (self.commands[*index].label, self.commands[*index].key.clone(), positions.clone());
-                    CommandItem::new().child(move |_, _| command_row(label, key.clone(), &positions))
+                    CommandItem::new().child(move |_, cx| command_row(label, key.clone(), &positions, cx))
                 }
                 Row::Line { line, column } => {
                     let text = format!("Go to line {line}, column {column}");
-                    CommandItem::new().child(move |_, _| text_row(text.clone()))
+                    CommandItem::new().child(move |_, cx| text_row(text.clone(), cx))
                 }
                 Row::Symbol { index, positions } => {
                     let (symbol, positions) = (self.symbols[*index].clone(), positions.clone());
@@ -614,7 +418,7 @@ impl FileFinder {
                 Row::WorkspaceSymbol { index, positions } => self.workspace_symbol_item(*index, positions),
                 Row::Message(message) => {
                     let message = message.clone();
-                    CommandItem::new().child(move |_, _| text_row(message.clone()))
+                    CommandItem::new().child(move |_, cx| text_row(message.clone(), cx))
                 }
             })
             .collect()
@@ -641,14 +445,12 @@ impl Render for FileFinder {
             let Ok(callbacks) = key_finder.update(cx, |finder, _| finder.callbacks.clone()) else { return };
             run_target(early, &callbacks, window, cx);
         };
-        let palette = Command::new(&self.state)
-            .bordered(false)
-            .rounded(cx.theme().radius_lg)
+        let hints = matches!(mode_of(&self.query), Mode::Files(_)).then(|| rows::prefix_hints(cx));
+        let palette = picker_command(Command::new(&self.state))
             .filterable(false)
             .placeholder(self.placeholder())
-            .max_h(px(360.))
             .items(self.items())
-            .empty(move |_, _, cx| ui::muted_row(message, cx))
+            .empty(move |_, _, cx| note_line(message, cx))
             .on_query(move |query, _, cx| {
                 let _ = finder.update(cx, |finder, cx| finder.set_query(query, cx));
             })
@@ -656,7 +458,7 @@ impl Render for FileFinder {
                 let Ok(target) = confirm_finder.update(cx, |finder, _| finder.target_at(index.row)) else { return };
                 run_target(target, &callbacks, window, cx);
             });
-        div().capture_key_down(close_on_escape).on_action(confirm_unselected).child(palette)
+        div().capture_key_down(close_on_escape).on_action(confirm_unselected).child(palette).children(hints)
     }
 }
 
@@ -678,6 +480,10 @@ fn run_target(target: Target, callbacks: &Callbacks, window: &mut Window, cx: &m
     }
 }
 
+mod hits;
+mod listing;
+pub(crate) mod rows;
+mod tasks;
 mod window;
 mod workspace_symbols;
 #[cfg(test)]

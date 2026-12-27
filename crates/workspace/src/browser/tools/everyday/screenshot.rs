@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use base64::Engine as _;
 use futures::channel::oneshot;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{ActiveTheme as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{WindowExt as _, h_flex, v_flex};
 use gpui_kit::*;
 use serde_json::{Value, json};
 
@@ -49,14 +49,13 @@ fn show_in_folder(path: &Path) {
 /// "Saved" with Open and Show in folder. Also used by the QR code's Download PNG.
 pub(in crate::browser::tools) fn saved_dialog(title: &'static str, path: PathBuf, window: &mut Window, cx: &mut App) {
     window.open_dialog(cx, move |dialog, _, cx| {
-        let muted = cx.theme().muted_foreground;
         let (open_path, folder_path) = (path.clone(), path.clone());
         let buttons = h_flex()
             .gap_2()
-            .child(Button::new("shot-open").label("Open").primary().on_click(move |_, _, _| open_file(&open_path)))
-            .child(Button::new("shot-folder").label("Show in folder").outline().on_click(move |_, _, _| show_in_folder(&folder_path)));
-        let body = v_flex().gap_3().child(div().text_sm().text_color(muted).child(path.display().to_string())).child(buttons);
-        dialog.title(title).w(px(520.)).child(body).footer(close_footer())
+            .child(Button::new("shot-open").label("Open").primary().h(px(28.)).on_click(move |_, _, _| open_file(&open_path)))
+            .child(Button::new("shot-folder").label("Show in folder").outline().h(px(28.)).on_click(move |_, _, _| show_in_folder(&folder_path)));
+        let body = v_flex().gap_3().child(crate::dialogs::body_text(path.display().to_string(), cx)).child(buttons);
+        dialog.title(title).w(px(480.)).child(body).footer(close_footer())
     });
 }
 

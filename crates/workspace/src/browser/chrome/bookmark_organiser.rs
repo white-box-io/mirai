@@ -33,7 +33,7 @@ pub(super) fn bookmark_move_items(mut menu: PopupMenu, view: &Entity<MiraiWindow
 
 fn bookmark_row(view: &Entity<MiraiWindow>, path: EntryPath, bookmark: &Bookmark, folders: &[(usize, String)], cx: &App) -> AnyElement {
     let theme = cx.theme();
-    let hover_background = theme.secondary_hover;
+    let hover_background = ::theme::palette(cx).menu_hover;
     let key = path.top * 10_000 + path.child.map_or(0, |child| child + 1);
     let (menu_view, delete_view, folders) = (view.clone(), view.clone(), folders.to_vec());
     let text = v_flex()
@@ -43,7 +43,7 @@ fn bookmark_row(view: &Entity<MiraiWindow>, path: EntryPath, bookmark: &Bookmark
         .child(div().truncate().text_xs().text_color(theme.muted_foreground).child(bookmark.url.clone()));
     let move_button = Button::new(("bookmark-move", key))
         .outline()
-        .small()
+        .h(px(28.))
         .label("Move to")
         .dropdown_menu(move |menu, _, _| ui::picker_menu(bookmark_move_items(menu, &menu_view, path, &folders)));
     let delete_button = Button::new(("bookmark-delete", key))
@@ -57,6 +57,7 @@ fn bookmark_row(view: &Entity<MiraiWindow>, path: EntryPath, bookmark: &Bookmark
         .gap_2()
         .px_2()
         .py_1()
+        .rounded(tokens::radius_md())
         .when(path.child.is_some(), |row| row.pl_6())
         .hover(move |row| row.bg(hover_background))
         .child(text)
@@ -120,11 +121,11 @@ impl MiraiWindow {
             };
             let new_folder = Button::new("bookmark-organiser-new-folder")
                 .ghost()
-                .small()
+                .h(px(28.))
                 .icon(ui::mirai_icon("folder-plus").size(tokens::ICON_14))
                 .label("New folder")
                 .on_click(move |_, window, cx| new_folder_view.update(cx, |this, cx| this.new_bookmark_folder(window, cx)));
-            dialog.title("Organise bookmarks").w(px(520.)).child(v_flex().gap_2().child(h_flex().justify_end().child(new_folder)).child(body)).footer(DialogFooter::new().child(DialogClose::new().child(Button::new("bookmark-organiser-close").label("Done").outline())))
+            dialog.title("Organise bookmarks").w(px(480.)).child(v_flex().gap_2().child(h_flex().justify_end().child(new_folder)).child(body)).footer(DialogFooter::new().child(DialogClose::new().child(crate::dialogs::quiet_button("bookmark-organiser-close", "Done"))))
         });
     }
 }

@@ -11,6 +11,7 @@ use ui::kit::settings::{LineTone, settings_card, settings_line, settings_list_ro
 use super::templates::field;
 use super::{ProjectRow, group_box, page_row, page_section};
 use crate::MiraiWindow;
+use crate::dialogs::{dialog_button, quiet_button};
 use crate::settings_kit::{CONTROL_HEIGHT, empty_list};
 
 fn lesson_detail(lesson: &context::lessons::Lesson) -> String {
@@ -75,13 +76,13 @@ impl MiraiWindow {
         let view = cx.entity();
         let lesson_id = lesson.map(|lesson| lesson.id);
         window.open_dialog(cx, move |dialog, _, cx| {
-            let form = v_flex().gap_3().child(field("Lesson", Input::new(&text_input), cx));
+            let form = v_flex().gap_3().child(field("Lesson", Input::new(&text_input).h(CONTROL_HEIGHT), cx));
             let (save_view, save_root, save_id, save_input) = (view.clone(), root.clone(), lesson_id.clone(), text_input.clone());
             let footer = h_flex()
                 .gap_2()
                 .justify_end()
-                .child(Button::new("lesson-editor-cancel").outline().label("Cancel").on_click(|_, window, cx| window.close_dialog(cx)))
-                .child(Button::new("lesson-editor-save").primary().label("Save").on_click(move |_, window, cx| {
+                .child(quiet_button("lesson-editor-cancel", "Cancel").on_click(|_, window, cx| window.close_dialog(cx)))
+                .child(dialog_button("lesson-editor-save", "Save").primary().on_click(move |_, window, cx| {
                     let text = save_input.read(cx).value().trim().to_string();
                     if !text.is_empty() {
                         match &save_id {
@@ -94,7 +95,7 @@ impl MiraiWindow {
                     save_view.update(cx, |_, cx| cx.notify());
                     window.close_dialog(cx);
                 }));
-            dialog.title(if lesson_id.is_some() { "Edit lesson" } else { "New lesson" }).w(px(520.)).child(form).footer(footer)
+            dialog.title(if lesson_id.is_some() { "Edit lesson" } else { "New lesson" }).w(px(480.)).child(form).footer(footer)
         });
     }
 }

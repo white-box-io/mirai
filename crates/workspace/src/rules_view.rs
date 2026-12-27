@@ -12,6 +12,7 @@ use gpui_kit::*;
 use hub::{HubCall, HubHandle, ProjectCall};
 
 use crate::drawer::Drawer;
+use crate::settings_kit::{CONTROL_HEIGHT, segment, segment_track};
 use crate::{MiraiWindow, short_folder_name};
 
 #[derive(Clone, Copy, PartialEq)]
@@ -93,18 +94,17 @@ impl RulesView {
     }
 
     fn render_tab(&self, tab: RulesTab, label: &'static str, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let button = Button::new(label).label(label).ghost().on_click(cx.listener(move |this, _, _, cx| {
+        segment(label, self.tab == tab, cx).child(label).on_click(cx.listener(move |this, _, _, cx| {
             this.tab = tab;
             cx.notify();
-        }));
-        if self.tab == tab { button.primary() } else { button }
+        }))
     }
 }
 
 impl Render for RulesView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
-        let (muted, accent) = (theme.muted_foreground, theme.primary);
+        let muted = theme.muted_foreground;
         let dirty = self.is_dirty(cx);
         let project_missing = self.tab == RulesTab::Project && self.folder.is_empty();
         let note = match self.tab {
@@ -135,12 +135,10 @@ impl Render for RulesView {
                 h_flex()
                     .gap_2()
                     .items_center()
-                    .child(self.render_tab(RulesTab::Project, "Project", cx))
-                    .child(self.render_tab(RulesTab::Global, "Global", cx))
-                    .child(self.render_tab(RulesTab::Mirai, "Mirai", cx))
+                    .child(segment_track(cx).child(self.render_tab(RulesTab::Project, "Project", cx)).child(self.render_tab(RulesTab::Global, "Global", cx)).child(self.render_tab(RulesTab::Mirai, "Mirai", cx)))
                     .child(div().flex_1())
-                    .when(dirty, |row| row.child(div().size(px(8.)).rounded_full().bg(accent)))
-                    .when(!is_mirai, |row| row.child(Button::new("rules-save").label("Save").primary().disabled(!dirty || project_missing).on_click(cx.listener(|this, _, _, cx| this.save(cx))))),
+                    .when(dirty, |row| row.child(div().text_xs().text_color(muted).child("Unsaved")))
+                    .when(!is_mirai, |row| row.child(Button::new("rules-save").label("Save").primary().h(CONTROL_HEIGHT).disabled(!dirty || project_missing).on_click(cx.listener(|this, _, _, cx| this.save(cx))))),
             )
             .child(div().text_xs().text_color(muted).child(if project_missing { "Open a project to edit its rules." } else { note }))
             .child(body)

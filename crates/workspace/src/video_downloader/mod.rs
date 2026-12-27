@@ -7,7 +7,6 @@ mod page_url;
 mod render;
 mod state;
 
-use gpui_kit::component::button::Button;
 use gpui_kit::component::dialog::{DialogClose, DialogFooter};
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::WindowExt as _;
@@ -19,7 +18,7 @@ use crate::MiraiWindow;
 use page_url::{looks_like_url, video_page_url};
 use state::{EngineState, FetchState, VideoDownloader};
 
-const DIALOG_WIDTH: f32 = 720.;
+const DIALOG_WIDTH: f32 = 480.;
 
 struct VideoDownloaderHandle(Entity<VideoDownloader>);
 
@@ -85,7 +84,7 @@ impl MiraiWindow {
         };
         agent::sounds::play(agent::sounds::Sound::DialogOpen);
         window.open_dialog(cx, move |dialog, _, _| {
-            let footer = DialogFooter::new().child(DialogClose::new().child(Button::new("video-dl-close").label("Close").outline()));
+            let footer = DialogFooter::new().child(DialogClose::new().child(crate::dialogs::quiet_button("video-dl-close", "Close")));
             dialog.title("Video downloader").w(px(DIALOG_WIDTH)).child(downloader.clone()).footer(footer)
         });
     }

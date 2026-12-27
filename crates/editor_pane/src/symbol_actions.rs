@@ -45,8 +45,7 @@ pub struct RenameBox {
 }
 
 pub fn render_rename_box(rename: &RenameBox, cx: &App) -> impl IntoElement + use<> {
-    let theme = cx.theme();
-    v_flex()
+    ui::kit::menu::popover_surface(cx)
         .absolute()
         .top_2()
         .right_16()
@@ -54,13 +53,8 @@ pub fn render_rename_box(rename: &RenameBox, cx: &App) -> impl IntoElement + use
         .p_2()
         .gap_1()
         .occlude()
-        .rounded(theme.radius)
-        .border_1()
-        .border_color(theme.border)
-        .bg(theme.popover)
-        .shadow_md()
-        .child(div().text_xs().text_color(theme.muted_foreground).child(format!("Rename {}: Enter to apply, Esc to cancel", rename.word)))
-        .child(Input::new(&rename.input))
+        .child(div().text_xs().text_color(cx.theme().muted_foreground).child(format!("Rename {}: Enter to apply, Esc to cancel", rename.word)))
+        .child(Input::new(&rename.input).h(px(28.)))
 }
 
 impl EditorPane {
@@ -247,8 +241,8 @@ impl EditorPane {
                 .child(preview_body(&shown, hidden, &root, cx))
                 .footer(
                     DialogFooter::new()
-                        .child(DialogClose::new().child(Button::new("rename-preview-cancel").label("Cancel").outline()))
-                        .child(DialogAction::new().child(Button::new("rename-preview-apply").label("Apply").primary())),
+                        .child(DialogClose::new().child(Button::new("rename-preview-cancel").label("Cancel").ghost().h(px(28.))))
+                        .child(DialogAction::new().child(Button::new("rename-preview-apply").label("Apply").primary().h(px(28.)))),
                 )
                 .on_ok(move |_, window, cx| {
                     pane.update(cx, |pane, cx| pane.write_edits(&files, window, cx));
@@ -302,15 +296,15 @@ impl EditorPane {
         let detail = format!("This also changes {} not open in an editor, and saves {} to disk: {}.", count_label(closed.len(), "file", "files"), if closed.len() == 1 { "it" } else { "them" }, closed.join(", "));
         let files = Rc::new(files);
         let pane = cx.entity();
-        window.open_dialog(cx, move |dialog, _, _| {
+        window.open_dialog(cx, move |dialog, _, cx| {
             let (pane, files) = (pane.clone(), files.clone());
             dialog
                 .title("Change other files")
-                .child(v_flex().gap_2().child(div().text_sm().child(detail.clone())))
+                .child(v_flex().gap_2().child(div().text_size(ui::kit::tokens::text_ui(cx)).text_color(::theme::palette(cx).text_soft).child(detail.clone())))
                 .footer(
                     DialogFooter::new()
-                        .child(DialogClose::new().child(Button::new("workspace-edit-cancel").label("Cancel").outline()))
-                        .child(DialogAction::new().child(Button::new("workspace-edit-apply").label("Apply").primary())),
+                        .child(DialogClose::new().child(Button::new("workspace-edit-cancel").label("Cancel").ghost().h(px(28.))))
+                        .child(DialogAction::new().child(Button::new("workspace-edit-apply").label("Apply").primary().h(px(28.)))),
                 )
                 .on_ok(move |_, window, cx| {
                     pane.update(cx, |pane, cx| pane.write_edits(&files, window, cx));

@@ -12,19 +12,15 @@ impl MiraiWindow {
             let weak_view = weak_view.clone();
             dialog
                 .title("New project")
-                .w(px(560.))
+                .w(px(480.))
                 .child(
                     v_flex()
                         .gap_2()
                         .child(div().text_sm().child("Folder"))
-                        .child(Input::new(&path))
-                        .child(div().text_xs().text_color(cx.theme().muted_foreground).child("Full path. The folder is made if it does not exist yet (its parent must exist).")),
+                        .child(Input::new(&path).h(CONTROL_HEIGHT))
+                        .child(crate::dialogs::body_text("Full path. The folder is made if it does not exist yet (its parent must exist).", cx)),
                 )
-                .footer(
-                    DialogFooter::new()
-                        .child(DialogClose::new().child(Button::new("new-project-cancel").label("Cancel").outline()))
-                        .child(DialogAction::new().child(Button::new("new-project-ok").label("Create").primary())),
-                )
+                .footer(crate::dialogs::footer("Create"))
                 .on_ok(move |_, _, cx| {
                     let folder = path_for_ok.read(cx).value().trim().to_string();
                     if folder.is_empty() {
@@ -61,12 +57,8 @@ impl MiraiWindow {
             dialog
                 .title("Rename project")
                 .w(px(420.))
-                .child(Input::new(&input))
-                .footer(
-                    DialogFooter::new()
-                        .child(DialogClose::new().child(Button::new("rename-project-cancel").label("Cancel").outline()))
-                        .child(DialogAction::new().child(Button::new("rename-project-ok").label("Rename").primary())),
-                )
+                .child(Input::new(&input).h(CONTROL_HEIGHT))
+                .footer(crate::dialogs::footer("Rename"))
                 .on_ok(move |_, _, cx| {
                     let name = input_for_ok.read(cx).value().trim().to_string();
                     if name.is_empty() {
@@ -92,12 +84,12 @@ impl MiraiWindow {
                     v_flex()
                         .gap_2()
                         .child(div().text_sm().child(folder.clone()))
-                        .child(div().text_xs().text_color(cx.theme().muted_foreground).child("Only the list entry goes. The folder, its files and its threads are kept.")),
+                        .child(crate::dialogs::body_text("Only the list entry goes. The folder, its files and its threads are kept.", cx)),
                 )
                 .footer(
                     DialogFooter::new()
-                        .child(DialogClose::new().child(Button::new("remove-project-cancel").label("Cancel").outline()))
-                        .child(DialogAction::new().child(Button::new("remove-project-ok").label("Remove").danger())),
+                        .child(DialogClose::new().child(Button::new("remove-project-cancel").label("Cancel").ghost().h(CONTROL_HEIGHT)))
+                        .child(DialogAction::new().child(Button::new("remove-project-ok").label("Remove project").danger().h(CONTROL_HEIGHT))),
                 )
                 .on_ok(move |_, _, _| {
                     agent::sounds::play(agent::sounds::Sound::Deleted);

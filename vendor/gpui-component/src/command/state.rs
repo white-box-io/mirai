@@ -751,9 +751,10 @@ impl CommandState {
             .py_1p5()
             .text_sm()
             .rounded(self.item_radius(window, cx))
+            // Mirai patch: the chosen row is a step of ink, as in the menus.
             .when(selected, |this| {
-                this.bg(cx.theme().accent)
-                    .text_color(cx.theme().accent_foreground)
+                this.bg(cx.theme().popover_foreground.opacity(0.07))
+                    .text_color(cx.theme().popover_foreground)
             })
     }
 
@@ -975,8 +976,12 @@ impl Render for CommandState {
             })
             .when(self.model.searchable, |this| {
                 this.child(
+                    // Mirai patch: a 40 px search row.
                     div()
+                        .flex()
                         .flex_none()
+                        .items_center()
+                        .h(px(40.))
                         .px_3()
                         .border_b_1()
                         .border_color(cx.theme().border)

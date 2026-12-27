@@ -4,7 +4,7 @@
 use gpui_kit::component::scroll::ScrollableElement as _;
 use agent::mcp_router::ServerEntry;
 use gpui_kit::component::sheet::Sheet;
-use gpui_kit::component::{ActiveTheme as _, Sizable as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -14,17 +14,18 @@ const SHEET_WIDTH: Pixels = px(380.);
 
 fn pick_row(id: impl Into<ElementId>, label: String, detail: String, chosen: bool, cx: &App, on_pick: impl Fn(&mut App) + 'static) -> Stateful<Div> {
     let theme = cx.theme();
+    let hover_fill = ::theme::palette(cx).menu_hover;
     h_flex()
         .id(id)
         .min_h(theme::sizes::ROW_HEIGHT)
         .px_2()
         .gap_2()
         .items_center()
-        .rounded(theme.radius)
+        .rounded(ui::kit::tokens::radius_md())
         .cursor_pointer()
         .text_sm()
-        .hover(|style| style.bg(theme.accent))
-        .child(div().size_4().flex_none().when(chosen, |slot| slot.child(ui::mirai_icon("check").small())))
+        .hover(move |style| style.bg(hover_fill))
+        .child(div().size_4().flex_none().when(chosen, |slot| slot.child(ui::mirai_icon("check"))))
         .child(div().flex_1().min_w_0().truncate().child(label))
         .child(div().flex_none().text_xs().text_color(theme.muted_foreground).child(detail))
         .on_click(move |_, window, cx| {

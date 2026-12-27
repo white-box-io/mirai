@@ -8,6 +8,7 @@ use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::*;
 
 use crate::MiraiWindow;
+use crate::settings_kit::CONTROL_HEIGHT;
 
 const OFF: u8 = 0;
 const AFTER_DELAY: u8 = 1;
@@ -96,7 +97,7 @@ impl MiraiWindow {
     pub(crate) fn auto_save_setting_row(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let current = mode_from_name(&agent::store::load_preferences().editor_auto_save);
         let view = cx.entity();
-        let picker = Button::new("auto-save-mode").outline().label(mode_label(current)).dropdown_caret(true).dropdown_menu(move |mut menu, _, _| {
+        let picker = Button::new("auto-save-mode").outline().h(CONTROL_HEIGHT).label(mode_label(current)).dropdown_caret(true).dropdown_menu(move |mut menu, _, _| {
             for (mode, _, label) in MODES {
                 let view = view.clone();
                 menu = menu.item(PopupMenuItem::new(label).checked(mode == current).on_click(move |_, _, cx| view.update(cx, |this, cx| this.set_auto_save_mode(mode, cx))));

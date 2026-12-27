@@ -1,12 +1,13 @@
 //! An agent's upload waits here for the user: each new plan from `office::upload_gate` opens one dialog.
 //! Upload approves it; Cancel, Escape or closing refuses it (the agent is told nothing was sent).
 
-use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::button::ButtonVariants as _;
 use gpui_kit::component::dialog::{DialogAction, DialogClose, DialogFooter};
 use gpui_kit::component::{ActiveTheme as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::*;
 use office::upload_gate::{PlanAction, PlanRow, Waiting};
 
+use crate::dialogs::{body_text, dialog_button, quiet_button};
 use crate::{MiraiWindow, NoticeExt as _};
 
 fn action_label(action: PlanAction) -> &'static str {
@@ -58,15 +59,15 @@ fn open_approval_dialog(plan: Waiting, window: &mut Window, cx: &mut Context<Mir
             .child(
                 v_flex()
                     .gap_2()
-                    .child(div().text_sm().child(format!("{} asks to upload to project {}.", plan.asked_by, plan.project)))
+                    .child(body_text(format!("{} asks to upload to project {}.", plan.asked_by, plan.project), cx))
                     .child(div().text_xs().font_family(cx.theme().mono_font_family.clone()).text_color(cx.theme().muted_foreground).child(plan.destination.clone()))
                     .child(rows)
                     .child(div().text_xs().text_color(cx.theme().muted_foreground).child("Each server copy is backed up first. Skipped files are not sent.")),
             )
             .footer(
                 DialogFooter::new()
-                    .child(DialogClose::new().child(Button::new("agent-upload-cancel").label("Cancel").outline()))
-                    .child(DialogAction::new().child(Button::new("agent-upload-ok").label("Upload").danger())),
+                    .child(DialogClose::new().child(quiet_button("agent-upload-cancel", "Cancel")))
+                    .child(DialogAction::new().child(dialog_button("agent-upload-ok", "Upload files").danger())),
             )
             .on_ok(move |_, _, cx| {
                 office::upload_gate::answer(id, true);

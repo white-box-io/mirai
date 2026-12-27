@@ -152,16 +152,17 @@ impl ProjectPanel {
         let view = cx.entity();
         let name = name_of(&path);
         let detail = if path.is_dir() { "The folder and everything in it move to the Recycle Bin." } else { "The file moves to the Recycle Bin." };
-        window.open_dialog(cx, move |dialog, _, _| {
+        let verb = if path.is_dir() { "Delete folder" } else { "Delete file" };
+        window.open_dialog(cx, move |dialog, _, cx| {
             let view = view.clone();
             let path = path.clone();
             dialog
                 .title(format!("Delete {name}?"))
-                .child(v_flex().gap_2().child(div().text_sm().child(detail)))
+                .child(v_flex().gap_2().child(div().text_size(ui::kit::tokens::text_ui(cx)).text_color(::theme::palette(cx).text_soft).child(detail)))
                 .footer(
                     DialogFooter::new()
-                        .child(DialogClose::new().child(Button::new("delete-cancel").label("Cancel").outline()))
-                        .child(DialogAction::new().child(Button::new("delete-ok").label("Delete").danger())),
+                        .child(DialogClose::new().child(Button::new("delete-cancel").label("Cancel").ghost().h(px(28.))))
+                        .child(DialogAction::new().child(Button::new("delete-ok").label(verb).danger().h(px(28.)))),
                 )
                 .on_ok(move |_, _, cx| {
                     view.update(cx, |panel, cx| panel.delete(path.clone(), cx));

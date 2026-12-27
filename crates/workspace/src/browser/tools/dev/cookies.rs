@@ -4,10 +4,10 @@
 use std::rc::Rc;
 
 use futures::channel::oneshot;
-use gpui_kit::component::button::Button;
-use gpui_kit::component::dialog::{DialogClose, DialogFooter};
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::dialog::{DialogAction, DialogClose, DialogFooter};
 use gpui_kit::component::input::{Input, InputState};
-use gpui_kit::component::{ActiveTheme as _, Sizable as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::*;
 use serde_json::{Value, json};
 
@@ -38,9 +38,9 @@ struct CookiesView {
 
 fn heading_of(source: &Source) -> &'static str {
     match source {
-        Source::Cookie(_) => "COOKIES",
-        Source::Storage(StorageArea::Local) => "LOCAL STORAGE",
-        Source::Storage(StorageArea::Session) => "SESSION STORAGE",
+        Source::Cookie(_) => "Cookies",
+        Source::Storage(StorageArea::Local) => "Local storage",
+        Source::Storage(StorageArea::Session) => "Session storage",
     }
 }
 
@@ -143,9 +143,9 @@ impl CookiesView {
             .items_center()
             .py_1()
             .child(label)
-            .child(div().flex_1().min_w_0().child(Input::new(&entry.input)))
-            .child(Button::new(("cookie-save", index)).label("Save").outline().small().on_click(cx.listener(move |this, _, window, cx| this.save_entry(index, window, cx))))
-            .child(Button::new(("cookie-delete", index)).label("Delete").outline().small().on_click(cx.listener(move |this, _, window, cx| this.delete_entry(index, window, cx))))
+            .child(div().flex_1().min_w_0().child(Input::new(&entry.input).h(px(28.))))
+            .child(Button::new(("cookie-save", index)).label("Save").outline().h(px(28.)).on_click(cx.listener(move |this, _, window, cx| this.save_entry(index, window, cx))))
+            .child(Button::new(("cookie-delete", index)).label("Delete").ghost().text_color(cx.theme().danger).h(px(28.)).on_click(cx.listener(move |this, _, window, cx| this.delete_entry(index, window, cx))))
     }
 }
 
@@ -180,17 +180,20 @@ impl MiraiWindow {
         view.update(cx, |this, cx| this.refresh(window, cx));
         window.open_dialog(cx, move |dialog, _, _| {
             let clear_view = view.clone();
-            let clear = Button::new("cookies-clear").label("Clear site data").outline().on_click(move |_, window, cx| {
+            let clear = Button::new("cookies-clear").label("Clear site data").outline().h(px(28.)).on_click(move |_, window, cx| {
                 let confirmed = clear_view.clone();
-                window.open_dialog(cx, move |dialog, _, _| {
+                window.open_dialog(cx, move |dialog, _, cx| {
                     let confirmed = confirmed.clone();
-                    dialog.title("Clear site data?").child("Deletes all cookies, local storage and session storage of this site. You will be signed out.").footer(crate::dialogs::footer("Clear")).on_ok(move |_, window, cx| {
+                    let footer = DialogFooter::new()
+                        .child(DialogClose::new().child(crate::dialogs::quiet_button("dialog-cancel", "Cancel")))
+                        .child(DialogAction::new().child(crate::dialogs::dialog_button("dialog-ok", "Clear site data").danger()));
+                    dialog.title("Clear site data?").child(crate::dialogs::body_text("Deletes all cookies, local storage and session storage of this site. You will be signed out.", cx)).footer(footer).on_ok(move |_, window, cx| {
                         confirmed.update(cx, |this, cx| this.clear_site_data(window, cx));
                         true
                     })
                 });
             });
-            let footer = DialogFooter::new().child(clear).child(DialogClose::new().child(Button::new("cookies-close").label("Close").outline()));
+            let footer = DialogFooter::new().child(clear).child(DialogClose::new().child(crate::dialogs::quiet_button("cookies-close", "Close")));
             dialog.title("Cookies and storage").w(px(760.)).child(view.clone()).footer(footer)
         });
     }

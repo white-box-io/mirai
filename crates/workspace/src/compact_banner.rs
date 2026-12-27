@@ -2,7 +2,7 @@
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::theme::Theme;
-use gpui_kit::component::{Sizable as _, h_flex};
+use gpui_kit::component::h_flex;
 use gpui_kit::*;
 use hub::{HubCall, HubHandle};
 
@@ -22,14 +22,12 @@ pub(crate) fn banner(hub: HubHandle, thread_id: String, theme: &Theme, cx: &App)
         .py(px(6.))
         .items_center()
         .rounded(ui::kit::tokens::radius_xl())
-        .border_1()
-        .border_color(theme.border)
         .bg(::theme::palette(cx).recess)
         .text_xs()
-        .text_color(theme.muted_foreground)
-        .child(ui::mirai_icon("info"))
+        .text_color(::theme::palette(cx).text_soft)
+        .child(ui::mirai_icon("info").text_color(theme.muted_foreground))
         .child(div().flex_1().min_w_0().truncate().child("Context nearly full"))
-        .child(Button::new("compact-banner-button").primary().small().label("Compact").on_click(move |_, _, _| hub.send(HubCall::CompactThread { thread_id: thread_id.clone() })))
+        .child(Button::new("compact-banner-button").outline().h(px(28.)).label("Compact").on_click(move |_, _, _| hub.send(HubCall::CompactThread { thread_id: thread_id.clone() })))
 }
 
 #[cfg(test)]

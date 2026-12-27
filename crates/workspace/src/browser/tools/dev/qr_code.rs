@@ -99,9 +99,9 @@ impl MiraiWindow {
                 Err(message) => div().text_sm().text_color(muted).child(message.clone()).into_any_element(),
             };
             let copied_url = url.clone();
-            let copy = Button::new("qr-copy-url").label("Copy URL").outline().on_click(move |_, _, cx| cx.write_to_clipboard(ClipboardItem::new_string(copied_url.clone())));
+            let copy = Button::new("qr-copy-url").label("Copy URL").outline().h(px(28.)).on_click(move |_, _, cx| cx.write_to_clipboard(ClipboardItem::new_string(copied_url.clone())));
             let (saved_code, saved_url, notice_view) = (code.clone(), url.clone(), view.clone());
-            let download = Button::new("qr-download").label("Download PNG").icon(ui::mirai_icon("download")).primary().disabled(code.is_err()).on_click(move |_, window, cx| {
+            let download = Button::new("qr-download").label("Download PNG").icon(ui::mirai_icon("download")).primary().h(px(28.)).disabled(code.is_err()).on_click(move |_, window, cx| {
                 let Ok(code) = saved_code.as_ref() else { return };
                 match save_qr_png(code, &saved_url) {
                     Ok(path) => {

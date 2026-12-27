@@ -79,16 +79,11 @@ fn relative_folder(root: Option<&Path>, result: &WorkspaceSymbolResult) -> Strin
 }
 
 fn workspace_symbol_row(result: &WorkspaceSymbolResult, place: &str, positions: &[usize], cx: &App) -> impl IntoElement + use<> {
-    let theme = cx.theme();
     let container = result.container.as_deref().filter(|container| !container.is_empty()).map(|container| format!("{container} · ")).unwrap_or_default();
-    h_flex()
-        .flex_1()
-        .min_w_0()
-        .gap_2()
-        .items_center()
-        .child(div().flex_none().w(px(64.)).truncate().text_xs().text_color(theme.muted_foreground).child(kind_label(result.kind)))
+    picker_row(cx)
+        .child(row_detail(kind_label(result.kind), cx).flex_none().w(px(64.)))
         .child(bold_matches(&result.name, positions))
-        .child(div().flex_1().min_w_0().truncate().text_xs().opacity(0.7).child(format!("{container}{place}")))
+        .child(row_detail(format!("{container}{place}"), cx))
 }
 
 fn kind_label(kind: SymbolKind) -> &'static str {

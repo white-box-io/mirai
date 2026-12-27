@@ -5,7 +5,7 @@ use std::rc::Rc;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::checkbox::Checkbox;
-use gpui_kit::component::{ActiveTheme as _, Sizable as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::*;
 use rand::rngs::OsRng;
 
@@ -64,15 +64,15 @@ impl PasswordView {
 impl Render for PasswordView {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
-        let (muted, border, panel) = (theme.muted_foreground, theme.border, theme.muted);
+        let (muted, mono) = (theme.muted_foreground, theme.mono_font_family.clone());
         let options = self.options;
         let length_row = h_flex()
             .gap_2()
             .items_center()
             .child(div().text_sm().child("Length"))
-            .child(Button::new("password-shorter").label("-").outline().small().on_click(cx.listener(|this, _, _, cx| this.change_length(-1, cx))))
+            .child(Button::new("password-shorter").label("-").outline().h(px(28.)).on_click(cx.listener(|this, _, _, cx| this.change_length(-1, cx))))
             .child(div().w(px(32.)).text_center().text_sm().child(options.length.to_string()))
-            .child(Button::new("password-longer").label("+").outline().small().on_click(cx.listener(|this, _, _, cx| this.change_length(1, cx))))
+            .child(Button::new("password-longer").label("+").outline().h(px(28.)).on_click(cx.listener(|this, _, _, cx| this.change_length(1, cx))))
             .child(div().text_xs().text_color(muted).child(format!("{MIN_LENGTH} to {MAX_LENGTH}")));
         let kinds = h_flex()
             .gap_4()
@@ -80,12 +80,12 @@ impl Render for PasswordView {
             .child(self.kind_box("password-lower", "a-z", options.lower, |options| options.lower = !options.lower, cx))
             .child(self.kind_box("password-digits", "0-9", options.digits, |options| options.digits = !options.digits, cx))
             .child(self.kind_box("password-symbols", "!@#", options.symbols, |options| options.symbols = !options.symbols, cx));
-        let output = div().p_3().border_1().border_color(border).bg(panel).font_family("Consolas").text_base().child(self.password.clone());
+        let output = div().p_3().rounded(ui::kit::tokens::radius_lg()).bg(::theme::palette(cx).field).font_family(mono).text_base().child(self.password.clone());
         let buttons = h_flex()
             .gap_2()
-            .child(Button::new("password-copy").label("Copy").primary().on_click(cx.listener(|this, _, _, cx| this.copy(cx))))
-            .child(Button::new("password-fill").label("Fill focused field").outline().on_click(cx.listener(|this, _, window, cx| this.fill(window, cx))))
-            .child(Button::new("password-regenerate").label("Regenerate").outline().on_click(cx.listener(|this, _, _, cx| this.regenerate(cx))));
+            .child(Button::new("password-copy").label("Copy").primary().h(px(28.)).on_click(cx.listener(|this, _, _, cx| this.copy(cx))))
+            .child(Button::new("password-fill").label("Fill focused field").outline().h(px(28.)).on_click(cx.listener(|this, _, window, cx| this.fill(window, cx))))
+            .child(Button::new("password-regenerate").label("Regenerate").outline().h(px(28.)).on_click(cx.listener(|this, _, _, cx| this.regenerate(cx))));
         v_flex().gap_3().child(length_row).child(kinds).child(output).child(buttons).child(div().h(px(18.)).text_xs().text_color(muted).child(self.status.clone()))
     }
 }

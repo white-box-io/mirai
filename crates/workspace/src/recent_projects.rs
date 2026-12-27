@@ -1,11 +1,12 @@
 //! Ctrl+Alt+R: pick one of the recently opened project folders (all workspaces) and switch to it.
 
 use gpui_kit::component::command::{Command, CommandItem, CommandState};
-use gpui_kit::component::{ActiveTheme as _, Sizable as _, WindowExt as _, h_flex};
+use gpui_kit::component::{ActiveTheme as _, WindowExt as _};
 use gpui_kit::*;
 use hub::{HubCall, ProjectCall};
 
 use crate::MiraiWindow;
+use crate::file_finder::{note_line, picker_command, picker_row, row_detail, row_icon};
 use crate::keymap::OpenRecentProjects;
 
 /// (folder, project name) of each recent folder, newest first. Folders are not probed on disk: that blocks on slow drives.
@@ -21,15 +22,11 @@ fn recent_projects(hub: &hub::HubHandle) -> Vec<(String, String)> {
 }
 
 fn project_row(name: String, folder: String, current: bool, cx: &App) -> impl IntoElement + use<> {
-    let theme = cx.theme();
-    h_flex()
-        .flex_1()
-        .min_w_0()
-        .gap_2()
-        .items_center()
-        .child(ui::mirai_icon("folder").small().text_color(if current { theme.primary } else { theme.muted_foreground }))
+    let icon = row_icon("folder", cx);
+    picker_row(cx)
+        .child(if current { icon.text_color(cx.theme().primary) } else { icon })
         .child(div().flex_none().child(name))
-        .child(div().flex_1().min_w_0().truncate().text_xs().opacity(0.7).child(folder))
+        .child(row_detail(folder, cx))
 }
 
 impl MiraiWindow {
@@ -50,13 +47,10 @@ impl MiraiWindow {
                 let folders: Vec<String> = projects.iter().map(|(folder, _)| folder.clone()).collect();
                 let hub = hub.clone();
                 content.child(
-                    Command::new(&palette)
-                        .bordered(false)
-                        .rounded(cx.theme().radius_lg)
+                    picker_command(Command::new(&palette))
                         .placeholder("Open recent project…")
-                        .max_h(px(360.))
                         .items(items)
-                        .empty(|_, _, cx| ui::muted_row("No recent projects", cx))
+                        .empty(|_, _, cx| note_line("No recent projects", cx))
                         .on_confirm(move |index, window, cx| {
                             window.close_dialog(cx);
                             if let Some(folder) = folders.get(index.row) {

@@ -80,15 +80,15 @@ impl MiraiWindow {
             .gap_3()
             .flex_wrap()
             .items_center()
-            .border_1()
+            .border_t_1()
             .border_color(theme.border)
             .child(self.render_selection_info(result, cx))
             .child(div().flex_1())
             .child(self.render_pager(result, cx))
             .child(div().flex_1())
-            .child(Button::new("db-page-size").outline().label(format!("{} / page", result.page_size)).dropdown_caret(true).dropdown_menu(move |menu, _, _| page_size_menu(menu, &size_view)))
+            .child(Button::new("db-page-size").outline().h(px(28.)).label(format!("{} / page", result.page_size)).dropdown_caret(true).dropdown_menu(move |menu, _, _| page_size_menu(menu, &size_view)))
             .child(Button::new("db-copy-rows").ghost().with_size(ui::ICON_BUTTON).icon(ui::mirai_icon("copy")).tooltip("Copy the ticked rows, or this page").on_click(cx.listener(|this, _, _, cx| this.copy_result(cx))))
-            .child(Button::new("db-export").outline().icon(ui::mirai_icon("download")).label("Export xlsx").dropdown_caret(true).dropdown_menu(move |menu, _, _| export_menu(menu, &export_view)))
+            .child(Button::new("db-export").outline().h(px(28.)).icon(ui::mirai_icon("download")).label("Export xlsx").dropdown_caret(true).dropdown_menu(move |menu, _, _| export_menu(menu, &export_view)))
     }
 
     fn select_every_row(&mut self, cx: &mut Context<Self>) {

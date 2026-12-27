@@ -93,7 +93,7 @@ impl ImportForm {
         let target = self.target.clone();
         let databases = self.databases.clone();
         let _ = cx;
-        Button::new("import-existing").outline().label("Existing…").dropdown_caret(true).disabled(databases.is_empty()).dropdown_menu(move |menu, _, _| {
+        Button::new("import-existing").outline().h(px(28.)).label("Existing…").dropdown_caret(true).disabled(databases.is_empty()).dropdown_menu(move |menu, _, _| {
             let mut menu = ui::picker_menu(menu);
             for name in databases.clone() {
                 let target = target.clone();
@@ -115,9 +115,9 @@ impl Render for ImportForm {
             .gap_3()
             .drag_over::<ExternalPaths>(|style, _, _, cx| style.bg(cx.theme().primary.opacity(0.08)))
             .on_drop(cx.listener(|form, dropped: &ExternalPaths, window, cx| form.use_dropped_file(dropped, window, cx)))
-            .child(h_flex().gap_2().items_center().child(Button::new("import-pick").outline().icon(ui::mirai_icon("file-text")).label("Choose .sql file").on_click(cx.listener(|form, _, window, cx| form.pick_file(window, cx)))).child(div().flex_1().min_w_0().truncate().text_xs().text_color(theme.muted_foreground).child(file_label)))
+            .child(h_flex().gap_2().items_center().child(Button::new("import-pick").outline().h(px(28.)).icon(ui::mirai_icon("file-text")).label("Choose .sql file").on_click(cx.listener(|form, _, window, cx| form.pick_file(window, cx)))).child(div().flex_1().min_w_0().truncate().text_xs().text_color(theme.muted_foreground).child(file_label)))
             .child(self.render_summary(cx))
-            .child(v_flex().gap_1().child(div().text_xs().text_color(theme.muted_foreground).child("Target local database (existing, or a new name)")).child(h_flex().gap_2().child(div().flex_1().child(Input::new(&self.target))).child(self.existing_menu(cx))))
+            .child(v_flex().gap_1().child(div().text_xs().text_color(theme.muted_foreground).child("Target local database (existing, or a new name)")).child(h_flex().gap_2().child(div().flex_1().child(Input::new(&self.target).h(px(28.)))).child(self.existing_menu(cx))))
             .child(self.option_row("import-replace", "Replace the database if it exists", self.replace, |form| form.replace = !form.replace, cx))
             .child(self.option_row("import-utf8", "Read the file as utf8mb4 (off = latin1)", self.utf8mb4, |form| form.utf8mb4 = !form.utf8mb4, cx))
             .child(self.option_row("import-structure", "Structure only (skip INSERT rows)", self.structure_only, |form| form.structure_only = !form.structure_only, cx))
@@ -146,9 +146,9 @@ impl MiraiWindow {
             let (form, view, local) = (form.clone(), view.clone(), local.clone());
             dialog
                 .title("Import .sql")
-                .w(px(520.))
+                .w(px(480.))
                 .child(form.clone())
-                .footer(DialogFooter::new().child(DialogClose::new().child(Button::new("import-cancel").label("Cancel").outline())).child(DialogAction::new().child(Button::new("import-start").label("Start import").primary())))
+                .footer(DialogFooter::new().child(DialogClose::new().child(crate::dialogs::quiet_button("import-cancel", "Cancel"))).child(DialogAction::new().child(crate::dialogs::dialog_button("import-start", "Start import").primary())))
                 .on_ok(move |_, window, cx| {
                     let (file, local_db, options) = {
                         let form = form.read(cx);

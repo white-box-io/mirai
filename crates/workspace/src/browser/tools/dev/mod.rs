@@ -13,7 +13,6 @@ mod user_agent_list;
 
 use std::rc::Rc;
 
-use gpui_kit::component::button::Button;
 use gpui_kit::component::dialog::{DialogClose, DialogFooter};
 use gpui_kit::*;
 
@@ -28,7 +27,7 @@ pub(crate) fn forget_tab(id: u32) {
 
 /// A dialog footer with one Close button.
 pub(crate) fn close_footer() -> DialogFooter {
-    DialogFooter::new().child(DialogClose::new().child(Button::new("tool-dialog-close").label("Close").outline()))
+    DialogFooter::new().child(DialogClose::new().child(crate::dialogs::quiet_button("tool-dialog-close", "Close")))
 }
 
 impl MiraiWindow {

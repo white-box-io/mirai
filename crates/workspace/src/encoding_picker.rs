@@ -2,13 +2,14 @@
 //! VS Code.
 
 use gpui_kit::component::command::{Command, CommandItem, CommandState};
-use gpui_kit::component::{ActiveTheme as _, WindowExt as _, h_flex};
+use gpui_kit::component::WindowExt as _;
 use gpui_kit::*;
 use gpui_kit::prelude::FluentBuilder as _;
 
 use editor_pane::{EncodingChoice, encoding_choices};
 
 use crate::MiraiWindow;
+use crate::file_finder::{note_line, picker_command, picker_row, row_mono};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Action {
@@ -89,19 +90,15 @@ impl Render for EncodingPicker {
         let picker = cx.weak_entity();
         let confirm = picker.clone();
         let current = self.current;
-        let muted = cx.theme().muted_foreground;
         let items: Vec<CommandItem> = self
             .rows()
             .into_iter()
             .map(|row| {
-                CommandItem::new().child(move |_, _| match row {
-                    Row::Action(action) => div().flex_1().child(action.label()).into_any_element(),
-                    Row::Encoding(choice) => h_flex()
-                        .flex_1()
-                        .gap_2()
-                        .child(div().flex_1().child(choice.label))
-                        .when(Some(choice.id) == current, |row| row.child(div().text_xs().text_color(muted).child("current")))
-                        .into_any_element(),
+                CommandItem::new().child(move |_, cx| match row {
+                    Row::Action(action) => picker_row(cx).child(action.label()),
+                    Row::Encoding(choice) => picker_row(cx)
+                        .child(div().flex_1().min_w_0().truncate().child(choice.label))
+                        .when(Some(choice.id) == current, |row| row.child(row_mono("current", cx))),
                 })
             })
             .collect();
@@ -116,13 +113,11 @@ impl Render for EncodingPicker {
                 cx.stop_propagation();
             }
         }).child(
-            Command::new(&self.state)
-                .bordered(false)
-                .rounded(cx.theme().radius_lg)
+            picker_command(Command::new(&self.state))
                 .filterable(false)
                 .placeholder(placeholder)
-                .max_h(px(360.))
                 .items(items)
+                .empty(|_, _, cx| note_line("Nothing matches", cx))
                 .on_query(move |query, _, cx| {
                     let _ = picker.update(cx, |picker, cx| {
                         picker.query = query.to_string();

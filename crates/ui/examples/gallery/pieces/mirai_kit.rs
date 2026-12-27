@@ -7,7 +7,7 @@ use gpui_kit::component::switch::Switch;
 use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::*;
 use ui::kit::accounts::{card, card_grid, figure_card, mono, two_tone};
-use ui::kit::item_card::{CardFacts, item_card};
+use ui::kit::item_card::{CardFacts, StateTone, item_card};
 use ui::kit::settings::{mono_hint, settings_card, settings_row, settings_section, two_tone_heading};
 use ui::kit::tiles::drawer_tile;
 
@@ -47,9 +47,9 @@ fn figure_cards(_: &Shared, _: &mut Window, cx: &mut App) -> AnyElement {
         .into_any_element()
 }
 
-fn sample_facts(name: &str, sub: &str, state: &'static str, good: bool) -> CardFacts {
+fn sample_facts(name: &str, sub: &str, state: &'static str, state_tone: StateTone) -> CardFacts {
     let lines = vec![("protocol", "SSH".to_string()), ("login with", "password".to_string())];
-    CardFacts { name: name.to_string(), sub: sub.to_string(), state, state_good: good, lines, note: "used by 2 projects".to_string() }
+    CardFacts { name: name.to_string(), sub: sub.to_string(), state, state_tone, lines, note: "used by 2 projects".to_string() }
 }
 
 fn card_actions(id: &'static str) -> Div {
@@ -59,8 +59,8 @@ fn card_actions(id: &'static str) -> Div {
 }
 
 fn item_cards(_: &Shared, _: &mut Window, cx: &mut App) -> AnyElement {
-    let first = item_card(sample_facts("Office server", "root@10.0.0.4", "connected", true), card_actions("card-one"), cx);
-    let second = item_card(sample_facts("Staging", "deploy@staging", "offline", false), card_actions("card-two"), cx);
+    let first = item_card(sample_facts("Office server", "root@10.0.0.4", "connected", StateTone::Quiet), card_actions("card-one"), cx);
+    let second = item_card(sample_facts("Staging", "deploy@staging", "failed", StateTone::Failed), card_actions("card-two"), cx);
     div().w_full().child(card_grid(vec![first, second])).into_any_element()
 }
 

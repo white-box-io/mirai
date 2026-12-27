@@ -4,7 +4,7 @@ use gpui_kit::component::dialog::{DialogClose, DialogFooter};
 use office::db_templates::DbTemplate;
 
 fn manage_footer() -> DialogFooter {
-    DialogFooter::new().child(DialogClose::new().child(Button::new("templates-close").label("Close").outline()))
+    DialogFooter::new().child(DialogClose::new().child(crate::dialogs::quiet_button("templates-close", "Close")))
 }
 
 impl MiraiWindow {
@@ -21,7 +21,7 @@ impl MiraiWindow {
             for template in &templates {
                 list = list.child(manage_row(template, &view, cx));
             }
-            dialog.title("Templates").w(px(560.)).child(list).footer(manage_footer())
+            dialog.title("Templates").w(px(480.)).child(list).footer(manage_footer())
         });
     }
 }

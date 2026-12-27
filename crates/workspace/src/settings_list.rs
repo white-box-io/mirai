@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::{Mutex, OnceLock};
 
-use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::button::ButtonVariants as _;
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::{ActiveTheme as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::*;
@@ -143,8 +143,8 @@ impl MiraiWindow {
                 h_flex()
                     .gap_2()
                     .justify_end()
-                    .child(Button::new("assign-cancel").outline().label("Cancel").on_click(|_, window, cx| window.close_dialog(cx)))
-                    .child(Button::new("assign-save").primary().label("Save").on_click(move |_, window, cx| {
+                    .child(crate::dialogs::quiet_button("assign-cancel", "Cancel").on_click(|_, window, cx| window.close_dialog(cx)))
+                    .child(crate::dialogs::dialog_button("assign-save", "Save").primary().on_click(move |_, window, cx| {
                         window.close_dialog(cx);
                         let picks = state.read(cx).picks.clone();
                         let apply = apply.clone();

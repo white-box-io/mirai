@@ -4,14 +4,13 @@
 use crate::settings_list::{Health, health_of};
 
 pub(crate) use ui::kit::accounts::card_grid;
-pub(crate) use ui::kit::item_card::{CardFacts, item_card};
+pub(crate) use ui::kit::item_card::{CardFacts, StateTone, item_card};
 
-/// "connected", "failed" or "not tested" for the last remembered test of `key`. The flag would paint the word
-/// green; status stays muted, so it is never set.
-pub(crate) fn test_state(key: &str) -> (&'static str, bool) {
+/// "connected", "failed" or "not tested" for the last remembered test of `key`, and how to colour it.
+pub(crate) fn test_state(key: &str) -> (&'static str, StateTone) {
     match health_of(key) {
-        Health::Connected => ("connected", false),
-        Health::Failed => ("failed", false),
-        Health::Untested => ("not tested", false),
+        Health::Connected => ("connected", StateTone::Quiet),
+        Health::Failed => ("failed", StateTone::Failed),
+        Health::Untested => ("not tested", StateTone::Quiet),
     }
 }

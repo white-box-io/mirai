@@ -113,7 +113,7 @@ pub(crate) fn mono_box(text: &str, id: &'static str, cx: &App) -> impl IntoEleme
 
 /// A dropdown button that lists every option and calls `pick` with the chosen value.
 pub(crate) fn picker(id: impl Into<ElementId>, shown: String, options: Vec<(String, String)>, pick: fn(&mut MiraiWindow, String, &mut Context<MiraiWindow>), view: Entity<MiraiWindow>) -> impl IntoElement {
-    Button::new(id).outline().label(shown).dropdown_caret(true).dropdown_menu(move |menu, _, _| {
+    Button::new(id).outline().h(px(28.)).label(shown).dropdown_caret(true).dropdown_menu(move |menu, _, _| {
         let mut menu = menu;
         for (value, label) in options.clone() {
             let view = view.clone();

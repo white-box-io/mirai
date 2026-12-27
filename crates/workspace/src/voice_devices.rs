@@ -5,6 +5,7 @@ use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::*;
 use voice::VoiceConfig;
 
+use crate::settings_kit::CONTROL_HEIGHT;
 use crate::settings_view::setting_row;
 use crate::MiraiWindow;
 
@@ -18,7 +19,7 @@ fn device_picker(
     view: Entity<MiraiWindow>,
 ) -> impl IntoElement {
     let label = chosen.clone().unwrap_or_else(|| SYSTEM_DEFAULT.to_string());
-    Button::new(id).outline().label(label).dropdown_menu(move |menu, _, _| {
+    Button::new(id).outline().h(CONTROL_HEIGHT).label(label).dropdown_menu(move |menu, _, _| {
         let names = list_names();
         let default_item = device_item(SYSTEM_DEFAULT.to_string(), None, chosen.is_none(), save_choice, &view);
         let menu = menu.item(default_item);

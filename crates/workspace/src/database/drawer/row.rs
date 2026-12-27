@@ -106,7 +106,7 @@ impl MiraiWindow {
         let table = self.active_table_name().unwrap_or_else(|| "query".into());
         let key_column = self.mysql.columns.iter().find(|column| column.key == "PRI").and_then(|column| result.grid.columns.iter().position(|name| *name == column.name)).unwrap_or(0);
         let id = row.get(key_column).cloned().unwrap_or_default();
-        (format!("ROW {} OF {total}", result.row_number(index)), format!("{table} · {id}"))
+        (format!("Row {} of {total}", result.row_number(index)), format!("{table} · {id}"))
     }
 
     fn render_row_header(&self, title: (String, String), index: usize, cx: &mut Context<Self>) -> impl IntoElement + use<> {
@@ -131,14 +131,14 @@ impl MiraiWindow {
             .py_2()
             .gap_2()
             .items_center()
-            .child(div().flex_1().min_w_0().child(Input::new(&self.mysql.row_search).cleanable(true)))
-            .child(Button::new("db-row-filter").outline().icon(ui::mirai_icon("filter")).label(label).dropdown_caret(true).dropdown_menu(move |menu, _, _| filter_menu(menu, &view)))
+            .child(div().flex_1().min_w_0().child(Input::new(&self.mysql.row_search).cleanable(true).h(px(28.))))
+            .child(Button::new("db-row-filter").outline().h(px(28.)).icon(ui::mirai_icon("filter")).label(label).dropdown_caret(true).dropdown_menu(move |menu, _, _| filter_menu(menu, &view)))
     }
 
     fn render_row_field(field: &RowField, cx: &App) -> impl IntoElement + use<> {
         let theme = cx.theme();
         let copied = field.value.clone();
-        let value_box = div().flex_1().min_w_0().px_2().py_1().border_1().border_color(theme.border).bg(theme.secondary).font_family(theme.mono_font_family.clone()).text_xs().line_clamp(VALUE_MAX_LINES).whitespace_normal().child(breakable(&field.value));
+        let value_box = div().flex_1().min_w_0().px_2().py_1().rounded(ui::kit::tokens::radius_sm()).bg(::theme::palette(cx).field).font_family(theme.mono_font_family.clone()).text_xs().line_clamp(VALUE_MAX_LINES).whitespace_normal().child(breakable(&field.value));
         let copy_button = Button::new(("db-row-field-copy", field.position))
             .ghost()
             .with_size(ui::ICON_BUTTON)
@@ -180,8 +180,8 @@ impl MiraiWindow {
             .gap_2()
             .border_t_1()
             .border_color(border)
-            .child(Button::new("db-row-copy-json").outline().icon(ui::mirai_icon("copy")).label("Copy JSON").on_click(cx.listener(move |this, _, _, cx| this.copy_row_as(index, false, cx))))
-            .child(Button::new("db-row-copy-insert").outline().icon(ui::mirai_icon("copy")).label("Copy INSERT").on_click(cx.listener(move |this, _, _, cx| this.copy_row_as(index, true, cx))))
+            .child(Button::new("db-row-copy-json").outline().h(px(28.)).icon(ui::mirai_icon("copy")).label("Copy JSON").on_click(cx.listener(move |this, _, _, cx| this.copy_row_as(index, false, cx))))
+            .child(Button::new("db-row-copy-insert").outline().h(px(28.)).icon(ui::mirai_icon("copy")).label("Copy INSERT").on_click(cx.listener(move |this, _, _, cx| this.copy_row_as(index, true, cx))))
     }
 
     pub(crate) fn render_row_drawer(&self, index: usize, cx: &mut Context<Self>) -> AnyElement {

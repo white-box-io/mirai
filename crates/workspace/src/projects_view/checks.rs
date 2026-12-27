@@ -13,6 +13,7 @@ use ui::kit::settings::{LineTone, settings_card, settings_line, settings_list_ro
 
 use super::templates::{field, tick_row};
 use super::{ProjectRow, group_box, page_row, page_section};
+use crate::dialogs::{dialog_button, quiet_button};
 use crate::settings_kit::CONTROL_HEIGHT;
 use crate::{MiraiWindow, NoticeExt as _, short_folder_name};
 
@@ -118,17 +119,17 @@ impl MiraiWindow {
             let always = *always_state.read(cx);
             let toggle_state = always_state.clone();
             let always_row = tick_row("check-always", always, "Run after every turn that changed files".into(), move |checked, cx| toggle_state.update(cx, |value, _| *value = checked));
-            let mut form = v_flex().gap_3().child(field("Name", Input::new(&name_input), cx)).child(field("Command", Input::new(&command_input), cx)).child(always_row);
+            let mut form = v_flex().gap_3().child(field("Name", Input::new(&name_input).h(CONTROL_HEIGHT), cx)).child(field("Command", Input::new(&command_input).h(CONTROL_HEIGHT), cx)).child(always_row);
             if !always {
-                form = form.child(field("Run when a changed file matches", Input::new(&glob_input), cx));
+                form = form.child(field("Run when a changed file matches", Input::new(&glob_input).h(CONTROL_HEIGHT), cx));
             }
             let (save_view, save_base, save_always, seed) = (view.clone(), base.clone(), always_state.clone(), seed.clone());
             let inputs = (name_input.clone(), command_input.clone(), glob_input.clone());
             let footer = h_flex()
                 .gap_2()
                 .justify_end()
-                .child(Button::new("check-editor-cancel").outline().label("Cancel").on_click(|_, window, cx| window.close_dialog(cx)))
-                .child(Button::new("check-editor-save").primary().label("Save").on_click(move |_, window, cx| {
+                .child(quiet_button("check-editor-cancel", "Cancel").on_click(|_, window, cx| window.close_dialog(cx)))
+                .child(dialog_button("check-editor-save", "Save").primary().on_click(move |_, window, cx| {
                     let (name_input, command_input, glob_input) = &inputs;
                     let name = name_input.read(cx).value().trim().to_string();
                     let command = command_input.read(cx).value().trim().to_string();
@@ -159,7 +160,7 @@ impl MiraiWindow {
                     });
                     window.close_dialog(cx);
                 }));
-            dialog.title(if index.is_some() { "Edit check" } else { "New check" }).w(px(520.)).child(form).footer(footer)
+            dialog.title(if index.is_some() { "Edit check" } else { "New check" }).w(px(480.)).child(form).footer(footer)
         });
     }
 }

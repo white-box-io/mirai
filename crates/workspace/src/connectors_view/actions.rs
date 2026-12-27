@@ -75,18 +75,17 @@ impl MiraiWindow {
     pub(super) fn confirm_delete_server(&mut self, connector: Connector, used_count: usize, window: &mut Window, cx: &mut Context<Self>) {
         let view = cx.entity();
         window.open_dialog(cx, move |dialog, _, cx| {
-            let theme = cx.theme().clone();
             let (view, connector) = (view.clone(), connector.clone());
             let warning = if used_count > 0 { format!("Used by {}. They will lose their server link; files stay.", plural_projects(used_count)) } else { "Not used by any project.".to_string() };
             dialog
                 .title(format!("Delete {}?", connector.name))
-                .child(div().text_sm().text_color(theme.muted_foreground).child(warning))
+                .child(crate::dialogs::body_text(warning, cx))
                 .footer(
                     h_flex()
                         .gap_2()
                         .justify_end()
-                        .child(Button::new("server-delete-cancel").outline().label("Cancel").on_click(|_, window, cx| window.close_dialog(cx)))
-                        .child(Button::new("server-delete-confirm").danger().label("Delete").on_click(move |_, window, cx| {
+                        .child(crate::dialogs::quiet_button("server-delete-cancel", "Cancel").on_click(|_, window, cx| window.close_dialog(cx)))
+                        .child(crate::dialogs::dialog_button("server-delete-confirm", "Delete server").danger().on_click(move |_, window, cx| {
                             window.close_dialog(cx);
                             let connector = connector.clone();
                             view.update(cx, |this, cx| this.delete_server(&connector, cx));

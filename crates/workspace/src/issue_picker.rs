@@ -2,12 +2,13 @@
 //! `issue/<n>-<slug>`, adds it as a project and opens a thread there with the issue as its first message.
 
 use gpui_kit::component::command::{Command, CommandItem, CommandState};
-use gpui_kit::component::{ActiveTheme as _, Sizable as _, WindowExt as _, h_flex};
+use gpui_kit::component::WindowExt as _;
 use gpui_kit::*;
 use std::path::PathBuf;
 
 use git_panel::github_issues::{GithubIssue, IssueState, issue_branch, issue_prompt, list_issues};
 
+use crate::file_finder::{note_line, picker_command, picker_row, row_detail, row_icon, row_mono};
 use crate::issue_worktree::{create_issue_worktree, start_issue_thread};
 use crate::keymap::StartFromIssue;
 use crate::{MiraiWindow, NoticeExt as _, fuzzy};
@@ -91,17 +92,12 @@ fn first_line(text: &str) -> String {
 }
 
 fn issue_row(issue: &GithubIssue, positions: &[usize], cx: &App) -> impl IntoElement + use<> {
-    let theme = cx.theme();
     let labels = issue.labels.iter().map(|label| label.name.as_str()).collect::<Vec<_>>().join(", ");
-    h_flex()
-        .flex_1()
-        .min_w_0()
-        .gap_2()
-        .items_center()
-        .child(ui::mirai_icon("issue").small().text_color(theme.success))
-        .child(div().flex_none().text_xs().text_color(theme.muted_foreground).child(format!("#{}", issue.number)))
+    picker_row(cx)
+        .child(row_icon("issue", cx))
+        .child(row_mono(format!("#{}", issue.number), cx))
         .child(div().flex_1().min_w_0().truncate().child(crate::file_finder::bold_matches(&issue.title, positions)))
-        .child(div().flex_none().max_w(px(160.)).truncate().text_xs().text_color(theme.muted_foreground).child(labels))
+        .child(row_detail(labels, cx).flex_none().max_w(px(160.)))
 }
 
 impl Render for IssuePicker {
@@ -115,14 +111,11 @@ impl Render for IssuePicker {
                 cx.stop_propagation();
             }
         };
-        let list = Command::new(&self.state)
-            .bordered(false)
-            .rounded(cx.theme().radius_lg)
+        let list = picker_command(Command::new(&self.state))
             .filterable(false)
-            .placeholder("Start from GitHub issue… (title or #number)")
-            .max_h(px(360.))
+            .placeholder("Issue title or #number")
             .items(self.items())
-            .empty(move |_, _, cx| ui::muted_row(empty.clone(), cx))
+            .empty(move |_, _, cx| note_line(empty.clone(), cx))
             .on_query(move |query, _, cx| {
                 let _ = picker.update(cx, |picker, cx| picker.set_query(query, cx));
             })

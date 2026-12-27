@@ -38,7 +38,7 @@ impl VideoDownloader {
                 v_flex()
                     .gap_1()
                     .child(div().text_sm().text_color(cx.theme().danger).child(format!("Setup failed: {message}")))
-                    .child(Button::new("video-dl-retry-setup").outline().label("Try again").on_click(cx.listener(|this, _, _, cx| this.setup_engine(false, cx))))
+                    .child(Button::new("video-dl-retry-setup").outline().label("Try again").h(px(28.)).on_click(cx.listener(|this, _, _, cx| this.setup_engine(false, cx))))
                     .into_any_element(),
             ),
         }
@@ -47,12 +47,12 @@ impl VideoDownloader {
     fn link_row(&self, cx: &mut Context<Self>) -> Div {
         h_flex()
             .gap_2()
-            .child(div().flex_1().child(Input::new(&self.url_input)))
-            .child(Button::new("video-dl-paste").outline().label("Paste").on_click(cx.listener(|this, _, window, cx| {
+            .child(div().flex_1().child(Input::new(&self.url_input).h(px(28.))))
+            .child(Button::new("video-dl-paste").outline().label("Paste").h(px(28.)).on_click(cx.listener(|this, _, window, cx| {
                 let copied = cx.read_from_clipboard().and_then(|item| item.text()).unwrap_or_default();
                 this.url_input.update(cx, |input, cx| input.set_value(copied.trim().to_string(), window, cx));
             })))
-            .child(Button::new("video-dl-fetch").primary().label("Fetch").on_click(cx.listener(|this, _, _, cx| {
+            .child(Button::new("video-dl-fetch").primary().label("Fetch").h(px(28.)).on_click(cx.listener(|this, _, _, cx| {
                 this.fetch_link(cx);
                 cx.notify();
             })))
@@ -84,14 +84,14 @@ impl VideoDownloader {
     fn choice_buttons(&self, cx: &mut Context<Self>) -> Div {
         let mut qualities = h_flex().gap_1().flex_wrap();
         for quality in QUALITIES {
-            qualities = qualities.child(Button::new(SharedString::from(format!("video-dl-quality-{}", quality.label()))).ghost().label(quality.label()).selected(self.quality == quality).on_click(cx.listener(move |this, _, _, cx| {
+            qualities = qualities.child(Button::new(SharedString::from(format!("video-dl-quality-{}", quality.label()))).ghost().label(quality.label()).h(px(28.)).selected(self.quality == quality).on_click(cx.listener(move |this, _, _, cx| {
                 this.quality = quality;
                 cx.notify();
             })));
         }
         let mut containers = h_flex().gap_1();
         for container in CONTAINERS {
-            containers = containers.child(Button::new(SharedString::from(format!("video-dl-container-{}", container.label()))).ghost().label(container.label()).selected(self.container == container).on_click(cx.listener(move |this, _, _, cx| {
+            containers = containers.child(Button::new(SharedString::from(format!("video-dl-container-{}", container.label()))).ghost().label(container.label()).h(px(28.)).selected(self.container == container).on_click(cx.listener(move |this, _, _, cx| {
                 this.container = container;
                 cx.notify();
             })));
@@ -104,11 +104,11 @@ impl VideoDownloader {
         let single_video_possible = url.contains("v=") || url.contains("youtu.be/") || info.playlist_count.is_none();
         let mut buttons = h_flex().gap_2().flex_wrap();
         if let Some(count) = info.playlist_count {
-            buttons = buttons.child(Button::new("video-dl-playlist").primary().label(format!("Download whole playlist ({count} videos)")).on_click(cx.listener(|this, _, _, cx| this.start_download(true, cx))));
+            buttons = buttons.child(Button::new("video-dl-playlist").primary().h(px(28.)).label(format!("Download whole playlist ({count} videos)")).on_click(cx.listener(|this, _, _, cx| this.start_download(true, cx))));
         }
         if single_video_possible {
             let label = if info.playlist_count.is_some() { "Just this video" } else { "Download" };
-            let button = Button::new("video-dl-download").label(label).on_click(cx.listener(|this, _, _, cx| this.start_download(false, cx)));
+            let button = Button::new("video-dl-download").label(label).h(px(28.)).on_click(cx.listener(|this, _, _, cx| this.start_download(false, cx)));
             buttons = buttons.child(if info.playlist_count.is_some() { button.outline() } else { button.primary() });
         }
         buttons
@@ -143,7 +143,7 @@ impl VideoDownloader {
             .items_center()
             .child(div().text_xs().text_color(cx.theme().muted_foreground).child("Save to"))
             .child(div().flex_1().min_w_0().truncate().text_sm().child(self.folder.display().to_string()))
-            .child(Button::new("video-dl-folder").outline().label("Change").on_click(cx.listener(|this, _, _, cx| this.pick_folder(cx))))
+            .child(Button::new("video-dl-folder").outline().label("Change").h(px(28.)).on_click(cx.listener(|this, _, _, cx| this.pick_folder(cx))))
     }
 
     fn engine_footer(&self, cx: &mut Context<Self>) -> Div {
@@ -152,7 +152,7 @@ impl VideoDownloader {
             .gap_2()
             .items_center()
             .child(div().text_xs().text_color(cx.theme().muted_foreground).child(version))
-            .child(Button::new("video-dl-update").ghost().label("Update engine").on_click(cx.listener(|this, _, _, cx| this.update_engine(cx))))
+            .child(Button::new("video-dl-update").ghost().label("Update engine").h(px(28.)).on_click(cx.listener(|this, _, _, cx| this.update_engine(cx))))
             .when_some(self.engine_notice.clone(), |row, notice| row.child(div().text_xs().text_color(cx.theme().muted_foreground).truncate().child(notice)))
     }
 }

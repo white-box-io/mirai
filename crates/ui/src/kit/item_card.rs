@@ -7,18 +7,25 @@ use gpui_kit::*;
 
 const CARD_MIN_WIDTH: f32 = 340.;
 
+/// How the state word reads: quiet for healthy or unknown, danger when something is broken.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum StateTone {
+    Quiet,
+    Failed,
+}
+
 pub struct CardFacts {
     pub name: String,
     pub sub: String,
     pub state: &'static str,
-    pub state_good: bool,
+    pub state_tone: StateTone,
     pub lines: Vec<(&'static str, String)>,
     pub note: String,
 }
 
 pub fn item_card(facts: CardFacts, actions: impl IntoElement, cx: &App) -> AnyElement {
     let theme = cx.theme();
-    let state_color = if facts.state_good { theme.success } else { theme.muted_foreground };
+    let state_color = if facts.state_tone == StateTone::Failed { theme.danger } else { theme.muted_foreground };
     let top = spread_row()
         .items_start()
         .child(

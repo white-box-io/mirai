@@ -1,14 +1,13 @@
 //! "New worktree" from the context strip: ask for a branch name, run `git worktree add` off the UI thread,
 //! add the new folder as a project and open a thread in it.
 
-use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::dialog::{DialogAction, DialogClose, DialogFooter};
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::{WindowExt as _, v_flex};
 use gpui_kit::*;
 use hub::{HubCall, ProjectCall};
 use std::path::PathBuf;
 
+use crate::settings_kit::CONTROL_HEIGHT;
 use crate::{MiraiWindow, NoticeExt as _};
 
 fn default_branch_name() -> String {
@@ -23,10 +22,7 @@ impl MiraiWindow {
         window.open_dialog(cx, move |dialog, _, _| {
             let input_for_ok = input.clone();
             let view = view.clone();
-            let footer = DialogFooter::new()
-                .child(DialogClose::new().child(Button::new("worktree-cancel").label("Cancel").outline()))
-                .child(DialogAction::new().child(Button::new("worktree-ok").label("Create worktree").primary()));
-            dialog.title("New worktree").child(v_flex().gap_2().child(Input::new(&input))).footer(footer).on_ok(move |_, _, cx| {
+            dialog.title("New worktree").child(v_flex().gap_2().child(Input::new(&input).h(CONTROL_HEIGHT))).footer(crate::dialogs::footer("Create worktree")).on_ok(move |_, _, cx| {
                 let branch = input_for_ok.read(cx).value().trim().to_string();
                 if branch.is_empty() {
                     return false;

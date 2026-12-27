@@ -9,6 +9,7 @@ use gpui_kit::*;
 
 use crate::MiraiWindow;
 use crate::drawer::Drawer;
+use crate::settings_kit::CONTROL_HEIGHT;
 use crate::saved_prompts::{PresetOptions, PromptScope, SavedPrompt, delete_prompt, global_file, load_prompts, move_prompt, project_file, upsert_prompt};
 
 struct EditForm {
@@ -104,19 +105,18 @@ impl PromptsView {
         v_flex()
             .gap_2()
             .p_3()
-            .rounded(theme.radius_lg)
-            .border_1()
-            .border_color(theme.border)
-            .child(Input::new(&form.title))
+            .rounded(ui::kit::tokens::radius_xl())
+            .bg(::theme::palette(cx).raised)
+            .child(Input::new(&form.title).h(CONTROL_HEIGHT))
             .child(Textarea::new(&form.text))
             .child(div().text_xs().text_color(theme.muted_foreground).child("Placeholders: {file} {selection} {error} {branch}. Model, mode and effort apply when picked from Presets."))
-            .child(h_flex().gap_2().child(div().flex_1().min_w_0().child(Input::new(&form.model))).child(div().flex_1().min_w_0().child(Input::new(&form.mode))).child(div().flex_1().min_w_0().child(Input::new(&form.effort))))
+            .child(h_flex().gap_2().child(div().flex_1().min_w_0().child(Input::new(&form.model).h(CONTROL_HEIGHT))).child(div().flex_1().min_w_0().child(Input::new(&form.mode).h(CONTROL_HEIGHT))).child(div().flex_1().min_w_0().child(Input::new(&form.effort).h(CONTROL_HEIGHT))))
             .child(
                 h_flex()
                     .gap_2()
                     .justify_end()
-                    .child(Button::new("prompt-cancel").label("Cancel").outline().on_click(cx.listener(|this, _, _, cx| this.cancel_edit(cx))))
-                    .child(Button::new("prompt-save").label("Save").primary().on_click(cx.listener(|this, _, _, cx| this.save_edit(cx)))),
+                    .child(Button::new("prompt-cancel").label("Cancel").ghost().h(CONTROL_HEIGHT).on_click(cx.listener(|this, _, _, cx| this.cancel_edit(cx))))
+                    .child(Button::new("prompt-save").label("Save").primary().h(CONTROL_HEIGHT).on_click(cx.listener(|this, _, _, cx| this.save_edit(cx)))),
             )
     }
 
@@ -131,8 +131,8 @@ impl PromptsView {
             h_flex()
                 .gap_1()
                 .flex_none()
-                .child(Button::new(("prompt-delete-yes", row_key)).label("Delete").primary().with_size(ui::ICON_BUTTON).on_click(cx.listener(|this, _, _, cx| this.delete_confirmed(cx))))
-                .child(Button::new(("prompt-delete-no", row_key)).label("Keep").ghost().with_size(ui::ICON_BUTTON).on_click(cx.listener(|this, _, _, cx| {
+                .child(Button::new(("prompt-delete-yes", row_key)).label("Delete prompt").danger().h(CONTROL_HEIGHT).on_click(cx.listener(|this, _, _, cx| this.delete_confirmed(cx))))
+                .child(Button::new(("prompt-delete-no", row_key)).label("Keep").ghost().h(CONTROL_HEIGHT).on_click(cx.listener(|this, _, _, cx| {
                     this.confirm_delete = None;
                     cx.notify();
                 })))
@@ -154,9 +154,8 @@ impl PromptsView {
             .px_3()
             .py_2()
             .items_center()
-            .rounded(theme.radius_lg)
-            .border_1()
-            .border_color(theme.border)
+            .rounded(ui::kit::tokens::radius_lg())
+            .bg(::theme::palette(cx).raised)
             .child(
                 v_flex()
                     .flex_1()

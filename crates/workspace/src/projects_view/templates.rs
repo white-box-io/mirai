@@ -16,6 +16,7 @@ use office::{Connector, ProjectLink};
 use ui::kit::settings::{LineTone, settings_card, settings_line, settings_list_row, settings_row};
 
 use super::{ProjectRow, page_section};
+use crate::dialogs::{dialog_button, quiet_button};
 use crate::settings_kit::CONTROL_HEIGHT;
 use crate::{MiraiWindow, NoticeExt as _};
 
@@ -23,7 +24,7 @@ type PickFn = Rc<dyn Fn(String, &mut Window, &mut App)>;
 
 /// A dropdown button over (value, label) options; `current` is the ticked value.
 fn option_picker(id: &'static str, label: String, current: String, options: Vec<(String, String)>, on_pick: PickFn) -> impl IntoElement {
-    Button::new(id).outline().label(label).dropdown_caret(true).dropdown_menu(move |menu, _, _| {
+    Button::new(id).outline().h(CONTROL_HEIGHT).label(label).dropdown_caret(true).dropdown_menu(move |menu, _, _| {
         let mut menu = menu;
         for (value, text) in &options {
             let checked = *value == current;
@@ -190,7 +191,7 @@ impl MiraiWindow {
                 for line in applied {
                     body = body.child(div().text_sm().text_color(theme.muted_foreground).child(line.clone()));
                 }
-                footer = footer.child(Button::new("template-done").primary().label("Done").on_click(|_, window, cx| window.close_dialog(cx)));
+                footer = footer.child(dialog_button("template-done", "Done").primary().on_click(|_, window, cx| window.close_dialog(cx)));
             } else {
                 let template_options: Vec<(String, String)> = std::iter::once((String::new(), "None".to_string())).chain(snapshot.templates.iter().map(|template| (template.id.clone(), template.name.clone()))).collect();
                 let template_label = label_of(&template_options, &snapshot.selected_id);
@@ -235,8 +236,8 @@ impl MiraiWindow {
                 let can_apply = snapshot.selected().is_some();
                 let (apply_state, apply_view) = (state.clone(), view.clone());
                 footer = footer
-                    .child(Button::new("template-skip").outline().label("Skip").on_click(|_, window, cx| window.close_dialog(cx)))
-                    .child(Button::new("template-apply-now").primary().label("Apply").disabled(!can_apply).on_click(move |_, window, cx| {
+                    .child(quiet_button("template-skip", "Skip").on_click(|_, window, cx| window.close_dialog(cx)))
+                    .child(dialog_button("template-apply-now", "Apply").primary().disabled(!can_apply).on_click(move |_, window, cx| {
                         let Some(plan) = apply_state.read(cx).plan() else { return };
                         let folder = apply_state.read(cx).folder.clone();
                         let result = apply_view.update(cx, |this, cx| this.apply_template_plan(&folder, &plan, cx));
@@ -247,7 +248,7 @@ impl MiraiWindow {
                         window.refresh();
                     }));
             }
-            dialog.title("Start from template").w(px(560.)).child(body).footer(footer)
+            dialog.title("Start from template").w(px(480.)).child(body).footer(footer)
         });
     }
 
@@ -329,22 +330,22 @@ impl MiraiWindow {
                 .gap_3()
                 .max_h(px(520.))
                 .overflow_y_scrollbar()
-                .child(field("Name", Input::new(&name_input), cx))
+                .child(field("Name", Input::new(&name_input).h(CONTROL_HEIGHT), cx))
                 .child(field("MCP servers", server_list, cx))
                 .child(field("Project rules", Textarea::new(&rules_input), cx))
                 .child(field("Server", server_picker, cx))
                 .child(field("Database connection", mysql_picker, cx))
-                .child(field("Database", Input::new(&database_input), cx))
+                .child(field("Database", Input::new(&database_input).h(CONTROL_HEIGHT), cx))
                 .child(tick_row("template-upload-on-save", upload_on_save, "Upload on save".into(), move |checked, cx| upload_state.update(cx, |state, _| state.upload_on_save = checked)))
                 .child(tick_row("template-pull-on-open", pull_on_open, "Pull on open".into(), move |checked, cx| pull_state.update(cx, |state, _| state.pull_on_open = checked)))
                 .child(field("Default agent", agent_picker, cx))
-                .child(field("Model", Input::new(&model_input), cx));
+                .child(field("Model", Input::new(&model_input).h(CONTROL_HEIGHT), cx));
             let (save_state, save_view, seed, inputs) = (state.clone(), view.clone(), seed.clone(), (name_input.clone(), rules_input.clone(), database_input.clone(), model_input.clone()));
             let footer = h_flex()
                 .gap_2()
                 .justify_end()
-                .child(Button::new("template-editor-cancel").outline().label("Cancel").on_click(|_, window, cx| window.close_dialog(cx)))
-                .child(Button::new("template-editor-save").primary().label("Save").on_click(move |_, window, cx| {
+                .child(quiet_button("template-editor-cancel", "Cancel").on_click(|_, window, cx| window.close_dialog(cx)))
+                .child(dialog_button("template-editor-save", "Save").primary().on_click(move |_, window, cx| {
                     let (name_input, rules_input, database_input, model_input) = &inputs;
                     let name = name_input.read(cx).value().trim().to_string();
                     if name.is_empty() {
@@ -377,7 +378,7 @@ impl MiraiWindow {
                         window.close_dialog(cx);
                     }
                 }));
-            dialog.title(title).w(px(600.)).child(form).footer(footer)
+            dialog.title(title).w(px(480.)).child(form).footer(footer)
         });
     }
 }
