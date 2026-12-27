@@ -1,6 +1,6 @@
 //! The numbered answers to a question, the same in the chat and on Needs you, and what a picked one does.
 
-use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::component::h_flex;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use hub::HubCall;
@@ -57,7 +57,7 @@ impl MmwmWindow {
                     .on_click(cx.listener(move |this, _, _, _| this.give_answer(&thread_id, choice.clone())))
             })
             .collect();
-        v_flex().w_full().border_1().border_color(look::box_edge(cx)).children(rows)
+        look::card(cx).w_full().flex().flex_col().overflow_hidden().children(rows)
     }
 
     /// The command the agent wants to run, in a strip of its own.
@@ -70,7 +70,8 @@ impl MmwmWindow {
             .gap(px(10.))
             .items_center()
             .bg(look::soft_fill(cx))
-            .child(ui::mirai_icon("terminal").size(px(14.)).text_color(look::muted(cx)))
+            .rounded(ui::kit::tokens::radius_xl())
+            .child(ui::mirai_icon("terminal").text_color(look::muted(cx)))
             .child(look::code(command, look::ink(cx), cx).flex_1().min_w_0())
             .child(look::number(folder, look::muted(cx), cx))
     }

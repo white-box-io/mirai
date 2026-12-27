@@ -3,9 +3,10 @@
 
 use composer_input::file_picker::{self, FilePicker, Suggestion};
 use gpui_kit::component::input::{MoveDown, MoveUp};
-use gpui_kit::component::v_flex;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use ui::kit::menu::popover_surface;
+use ui::kit::tokens;
 
 use crate::MmwmWindow;
 use crate::kit::{Sound, play};
@@ -185,20 +186,22 @@ impl MmwmWindow {
         } else {
             self.suggest.commands.iter().map(|(name, description)| (format!("/{name}"), Some(description.clone()).filter(|text| !text.is_empty()), "terminal")).collect()
         };
-        let hover = look::hover_fill(cx);
-        let list = v_flex().py(px(4.)).bg(look::card_bg(cx)).border_1().border_color(look::box_edge(cx)).shadow(look::float_shadow(cx));
+        let palette = theme::palette(cx);
+        let hover = palette.menu_hover;
+        let list = popover_surface(cx).p(px(6.));
         let list = list.children(rows.into_iter().enumerate().map(|(index, (label, description, icon))| {
             div()
                 .id(("mmwm-suggestion", index))
-                .h(look::ROW_HEIGHT)
+                .h(look::NAV_ROW_HEIGHT)
                 .px(px(10.))
                 .flex()
                 .gap(px(8.))
                 .items_center()
+                .rounded(tokens::radius_picker_option())
                 .cursor_pointer()
-                .when(index == highlight, |row| row.bg(look::selected_fill(cx)))
+                .when(index == highlight, |row| row.bg(palette.menu_selected))
                 .when(index != highlight, move |row| row.hover(move |style| style.bg(hover)))
-                .child(ui::mirai_icon(icon).size(px(13.)).text_color(look::muted(cx)))
+                .child(ui::mirai_icon(icon).text_color(look::muted(cx)))
                 .child(div().flex_none().max_w(px(320.)).truncate().font_family(look::mono(cx)).text_size(look::TEXT_CODE).text_color(look::ink(cx)).child(label))
                 .children(description.map(|text| div().flex_1().min_w_0().truncate().text_size(look::TEXT_SMALL).text_color(look::muted(cx)).child(text)))
                 .on_click(cx.listener(move |this, _, window, cx| {

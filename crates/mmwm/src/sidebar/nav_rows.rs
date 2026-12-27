@@ -11,8 +11,8 @@ use crate::window::nav::Page;
 
 fn nav_row(id: &'static str, icon: &'static str, label: &'static str, hint: Option<(String, Hsla)>, selected: bool, cx: &App) -> Stateful<Div> {
     row_shape(id, Some(look::NAV_ROW_HEIGHT), selected, cx)
-        .child(ui::mirai_icon(icon).size(px(15.)).text_color(if selected { look::ink(cx) } else { look::muted(cx) }))
-        .child(div().flex_1().font_weight(FontWeight::MEDIUM).child(label))
+        .child(ui::mirai_icon(icon).text_color(if selected { look::ink(cx) } else { look::muted(cx) }))
+        .child(div().flex_1().child(label))
         .children(hint.map(|(text, color)| look::number(text, color, cx)))
 }
 
@@ -25,7 +25,7 @@ impl MmwmWindow {
             .on_click(cx.listener(|this, _, window, cx| this.start_new_thread(None, window, cx)));
         let search = nav_row("mmwm-nav-search", "search", "Search", Some(("Ctrl K".into(), muted)), false, cx).on_click(cx.listener(|this, _, window, cx| this.toggle_quick_switch(window, cx)));
         let needs_hint = (waiting > 0).then(|| (waiting.to_string(), look::amber(cx)));
-        let needs_you = nav_row("mmwm-nav-needs", "sparkle", "Needs you", needs_hint, page == Page::NeedsYou, cx).on_click(cx.listener(|this, _, window, cx| {
+        let needs_you = nav_row("mmwm-nav-needs", "bell", "Needs you", needs_hint, page == Page::NeedsYou, cx).on_click(cx.listener(|this, _, window, cx| {
             play(Sound::Select);
             this.go_to(Page::NeedsYou, window, cx);
         }));

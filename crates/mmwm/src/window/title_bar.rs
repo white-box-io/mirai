@@ -12,8 +12,6 @@ use crate::kit::{Sound, ghost_button, icon_button, play};
 use crate::look;
 
 const MARK_PATH: &str = "logo/mirai-mark.svg";
-/// Wide enough for the window's own buttons, so the bar's bottom line runs under them.
-const WINDOW_BUTTONS: Pixels = px(160.);
 
 /// A bar button: a press on it never drags the window.
 fn bar_button(id: &'static str, icon: &'static str, tip: &'static str, enabled: bool, cx: &App) -> Stateful<Div> {
@@ -22,7 +20,7 @@ fn bar_button(id: &'static str, icon: &'static str, tip: &'static str, enabled: 
 
 fn brand(cx: &App) -> Div {
     let mark = svg().path(MARK_PATH).text_color(look::ink(cx)).size(px(16.)).flex_none();
-    h_flex().pl(px(16.)).gap(px(8.)).items_center().child(mark).child(div().font_weight(FontWeight::SEMIBOLD).child("Mirai"))
+    h_flex().pl(px(16.)).gap(px(8.)).items_center().child(mark).child(div().font_weight(FontWeight::MEDIUM).child("Mirai"))
 }
 
 impl MmwmWindow {
@@ -49,11 +47,8 @@ impl MmwmWindow {
             bar_button("mmwm-toggle-panel", if self.show_right_panel { "layout-right-on" } else { "layout-right" }, "Right panel  Ctrl Alt B", true, cx)
                 .on_click(cx.listener(|this, _, _, cx| this.toggle_right_panel(cx)))
         });
-        let line_start = if self.show_sidebar { look::SIDEBAR_WIDTH } else { px(0.) };
-        // The line under the bar is the card's top edge; the shown tab covers it, so tab and card are one piece.
-        let line = div().absolute().bottom_0().left(line_start).right(-WINDOW_BUTTONS).h(px(1.)).bg(look::hairline(cx));
-        let row = h_flex().relative().size_full().items_center().child(line).child(left).child(self.render_tabs(cx)).children(panel_toggle).child(open_ide).child(div().w(px(6.)));
-        TitleBar::new().pl(px(0.)).h(look::TITLE_BAR_HEIGHT).border_b_0().bg(look::shell_bg(cx)).child(row)
+        let row = h_flex().size_full().items_center().child(left).child(self.render_tabs(cx)).children(panel_toggle).child(open_ide).child(div().w(px(6.)));
+        TitleBar::new().pl(px(0.)).h(look::TITLE_BAR_HEIGHT).border_b_1().border_color(look::hairline(cx)).bg(look::card_bg(cx)).child(row)
     }
 
     pub(crate) fn toggle_sidebar(&mut self, cx: &mut Context<Self>) {

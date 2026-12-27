@@ -1,6 +1,6 @@
-//! The composer: a soft ring with the project strip (or the waiting messages) on top and the field inside. In the
-//! field: attached pictures, the text, then plus, model, access, context, mic and send. The one rounded thing in
-//! mmwm beside the sidebar rows. On Home it starts a thread; on a thread it writes to it, also while it works.
+//! The composer: the v2 message box. Waiting messages sit above it; in the box are attached pictures, the text,
+//! then plus, model, access, context, mic and send; on its frame the project, branch and what is going on. On Home
+//! it starts a thread; on a thread it writes to it, also while it works.
 
 mod access_menu;
 mod attachments;
@@ -19,15 +19,14 @@ pub(crate) use suggest::Suggest;
 use std::path::PathBuf;
 
 use gpui_kit::component::input::Textarea;
-use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Sizable as _, Size, v_flex};
 use gpui_kit::*;
+use ui::kit::composer::{add_button, composer_frame, control_row};
+use ui::kit::tokens;
 
 use crate::MmwmWindow;
-use crate::kit::icon_button;
 use crate::look;
 
-const OUTER_RADIUS: Pixels = px(18.);
-const FIELD_RADIUS: Pixels = px(14.);
 const FIELD_GROUP: &str = "mmwm-field";
 
 /// An unsent message: its text and the files that go with it.
@@ -43,11 +42,7 @@ impl Draft {
     }
 }
 
-fn field_shadow() -> Vec<BoxShadow> {
-    vec![BoxShadow { color: black().opacity(0.06), offset: point(px(0.), px(1.)), blur_radius: px(3.), spread_radius: px(0.), inset: false }]
-}
-
-/// Covers the field while files are dragged over it.
+/// Covers the box while files are dragged over it.
 fn drop_hint(cx: &App) -> Div {
     div()
         .absolute()
@@ -59,82 +54,78 @@ fn drop_hint(cx: &App) -> Div {
         .items_center()
         .justify_center()
         .gap(px(4.))
-        .rounded(FIELD_RADIUS)
+        .rounded(tokens::radius_3xl())
         .border_1()
-        .border_color(look::ink(cx))
+        .border_color(look::accent(cx))
         .bg(look::card_bg(cx))
-        .child(ui::mirai_icon("image").size(px(18.)).text_color(look::ink(cx)))
+        .child(ui::mirai_icon("image").text_color(look::ink(cx)))
         .child(div().font_weight(FontWeight::MEDIUM).child("Drop files here"))
         .child(look::small("They go in with your next message", cx))
 }
 
 impl MmwmWindow {
-    pub(crate) fn render_composer(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let field = self.render_field(cx);
-        let top = self.render_waiting(cx).unwrap_or_else(|| self.render_strip(cx).into_any_element());
-        let ring = v_flex()
+    pub(crate) fn render_composer(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let message_box = self.render_box(window, cx);
+        let keyed = v_flex()
             .relative()
             .w_full()
-            .p(px(4.))
-            .gap(px(4.))
-            .rounded(OUTER_RADIUS)
-            .bg(look::ring_fill(cx))
+            .gap(px(6.))
             .capture_action(cx.listener(Self::on_suggest_up))
             .capture_action(cx.listener(Self::on_suggest_down))
             .capture_key_down(cx.listener(Self::on_access_key))
             .on_key_down(cx.listener(Self::on_composer_key))
-            .child(top)
-            .child(field)
+            .children(self.render_waiting(cx))
+            .child(message_box)
             .children(self.render_access_menu(cx));
-        v_flex().w_full().gap(px(6.)).children(self.render_suggestions(cx)).child(ring)
+        v_flex().w_full().gap(px(6.)).children(self.render_suggestions(cx)).child(keyed)
     }
 
-    fn render_field(&mut self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    fn render_box(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let view = cx.entity();
-        let text = Textarea::new(&self.composer).appearance(false).on_paste(move |item, _, cx| {
-            let files = composer_input::composer_paste::files_in_clipboard(item);
-            let taken = !files.is_empty();
-            if taken {
-                view.update(cx, |this, cx| this.attach(files, cx));
-            }
-            taken
-        });
-        v_flex()
+        let text = Textarea::new(&self.composer)
+            .appearance(false)
+            .bordered(false)
+            .with_size(Size::Small)
+            .p(px(0.))
+            .min_h(px(22.))
+            .text_size(look::TEXT_READING)
+            .line_height(px(22.))
+            .on_paste(move |item, _, cx| {
+                let files = composer_input::composer_paste::files_in_clipboard(item);
+                let taken = !files.is_empty();
+                if taken {
+                    view.update(cx, |this, cx| this.attach(files, cx));
+                }
+                taken
+            });
+        let focused = self.composer.focus_handle(cx).is_focused(window);
+        let mut inside: Vec<AnyElement> = Vec::new();
+        inside.extend(self.render_attachments(cx));
+        inside.push(div().child(text).into_any_element());
+        inside.push(self.render_controls(cx).into_any_element());
+        let context = self.render_context_row(cx);
+        div()
             .relative()
+            .w_full()
             .group(FIELD_GROUP)
-            .rounded(FIELD_RADIUS)
-            .bg(look::card_bg(cx))
-            .border_1()
-            .border_color(look::hairline(cx))
-            .shadow(field_shadow())
-            .px(px(8.))
-            .pt(px(10.))
-            .pb(px(8.))
-            .gap(px(10.))
             .on_drop(cx.listener(|this, dropped: &ExternalPaths, window, cx| {
                 this.attach(dropped.paths().to_vec(), cx);
                 this.focus_composer(window, cx);
             }))
-            .children(self.render_attachments(cx))
-            .child(div().text_size(look::TEXT_READING).child(text))
-            .child(self.render_controls(cx))
+            .child(composer_frame(focused, inside, Some(context), cx))
             .child(drop_hint(cx))
     }
 
     fn render_controls(&mut self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let plus = icon_button("mmwm-attach", "plus", "Attach files", 30., cx).rounded_full().on_click(cx.listener(|this, _, window, cx| this.pick_files(window, cx)));
-        h_flex()
-            .w_full()
-            .gap(px(4.))
-            .items_center()
-            .child(plus)
-            .child(self.render_model_picker(cx))
-            .children(self.render_place_picker(cx))
-            .child(self.render_access_chip(cx))
+        let plus = add_button("mmwm-attach", cx).tooltip("Attach files").on_click(cx.listener(|this, _, window, cx| this.pick_files(window, cx)));
+        control_row()
+            .child(div().flex_none().child(plus))
+            .child(div().flex_none().child(self.render_access_chip(cx)))
             .child(div().flex_1())
             .children(self.render_context_meter(cx))
             .children(composer_input::composer_mic::mic_button(&self.composer, cx.theme()))
-            .child(self.render_send(cx))
+            .child(div().min_w_0().flex_shrink(1.).child(self.render_model_picker(cx)))
+            .child(div().flex_none().child(self.render_send(cx)))
     }
 
     /// Tab and Esc for the open list; Esc in an empty box stops the agent.

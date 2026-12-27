@@ -126,6 +126,7 @@ fn step_line(id: String, verb: &str, opens: bool, cx: &App) -> Stateful<Div> {
         .w_full()
         .items_center()
         .gap(px(8.))
+        .rounded(ui::kit::tokens::radius_md())
         .when(opens, |line| line.cursor_pointer().hover(move |style| style.bg(hover)))
         .child(div().w(VERB_WIDTH).flex_none().text_color(look::muted(cx)).child(verb.to_string()))
 }
@@ -189,7 +190,7 @@ impl MmwmWindow {
             .items_center()
             .cursor_pointer()
             .child(look::number(label, look::muted(cx), cx))
-            .child(ui::mirai_icon(chevron).size(px(11.)).text_color(look::muted(cx)))
+            .child(ui::mirai_icon(chevron).text_color(look::muted(cx)))
             .on_click(cx.listener(move |this, _, _, cx| this.open_steps_of(&thread_id, key, open, row, cx)))
     }
 

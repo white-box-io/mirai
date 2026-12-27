@@ -1,5 +1,5 @@
-//! The chat's plain rows: your message in semibold with its time, the answer as reading text, errors and notes,
-//! and the IN/OUT and diff boxes a step opens into.
+//! The chat's plain rows: your message in a raised box with its time, the answer as reading text, errors and
+//! notes, and the IN/OUT and diff boxes a step opens into.
 
 use agent::changes::{DiffLineKind, FileChange};
 use agent::thread::{ChatItem, ToolDetails};
@@ -30,7 +30,7 @@ pub fn reading_text(thread_id: &str, index: usize, text: &str, _: &App) -> Div {
 }
 
 pub fn prompt_row(prompt: &PromptData, cx: &App) -> Div {
-    let words = div().flex_1().min_w_0().text_size(look::TEXT_READING).line_height(px(22.)).font_weight(FontWeight::SEMIBOLD).child(prompt.words.clone());
+    let words = look::card(cx).min_w_0().px(px(12.)).py(px(8.)).border_color(look::box_edge(cx)).text_size(look::TEXT_READING).line_height(px(22.)).text_color(look::ink(cx)).child(prompt.words.clone());
     let joined = prompt.steered.then(|| look::number("picked up mid-turn", look::muted(cx), cx).pt(px(5.)));
     let pictures = (!prompt.pictures.is_empty()).then(|| h_flex().flex_wrap().gap(px(8.)).children(prompt.pictures.iter().map(|path| crate::composer::thumb(path, cx))));
     let content = v_flex().gap(px(8.)).child(h_flex().items_start().gap(px(12.)).child(words).children(joined)).children(pictures);
@@ -39,7 +39,7 @@ pub fn prompt_row(prompt: &PromptData, cx: &App) -> Div {
 }
 
 fn error_line(text: &str, cx: &App) -> Div {
-    let icon = ui::mirai_icon("triangle-alert").size(px(14.)).text_color(look::red(cx));
+    let icon = ui::mirai_icon("triangle-alert").text_color(look::red(cx));
     h_flex().gap(px(8.)).items_start().pb(px(10.)).child(div().pt(px(3.)).child(icon)).child(div().flex_1().min_w_0().text_color(look::red(cx)).child(text.to_string()))
 }
 
@@ -78,10 +78,11 @@ pub fn io_box(details: &ToolDetails, cx: &App) -> Div {
         v_flex().child(line).children(more_line(more, cx))
     };
     let (has_input, has_output) = (!details.input.trim().is_empty(), !details.output.trim().is_empty());
-    v_flex()
+    look::card(cx)
+        .flex()
+        .flex_col()
+        .overflow_hidden()
         .bg(look::soft_fill(cx))
-        .border_1()
-        .border_color(look::hairline(cx))
         .when(has_input, |column| column.child(section("IN", &details.input)))
         .when(has_input && has_output, |column| column.child(div().h(px(1.)).bg(look::hairline(cx))))
         .when(has_output, |column| column.child(section("OUT", &details.output)))
@@ -92,13 +93,16 @@ pub fn diff_box(change: &FileChange, cx: &App) -> Div {
     let changed = || change.lines.iter().filter(|(kind, _)| matches!(kind, DiffLineKind::Added | DiffLineKind::Removed));
     let more = changed().count().saturating_sub(OPEN_DIFF_LINES);
     let line = |(kind, text): &(DiffLineKind, String)| {
-        let (sign, fill) = if *kind == DiffLineKind::Added { ("+", look::green(cx)) } else { ("−", look::red(cx)) };
-        let sign = div().w(px(8.)).flex_none().text_color(look::muted(cx)).child(sign);
-        h_flex().px(px(12.)).py(px(1.)).gap(px(12.)).bg(fill.opacity(0.09)).child(sign).child(div().min_w_0().truncate().child(text.trim_end().to_string()))
+        let palette = theme::palette(cx);
+        let (sign, color, fill) = if *kind == DiffLineKind::Added { ("+", palette.green, palette.added_fill) } else { ("−", palette.red, palette.removed_fill) };
+        let sign = div().w(px(8.)).flex_none().text_color(color).child(sign);
+        h_flex().px(px(12.)).py(px(1.)).gap(px(12.)).bg(fill).child(sign).child(div().min_w_0().truncate().child(text.trim_end().to_string()))
     };
-    v_flex()
-        .border_1()
-        .border_color(look::hairline(cx))
+    look::card(cx)
+        .flex()
+        .flex_col()
+        .overflow_hidden()
+        .bg(look::soft_fill(cx))
         .font_family(look::mono(cx))
         .text_size(look::TEXT_CODE)
         .children(changed().take(OPEN_DIFF_LINES).map(line))

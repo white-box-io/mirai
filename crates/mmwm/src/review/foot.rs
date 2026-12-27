@@ -54,7 +54,7 @@ impl MmwmWindow {
             MainStep::Nothing => None,
         };
         let left = self.foot_left(step, &facts, cx);
-        h_flex().min_h(px(64.)).flex_none().px(px(20.)).gap(px(8.)).items_center().border_t_1().border_color(look::hairline(cx)).child(left).children(buttons).children(main)
+        h_flex().min_h(px(48.)).flex_none().px(px(12.)).gap(px(8.)).items_center().border_t_1().border_color(look::hairline(cx)).child(left).children(buttons).children(main)
     }
 
     /// The last step's result, else the commit message, else the branch alone.
@@ -71,7 +71,7 @@ impl MmwmWindow {
             };
             return row.child(div().flex_1().min_w_0().py(px(8.)).text_size(look::TEXT_SMALL).text_color(color).child(text));
         }
-        let icon = |name: &'static str| ui::mirai_icon(name).size(px(14.)).text_color(look::muted(cx));
+        let icon = |name: &'static str| ui::mirai_icon(name).text_color(look::muted(cx));
         match step {
             MainStep::Commit => row.child(icon("commit")).child(div().flex_1().min_w_0().child(Input::new(&self.review.commit_message).appearance(false))).child(branch),
             _ if facts.is_repo => row.child(icon("branch")).child(branch),

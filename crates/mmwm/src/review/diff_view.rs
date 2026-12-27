@@ -16,7 +16,7 @@ use super::state::{LoadedDiff, NoteTarget};
 use super::{ReviewData, same_file};
 use crate::MmwmWindow;
 use crate::data::shown::ChangeRow;
-use crate::kit::{Sound, ghost_button, icon_button, ink_button, outline_button, play};
+use crate::kit::{Sound, ghost_button, icon_button, outline_button, play, segment, state_note};
 use crate::look;
 use crate::window::regions::Region;
 
@@ -31,6 +31,11 @@ enum Side {
 
 fn side_color(side: Side, cx: &App) -> Hsla {
     if side == Side::Old { look::red(cx) } else { look::green(cx) }
+}
+
+fn side_fill(side: Side, cx: &App) -> Hsla {
+    let palette = theme::palette(cx);
+    if side == Side::Old { palette.removed_fill } else { palette.added_fill }
 }
 
 /// The line's text, its changed parts marked stronger.
@@ -54,7 +59,7 @@ fn line_cell(line: Option<&Line>, parts: &[Range<usize>], changed: bool, side: S
         .h_full()
         .gap(px(8.))
         .overflow_hidden()
-        .when(changed && line.is_some(), |cell| cell.bg(side_color(side, cx).opacity(0.09)))
+        .when(changed && line.is_some(), |cell| cell.bg(side_fill(side, cx)))
         .child(div().w(px(8.)).flex_none().text_color(look::muted(cx)).child(sign))
         .children(line.map(|line| div().min_w_0().whitespace_nowrap().child(line_text(line, parts, side, cx))))
 }
@@ -76,7 +81,7 @@ impl MmwmWindow {
         let head = self.diff_head(file, cx);
         let loaded = self.review.diff.clone().filter(|diff| diff.key.path == file.path);
         let body = match loaded {
-            None => v_flex().flex_1().items_center().justify_center().child(look::small("Reading the file", cx)).into_any_element(),
+            None => state_note("loader", "Reading the file", None, cx).into_any_element(),
             Some(diff) => {
                 self.refresh_diff_rows(&diff, data);
                 let thread_id = data.thread_id.clone();
@@ -90,18 +95,7 @@ impl MmwmWindow {
     fn diff_head(&self, file: &ChangeRow, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let mode = |id: &'static str, label: &'static str, side_by_side: bool, cx: &mut Context<Self>| {
             let active = self.review.side_by_side == side_by_side;
-            div()
-                .id(id)
-                .h_full()
-                .px(px(8.))
-                .flex()
-                .items_center()
-                .cursor_pointer()
-                .text_size(look::TEXT_SMALL)
-                .text_color(if active { look::ink(cx) } else { look::muted(cx) })
-                .border_b_2()
-                .border_color(if active { look::ink(cx) } else { transparent_black() })
-                .child(label)
+            segment(id, label, active, cx)
                 .on_click(cx.listener(move |this, _, _, cx| {
                     play(Sound::TabSwitch);
                     this.review.side_by_side = side_by_side;
@@ -110,9 +104,9 @@ impl MmwmWindow {
                 }))
         };
         h_flex()
-            .h(px(40.))
+            .h(look::PAGE_HEADER_HEIGHT)
             .flex_none()
-            .px(px(20.))
+            .px(px(12.))
             .gap(px(4.))
             .items_center()
             .border_b_1()
@@ -192,7 +186,7 @@ impl MmwmWindow {
         let (thread_id, note_id) = (thread_id.to_string(), note.id.clone());
         let remove = icon_button(SharedString::from(format!("mmwm-note-remove-{note_id}")), "close", "Remove the note", 22., cx).on_click(cx.listener(move |this, _, _, cx| this.remove_line_note(&thread_id, &note_id, cx)));
         self.note_frame(cx)
-            .child(ui::mirai_icon("message").size(px(13.)).text_color(look::amber(cx)))
+            .child(ui::mirai_icon("message").text_color(look::amber(cx)))
             .child(div().flex_1().min_w_0().child(note.text))
             .child(look::number("your note", look::muted(cx), cx))
             .child(remove)
@@ -216,7 +210,7 @@ impl MmwmWindow {
 
     fn note_editor(&self, thread_id: &str, cx: &mut Context<Self>) -> AnyElement {
         let thread_id = thread_id.to_string();
-        let add = ink_button("mmwm-note-add", "Add note", cx).on_click(cx.listener(move |this, _, window, cx| this.add_line_note(thread_id.clone(), window, cx)));
+        let add = outline_button("mmwm-note-add", "Add note", cx).on_click(cx.listener(move |this, _, window, cx| this.add_line_note(thread_id.clone(), window, cx)));
         let cancel = icon_button("mmwm-note-cancel", "close", "Cancel", 24., cx).on_click(cx.listener(|this, _, _, cx| {
             this.review.noting = None;
             this.redraw(Region::Page, cx);

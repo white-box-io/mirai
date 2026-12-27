@@ -4,10 +4,11 @@ use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use ui::kit::menu::{dialog_edge_shadow, popover_surface};
 
 use super::restore::{RestoreDialog, RestoreFile};
 use crate::MmwmWindow;
-use crate::kit::{ghost_button, ink_button, outline_button, plural};
+use crate::kit::{ghost_button, ink_button, outline_button, plural, state_note};
 use crate::look;
 
 const DIALOG_WIDTH: Pixels = px(540.);
@@ -22,30 +23,28 @@ impl MmwmWindow {
             .gap(px(4.))
             .child(look::two_tone("Go back.", format!("Files as they were at {}", dialog.at), look::TEXT_QUESTION, cx))
             .child(look::small("The chat stays. Your files are saved first, so you can undo this.", cx));
-        let panel = v_flex()
+        let panel = popover_surface(cx)
             .id("mmwm-restore")
             .occlude()
             .w(DIALOG_WIDTH)
-            .bg(look::card_bg(cx))
-            .border_1()
-            .border_color(look::box_edge(cx))
-            .shadow(look::float_shadow(cx))
+            .shadow(dialog_edge_shadow(cx))
             .on_mouse_down_out(cx.listener(|this, _, _, cx| this.close_restore(cx)))
             .child(head)
             .child(div().id("mmwm-restore-files").max_h(px(360.)).overflow_y_scroll().child(self.restore_body(dialog, cx)))
             .child(self.restore_foot(dialog, cx));
-        let backdrop = div().absolute().inset_0().occlude().bg(black().opacity(0.35)).flex().items_center().justify_center();
+        let backdrop = div().absolute().inset_0().occlude().bg(theme::palette(cx).menu_shadow).flex().items_center().justify_center();
         Some(deferred(backdrop.child(ui::motion::pop_enter(panel, "mmwm-restore-in"))).with_priority(2).into_any_element())
     }
 
     fn restore_body(&self, dialog: &RestoreDialog, cx: &mut Context<Self>) -> Div {
-        let line = |text: String, color: Hsla| div().px(px(20.)).py(px(12.)).text_color(color).child(text);
         if let Some(problem) = &dialog.problem {
-            return line(problem.clone(), look::red(cx));
+            let (thread_id, turn) = (dialog.thread_id.clone(), dialog.turn);
+            let again = outline_button("mmwm-restore-again", "Try again", cx).on_click(cx.listener(move |this, _, _, cx| this.open_restore(thread_id.clone(), turn, cx)));
+            return state_note("triangle-alert", problem.clone(), Some(again), cx);
         }
-        let Some(files) = &dialog.files else { return line("Comparing files".into(), look::muted(cx)) };
+        let Some(files) = &dialog.files else { return state_note("loader", "Comparing files", None, cx) };
         if files.is_empty() {
-            return line("Nothing changed since then.".into(), look::muted(cx));
+            return state_note("file", "Nothing changed since then.", None, cx);
         }
         let mut body = v_flex();
         for (title, by_thread) in [("Changed by this thread", true), ("Changed by you or another thread", false)] {

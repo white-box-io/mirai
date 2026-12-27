@@ -1,5 +1,5 @@
-//! The window's layout: the title bar with the tabs on top, the sidebar on the shell, and one card for the page,
-//! the composer under it and, on a thread, the right panel. The card joins the bar and the sidebar with hairlines.
+//! The window's layout: the title bar with the tabs on top, the sidebar, and the page with the composer under it
+//! and, on a thread, the right panel. Hairlines part them.
 
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -22,7 +22,7 @@ impl Render for MmwmWindow {
             .on_key_down(cx.listener(Self::on_plain_key))
             .relative()
             .size_full()
-            .bg(look::shell_bg(cx))
+            .bg(look::card_bg(cx))
             .text_color(look::ink(cx))
             .text_size(look::TEXT_UI)
             .child(self.regions.frame.clone())
@@ -71,7 +71,6 @@ impl MmwmWindow {
             .h_full()
             .items_stretch()
             .bg(look::card_bg(cx))
-            .border_t_1()
             .when(self.show_sidebar, |card| card.border_l_1())
             .border_color(look::hairline(cx))
             .child(div().flex_1().min_w_0().h_full().child(middle))

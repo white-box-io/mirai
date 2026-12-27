@@ -5,6 +5,8 @@ use gpui_kit::component::input::{Escape, Input, MoveDown, MoveUp};
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use ui::kit::menu::{menu_group_label, picker_surface};
+use ui::kit::tokens::{PickerDensity, radius_picker_option};
 
 use super::{Entry, action_label};
 use crate::MmwmWindow;
@@ -28,7 +30,7 @@ fn entry_icon(entry: &Entry) -> &'static str {
         Entry::Project { .. } => "folder",
         Entry::AddToQueue { .. } => "queue",
         Entry::NewThreadIn { .. } => "plus",
-        Entry::NeedsYou => "sparkle",
+        Entry::NeedsYou => "bell",
         Entry::OpenIde => "editor",
     }
 }
@@ -47,35 +49,30 @@ impl MmwmWindow {
         let quick_switch = self.quick_switch.as_ref()?;
         let highlight = quick_switch.highlight;
         let search = h_flex()
-            .px(px(16.))
-            .h(px(48.))
-            .gap(px(10.))
+            .px(px(14.))
+            .h(px(40.))
+            .gap(px(8.))
             .items_center()
             .border_b_1()
-            .border_color(look::hairline(cx))
-            .child(ui::mirai_icon("search").size(px(15.)).text_color(look::muted(cx)))
+            .border_color(theme::palette(cx).menu_line)
+            .child(ui::mirai_icon("search").text_color(look::muted(cx)))
             .child(div().flex_1().child(Input::new(&quick_switch.input).appearance(false)))
             .child(look::number("Ctrl K", look::muted(cx), cx));
         let entries = self.quick_switch_entries(cx);
-        let mut list = v_flex().py(px(8.));
+        let mut list = v_flex().p(px(6.));
         let mut last_group = "";
         for (index, entry) in entries.into_iter().enumerate() {
             let group = group_of(&entry);
             if group != last_group {
-                list = list.child(div().px(px(16.)).pt(px(8.)).pb(px(4.)).child(look::small(group, cx)));
+                list = list.child(menu_group_label(group, PickerDensity::Normal, cx));
                 last_group = group;
             }
             list = list.child(self.palette_row(index, entry, index == highlight, cx));
         }
-        let palette = v_flex()
+        let palette = picker_surface(cx)
             .id("mmwm-quick-switch")
             .w(PALETTE_WIDTH)
             .max_w(relative(0.9))
-            .bg(look::card_bg(cx))
-            .border_1()
-            .border_color(look::box_edge(cx))
-            .overflow_hidden()
-            .shadow(look::float_shadow(cx))
             .capture_action(cx.listener(|this, _: &MoveUp, _, cx| this.move_quick_switch(false, cx)))
             .capture_action(cx.listener(|this, _: &MoveDown, _, cx| this.move_quick_switch(true, cx)))
             .capture_action(cx.listener(|this, _: &Escape, window, cx| this.close_quick_switch(window, cx)))
@@ -87,7 +84,7 @@ impl MmwmWindow {
                 .id("mmwm-quick-switch-dim")
                 .absolute()
                 .inset_0()
-                .bg(look::ink(cx).opacity(0.18))
+                .bg(theme::palette(cx).menu_shadow)
                 .flex()
                 .justify_center()
                 .pt(px(110.))
@@ -105,7 +102,7 @@ impl MmwmWindow {
         };
         let mark = match &entry {
             Entry::Thread { phase, .. } => status_ring(*phase, 0, cx).into_any_element(),
-            other => ui::mirai_icon(entry_icon(other)).size(px(14.)).text_color(look::muted(cx)).into_any_element(),
+            other => ui::mirai_icon(entry_icon(other)).text_color(look::muted(cx)).into_any_element(),
         };
         let logo = match &entry {
             Entry::Thread { provider, .. } => Some(provider_logo(provider, px(13.), cx)),
@@ -115,12 +112,13 @@ impl MmwmWindow {
         let note = entry_note(&entry);
         h_flex()
             .id(("mmwm-palette-row", index))
-            .h(px(36.))
-            .px(px(16.))
-            .gap(px(10.))
+            .h(look::NAV_ROW_HEIGHT)
+            .px(px(10.))
+            .gap(px(8.))
             .items_center()
+            .rounded(radius_picker_option())
             .cursor_pointer()
-            .when(active, |row| row.bg(look::selected_fill(cx)))
+            .when(active, |row| row.bg(theme::palette(cx).menu_selected))
             .child(mark)
             .child(div().min_w_0().truncate().child(label))
             .children(note.map(|note| look::small(note, cx).flex_none()))

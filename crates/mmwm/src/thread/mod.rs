@@ -38,7 +38,7 @@ impl MmwmWindow {
     pub(crate) fn render_thread_page(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let list = list(self.timeline.state.clone(), cx.processor(|this: &mut Self, row: usize, _, cx| this.render_timeline_row(row, cx))).size_full();
         let latest = (!self.timeline.is_following()).then(|| {
-            let button = ghost_button("mmwm-latest", "arrow-down", "Latest", cx).bg(look::card_bg(cx)).border_1().border_color(look::box_edge(cx)).on_click(cx.listener(|this, _, _, cx| {
+            let button = ghost_button("mmwm-latest", "arrow-down", "Latest", cx).bg(look::raised(cx)).border_1().border_color(look::box_edge(cx)).on_click(cx.listener(|this, _, _, cx| {
                 this.timeline.follow_latest();
                 this.redraw(Region::Page, cx);
             }));

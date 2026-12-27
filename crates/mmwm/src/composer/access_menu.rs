@@ -3,12 +3,14 @@
 
 use agent::access::AccessLevel;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
-use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use hub::HubCall;
+use ui::kit::composer::{mode_chip_content, pill};
+use ui::kit::menu::popover_surface;
+use ui::kit::tokens;
 
-use super::pickers::{chip, chip_icon};
 use crate::MmwmWindow;
 use crate::kit::{Sound, ghost_button, icon_button, play};
 use crate::look;
@@ -51,7 +53,9 @@ impl MmwmWindow {
     }
 
     pub(super) fn render_access_chip(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        chip("mmwm-access", chip_icon("shield", cx), self.shown_access().label(), look::muted(cx)).tooltip("What the agent may do without asking").on_click(cx.listener(|this, _, window, cx| this.toggle_access_menu(window, cx)))
+        let theme = cx.theme().clone();
+        let content = mode_chip_content(self.shown_access().label().to_string(), &theme);
+        pill("mmwm-access", false, &theme).child(content).tooltip("What the agent may do without asking").on_click(cx.listener(|this, _, window, cx| this.toggle_access_menu(window, cx)))
     }
 
     fn toggle_access_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -141,18 +145,14 @@ impl MmwmWindow {
             return None;
         }
         let picked = self.shown_access();
-        let head = h_flex().px(px(14.)).h(px(36.)).items_center().justify_between().child(div().font_weight(FontWeight::SEMIBOLD).child("Access")).child(look::small("every agent", cx));
+        let head = h_flex().px(px(8.)).h(px(30.)).items_center().justify_between().child(div().font_weight(FontWeight::SEMIBOLD).child("Access")).child(look::small("every agent", cx));
         let levels: Vec<AnyElement> = LEVELS.iter().enumerate().map(|(index, &level)| self.level_row(index, level, level == picked, cx)).collect();
         let commands = self.page().thread_id().map(String::from).map(|thread_id| self.render_allowed(&thread_id, cx));
-        let menu = v_flex()
+        let menu = popover_surface(cx)
             .id("mmwm-access-menu")
             .occlude()
             .w(MENU_WIDTH)
-            .pb(px(6.))
-            .bg(look::card_bg(cx))
-            .border_1()
-            .border_color(look::box_edge(cx))
-            .shadow(look::float_shadow(cx))
+            .p(px(6.))
             .on_mouse_down_out(cx.listener(|this, _, _, cx| {
                 this.access_menu.open = false;
                 this.redraw(Region::Frame, cx);
@@ -160,21 +160,23 @@ impl MmwmWindow {
             .child(head)
             .children(levels)
             .children(commands);
-        let placed = div().absolute().bottom(px(50.)).left(px(120.)).child(ui::motion::pop_enter(menu, "mmwm-access-in"));
+        let placed = div().absolute().bottom(px(78.)).left(px(48.)).child(ui::motion::pop_enter(menu, "mmwm-access-in"));
         Some(deferred(placed).into_any_element())
     }
 
     fn level_row(&self, index: usize, level: AccessLevel, picked: bool, cx: &mut Context<Self>) -> AnyElement {
-        let hover = look::hover_fill(cx);
-        let check = picked.then(|| ui::mirai_icon("check").size(px(14.)).text_color(look::ink(cx)));
+        let palette = theme::palette(cx);
+        let hover = palette.menu_hover;
+        let check = picked.then(|| ui::mirai_icon("check").text_color(look::ink(cx)));
         h_flex()
             .id(("mmwm-access-level", index))
-            .h(px(52.))
-            .px(px(14.))
+            .h(px(48.))
+            .px(px(8.))
             .gap(px(10.))
             .items_center()
+            .rounded(tokens::radius_picker_option())
             .cursor_pointer()
-            .when(picked, |row| row.bg(look::selected_fill(cx)))
+            .when(picked, |row| row.bg(palette.menu_selected))
             .when(!picked, move |row| row.hover(move |style| style.bg(hover)))
             .child(v_flex().flex_1().gap(px(2.)).child(div().child(level.label())).child(look::small(level.note(), cx)))
             .children(check)
@@ -186,17 +188,16 @@ impl MmwmWindow {
     fn render_allowed(&self, thread_id: &str, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let allowed = &self.access_menu.allowed;
         let head = h_flex()
-            .px(px(14.))
-            .h(px(34.))
+            .px(px(8.))
+            .h(px(30.))
             .items_center()
             .justify_between()
             .child(look::small(format!("Always allowed in {}", self.shown.composer.project), cx))
             .child(look::number(allowed.len().to_string(), look::muted(cx), cx));
         let rows: Vec<AnyElement> = allowed.iter().enumerate().map(|(index, command)| self.allowed_row(thread_id, index, command, cx)).collect();
         let add = match self.access_menu.adding {
-            true => div().px(px(10.)).py(px(4.)).child(Input::new(&self.access_menu.input)).into_any_element(),
+            true => div().px(px(4.)).py(px(4.)).child(Input::new(&self.access_menu.input)).into_any_element(),
             false => h_flex()
-                .px(px(6.))
                 .child(ghost_button("mmwm-access-add", "plus", "Add a command", cx).on_click(cx.listener(|this, _, window, cx| {
                     this.access_menu.adding = true;
                     this.access_menu.input.update(cx, |input, cx| input.focus(window, cx));
@@ -216,12 +217,12 @@ impl MmwmWindow {
         }));
         h_flex()
             .group("mmwm-allowed")
-            .h(px(32.))
-            .pl(px(14.))
-            .pr(px(10.))
+            .h(px(30.))
+            .pl(px(8.))
+            .pr(px(4.))
             .gap(px(10.))
             .items_center()
-            .child(ui::mirai_icon("terminal").size(px(13.)).text_color(look::muted(cx)))
+            .child(ui::mirai_icon("terminal").text_color(look::muted(cx)))
             .child(look::code(command.to_string(), look::ink(cx), cx).flex_1().min_w_0().truncate())
             .child(div().invisible().group_hover("mmwm-allowed", |style| style.visible()).child(forget))
             .into_any_element()

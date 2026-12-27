@@ -43,7 +43,7 @@ impl MmwmWindow {
         let content = v_flex().items_end().gap(px(3.)).child(look::number(short_tokens(used), look::muted(cx), cx).line_height(px(11.))).child(bar);
         let label = format!("{} of {} tokens, {:.0}% full", short_tokens(used), short_tokens(window_tokens), filled * 100.);
         let (hub, can_compact) = (self.hub.clone(), self.shown.composer.can_compact);
-        let meter = Button::new("mmwm-context").ghost().h(px(30.)).px(px(8.)).child(content).dropdown_menu_with_anchor(Anchor::BottomRight, move |menu, _, _| {
+        let meter = Button::new("mmwm-context").ghost().h(ui::kit::composer::CONTROL).px(px(8.)).child(content).dropdown_menu_with_anchor(Anchor::BottomRight, move |menu, _, _| {
             let menu = menu.label(label.clone());
             let (hub, thread_id) = (hub.clone(), thread_id.clone());
             let compact = can_compact.then(|| {

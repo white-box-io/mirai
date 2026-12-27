@@ -9,7 +9,7 @@ use super::{SidebarTab, row_shape};
 use crate::MmwmWindow;
 use crate::data::projects::ProjectData;
 use crate::data::sidebar_lists::older_label;
-use crate::kit::{Sound, icon_button, play};
+use crate::kit::{Sound, icon_button, outline_button, play, state_note};
 use crate::look;
 
 /// A quiet heading over a group: "Pinned".
@@ -24,13 +24,16 @@ impl MmwmWindow {
         let pinned_rows: Vec<AnyElement> = pinned.iter().map(|row| self.render_thread_row(row, window, cx)).collect();
         let pinned_group = (!pinned_rows.is_empty()).then(|| v_flex().gap(px(2.)).child(group_label("Pinned", cx)).children(pinned_rows));
         let groups: Vec<AnyElement> = projects.iter().map(|project| self.render_running_project(project, window, cx)).collect();
-        let nothing = empty.then(|| div().px(px(8.)).py(px(6.)).child(look::small("Threads from the last two days show here.", cx)));
+        let nothing = empty.then(|| {
+            let start = outline_button("mmwm-running-new", "New thread", cx).on_click(cx.listener(|this, _, window, cx| this.start_new_thread(None, window, cx)));
+            state_note("message", "Threads from the last two days show here.", Some(start), cx)
+        });
         let older_row = (older > 0).then(|| {
             row_shape("mmwm-older", Some(look::NAV_ROW_HEIGHT), false, cx)
                 .text_color(look::muted(cx))
-                .child(ui::mirai_icon("clock").size(px(14.)).text_color(look::muted(cx)))
+                .child(ui::mirai_icon("clock").text_color(look::muted(cx)))
                 .child(div().flex_1().child(older_label(older)))
-                .child(ui::mirai_icon("chevron-right").size(px(12.)).text_color(look::muted(cx)))
+                .child(ui::mirai_icon("chevron-right").text_color(look::muted(cx)))
                 .on_click(cx.listener(|this, _, _, cx| this.show_sidebar_tab(SidebarTab::Projects, cx)))
         });
         v_flex().w_full().gap(px(8.)).children(pinned_group).children(groups).children(nothing).children(older_row)
@@ -47,7 +50,7 @@ impl MmwmWindow {
         let heading = row_shape(SharedString::from(format!("mmwm-project-{}", project.folder)), Some(look::ROW_HEIGHT), false, cx)
             .group("mmwm-project")
             .text_color(look::muted(cx))
-            .child(div().w(px(14.)).flex_none().flex().justify_center().child(ui::mirai_icon(if project.folded { "chevron-right" } else { "chevron-down" }).size(px(12.)).text_color(look::muted(cx))))
+            .child(ui::mirai_icon(if project.folded { "chevron-right" } else { "chevron-down" }).text_color(look::muted(cx)))
             .child(div().flex_1().min_w_0().truncate().child(project.name.clone()))
             .child(new_thread)
             .child(look::number(project.threads.len().to_string(), look::muted(cx), cx))

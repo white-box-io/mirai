@@ -21,7 +21,7 @@ use gpui_kit::*;
 use crate::MmwmWindow;
 use crate::data::projects::{account_name, thread_title};
 use crate::data::shown::ChangeRow;
-use crate::kit::{ghost_button, plural};
+use crate::kit::{ghost_button, outline_button, plural, state_note};
 use crate::look;
 use state::DiffKey;
 
@@ -64,8 +64,8 @@ pub(crate) fn page_header(heading: Div, right: impl IntoElement, back: Stateful<
     h_flex()
         .h(look::PAGE_HEADER_HEIGHT)
         .flex_none()
-        .px(px(20.))
-        .gap(px(16.))
+        .px(px(12.))
+        .gap(px(12.))
         .items_center()
         .border_b_1()
         .border_color(look::hairline(cx))
@@ -156,22 +156,26 @@ impl MmwmWindow {
             None => (self.shown.panel.added, self.shown.panel.removed, format!("{} changed by {}", plural(data.files.len(), "file"), data.agent)),
         };
         let header = page_header(look::two_tone("Review.", rest, look::TEXT_READING, cx), look::plus_minus(added, removed, cx), self.back_to_thread(thread_id, cx), cx);
-        let empty = match (self.review.whole_branch && data.base.is_none() && data.shown.is_empty(), data.base.is_some()) {
-            (true, _) => "Reading the branch",
-            (false, true) => "Nothing changed on this branch yet.",
-            (false, false) => "No changes to review yet.",
+        let (empty_icon, empty) = match (self.review.whole_branch && data.base.is_none() && data.shown.is_empty(), data.base.is_some()) {
+            (true, _) => ("loader", "Reading the branch"),
+            (false, true) => ("branch", "Nothing changed on this branch yet."),
+            (false, false) => ("diff", "No changes to review yet."),
         };
         let body = match shown {
             Some(file) => h_flex().flex_1().min_h_0().w_full().items_stretch().child(self.render_file_list(&data, &file, cx)).child(self.render_diff(&data, &file, cx)).into_any_element(),
             // The list stays, so the scope can be switched back.
-            None => h_flex()
-                .flex_1()
-                .min_h_0()
-                .w_full()
-                .items_stretch()
-                .when(self.review.facts(&data.folder).is_some_and(|facts| facts.is_repo), |body| body.child(self.render_file_list_empty(&data, cx)))
-                .child(v_flex().flex_1().items_center().justify_center().child(look::small(empty, cx)))
-                .into_any_element(),
+            None => {
+                let back_to = data.thread_id.clone();
+                let back = outline_button("mmwm-review-empty-back", "Back to the thread", cx).on_click(cx.listener(move |this, _, window, cx| this.open_thread(back_to.clone(), window, cx)));
+                h_flex()
+                    .flex_1()
+                    .min_h_0()
+                    .w_full()
+                    .items_stretch()
+                    .when(self.review.facts(&data.folder).is_some_and(|facts| facts.is_repo), |body| body.child(self.render_file_list_empty(&data, cx)))
+                    .child(state_note(empty_icon, empty, Some(back), cx))
+                    .into_any_element()
+            }
         };
         let foot = self.render_review_foot(&data, cx);
         v_flex().size_full().child(header).child(body).child(foot).into_any_element()

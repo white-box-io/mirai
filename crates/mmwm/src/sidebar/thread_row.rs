@@ -1,10 +1,11 @@
-//! One thread in Running: its ring, the title and its age, then the agent's logo and the latest step. The state
-//! is spelled out only when you can act on it. On hover pin, archive and "..." show, and after a moment its card.
-//! Right-click opens the same menu as "...". Renaming and "Delete this thread?" happen in the row itself.
+//! One thread in Running, on one line: its ring, the agent's logo, the title and its age. On hover pin, archive
+//! and "..." show, and after a moment its card (state, project, branch, agent, latest step). Right-click opens the
+//! same menu as "...". Renaming and "Delete this thread?" happen in the row itself.
 
+use gpui_kit::component::Sizable as _;
 use gpui_kit::component::input::Input;
 use gpui_kit::component::menu::ContextMenuExt as _;
-use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::component::h_flex;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -23,21 +24,16 @@ impl MmwmWindow {
         let hovered = self.sidebar.hovered.as_deref() == Some(row.id.as_str()) || menu_open;
         let unread = row.unread && !selected;
         let (open_id, hover_id, menu_id) = (row.id.clone(), row.id.clone(), row.id.clone());
-        let right = if hovered {
-            self.render_row_actions(row, cx).into_any_element()
-        } else {
-            h_flex().flex_none().gap(px(6.)).items_center().when(unread, |right| right.child(unread_dot(cx))).child(look::number(row.age.clone(), look::muted(cx), cx)).into_any_element()
+        let line = match self.sidebar.confirm_delete.as_deref() == Some(row.id.as_str()) {
+            true => self.render_delete_question(row, cx),
+            false => self.render_row_line(row, unread, hovered, cx),
         };
-        let title = self.render_row_title(row, unread);
-        let text = v_flex().flex_1().min_w_0().gap(px(2.)).child(h_flex().w_full().h(px(20.)).gap(px(8.)).items_center().child(title).child(right)).child(self.render_second_line(row, cx));
         let card = (hovered && !menu_open && self.sidebar.card_for.as_deref() == Some(row.id.as_str())).then(|| self.render_hover_card(row, cx));
         let (view, row_for_menu) = (cx.entity(), row.clone());
-        row_shape(SharedString::from(format!("mmwm-thread-{}", row.id)), None, selected, cx)
+        row_shape(SharedString::from(format!("mmwm-thread-{}", row.id)), Some(look::NAV_ROW_HEIGHT), selected, cx)
             .relative()
-            .py(px(6.))
-            .items_start()
-            .child(div().pt(px(3.)).child(status_ring(row.phase, self.frame, cx)))
-            .child(text)
+            .child(status_ring(row.phase, self.frame, cx))
+            .child(line)
             .children(card)
             .on_hover(cx.listener(move |this, hovered: &bool, _, cx| this.on_row_hover(&hover_id, *hovered, cx)))
             .on_mouse_down(MouseButton::Right, cx.listener(move |this, _, _, cx| this.on_row_right_click(&menu_id, cx)))
@@ -55,40 +51,43 @@ impl MmwmWindow {
             .into_any_element()
     }
 
+    /// The logo, the title and the age; the row's buttons take the age's place while the mouse is on it.
+    fn render_row_line(&self, row: &ThreadRowData, unread: bool, hovered: bool, cx: &mut Context<Self>) -> AnyElement {
+        let right = if hovered {
+            self.render_row_actions(row, cx).into_any_element()
+        } else {
+            h_flex().flex_none().gap(px(6.)).items_center().when(unread, |right| right.child(unread_dot(cx))).child(look::number(row.age.clone(), look::muted(cx), cx)).into_any_element()
+        };
+        h_flex()
+            .flex_1()
+            .min_w_0()
+            .gap(px(8.))
+            .items_center()
+            .child(provider_logo(&row.provider, px(14.), cx))
+            .child(self.render_row_title(row, unread, cx))
+            .child(right)
+            .into_any_element()
+    }
+
     /// The title, or a text box while the thread is renamed; a click in the box stays in the box.
-    fn render_row_title(&self, row: &ThreadRowData, unread: bool) -> AnyElement {
+    fn render_row_title(&self, row: &ThreadRowData, unread: bool, cx: &App) -> AnyElement {
         match self.sidebar.renaming.as_ref().filter(|renaming| renaming.thread_id == row.id) {
-            Some(renaming) => div().id("mmwm-rename").flex_1().min_w_0().on_click(|_, _, cx| cx.stop_propagation()).child(Input::new(&renaming.input)).into_any_element(),
-            None => div().flex_1().min_w_0().truncate().when(unread, |title| title.font_weight(FontWeight::SEMIBOLD)).child(row.title.clone()).into_any_element(),
+            Some(renaming) => div().id("mmwm-rename").flex_1().min_w_0().on_click(|_, _, cx| cx.stop_propagation()).child(Input::new(&renaming.input).small()).into_any_element(),
+            None => div().flex_1().min_w_0().truncate().when(unread, |title| title.font_weight(FontWeight::MEDIUM).text_color(look::ink(cx))).child(row.title.clone()).into_any_element(),
         }
     }
 
-    /// The agent's logo, the branch, the state word and the latest step; or the delete question.
-    fn render_second_line(&self, row: &ThreadRowData, cx: &mut Context<Self>) -> AnyElement {
-        let line = h_flex().w_full().min_w_0().gap(px(6.)).items_center().text_size(look::TEXT_SMALL).text_color(look::muted(cx));
-        if self.sidebar.confirm_delete.as_deref() == Some(row.id.as_str()) {
-            let delete_id = row.id.clone();
-            let delete = ghost_button(SharedString::from(format!("mmwm-delete-yes-{}", row.id)), "trash", "Delete", cx).text_color(look::red(cx)).on_click(cx.listener(move |this, _, window, cx| {
-                cx.stop_propagation();
-                this.delete_thread(delete_id.clone(), window, cx);
-            }));
-            let cancel = ghost_button(SharedString::from(format!("mmwm-delete-no-{}", row.id)), "close", "Cancel", cx).on_click(cx.listener(|this, _, _, cx| {
-                cx.stop_propagation();
-                this.cancel_delete(cx);
-            }));
-            return line.child(div().flex_1().min_w_0().truncate().child("Delete this thread?")).child(delete).child(cancel).into_any_element();
-        }
-        let word = row.phase.needs_a_word().then(|| div().flex_none().text_color(look::phase_color(row.phase, cx)).child(row.phase.label()));
-        let branch = row.worktree.clone().map(|branch| {
-            h_flex()
-                .flex_none()
-                .max_w(px(96.))
-                .gap(px(3.))
-                .items_center()
-                .child(ui::mirai_icon("branch").size(px(11.)).text_color(look::muted(cx)))
-                .child(look::number(branch, look::muted(cx), cx).min_w_0().flex_shrink(1.).truncate())
-        });
-        line.child(provider_logo(&row.provider, px(12.), cx)).children(branch).children(word).child(div().flex_1().min_w_0().truncate().child(row.last_step.clone())).into_any_element()
+    fn render_delete_question(&self, row: &ThreadRowData, cx: &mut Context<Self>) -> AnyElement {
+        let delete_id = row.id.clone();
+        let delete = ghost_button(SharedString::from(format!("mmwm-delete-yes-{}", row.id)), "trash", "Delete", cx).text_color(look::red(cx)).on_click(cx.listener(move |this, _, window, cx| {
+            cx.stop_propagation();
+            this.delete_thread(delete_id.clone(), window, cx);
+        }));
+        let cancel = ghost_button(SharedString::from(format!("mmwm-delete-no-{}", row.id)), "close", "Cancel", cx).on_click(cx.listener(|this, _, _, cx| {
+            cx.stop_propagation();
+            this.cancel_delete(cx);
+        }));
+        h_flex().flex_1().min_w_0().items_center().child(div().flex_1().min_w_0().truncate().child("Delete this thread?")).child(delete).child(cancel).into_any_element()
     }
 
     /// The card waits until the mouse rests on the row, so moving down the list does not flash cards.

@@ -7,7 +7,7 @@ use gpui_kit::*;
 use crate::MmwmWindow;
 use crate::data::needs_you::{NeedGroup, NeedItem, summary_line};
 use crate::data::thread_status::RowPhase;
-use crate::kit::{Sound, play, provider_logo, status_ring};
+use crate::kit::{Sound, outline_button, play, provider_logo, state_note, status_ring};
 use crate::look;
 
 const LIST_WIDTH: Pixels = px(400.);
@@ -27,13 +27,15 @@ impl MmwmWindow {
         let header = h_flex()
             .h(look::PAGE_HEADER_HEIGHT)
             .flex_none()
-            .px(px(20.))
+            .px(px(12.))
+            .items_center()
             .border_b_1()
             .border_color(look::hairline(cx))
             .child(look::two_tone("Needs you.", summary_line(&items), look::TEXT_READING, cx));
         let page = v_flex().size_full().child(header);
         let Some(item) = items.get(picked) else {
-            return page.child(v_flex().flex_1().items_center().justify_center().child(look::small("Questions, reviews and failures from every project show here.", cx)));
+            let start = outline_button("mmwm-needs-new", "New thread", cx).on_click(cx.listener(|this, _, window, cx| this.start_new_thread(None, window, cx)));
+            return page.child(state_note("check-circle", "Questions, reviews and failures from every project show here.", Some(start), cx));
         };
         let detail = self.render_need_detail(item, cx);
         page.child(h_flex().flex_1().min_h_0().w_full().items_stretch().child(self.render_need_list(&items, picked, cx)).child(detail))
@@ -47,7 +49,7 @@ impl MmwmWindow {
             if last_group != Some(group) {
                 let count = items.iter().filter(|item| item.group() == group).count();
                 list = list.child(
-                    h_flex().h(px(40.)).flex_none().px(px(20.)).items_center().justify_between().child(look::small(group.title(), cx)).child(look::number(count.to_string(), look::muted(cx), cx)),
+                    h_flex().h(look::NAV_ROW_HEIGHT).flex_none().px(px(16.)).items_center().justify_between().child(look::small(group.title(), cx)).child(look::number(count.to_string(), look::muted(cx), cx)),
                 );
                 last_group = Some(group);
             }
@@ -75,10 +77,12 @@ impl MmwmWindow {
         h_flex()
             .id(("mmwm-need", index))
             .flex_none()
-            .px(px(20.))
-            .py(px(9.))
-            .gap(px(12.))
+            .mx(px(8.))
+            .px(px(8.))
+            .py(px(6.))
+            .gap(px(8.))
             .items_start()
+            .rounded(ui::kit::tokens::radius_md())
             .cursor_pointer()
             .when(picked, |row| row.bg(look::selected_fill(cx)))
             .when(!picked, move |row| row.hover(move |style| style.bg(hover)))

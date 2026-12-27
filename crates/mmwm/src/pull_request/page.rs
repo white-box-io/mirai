@@ -9,7 +9,7 @@ use gpui_kit::*;
 
 use super::items::{Feedback, FeedbackItem};
 use crate::MmwmWindow;
-use crate::kit::{Sound, ghost_button, ink_button, outline_button, play, plural};
+use crate::kit::{Sound, ghost_button, ink_button, outline_button, play, plural, state_note};
 use crate::look;
 use crate::review::page_header;
 use crate::thread::markdown;
@@ -18,7 +18,7 @@ use crate::window::regions::Region;
 const LIST_WIDTH: Pixels = px(400.);
 
 fn section_head(title: &'static str, count: usize, cx: &App) -> Div {
-    h_flex().h(px(40.)).px(px(20.)).items_center().justify_between().child(look::small(title, cx)).child(look::number(count.to_string(), look::muted(cx), cx))
+    h_flex().h(look::NAV_ROW_HEIGHT).flex_none().px(px(16.)).items_center().justify_between().child(look::small(title, cx)).child(look::number(count.to_string(), look::muted(cx), cx))
 }
 
 /// (title, second line) of an item.
@@ -46,11 +46,17 @@ impl MmwmWindow {
         }));
         let header = page_header(look::two_tone(number, title, look::TEXT_READING, cx), refresh, self.back_to_thread(thread_id, cx), cx);
         let state = &self.pull_request;
-        let note = |text: String, cx: &App| v_flex().flex_1().items_center().justify_center().px(px(40.)).child(look::small(text, cx)).into_any_element();
         let body = match (&state.feedback, &state.problem) {
-            (_, Some(problem)) => note(problem.clone(), cx),
-            (None, None) if state.loading => note("Reading GitHub".into(), cx),
-            (None, None) => note("This thread has no pull request.".into(), cx),
+            (_, Some(problem)) => {
+                let again = outline_button("mmwm-pr-again", "Try again", cx).on_click(cx.listener(|this, _, _, cx| this.load_pull_request(cx)));
+                state_note("triangle-alert", problem.clone(), Some(again), cx).into_any_element()
+            }
+            (None, None) if state.loading => state_note("loader", "Reading GitHub", None, cx).into_any_element(),
+            (None, None) => {
+                let back_to = thread_id.to_string();
+                let back = outline_button("mmwm-pr-none-back", "Back to the thread", cx).on_click(cx.listener(move |this, _, window, cx| this.open_thread(back_to.clone(), window, cx)));
+                state_note("git-pull-request", "This thread has no pull request.", Some(back), cx).into_any_element()
+            }
             (Some(feedback), None) => h_flex().flex_1().min_h_0().w_full().items_stretch().child(self.feedback_list(feedback, cx)).child(self.feedback_detail(feedback, cx)).into_any_element(),
         };
         let foot = state.feedback.as_ref().filter(|feedback| !feedback.items().is_empty()).map(|feedback| self.feedback_foot(thread_id, feedback, cx));
@@ -61,9 +67,9 @@ impl MmwmWindow {
         let checks: Vec<AnyElement> = (0..feedback.failed.len()).map(|index| self.feedback_row(feedback, FeedbackItem::Check(index), cx)).collect();
         let comments: Vec<AnyElement> = (0..feedback.comments.len()).map(|index| self.feedback_row(feedback, FeedbackItem::Comment(index), cx)).collect();
         let passed = feedback.passed.iter().map(|name| {
-            h_flex().h(look::ROW_HEIGHT).px(px(20.)).gap(px(10.)).items_center().child(ui::mirai_icon("check").size(px(13.)).text_color(look::green(cx))).child(div().text_color(look::muted(cx)).truncate().child(name.clone()))
+            h_flex().h(look::ROW_HEIGHT).px(px(16.)).gap(px(8.)).items_center().child(ui::mirai_icon("check").text_color(look::green(cx))).child(div().text_color(look::muted(cx)).truncate().child(name.clone()))
         });
-        let running = (feedback.pending > 0).then(|| look::small(format!("{} still running", plural(feedback.pending, "check")), cx).px(px(20.)).py(px(8.)));
+        let running = (feedback.pending > 0).then(|| look::small(format!("{} still running", plural(feedback.pending, "check")), cx).px(px(16.)).py(px(8.)));
         v_flex()
             .id("mmwm-pr-list")
             .w(LIST_WIDTH)
@@ -99,9 +105,11 @@ impl MmwmWindow {
             .id(id)
             .h(px(52.))
             .flex_none()
-            .px(px(20.))
-            .gap(px(12.))
+            .mx(px(8.))
+            .px(px(8.))
+            .gap(px(8.))
             .items_center()
+            .rounded(ui::kit::tokens::radius_md())
             .cursor_pointer()
             .when(shown, |row| row.bg(look::selected_fill(cx)))
             .when(!shown, move |row| row.hover(move |style| style.bg(hover)))
@@ -126,7 +134,7 @@ impl MmwmWindow {
         let body = match item {
             FeedbackItem::Check(index) => {
                 let log = look::code(feedback.failed[index].1.clone(), look::ink(cx), cx);
-                div().p(px(16.)).bg(look::soft_fill(cx)).border_1().border_color(look::hairline(cx)).child(log).into_any_element()
+                look::card(cx).p(px(12.)).bg(look::soft_fill(cx)).child(log).into_any_element()
             }
             FeedbackItem::Comment(index) => markdown(format!("mmwm-pr-{}-{index}", feedback.number), &feedback.comments[index].body, look::TEXT_READING).into_any_element(),
         };
@@ -153,9 +161,9 @@ impl MmwmWindow {
             .on_click(cx.listener(move |this, _, window, cx| this.send_feedback(thread_id.clone(), window, cx)));
         let word = v_flex().flex_1().min_w_0().child(Input::new(&self.pull_request.word).appearance(false)).child(look::small("You see the fix in Review before it is pushed.", cx).px(px(12.)));
         h_flex()
-            .h(px(76.))
+            .h(px(64.))
             .flex_none()
-            .px(px(20.))
+            .px(px(12.))
             .gap(px(12.))
             .items_center()
             .border_t_1()

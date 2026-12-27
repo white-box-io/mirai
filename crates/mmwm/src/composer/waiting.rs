@@ -1,7 +1,7 @@
 //! Messages sent while the agent works, on top of the composer: each says when it goes in, and can go now, be
 //! edited (a click puts it back in the box) or be dropped.
 
-use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::component::h_flex;
 use gpui_kit::*;
 use hub::HubCall;
 
@@ -22,7 +22,7 @@ impl MmwmWindow {
         let rows: Vec<AnyElement> = waiting.iter().enumerate().take(ROWS_SHOWN).map(|(index, message)| self.waiting_row(&thread_id, index, message, cx)).collect();
         let more = waiting.len().saturating_sub(ROWS_SHOWN);
         let more = (more > 0).then(|| div().px(px(10.)).pb(px(4.)).child(look::number(format!("{more} more"), look::muted(cx), cx)));
-        Some(v_flex().w_full().children(rows).children(more).into_any_element())
+        Some(look::card(cx).w_full().flex().flex_col().p(px(4.)).children(rows).children(more).into_any_element())
     }
 
     fn waiting_row(&self, thread_id: &str, index: usize, message: &WaitingMessage, cx: &mut Context<Self>) -> AnyElement {
@@ -46,13 +46,13 @@ impl MmwmWindow {
             this.focus_composer(window, cx);
         }));
         let row = h_flex()
-            .h(px(34.))
+            .h(px(30.))
             .w_full()
             .pl(px(10.))
             .pr(px(4.))
             .gap(px(8.))
             .items_center()
-            .child(ui::mirai_icon(icon).size(px(13.)).text_color(look::muted(cx)))
+            .child(ui::mirai_icon(icon).text_color(look::muted(cx)))
             .child(edit)
             .child(look::number(when, look::muted(cx), cx))
             .child(send_now)

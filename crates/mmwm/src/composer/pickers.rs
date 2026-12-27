@@ -1,25 +1,14 @@
-//! The composer's chips on the left: the shared model chip and its picker (on Home for the thread that does not
-//! exist yet), and on Home where the new thread works. Chips are 30 high, 8 px inside, with no arrow.
+//! The composer's pickers, as in the main window: the shared model chip and its picker (on Home for the thread
+//! that does not exist yet), and on Home where the new thread works.
 
-use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::h_flex;
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::*;
+use ui::kit::composer::context_chip;
 
 use crate::MmwmWindow;
 use crate::data::draft_choice::DraftChoice;
 use crate::kit::{Sound, play};
-use crate::look;
 use crate::window::regions::Region;
-
-pub(super) fn chip(id: &'static str, icon: AnyElement, label: impl Into<SharedString>, color: Hsla) -> Button {
-    let content = h_flex().gap(px(8.)).items_center().child(icon).child(div().text_size(look::TEXT_UI).text_color(color).child(label.into()));
-    Button::new(id).ghost().h(px(30.)).px(px(8.)).child(content)
-}
-
-pub(super) fn chip_icon(name: &'static str, cx: &App) -> AnyElement {
-    ui::mirai_icon(name).size(px(15.)).text_color(look::muted(cx)).into_any_element()
-}
 
 impl MmwmWindow {
     /// The same chip and picker as the main window, for the open thread or, on Home, the next one.
@@ -50,9 +39,9 @@ impl MmwmWindow {
             return None;
         }
         let own = self.home_worktree;
-        let (icon, label) = if own { ("branch", "New worktree") } else { ("folder", "This folder") };
+        let (icon, label) = if own { ("worktree", "New worktree") } else { ("folder", "This folder") };
         let view = cx.entity();
-        let menu = chip("mmwm-place", chip_icon(icon, cx), label, look::muted(cx)).tooltip("Where the new thread works").dropdown_menu_with_anchor(Anchor::BottomLeft, move |menu, _, _| {
+        let menu = context_chip("mmwm-place", icon, label, true, cx).tooltip("Where the new thread works").dropdown_menu_with_anchor(Anchor::BottomLeft, move |menu, _, _| {
             let choice = |label: &'static str, worktree: bool| {
                 let view = view.clone();
                 PopupMenuItem::new(label).checked(own == worktree).on_click(move |_, _, cx| {

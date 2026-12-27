@@ -1,103 +1,115 @@
-//! mmwm's colours, sizes and text pieces, all from theme roles, so light and dark themes both work.
-//! Everything is square; only the composer is rounded. Colour means state: amber asks you, green is ready or
-//! added, red failed or removed, the primary colour works now. The rest is ink and muted.
+//! mmwm's colours, sizes and text pieces, all from the v2 palette, so light and dark themes both work.
+//! Corners are rounded like the main window's (rows 7, cards 12, the message box as the kit draws it). Colour
+//! means state: amber asks you, green is ready or added, red failed or removed, the accent marks focus. The rest
+//! is the three grays.
 
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::*;
+use ui::kit::tokens;
 
 use crate::data::thread_status::RowPhase;
 
-pub const TITLE_BAR_HEIGHT: Pixels = px(40.);
+pub const TITLE_BAR_HEIGHT: Pixels = px(36.);
 pub const SIDEBAR_WIDTH: Pixels = px(264.);
 pub const RIGHT_PANEL_WIDTH: Pixels = px(304.);
 /// The reading column: the time gutter and the text beside it.
 pub const CHAT_WIDTH: Pixels = px(720.);
 pub const GUTTER_WIDTH: Pixels = px(72.);
-pub const PAGE_HEADER_HEIGHT: Pixels = px(56.);
-pub const NAV_ROW_HEIGHT: Pixels = px(32.);
+pub const PAGE_HEADER_HEIGHT: Pixels = px(38.);
+pub const NAV_ROW_HEIGHT: Pixels = px(30.);
 pub const ROW_HEIGHT: Pixels = px(28.);
 
 /// One type scale: headings, questions, reading text, the interface, second lines, and mono for numbers and code.
-pub const TEXT_HEADING: Pixels = px(24.);
-pub const TEXT_QUESTION: Pixels = px(20.);
+pub const TEXT_HEADING: Pixels = px(18.);
+pub const TEXT_QUESTION: Pixels = px(18.);
 pub const TEXT_READING: Pixels = px(14.);
 pub const TEXT_UI: Pixels = px(13.);
 pub const TEXT_SMALL: Pixels = px(12.);
 pub const TEXT_CODE: Pixels = px(12.);
-pub const TEXT_NUMBER: Pixels = px(11.);
+pub const TEXT_NUMBER: Pixels = px(12.);
 
-/// The window behind the card.
+/// The recessed ground behind the panels.
 pub fn shell_bg(cx: &App) -> Hsla {
-    ui::synara::shell_bg(cx)
+    theme::palette(cx).recess
 }
 
+/// The top bar, the sidebar and the page.
 pub fn card_bg(cx: &App) -> Hsla {
-    cx.theme().background
+    theme::palette(cx).panel
+}
+
+/// Cards, the open tab and your message.
+pub fn raised(cx: &App) -> Hsla {
+    theme::palette(cx).raised
 }
 
 /// Dividers and the card's edge.
 pub fn hairline(cx: &App) -> Hsla {
-    if cx.theme().mode.is_dark() { white().opacity(0.09) } else { cx.theme().foreground.opacity(0.09) }
+    theme::palette(cx).line
 }
 
 /// A slightly stronger edge for buttons and boxes.
 pub fn box_edge(cx: &App) -> Hsla {
-    cx.theme().foreground.opacity(0.16)
+    theme::palette(cx).line_strong
 }
 
 pub fn ink(cx: &App) -> Hsla {
-    cx.theme().foreground
+    theme::palette(cx).text
+}
+
+/// Supporting text.
+pub fn text_soft(cx: &App) -> Hsla {
+    theme::palette(cx).text_soft
 }
 
 pub fn muted(cx: &App) -> Hsla {
-    cx.theme().muted_foreground
+    theme::palette(cx).text_muted
 }
 
 /// Marks that carry no words (spine ticks, unlit dots). Never for text: it is too light to read.
 pub fn dim(cx: &App) -> Hsla {
-    cx.theme().foreground.opacity(0.22)
+    theme::palette(cx).text_muted.opacity(0.45)
 }
 
 pub fn selected_fill(cx: &App) -> Hsla {
-    cx.theme().foreground.opacity(0.08)
+    theme::palette(cx).active
 }
 
 pub fn hover_fill(cx: &App) -> Hsla {
-    cx.theme().foreground.opacity(0.05)
+    theme::palette(cx).hover
 }
 
-/// The soft fill of boxes in the chat.
+/// The recessed fill of blocks inside a panel.
 pub fn soft_fill(cx: &App) -> Hsla {
-    cx.theme().foreground.opacity(0.03)
-}
-
-/// The composer's outer ring.
-pub fn ring_fill(cx: &App) -> Hsla {
-    cx.theme().foreground.opacity(0.055)
+    theme::palette(cx).recess
 }
 
 pub fn amber(cx: &App) -> Hsla {
-    cx.theme().warning
+    theme::palette(cx).amber
 }
 
 /// Work going on now.
 pub fn working(cx: &App) -> Hsla {
-    cx.theme().primary
+    theme::palette(cx).text_soft
 }
 
 pub fn green(cx: &App) -> Hsla {
-    cx.theme().success
+    theme::palette(cx).green
 }
 
 pub fn red(cx: &App) -> Hsla {
-    cx.theme().danger
+    theme::palette(cx).red
+}
+
+/// Focus and the drop target.
+pub fn accent(cx: &App) -> Hsla {
+    theme::palette(cx).accent
 }
 
 pub fn mono(cx: &App) -> SharedString {
     cx.theme().mono_font_family.clone()
 }
 
-/// The colour of a thread's ring and state word.
 /// A thread group's dot: no blue (user's taste), unknown colours gray.
 pub fn group_color(color: hub::GroupColor, cx: &App) -> Hsla {
     match color.shown() {
@@ -110,6 +122,7 @@ pub fn group_color(color: hub::GroupColor, cx: &App) -> Hsla {
     }
 }
 
+/// The colour of a thread's ring and state word.
 pub fn phase_color(phase: RowPhase, cx: &App) -> Hsla {
     match phase {
         RowPhase::Question => amber(cx),
@@ -118,6 +131,11 @@ pub fn phase_color(phase: RowPhase, cx: &App) -> Hsla {
         RowPhase::Failed => red(cx),
         RowPhase::Done | RowPhase::New => muted(cx),
     }
+}
+
+/// A card: raised, with a hairline and 12 px corners.
+pub fn card(cx: &App) -> Div {
+    div().rounded(tokens::radius_2xl()).border_1().border_color(hairline(cx)).bg(raised(cx))
 }
 
 /// Mono text at the number size: times, counts, keys.
@@ -155,10 +173,4 @@ pub fn plus_minus(added: usize, removed: usize, cx: &App) -> Div {
         .gap(px(6.))
         .children((added > 0).then(|| number(format!("+{added}"), green(cx), cx)))
         .children((removed > 0).then(|| number(format!("−{removed}"), red(cx), cx)))
-}
-
-/// The shadow under something that floats over the page: a picker, a hover card, the quick switch.
-pub fn float_shadow(cx: &App) -> Vec<BoxShadow> {
-    let strength = if cx.theme().mode.is_dark() { 0.45 } else { 0.14 };
-    vec![BoxShadow { color: black().opacity(strength), offset: point(px(0.), px(8.)), blur_radius: px(28.), spread_radius: px(0.), inset: false }]
 }

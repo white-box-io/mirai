@@ -17,12 +17,10 @@ use gpui_kit::component::v_flex;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use serde::{Deserialize, Serialize};
+use ui::kit::tokens;
 
 use crate::MmwmWindow;
 use crate::look;
-
-/// Rows are the one soft-cornered thing beside the composer.
-const ROW_RADIUS: Pixels = px(8.);
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -64,7 +62,7 @@ fn toggle(keys: &mut HashSet<String>, key: &str) {
     }
 }
 
-/// A sidebar row's shape: soft corners, 8 px from both edges, text 16 px in.
+/// A sidebar row's shape: 7 px corners, 8 px from both edges, text 16 px in; the selected one is filled and 500.
 fn row_shape(id: impl Into<ElementId>, height: Option<Pixels>, selected: bool, cx: &App) -> Stateful<Div> {
     let hover = look::hover_fill(cx);
     div()
@@ -75,9 +73,10 @@ fn row_shape(id: impl Into<ElementId>, height: Option<Pixels>, selected: bool, c
         .px(px(8.))
         .gap(px(8.))
         .items_center()
-        .rounded(ROW_RADIUS)
+        .rounded(tokens::radius_md())
         .cursor_pointer()
-        .when(selected, |row| row.bg(look::selected_fill(cx)))
+        .text_color(if selected { look::ink(cx) } else { look::text_soft(cx) })
+        .when(selected, |row| row.bg(look::selected_fill(cx)).font_weight(FontWeight::MEDIUM))
         .when(!selected, move |row| row.hover(move |style| style.bg(hover)))
 }
 

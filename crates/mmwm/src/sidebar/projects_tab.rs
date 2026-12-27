@@ -20,7 +20,7 @@ impl MmwmWindow {
         let rows: Vec<AnyElement> = projects.iter().map(|project| self.render_project(project, cx)).collect();
         let add = row_shape("mmwm-add-project", Some(look::NAV_ROW_HEIGHT), false, cx)
             .text_color(look::muted(cx))
-            .child(ui::mirai_icon("folder-plus").size(px(15.)).text_color(look::muted(cx)))
+            .child(ui::mirai_icon("folder-plus").text_color(look::muted(cx)))
             .child("Add project")
             .on_click(cx.listener(|this, _, window, cx| this.pick_project_folder(window, cx)));
         v_flex().w_full().gap(px(2.)).children(rows).child(add)
@@ -51,7 +51,7 @@ impl MmwmWindow {
             .group("mmwm-project")
             .py(px(7.))
             .items_start()
-            .child(ui::mirai_icon(if open { "folder-open" } else { "folder" }).size(px(15.)).mt(px(2.)).text_color(look::muted(cx)))
+            .child(ui::mirai_icon(if open { "folder-open" } else { "folder" }).mt(px(2.)).text_color(look::muted(cx)))
             .child(v_flex().flex_1().min_w_0().gap(px(2.)).child(first_line).child(second_line))
             .on_click(cx.listener(move |this, _, _, cx| {
                 play(Sound::Toggle);
@@ -94,7 +94,7 @@ impl MmwmWindow {
         let thread_id = row.id.clone();
         row_shape(SharedString::from(format!("mmwm-projects-thread-{}", row.id)), Some(look::NAV_ROW_HEIGHT), selected, cx)
             .child(status_ring(row.phase, self.frame, cx))
-            .child(div().flex_1().min_w_0().truncate().when(row.unread, |title| title.font_weight(FontWeight::SEMIBOLD)).child(row.title.clone()))
+            .child(div().flex_1().min_w_0().truncate().when(row.unread, |title| title.font_weight(FontWeight::MEDIUM).text_color(look::ink(cx))).child(row.title.clone()))
             .child(look::number(row.age.clone(), look::muted(cx), cx))
             .on_click(cx.listener(move |this, _, window, cx| {
                 play(Sound::ThreadSelect);

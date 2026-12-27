@@ -47,12 +47,12 @@ pub(crate) fn split_references(text: &str) -> (String, Vec<PathBuf>) {
 }
 
 pub(crate) fn thumb(path: &Path, cx: &App) -> Div {
-    let frame = div().h(THUMB_HEIGHT).flex_none().rounded(px(6.)).overflow_hidden().border_1().border_color(look::hairline(cx));
+    let frame = div().h(THUMB_HEIGHT).flex_none().rounded(ui::kit::tokens::radius_md()).overflow_hidden().border_1().border_color(look::hairline(cx));
     if is_image(path) {
         return frame.w(THUMB_WIDTH).child(img(path.to_path_buf()).size_full().object_fit(ObjectFit::Cover));
     }
     let name = file_name(&path.to_string_lossy());
-    let label = h_flex().h_full().px(px(10.)).gap(px(6.)).items_center().child(ui::mirai_icon("file").size(px(14.)).text_color(look::muted(cx)));
+    let label = h_flex().h_full().px(px(10.)).gap(px(6.)).items_center().child(ui::mirai_icon("file").text_color(look::muted(cx)));
     frame.child(label.child(look::code(name, look::ink(cx), cx).max_w(px(160.)).truncate()))
 }
 
@@ -102,7 +102,7 @@ impl MmwmWindow {
             .bg(look::ink(cx))
             .invisible()
             .group_hover("mmwm-attachment", |style| style.visible())
-            .child(ui::mirai_icon("close").size(px(10.)).text_color(look::card_bg(cx)))
+            .child(ui::mirai_icon("close").size(px(14.)).text_color(look::card_bg(cx)))
             .on_click(cx.listener(move |this, _, _, cx| {
                 if index < this.attached.len() {
                     this.attached.remove(index);

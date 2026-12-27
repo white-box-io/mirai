@@ -1,10 +1,11 @@
-//! Open threads as tabs in the title bar, so work on several projects is one click (or Ctrl+1..9) away. The shown
-//! tab is part of the card below it. Closing it moves to its neighbour, or Home when none is left.
+//! Open threads as v2 tabs in the title bar, so work on several projects is one click (or Ctrl+1..9) away. The
+//! shown tab is raised. Closing it moves to its neighbour, or Home when none is left.
 
-use gpui_kit::component::h_flex;
+use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use ui::kit::shell::tabs::{close_button, close_slot, raised_tab_fill, tab_label, tab_shell, tab_strip_row};
 
 use super::MmwmWindow;
 use super::nav::Page;
@@ -14,6 +15,7 @@ use crate::look;
 
 const TAB_WIDTH: Pixels = px(208.);
 const TAB_MIN_WIDTH: Pixels = px(96.);
+const TAB_GROUP: &str = "mmwm-tab";
 
 /// The tab list after `thread_id` closes, and the thread to show next when it was the shown one.
 pub(crate) fn after_close(tabs: &[String], thread_id: &str) -> (Vec<String>, Option<String>) {
@@ -60,54 +62,34 @@ impl MmwmWindow {
         let shown = self.page().thread_id().map(String::from);
         let tabs: Vec<AnyElement> = self.snapshot.tabs.iter().enumerate().map(|(index, tab)| self.render_tab(index, tab, shown.as_deref() == Some(tab.id.as_str()), cx)).collect();
         let new_tab = icon_button("mmwm-new-tab", "plus", "New thread  Ctrl N", 28., cx)
-            .ml(px(6.))
+            .ml(px(4.))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_click(cx.listener(|this, _, window, cx| this.start_new_thread(None, window, cx)));
-        h_flex().id("mmwm-tabs").flex_1().min_w_0().h_full().items_center().overflow_x_scroll().children(tabs).child(new_tab)
+        tab_strip_row("mmwm-tabs").children(tabs).child(new_tab)
     }
 
     fn render_tab(&self, index: usize, tab: &TabData, active: bool, cx: &mut Context<Self>) -> AnyElement {
-        let hover = look::hover_fill(cx);
+        let theme = cx.theme().clone();
         let (open_id, close_id, middle_id) = (tab.id.clone(), tab.id.clone(), tab.id.clone());
-        let loud = active || tab.unread;
-        let close = div().when(!active, |close| close.invisible().group_hover("mmwm-tab", |style| style.visible())).child(
-            icon_button(SharedString::from(format!("mmwm-tab-close-{}", tab.id)), "close", "Close  Ctrl W", 18., cx)
-                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    cx.stop_propagation();
-                    this.close_tab(close_id.clone(), window, cx);
-                })),
+        let view = cx.entity();
+        let close = close_button(
+            SharedString::from(format!("mmwm-tab-close-{}", tab.id)),
+            "Close  Ctrl W",
+            &theme,
+            Box::new(move |window, cx| view.update(cx, |this, cx| this.close_tab(close_id.clone(), window, cx))),
         );
         let title = tab.title.clone();
         let tip = if index < 9 { format!("{title}  Ctrl {}", index + 1) } else { title.clone() };
-        h_flex()
-            .id(SharedString::from(format!("mmwm-tab-{}", tab.id)))
-            .group("mmwm-tab")
-            .w(TAB_WIDTH)
-            .min_w(TAB_MIN_WIDTH)
+        let shell = tab_shell(format!("mmwm-tab-{}", tab.id), active, &theme);
+        let shell = if active { raised_tab_fill(shell, cx) } else { shell };
+        shell
+            .group(TAB_GROUP)
             .flex_shrink(1.)
-            .h_full()
-            .pl(px(12.))
-            .pr(px(6.))
-            .gap(px(8.))
-            .items_center()
-            .cursor_pointer()
-            .border_x_1()
-            .border_t_1()
-            .border_color(if active { look::hairline(cx) } else { transparent_black() })
-            .when(active, |line| line.bg(look::card_bg(cx)))
-            .when(!active, move |line| line.hover(move |style| style.bg(hover)))
+            .min_w(TAB_MIN_WIDTH)
+            .max_w(TAB_WIDTH)
             .child(status_ring(tab.phase, self.frame, cx))
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .truncate()
-                    .text_color(if loud { look::ink(cx) } else { look::muted(cx) })
-                    .when(loud, |line| line.font_weight(if tab.unread { FontWeight::SEMIBOLD } else { FontWeight::MEDIUM }))
-                    .child(title),
-            )
-            .child(close)
+            .child(tab_label(title, false).flex_1().when(tab.unread, |label| label.text_color(look::ink(cx)).font_weight(FontWeight::MEDIUM)))
+            .child(close_slot(close, active, TAB_GROUP.into(), &theme))
             .tooltip(move |window, cx| Tooltip::new(tip.clone()).build(window, cx))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_mouse_down(MouseButton::Middle, cx.listener(move |this, _, window, cx| this.close_tab(middle_id.clone(), window, cx)))

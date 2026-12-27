@@ -1,11 +1,11 @@
-//! The mono line on top of the composer: the project and its branch, and how much is going on there.
+//! The row on the message box's frame: the project, where a new thread works, its branch, and how much is going
+//! on there.
 
-use gpui_kit::component::h_flex;
 use gpui_kit::*;
+use ui::kit::composer::{context_chip, context_note, context_row};
 
 use crate::MmwmWindow;
 use crate::kit::plural;
-use crate::look;
 
 /// "2 agents, 3 files"; nothing when both are zero.
 fn counts(agents: usize, files: usize) -> String {
@@ -13,20 +13,17 @@ fn counts(agents: usize, files: usize) -> String {
 }
 
 impl MmwmWindow {
-    pub(super) fn render_strip(&self, cx: &App) -> impl IntoElement + use<> {
+    pub(super) fn render_context_row(&self, cx: &mut Context<Self>) -> AnyElement {
         let facts = &self.shown.composer;
-        let muted = look::muted(cx);
-        let branch = self.branches.of(&self.current_folder()).map(|branch| look::number(branch, muted, cx));
-        h_flex()
-            .h(px(24.))
-            .px(px(10.))
-            .gap(px(8.))
-            .items_center()
-            .child(ui::mirai_icon("sparkle").size(px(12.)).text_color(muted))
-            .child(look::number(facts.project.clone(), look::ink(cx), cx))
+        let project = context_chip("mmwm-context-project", "folder", facts.project.clone(), false, cx);
+        let branch = self.branches.of(&self.current_folder()).map(|branch| context_chip("mmwm-context-branch", "branch", branch, false, cx));
+        context_row()
+            .child(project)
+            .children(self.render_place_picker(cx))
             .children(branch)
             .child(div().flex_1())
-            .child(look::number(counts(facts.workers, facts.files), muted, cx))
+            .child(context_note(counts(facts.workers, facts.files), cx))
+            .into_any_element()
     }
 }
 

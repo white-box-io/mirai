@@ -45,7 +45,7 @@ impl MmwmWindow {
             .cursor_pointer()
             .hover(move |style| style.text_color(ink))
             .child(look::number(plural(count, "step"), look::muted(cx), cx))
-            .child(ui::mirai_icon(if open { "chevron-down" } else { "chevron-right" }).size(px(11.)).text_color(look::muted(cx)))
+            .child(ui::mirai_icon(if open { "chevron-down" } else { "chevron-right" }).text_color(look::muted(cx)))
             .on_click(cx.listener(move |this, _, _, cx| {
                 // The steps are the row above; this one turns its arrow.
                 this.timeline.remeasure(row);

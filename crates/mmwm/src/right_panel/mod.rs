@@ -1,5 +1,5 @@
-//! The panel beside a chat: the plan, what changed, the workers, the pull request and the branch. Sections part
-//! with hairlines, and a section with nothing in it is left out.
+//! The panel beside a chat: the plan, what changed, the workers, the pull request and the branch. Each section is
+//! a card, and a section with nothing in it is left out.
 
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -15,11 +15,11 @@ use crate::window::nav::Page;
 const FILES_SHOWN: usize = 12;
 
 fn section(cx: &App) -> Div {
-    v_flex().p(px(20.)).gap(px(10.)).border_b_1().border_color(look::hairline(cx))
+    look::card(cx).flex().flex_col().flex_none().mx(px(8.)).mt(px(8.)).p(px(12.)).gap(px(8.))
 }
 
 fn section_head(title: impl Into<SharedString>, right: impl IntoElement) -> Div {
-    h_flex().items_center().justify_between().child(div().font_weight(FontWeight::SEMIBOLD).child(title.into())).child(right)
+    h_flex().items_center().justify_between().child(div().font_weight(FontWeight::MEDIUM).child(title.into())).child(right)
 }
 
 fn plan_row(step: &str, status: &str, cx: &App) -> Div {
@@ -29,7 +29,7 @@ fn plan_row(step: &str, status: &str, cx: &App) -> Div {
         _ => ("circle", look::muted(cx)),
     };
     let text = div().flex_1().min_w_0().when(status == "completed", |text| text.text_color(look::muted(cx))).child(step.to_string());
-    h_flex().gap(px(10.)).items_start().child(div().pt(px(2.)).child(ui::mirai_icon(icon).size(px(14.)).text_color(color))).child(text)
+    h_flex().gap(px(10.)).items_start().child(div().pt(px(2.)).child(ui::mirai_icon(icon).text_color(color))).child(text)
 }
 
 /// "2 failed", "1 running", "5 passed": the parts that are not zero.
@@ -48,6 +48,7 @@ impl MmwmWindow {
             .id("mmwm-panel")
             .size_full()
             .overflow_y_scroll()
+            .pb(px(8.))
             .children(self.plan_section(cx))
             .child(self.changes_section(&thread_id, cx))
             .children(self.workers_section(cx))
@@ -84,10 +85,11 @@ impl MmwmWindow {
         h_flex()
             .id(("mmwm-panel-file", index))
             .h(look::ROW_HEIGHT)
-            .mx(px(-8.))
-            .px(px(8.))
+            .mx(px(-6.))
+            .px(px(6.))
             .gap(px(8.))
             .items_center()
+            .rounded(ui::kit::tokens::radius_md())
             .cursor_pointer()
             .hover(move |style| style.bg(hover))
             .child(look::code(change.file_name.clone(), look::ink(cx), cx).flex_1().min_w_0().truncate())
@@ -120,10 +122,11 @@ impl MmwmWindow {
         h_flex()
             .id(SharedString::from(format!("mmwm-worker-{thread_id}")))
             .h(px(44.))
-            .mx(px(-8.))
-            .px(px(8.))
-            .gap(px(10.))
+            .mx(px(-6.))
+            .px(px(6.))
+            .gap(px(8.))
             .items_center()
+            .rounded(ui::kit::tokens::radius_md())
             .cursor_pointer()
             .hover(move |style| style.bg(hover))
             .child(provider_logo(&worker.provider, px(16.), cx))
@@ -155,10 +158,10 @@ impl MmwmWindow {
         let row = h_flex()
             .gap(px(8.))
             .items_center()
-            .child(ui::mirai_icon("branch").size(px(13.)).text_color(look::muted(cx)))
+            .child(ui::mirai_icon("branch").text_color(look::muted(cx)))
             .child(look::code(branch, look::ink(cx), cx).flex_1().min_w_0().truncate())
             .children((files > 0).then(|| look::number(plural(files, "file"), look::muted(cx), cx)));
-        Some(section(cx).border_color(transparent_black()).child(row))
+        Some(section(cx).child(row))
     }
 }
 
