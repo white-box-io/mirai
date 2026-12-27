@@ -448,6 +448,6 @@ impl MiraiWindow {
 
     pub(crate) fn look_differs_from_defaults(&self) -> bool {
         let preferences = agent::store::load_preferences();
-        !preferences.dark_theme_name.is_empty() || !preferences.light_theme_name.is_empty() || preferences.editor_no_wrap || preferences.format_on_save_off || preferences.hide_thread_backdrop || preferences.backdrop_blur_percent.is_some() || preferences.working_animation != agent::store::WorkingAnimation::Drive
+        !preferences.dark_theme_name.is_empty() || !preferences.light_theme_name.is_empty() || preferences.editor_no_wrap || preferences.format_on_save_off || preferences.hide_thread_backdrop || preferences.backdrop_blur_percent.is_some() || preferences.working_animation != agent::store::WorkingAnimation::default()
     }
 }

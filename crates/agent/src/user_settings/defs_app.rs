@@ -22,11 +22,11 @@ fn animation_name(animation: WorkingAnimation) -> String {
 }
 
 fn animation_from_name(name: &str) -> WorkingAnimation {
-    if name == "bloom" { WorkingAnimation::Bloom } else { WorkingAnimation::Drive }
+    if name == "drive" { WorkingAnimation::Drive } else { WorkingAnimation::Bloom }
 }
 
 fn corners_name(stored: &str) -> String {
-    if stored.is_empty() { "sharp".to_string() } else { stored.to_string() }
+    if stored.is_empty() { "round".to_string() } else { stored.to_string() }
 }
 
 pub fn app_defs() -> Vec<SettingDef> {

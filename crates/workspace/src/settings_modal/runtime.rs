@@ -140,7 +140,7 @@ impl MiraiWindow {
             terminal::set_font(next.terminal_font_size, &next.terminal_font_family);
         }
         if previous.is_none_or(|before| before.corner_base != next.corner_base) {
-            ui::kit::tokens::set_corner_base(next.corner_base);
+            theme::set_corner_base(next.corner_base, cx);
             window.refresh();
         }
         if previous.is_none_or(|before| before.cursor_blinks != next.cursor_blinks) {
@@ -171,17 +171,17 @@ mod tests {
         assert_eq!(settings.editor, EditorOptions::default());
         assert!(settings.soft_wrap && settings.minimap_on && settings.format_on_save && settings.cursor_blinks);
         assert_eq!(settings.tab_size, 4);
-        assert_eq!(settings.corner_base, 0.);
+        assert_eq!(settings.corner_base, 8.);
         assert!(settings.files_exclude.is_empty());
     }
 
     #[::core::prelude::v1::test]
     fn a_changed_preference_shows_in_the_runtime_settings() {
-        let preferences = Preferences { editor_font_size: 18., editor_use_tabs: true, ui_corners: "round".into(), editor_cursor_blink_off: true, ..Default::default() };
+        let preferences = Preferences { editor_font_size: 18., editor_use_tabs: true, ui_corners: "soft".into(), editor_cursor_blink_off: true, ..Default::default() };
         let settings = RuntimeSettings::from_preferences(&preferences);
         assert_eq!(settings.editor.font_size, 18.);
         assert!(settings.editor.use_tabs);
-        assert_eq!(settings.corner_base, 8.);
+        assert_eq!(settings.corner_base, 4.);
         assert!(!settings.cursor_blinks);
         assert_ne!(settings, RuntimeSettings::from_preferences(&Preferences::default()));
     }

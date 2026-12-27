@@ -1,12 +1,11 @@
 //! The named type scale and corner roles every screen should use instead of literal sizes.
 //! Type follows the macOS text styles (body 13 px) and grows with the font size set in Settings.
-//! Corners (user, 2026-12-24): sidebar rows and fields are fixed at 8 px whatever the Corners setting says;
-//! the composer keeps the radius it already had; everything else follows the Corners setting.
+//! Corners follow the Corners setting; at Round they are the v2 design's numbers.
 
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::*;
 
-use super::tokens::radius_2xl;
+use super::tokens::{corner, radius_2xl};
 
 /// Base size the ratios below are written against.
 const BODY_PX: f32 = 13.;
@@ -66,25 +65,22 @@ pub fn type_style<E: Styled>(element: E, style: TypeStyle, cx: &App) -> E {
     element.text_size(style.size(cx)).line_height(relative(style.leading()))
 }
 
-/// Sidebar rows in both windows: always 8 px.
-pub const ROW_RADIUS: Pixels = px(8.);
-/// Text fields, search boxes, dropdown triggers: always 8 px.
-pub const FIELD_RADIUS: Pixels = px(8.);
-
+/// Sidebar rows in both windows.
 pub fn radius_row() -> Pixels {
-    ROW_RADIUS
+    corner(8.)
 }
 
+/// Text fields, search boxes, dropdown triggers.
 pub fn radius_field() -> Pixels {
-    FIELD_RADIUS
+    corner(8.)
 }
 
-/// The composer shell: the same radius it had before the scale existed.
+/// The message box.
 pub fn radius_composer() -> Pixels {
     radius_2xl()
 }
 
-/// Square on purpose (cards, panels, tabs under the user's square-corners rule).
+/// Square on purpose: docked panels, edge to edge.
 pub fn radius_none() -> Pixels {
     px(0.)
 }
@@ -109,11 +105,5 @@ mod tests {
     #[::core::prelude::v1::test]
     fn small_body_sizes_never_go_below_nine() {
         assert_eq!(TypeStyle::Caption.px_for_body(8.), 9.);
-    }
-
-    #[::core::prelude::v1::test]
-    fn rows_and_fields_stay_at_eight() {
-        assert_eq!(radius_row(), px(8.));
-        assert_eq!(radius_field(), px(8.));
     }
 }

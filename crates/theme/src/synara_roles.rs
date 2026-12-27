@@ -11,6 +11,7 @@
 //!   border_light           ink 4.6%                button_secondary / sidebar_selected  ink 2.6%
 //!   button_secondary_hover / sidebar_hover  ink 3.9%   elevated_secondary  ink 0.6%
 
+use crate::palette::Palette;
 use gpui_kit::{Global, Hsla, Rgba};
 
 const LIGHT_CONTRAST: f32 = -0.525;
@@ -104,6 +105,22 @@ pub fn synara_light() -> SynaraRoles {
 
 pub fn synara_dark() -> SynaraRoles {
     dark_roles(DARK_INK, DARK_ACCENT)
+}
+
+/// Mirai v2: the roles are the palette's own colours.
+pub fn from_palette(palette: &Palette) -> SynaraRoles {
+    SynaraRoles {
+        accent: palette.accent,
+        foreground_secondary: palette.text_soft,
+        button_secondary: palette.raised,
+        button_secondary_hover: palette.hover,
+        border: palette.line,
+        border_focus: palette.accent,
+        border_light: palette.line,
+        sidebar_selected: palette.active,
+        sidebar_hover: palette.hover,
+        elevated_secondary: palette.raised,
+    }
 }
 
 /// Other themes: the same formulas on that theme's own text and link colours.

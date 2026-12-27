@@ -1,5 +1,5 @@
-//! App assets: Hairline icons (MIT, github.com/Hairline-UI/hairline-icons) drawn over the bundled
-//! Lucide set. An icon Hairline does not have falls back to the bundled one. Also the Mirai logo mark.
+//! App assets: Mirai's own solid icons first, then Hairline icons (MIT, github.com/Hairline-UI/hairline-icons), then the
+//! bundled Lucide set, so gpui-kit's components draw the same icons as the app. Also the Mirai logo mark.
 
 use std::borrow::Cow;
 
@@ -22,6 +22,27 @@ struct LogoMarks;
 #[folder = "../../assets/icons"]
 #[include = "*.svg"]
 struct MiraiIcons;
+
+/// Lucide names Mirai draws under another name; every other name is looked up as it is.
+fn mirai_name(lucide_name: &str) -> &str {
+    match lucide_name {
+        "x.svg" => "close.svg",
+        "circle-x.svg" => "x-circle.svg",
+        "circle-check.svg" => "check-circle.svg",
+        "circle-alert.svg" => "error.svg",
+        "ellipsis.svg" => "more.svg",
+        "message-square.svg" => "message.svg",
+        "refresh-cw.svg" | "rotate-cw.svg" => "refresh.svg",
+        "git-branch.svg" => "branch.svg",
+        "chart-column.svg" => "usage.svg",
+        "square-terminal.svg" => "terminal.svg",
+        "loader-circle.svg" => "loader.svg",
+        "settings-2.svg" => "settings.svg",
+        "trash-2.svg" => "trash.svg",
+        "bookmark.svg" => "browser-bookmarks.svg",
+        other => other,
+    }
+}
 
 /// Lucide names that Hairline draws under another name.
 fn hairline_name(lucide_name: &str) -> &str {
@@ -54,6 +75,11 @@ impl AssetSource for MiraiAssets {
         }
         if let Some(icon_file) = path.strip_prefix("mirai-icons/")
             && let Some(icon) = MiraiIcons::get(icon_file)
+        {
+            return Ok(Some(icon.data));
+        }
+        if let Some(icon_file) = path.strip_prefix("icons/")
+            && let Some(icon) = MiraiIcons::get(mirai_name(icon_file))
         {
             return Ok(Some(icon.data));
         }

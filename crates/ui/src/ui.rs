@@ -27,7 +27,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use std::sync::Arc;
 
-/// One of Mirai's own icons from `assets/icons/`, drawn at the standard 18 px.
+/// One of Mirai's own icons from `assets/icons/`, drawn at the standard 16 px.
 pub fn mirai_icon(name: &'static str) -> Icon {
     Icon::empty().path(format!("mirai-icons/{name}.svg")).size(kit::tokens::ICON)
 }

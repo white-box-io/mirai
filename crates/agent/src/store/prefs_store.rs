@@ -71,6 +71,7 @@ pub fn load_preferences() -> Preferences {
     }
     let mut preferences = read_preferences_file(&path);
     migrate_keep_ready(&mut preferences);
+    super::look::adopt_current_look(&mut preferences);
     let generation = cache.as_ref().map_or(0, |cached| cached.generation);
     *cache = Some(CachedPreferences { path, file_time: modified, preferences: preferences.clone(), pending: false, generation });
     preferences

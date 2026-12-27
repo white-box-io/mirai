@@ -38,7 +38,7 @@ impl Render for EditorPane {
                     .h(relative(1.))
                     .font_family(self.options.effective_font_family())
                     .text_size(px(font_size))
-                    .when(self.options.line_height > 0., |editor| editor.line_height(px(font_size * self.options.line_height)));
+                    .line_height(self.options.effective_line_height());
                 let rulers = self.render_rulers(window, cx);
                 let focus_handle = file.editor.read(cx).focus_handle(cx);
                 let read_only = file.read_only;

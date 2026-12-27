@@ -14,7 +14,7 @@ pub struct EditorOptions {
     pub font_size: f32,
     /// Empty = the built-in code font.
     pub font_family: String,
-    /// Multiple of the font size; 0 = the editor's own.
+    /// Multiple of the font size; 0 = the built-in one.
     pub line_height: f32,
     pub use_tabs: bool,
     pub indent_guides: bool,
@@ -51,6 +51,11 @@ impl Default for EditorOptions {
 impl EditorOptions {
     pub fn effective_font_size(&self) -> f32 {
         if self.font_size > 0. { self.font_size } else { theme::CODE_FONT_SIZE }
+    }
+
+    pub fn effective_line_height(&self) -> Pixels {
+        let ratio = if self.line_height > 0. { self.line_height } else { theme::CODE_LINE_HEIGHT };
+        px((self.effective_font_size() * ratio).round())
     }
 
     pub fn effective_font_family(&self) -> SharedString {

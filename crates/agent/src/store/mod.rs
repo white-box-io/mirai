@@ -1,5 +1,6 @@
 //! Thread history and preferences on disk: small JSON files, written atomically.
 
+mod look;
 mod prefs_store;
 mod prefs_writer;
 mod threads_file;
@@ -217,7 +218,7 @@ pub struct Preferences {
     /// Language groups without a language server: rust, php, typescript, python, css, html, json.
     #[serde(default)]
     pub lsp_disabled: Vec<String>,
-    /// Theme names for dark and light mode (empty = One Dark / One Light).
+    /// Theme names for dark and light mode (empty = Mirai v2 Dark / Light).
     #[serde(default)]
     pub dark_theme_name: String,
     #[serde(default)]
@@ -382,12 +383,15 @@ pub struct Preferences {
     /// Seconds between automatic fetches; 0 = 180.
     #[serde(default)]
     pub git_autofetch_seconds: u32,
-    /// "sharp" (default, empty too), "soft" or "round".
+    /// "round" (default, empty too), "soft" or "sharp".
     #[serde(default)]
     pub ui_corners: String,
     /// Corner radius in px that overrides `ui_corners`; None = follow the corner choice.
     #[serde(default)]
     pub ui_radius: Option<f32>,
+    /// The design the look was last set for (`store::look`). Older than the app's: the new design is put on once.
+    #[serde(default)]
+    pub look_version: u32,
     /// Extension view containers shown as activity bar buttons, by container id. None = never chosen: every
     /// container counts as pinned, as before the Extensions menu existed.
     #[serde(default)]
@@ -399,9 +403,9 @@ pub struct Preferences {
 #[serde(rename_all = "lowercase")]
 pub enum WorkingAnimation {
     /// The 3x3 chevron sweep.
-    #[default]
     Drive,
-    /// The Mirai mark: sparkles light up one by one.
+    /// The Mirai mark, its petals lighting up one by one.
+    #[default]
     Bloom,
 }
 

@@ -119,7 +119,7 @@ pub fn view(language: Option<SharedString>, source: &str, window: &mut Window, c
             .my_1()
             .border_1()
             .border_color(theme.border)
-            .rounded(crate::kit::scale::ROW_RADIUS)
+            .rounded(crate::kit::scale::radius_row())
             .child(
                 h_flex()
                     .h(px(30.))
