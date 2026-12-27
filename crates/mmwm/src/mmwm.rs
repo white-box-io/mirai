@@ -50,7 +50,8 @@ pub(crate) fn open_settings(cx: &mut App) {
 }
 
 /// Draws the main window's model picker chip for a thread (logo, model, effort; opens its three-column picker).
-pub type ModelChip = std::rc::Rc<dyn Fn(String, &App) -> AnyElement>;
+/// The flag drops the thinking level when the row is narrow.
+pub type ModelChip = std::rc::Rc<dyn Fn(String, bool, &App) -> AnyElement>;
 
 struct ModelChipHook(ModelChip);
 
@@ -61,15 +62,15 @@ pub fn set_model_chip(model_chip: ModelChip, cx: &mut App) {
     cx.set_global(ModelChipHook(model_chip));
 }
 
-pub(crate) fn model_chip(thread_id: &str, cx: &App) -> Option<AnyElement> {
-    cx.try_global::<ModelChipHook>().map(|ModelChipHook(model_chip)| model_chip(thread_id.to_string(), cx))
+pub(crate) fn model_chip(thread_id: &str, compact: bool, cx: &App) -> Option<AnyElement> {
+    cx.try_global::<ModelChipHook>().map(|ModelChipHook(model_chip)| model_chip(thread_id.to_string(), compact, cx))
 }
 
 /// Called with the new pick when the draft's account, model or thinking changes in the picker.
 pub type OnDraftPick = std::rc::Rc<dyn Fn(data::draft_choice::DraftChoice, &mut App)>;
 
 /// Draws the same chip and picker for a thread that does not exist yet (Home).
-pub type DraftModelChip = std::rc::Rc<dyn Fn(data::draft_choice::DraftChoice, OnDraftPick, &App) -> AnyElement>;
+pub type DraftModelChip = std::rc::Rc<dyn Fn(data::draft_choice::DraftChoice, OnDraftPick, bool, &App) -> AnyElement>;
 
 struct DraftModelChipHook(DraftModelChip);
 
@@ -80,8 +81,8 @@ pub fn set_draft_model_chip(model_chip: DraftModelChip, cx: &mut App) {
     cx.set_global(DraftModelChipHook(model_chip));
 }
 
-pub(crate) fn draft_model_chip(choice: data::draft_choice::DraftChoice, on_pick: OnDraftPick, cx: &App) -> Option<AnyElement> {
-    cx.try_global::<DraftModelChipHook>().map(|DraftModelChipHook(model_chip)| model_chip(choice, on_pick, cx))
+pub(crate) fn draft_model_chip(choice: data::draft_choice::DraftChoice, on_pick: OnDraftPick, compact: bool, cx: &App) -> Option<AnyElement> {
+    cx.try_global::<DraftModelChipHook>().map(|DraftModelChipHook(model_chip)| model_chip(choice, on_pick, compact, cx))
 }
 
 struct MmwmWindowHandle(AnyWindowHandle);

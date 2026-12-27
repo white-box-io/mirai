@@ -58,7 +58,7 @@ impl MiraiWindow {
     pub(crate) fn render_access_pill(&self, thread: Option<&ThreadSnapshot>, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let theme = cx.theme().clone();
         let pill = AccessPill::of(thread);
-        let content = composer_kit::mode_chip_content(pill.label(), &theme);
+        let content = composer_kit::mode_chip_content(pill.label(), self.composer_row_width.is_compact(), &theme);
         let (hub, view) = (self.hub.clone(), cx.entity());
         composer_kit::pill("thread-access", false, &theme).child(content).tooltip("What the agent may do without asking").dropdown_menu_with_anchor(Anchor::BottomLeft, move |menu, _, _| {
             agent::sounds::play(agent::sounds::Sound::MenuOpen);

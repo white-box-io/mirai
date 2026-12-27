@@ -14,7 +14,7 @@ pub fn text_area(state: &Entity<TextareaState>) -> Textarea {
 }
 
 /// The effort pill: bars, capitalised level name, chevron.
-pub fn effort_chip_content(levels: &[String], effort: Option<&String>, theme: &Theme) -> Div {
+pub fn effort_chip_content(levels: &[String], effort: Option<&String>, compact: bool, theme: &Theme) -> Div {
     let label = effort.map(|level| crate::chat_pickers::capitalized(level)).unwrap_or_else(|| "Effort".to_string());
-    ui::kit::composer::effort_chip_content(levels, effort, label, theme)
+    ui::kit::composer::effort_chip_content(levels, effort, label, compact, theme)
 }

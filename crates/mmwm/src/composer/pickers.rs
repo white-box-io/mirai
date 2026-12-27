@@ -13,14 +13,15 @@ use crate::window::regions::Region;
 impl MmwmWindow {
     /// The same chip and picker as the main window, for the open thread or, on Home, the next one.
     pub(super) fn render_model_picker(&self, cx: &mut Context<Self>) -> AnyElement {
+        let compact = self.composer_row_width.is_compact();
         let chip = match self.page().thread_id() {
-            Some(thread_id) => crate::model_chip(thread_id, cx),
+            Some(thread_id) => crate::model_chip(thread_id, compact, cx),
             None => {
                 let view = cx.entity().downgrade();
                 let on_pick: crate::OnDraftPick = std::rc::Rc::new(move |choice, cx| {
                     let _ = view.update(cx, |this, cx| this.pick_home_draft(choice, cx));
                 });
-                crate::draft_model_chip(self.home_draft.clone(), on_pick, cx)
+                crate::draft_model_chip(self.home_draft.clone(), on_pick, compact, cx)
             }
         };
         chip.unwrap_or_else(|| div().into_any_element())

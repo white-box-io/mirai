@@ -360,6 +360,8 @@ pub struct MiraiWindow {
     team_ui: agent_team::RoomUi,
     /// File whose Revert was clicked once; a second click reverts it.
     pending_revert: Option<String>,
+    /// Diff lines shown in a card of the Changes view after "Show more", by thread and path.
+    change_lines_shown: std::collections::HashMap<String, usize>,
     /// The open thread's conversation as a virtual list.
     messages: chat_list::ChatList,
     /// Terminal threads (CLI sessions) as stored, and the state of their page.
@@ -409,6 +411,8 @@ pub struct MiraiWindow {
     file_suggestions_dismissed: bool,
     /// True while the composer had focus and nothing else took it; a closed popover then hands focus back.
     composer_had_focus: std::cell::Cell<bool>,
+    composer_row_width: composer_kit::ControlRowWidth,
+    team_composer_row_width: composer_kit::ControlRowWidth,
     /// A thread was just opened by "New thread": the next paint puts the cursor in the composer.
     composer_focus_wanted: std::cell::Cell<bool>,
     /// Smart routing picked in the "+" menu before any thread exists; sent with the first message.

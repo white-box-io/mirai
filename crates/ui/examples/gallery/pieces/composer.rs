@@ -32,23 +32,25 @@ fn model_pill(theme: &Theme) -> AnyElement {
     composer::pill("gallery-model-pill", true, theme).child(content).tooltip("Codex 01 · gpt-5.5-codex").into_any_element()
 }
 
-fn effort_pill(theme: &Theme) -> AnyElement {
+fn effort_pill(compact: bool, theme: &Theme) -> AnyElement {
     let levels = effort_levels();
     let chosen = "medium".to_string();
-    let content = composer::effort_chip_content(&levels, Some(&chosen), "Medium".to_string(), theme);
+    let content = composer::effort_chip_content(&levels, Some(&chosen), "Medium".to_string(), compact, theme);
     composer::pill("gallery-effort-pill", false, theme).child(content).tooltip("Thinking effort").into_any_element()
 }
 
-fn mode_pill(theme: &Theme) -> AnyElement {
-    composer::pill("gallery-mode-pill", false, theme).child(composer::mode_chip_content("Ask first".to_string(), theme)).tooltip("Approval mode").into_any_element()
+fn mode_pill(compact: bool, theme: &Theme) -> AnyElement {
+    composer::pill("gallery-mode-pill", false, theme).child(composer::mode_chip_content("Ask first".to_string(), compact, theme)).tooltip("Approval mode").into_any_element()
 }
 
 fn composer_box(shared: &Shared, window: &mut Window, cx: &mut App) -> AnyElement {
     let theme = cx.theme().clone();
     let focused = shared.composer_text.read(cx).focus_handle(cx).is_focused(window);
-    let left = h_flex().flex_1().min_w_0().overflow_hidden().gap(px(8.)).items_center().child(composer::add_button("gallery-plus", cx)).child(model_pill(&theme)).child(effort_pill(&theme)).child(mode_pill(&theme));
+    let row_width = window.use_keyed_state("gallery-control-row", cx, |_, _| composer::ControlRowWidth::default()).read(cx).clone();
+    let compact = row_width.is_compact();
+    let left = h_flex().flex_1().min_w_0().overflow_hidden().gap(px(8.)).items_center().child(composer::add_button("gallery-plus", cx)).child(model_pill(&theme)).child(effort_pill(compact, &theme)).child(mode_pill(compact, &theme));
     let right = h_flex().flex_none().gap(px(8.)).items_center().child(composer::send_button("gallery-send", false, true, cx));
-    let controls = composer::control_row().child(left).child(right).into_any_element();
+    let controls = composer::control_row(&row_width).child(left).child(right).into_any_element();
     let context = composer::context_row().child(composer::context_chip("gallery-branch", "branch", "main", true, cx)).child(composer::context_note("2 files", cx)).into_any_element();
     composer::composer_frame(focused, vec![text_area(shared).into_any_element(), controls], Some(context), cx)
 }
@@ -64,7 +66,7 @@ fn buttons(_: &Shared, _: &mut Window, cx: &mut App) -> AnyElement {
 
 fn chips(_: &Shared, _: &mut Window, cx: &mut App) -> AnyElement {
     let theme = cx.theme().clone();
-    row().child(model_pill(&theme)).child(effort_pill(&theme)).child(mode_pill(&theme)).into_any_element()
+    row().child(model_pill(&theme)).child(effort_pill(false, &theme)).child(mode_pill(false, &theme)).into_any_element()
 }
 
 fn effort_bars(_: &Shared, _: &mut Window, cx: &mut App) -> AnyElement {

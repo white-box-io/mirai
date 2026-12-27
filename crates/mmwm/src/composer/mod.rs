@@ -118,7 +118,7 @@ impl MmwmWindow {
 
     fn render_controls(&mut self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let plus = add_button("mmwm-attach", cx).tooltip("Attach files").on_click(cx.listener(|this, _, window, cx| this.pick_files(window, cx)));
-        control_row()
+        control_row(&self.composer_row_width)
             .child(div().flex_none().child(plus))
             .child(div().flex_none().child(self.render_access_chip(cx)))
             .child(div().flex_1())

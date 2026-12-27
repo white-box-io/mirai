@@ -13,6 +13,22 @@ use crate::{MiraiWindow, muted_row};
 
 /// A second click on Revert must come within this time, else the first click is forgotten.
 const REVERT_CONFIRM_SECONDS: u64 = 4;
+/// Diff lines a card shows at first, and all cards together, so a large thread stays quick to draw.
+const LINES_PER_CARD: usize = 80;
+const LINES_IN_VIEW: usize = 800;
+const MORE_LINES: usize = 200;
+
+/// The first line count of each card: up to `LINES_PER_CARD`, until `LINES_IN_VIEW` is used up.
+fn first_line_counts(totals: impl Iterator<Item = usize>) -> Vec<usize> {
+    let mut left = LINES_IN_VIEW;
+    totals
+        .map(|total| {
+            let shown = total.min(LINES_PER_CARD).min(left);
+            left -= shown;
+            shown
+        })
+        .collect()
+}
 
 pub(super) fn line_counts(added: usize, removed: usize, cx: &App) -> Div {
     let palette = ::theme::palette(cx);
@@ -55,8 +71,9 @@ impl MiraiWindow {
         if thread.changes.is_empty() {
             column = column.child(muted_row("No file changes yet.", cx));
         }
-        for change in &thread.changes {
-            column = column.child(self.render_change_card(change, thread, cx));
+        let first_counts = first_line_counts(thread.changes.iter().map(|change| change.lines.len()));
+        for (change, first_count) in thread.changes.iter().zip(first_counts) {
+            column = column.child(self.render_change_card(change, first_count, thread, cx));
         }
         div()
             .relative()
@@ -66,12 +83,16 @@ impl MiraiWindow {
             .vertical_scrollbar(&self.changes_scroll)
     }
 
-    fn render_change_card(&self, change: &FileChange, thread: &ThreadSnapshot, cx: &mut Context<Self>) -> Div {
+    fn render_change_card(&self, change: &FileChange, first_count: usize, thread: &ThreadSnapshot, cx: &mut Context<Self>) -> Div {
         let palette = ::theme::palette(cx);
         let mut lines = v_flex().w_full().py_1().border_t_1().border_color(palette.line).font_family(cx.theme().mono_font_family.clone()).text_size(ui::synara::ui_sm_size(cx)).line_height(px(20.));
-        for (kind, text) in &change.lines {
+        let shown_key = format!("{}:{}", thread.id, change.path);
+        let shown = self.change_lines_shown.get(&shown_key).copied().unwrap_or(first_count);
+        for (kind, text) in change.lines.iter().take(shown) {
             lines = lines.child(diff_line(kind, text, false, cx));
         }
+        let hidden = change.lines.len().saturating_sub(shown);
+        let more = (hidden > 0).then(|| self.render_more_lines(shown_key, shown, hidden, cx));
         let confirming = self.pending_revert.as_deref() == Some(change.path.as_str());
         let (path, thread_id) = (change.path.clone(), thread.id.clone());
         let revert = Button::new(SharedString::from(format!("revert-{}", change.path)))
@@ -122,7 +143,16 @@ impl MiraiWindow {
             .child(line_counts(change.added, change.removed, cx))
             .child(revert)
             .child(open_in_zed);
-        ui::chat_card(cx).child(head).child(lines)
+        ui::chat_card(cx).child(head).child(lines).children(more)
+    }
+
+    fn render_more_lines(&self, shown_key: String, shown: usize, hidden: usize, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let label = if hidden > MORE_LINES { format!("Show {MORE_LINES} more of {hidden} lines") } else { format!("Show {hidden} more lines") };
+        let button = Button::new(SharedString::from(format!("more-lines-{shown_key}"))).ghost().small().label(label).on_click(cx.listener(move |this, _, _, cx| {
+            this.change_lines_shown.insert(shown_key.clone(), shown + MORE_LINES);
+            cx.notify();
+        }));
+        h_flex().w_full().p(px(4.)).border_t_1().border_color(::theme::palette(cx).line).child(button)
     }
 
     /// True on the second click for the same `key`; the first one only arms it.
@@ -202,5 +232,18 @@ fn revert_outcome(file: &std::path::Path, thread_id: &str) -> String {
     match revert_file_on_disk(file, thread_id) {
         Ok(done) => format!("{name}: {done}"),
         Err(error) => format!("could not revert {name}: {error}"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::first_line_counts;
+
+    #[::core::prelude::v1::test]
+    fn cards_are_capped_one_by_one_and_together() {
+        assert_eq!(first_line_counts([10, 500].into_iter()), vec![10, 80]);
+        let many = first_line_counts([80; 12].into_iter());
+        assert_eq!(many.iter().sum::<usize>(), 800);
+        assert_eq!(many[11], 0);
     }
 }

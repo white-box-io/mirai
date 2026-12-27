@@ -64,6 +64,7 @@ pub struct MmwmWindow {
     pub(crate) attached: Vec<std::path::PathBuf>,
     pub(crate) suggest: Suggest,
     pub(crate) access_menu: AccessMenu,
+    pub(crate) composer_row_width: ui::kit::composer::ControlRowWidth,
     /// Unsent messages by page (thread id, or "" for Home), so a draft stays with its thread.
     drafts: HashMap<String, Draft>,
 
@@ -125,6 +126,7 @@ impl MmwmWindow {
             attached: Vec::new(),
             suggest: Default::default(),
             access_menu: AccessMenu::new(window, cx),
+            composer_row_width: Default::default(),
             drafts: HashMap::new(),
             timeline: Timeline::new(),
             open_groups: HashMap::new(),

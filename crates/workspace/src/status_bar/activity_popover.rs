@@ -3,6 +3,7 @@
 
 use std::cell::RefCell;
 use std::rc::Rc;
+use std::time::Duration;
 
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme as _, h_flex};
@@ -16,17 +17,29 @@ const WIDTH: Pixels = px(260.);
 const LIFT: Pixels = px(-5.);
 const ROW_HEIGHT: Pixels = px(30.);
 const SUB_ROW_HEIGHT: Pixels = px(22.);
+const REFRESH_EVERY: Duration = Duration::from_secs(2);
+
+/// What the rows show about the agents and memory, read on a timer and not on each render.
+#[derive(Clone, Copy, Default)]
+struct ActivityFacts {
+    totals: agent::pool::PoolTotals,
+    at_limit: usize,
+    own_ram_mb: u64,
+}
 
 pub(crate) struct ActivityPopover {
     open: bool,
     focus: FocusHandle,
     /// Where the button was last painted, so a press on it is not taken as a press outside the popover.
     button: Rc<RefCell<Option<Bounds<Pixels>>>>,
+    facts: ActivityFacts,
+    /// Runs only while the popover is open; dropping it stops the timer.
+    refresh: Option<Task<()>>,
 }
 
 impl ActivityPopover {
     pub(crate) fn new(cx: &mut App) -> Self {
-        Self { open: false, focus: cx.focus_handle(), button: Rc::default() }
+        Self { open: false, focus: cx.focus_handle(), button: Rc::default(), facts: ActivityFacts::default(), refresh: None }
     }
 }
 
@@ -97,14 +110,38 @@ impl MiraiWindow {
             return;
         }
         self.activity_popover.open = true;
+        self.refresh_activity_while_open(cx);
         window.focus(&self.activity_popover.focus, cx);
         cx.notify();
     }
 
     fn close_activity_popover(&mut self, cx: &mut Context<Self>) {
         if std::mem::take(&mut self.activity_popover.open) {
+            self.activity_popover.refresh = None;
             cx.notify();
         }
+    }
+
+    fn refresh_activity_while_open(&mut self, cx: &mut Context<Self>) {
+        self.activity_popover.facts = self.read_activity_facts();
+        self.activity_popover.refresh = Some(cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(REFRESH_EVERY).await;
+                let updated = this.update(cx, |this, cx| {
+                    this.activity_popover.facts = this.read_activity_facts();
+                    cx.notify();
+                });
+                if updated.is_err() {
+                    break;
+                }
+            }
+        }));
+    }
+
+    fn read_activity_facts(&self) -> ActivityFacts {
+        let hub = self.hub.read();
+        let at_limit = hub.pool.all_agents().iter().filter(|slot| slot.status.lock().map(|status| status.limit.is_some()).unwrap_or(false)).count();
+        ActivityFacts { totals: hub.pool.totals(), at_limit, own_ram_mb: agent::winproc::own_ram_bytes() / 1_048_576 }
     }
 
     fn float_activity_popover(&self, running: usize, cx: &mut Context<Self>) -> AnyElement {
@@ -139,16 +176,11 @@ impl MiraiWindow {
     }
 
     fn render_activity_rows(&self, running: usize, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let (totals, limited) = {
-            let hub = self.hub.read();
-            let limited = hub.pool.all_agents().iter().filter(|slot| slot.status.lock().map(|status| status.limit.is_some()).unwrap_or(false)).count();
-            (hub.pool.totals(), limited)
-        };
-        let own_ram_mb = agent::winproc::own_ram_bytes() / 1_048_576;
+        let ActivityFacts { totals, at_limit, own_ram_mb } = self.activity_popover.facts;
         let agents_ram_mb = totals.ram_bytes / 1_048_576;
         let mono = cx.theme().mono_font_family.clone();
 
-        let counts = agents_label(&[(totals.ready, "ready"), (totals.busy, "busy"), (totals.starting, "starting"), (totals.frozen, "frozen"), (totals.down, "down"), (limited, "at limit")]);
+        let counts = agents_label(&[(totals.ready, "ready"), (totals.busy, "busy"), (totals.starting, "starting"), (totals.frozen, "frozen"), (totals.down, "down"), (at_limit, "at limit")]);
         let summary = SharedString::from(format!("{} ready · {} busy · {} frozen · {} off · {} warm · agents {} MB", totals.ready, totals.busy, totals.frozen, totals.stopped, totals.warm, agents_ram_mb));
         let agents = popover_row("pool-status", popover_icon("threads", cx), "Agents", counts, cx)
             .cursor_pointer()

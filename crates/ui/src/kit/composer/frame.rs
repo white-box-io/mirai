@@ -1,6 +1,9 @@
 //! The message box (`.bezel`, `.composer`, `.ctx` in the v2 frames): a blue frame that holds the input and, under it,
 //! the row with the folder, the branch and what changed.
 
+use std::cell::Cell;
+use std::rc::Rc;
+
 use crate::kit::tokens;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::*;
@@ -8,8 +11,25 @@ use gpui_kit::*;
 /// The box's side padding; rows inside line up with it.
 pub const BOX_PADDING: Pixels = px(14.);
 const BEZEL: Pixels = px(4.);
-const COMPACT_BELOW: u32 = 360;
-static CONTROL_ROW_WIDTH: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+const COMPACT_BELOW: Pixels = px(360.);
+
+/// How wide one message box's control row was last drawn. The view that owns the box keeps it.
+#[derive(Clone, Default)]
+pub struct ControlRowWidth(Rc<Cell<Option<Pixels>>>);
+
+impl ControlRowWidth {
+    /// True once the row has been measured too narrow for full labels.
+    pub fn is_compact(&self) -> bool {
+        self.0.get().is_some_and(|width| width < COMPACT_BELOW)
+    }
+
+    /// Stores the new width; true when the row switches between compact and full.
+    fn measure(&self, width: Pixels) -> bool {
+        let was_compact = self.is_compact();
+        self.0.set(Some(width));
+        was_compact != self.is_compact()
+    }
+}
 
 /// The whole box: `children` inside the input's surface, `context` on the blue frame under it.
 pub fn composer_frame(focused: bool, children: Vec<AnyElement>, context: Option<AnyElement>, cx: &App) -> AnyElement {
@@ -64,29 +84,37 @@ pub fn context_row() -> Div {
     h_flex().w_full().min_w_0().h(px(30.)).mt(px(2.)).pl(px(2.)).pr(px(4.)).gap(px(2.)).items_center()
 }
 
-/// The bottom row of controls, 32 px tall for the send button.
-pub fn control_row() -> Div {
-    h_flex().relative().w_full().min_w_0().h(super::SEND_SIZE).ml(px(-6.)).gap(px(2.)).items_center().child(width_probe())
+/// The bottom row of controls, 32 px tall for the send button. `width` must outlive the frame: keep it on the view.
+pub fn control_row(width: &ControlRowWidth) -> Div {
+    h_flex().relative().w_full().min_w_0().h(super::SEND_SIZE).ml(px(-6.)).gap(px(2.)).items_center().child(width_probe(width.clone()))
 }
 
-/// True once the control row has been measured narrower than `COMPACT_BELOW`.
-pub fn is_compact() -> bool {
-    let width = CONTROL_ROW_WIDTH.load(std::sync::atomic::Ordering::Relaxed);
-    width > 0 && width < COMPACT_BELOW
-}
-
-/// Measures the control row and repaints when it crosses the compact width.
-fn width_probe() -> impl IntoElement {
+/// Measures the row and redraws only the view it is in, after this frame, when it crosses the compact width.
+fn width_probe(row_width: ControlRowWidth) -> impl IntoElement {
     canvas(
-        |bounds, window, _| {
-            let width = f32::from(bounds.size.width) as u32;
-            let old = CONTROL_ROW_WIDTH.swap(width, std::sync::atomic::Ordering::Relaxed);
-            if old == 0 || (old < COMPACT_BELOW) != (width < COMPACT_BELOW) {
-                window.refresh();
+        move |bounds, window, cx| {
+            if row_width.measure(bounds.size.width) {
+                let view = window.current_view();
+                window.defer(cx, move |_, cx| cx.notify(view));
             }
         },
         |_, _, _, _| {},
     )
     .absolute()
     .size_full()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ControlRowWidth, px};
+
+    #[::core::prelude::v1::test]
+    fn two_boxes_of_different_widths_do_not_flip_each_other() {
+        let (narrow, wide) = (ControlRowWidth::default(), ControlRowWidth::default());
+        assert!(narrow.measure(px(300.)));
+        assert!(!wide.measure(px(700.)));
+        assert!(!narrow.measure(px(301.)));
+        assert!(!wide.measure(px(699.)));
+        assert!(narrow.is_compact() && !wide.is_compact());
+    }
 }

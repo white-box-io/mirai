@@ -1,6 +1,6 @@
 //! The chips of the message box: model with its thinking level, access mode, and the folder and branch on the frame.
 
-use super::{CONTROL, GAP, GLYPH, is_compact, tokens};
+use super::{CONTROL, GAP, GLYPH, tokens};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::theme::Theme;
 use gpui_kit::component::{ActiveTheme as _, Icon, h_flex};
@@ -33,20 +33,20 @@ pub fn model_chip_content(provider: &str, model: String, loading: bool, theme: &
     h_flex().min_w_0().gap(GAP).items_center().text_size(CHIP_TEXT).child(mark).child(div().min_w_0().truncate().child(model)).child(chevron(theme))
 }
 
-/// The thinking chip: bars, level name (hidden when the row is narrow), chevron.
-pub fn effort_chip_content(levels: &[String], effort: Option<&String>, label: String, theme: &Theme) -> Div {
+/// The thinking chip: bars, level name (hidden when `compact`), chevron.
+pub fn effort_chip_content(levels: &[String], effort: Option<&String>, label: String, compact: bool, theme: &Theme) -> Div {
     h_flex()
         .gap(GAP)
         .items_center()
         .text_size(CHIP_TEXT)
         .child(effort_bars(levels, effort, theme))
-        .when(!is_compact(), |row| row.child(div().text_color(theme.muted_foreground).child(label)))
+        .when(!compact, |row| row.child(div().text_color(theme.muted_foreground).child(label)))
         .child(chevron(theme))
 }
 
-/// The access chip: a shield and the mode's name (only its first word when narrow).
-pub fn mode_chip_content(label: String, theme: &Theme) -> Div {
-    let shown = if is_compact() { label.split_whitespace().next().unwrap_or(label.as_str()).to_string() } else { label };
+/// The access chip: a shield and the mode's name (only its first word when `compact`).
+pub fn mode_chip_content(label: String, compact: bool, theme: &Theme) -> Div {
+    let shown = if compact { label.split_whitespace().next().unwrap_or(label.as_str()).to_string() } else { label };
     h_flex()
         .gap(GAP)
         .items_center()

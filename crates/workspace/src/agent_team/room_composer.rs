@@ -125,7 +125,7 @@ impl MiraiWindow {
                             focused,
                             vec![
                                 crate::composer_paste::wrap(composer_kit::text_area(&self.composer), &self.composer, "team-composer-drop").into_any_element(),
-                                composer_kit::control_row().child(left).child(h_flex().flex_none().gap_2().items_center().children(crate::composer_mic::mic_button(&self.composer, &theme)).child(send)).into_any_element(),
+                                composer_kit::control_row(&self.team_composer_row_width).child(left).child(h_flex().flex_none().gap_2().items_center().children(crate::composer_mic::mic_button(&self.composer, &theme)).child(send)).into_any_element(),
                             ],
                             None,
                             cx,
@@ -141,7 +141,7 @@ impl MiraiWindow {
         let tones = team_tones(cx);
         let groups = team.role_groups();
         let highlighted = self.file_highlight.min(self.file_suggestions.len().saturating_sub(1));
-        let mut list = v_flex().w_full().p(px(4.)).rounded(ui::kit::tokens::radius_2xl()).border_1().border_color(tones.line).bg(theme.popover).shadow_md();
+        let mut list = v_flex().w_full().p(px(4.)).rounded(ui::kit::tokens::radius_2xl()).border_1().border_color(tones.line).bg(::theme::palette(cx).menu).shadow_md();
         for (position, suggestion) in self.file_suggestions.iter().enumerate() {
             let chosen = suggestion.clone();
             let name = suggestion.path.clone();

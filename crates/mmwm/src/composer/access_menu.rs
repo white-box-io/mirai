@@ -54,7 +54,7 @@ impl MmwmWindow {
 
     pub(super) fn render_access_chip(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let theme = cx.theme().clone();
-        let content = mode_chip_content(self.shown_access().label().to_string(), &theme);
+        let content = mode_chip_content(self.shown_access().label().to_string(), self.composer_row_width.is_compact(), &theme);
         pill("mmwm-access", false, &theme).child(content).tooltip("What the agent may do without asking").on_click(cx.listener(|this, _, window, cx| this.toggle_access_menu(window, cx)))
     }
 

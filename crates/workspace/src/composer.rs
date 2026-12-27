@@ -118,12 +118,12 @@ impl MiraiWindow {
                     .chain([
                         crate::composer_paste::wrap(composer_kit::text_area(&self.composer), &self.composer, "thread-composer-drop").into_any_element(),
                         // Only the model chip and the notes give way when the panel is narrow, so Send stays on screen.
-                        composer_kit::control_row()
+                        composer_kit::control_row(&self.composer_row_width)
                             .child(div().flex_none().child(self.render_plus_button(routing_state, cx)))
                             .child(access)
                             .child(div().flex_1().min_w_0().children(placeholder_hint))
                             .children(quota)
-                            .children(token_counter::counter(token_count, composer_kit::is_compact(), &theme))
+                            .children(token_counter::counter(token_count, self.composer_row_width.is_compact(), &theme))
                             .children(context_ring)
                             .children(crate::composer_mic::mic_button(&self.composer, &theme))
                             .children(model_chip)
@@ -146,7 +146,7 @@ impl MiraiWindow {
                 cx.notify();
             });
         });
-        crate::session_chips::model_chip_for_draft("draft-model-picker", &self.hub, self.draft_choice.clone(), on_pick, cx)
+        crate::session_chips::model_chip_for_draft("draft-model-picker", &self.hub, self.draft_choice.clone(), on_pick, self.composer_row_width.is_compact(), cx)
     }
 
     /// "+": routing, attachments and templates.

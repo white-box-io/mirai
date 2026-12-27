@@ -42,8 +42,8 @@ pub(crate) fn short_account_name(display_name: &str) -> String {
     display_name.split(" · ").next().unwrap_or(display_name).to_string()
 }
 
-/// The single model chip: model name, the thinking level beside it (dropped when the row is narrow), chevron.
-fn model_pill_content(model: String, level: Option<String>, loading: bool, cx: &App) -> Div {
+/// The single model chip: model name, the thinking level beside it (dropped when `compact`), chevron.
+fn model_pill_content(model: String, level: Option<String>, loading: bool, compact: bool, cx: &App) -> Div {
     let palette = ::theme::palette(cx);
     h_flex()
         .min_w_0()
@@ -51,7 +51,7 @@ fn model_pill_content(model: String, level: Option<String>, loading: bool, cx: &
         .items_center()
         .when(loading, |row| row.child(ui::spinner(palette.text_muted)))
         .child(div().min_w_0().truncate().text_color(palette.text_soft).child(model))
-        .children(level.filter(|_| !composer_kit::is_compact()).map(|level| div().flex_none().text_color(palette.text_muted).child(level)))
+        .children(level.filter(|_| !compact).map(|level| div().flex_none().text_color(palette.text_muted).child(level)))
         .child(ui::mirai_icon("chevron-down").text_color(palette.text_muted))
 }
 
@@ -69,7 +69,7 @@ pub(crate) struct ChipFacts<'a> {
 }
 
 /// The model + effort chip that opens the three-column picker. `id` keeps two windows' pickers apart.
-pub(crate) fn model_chip(id: &'static str, facts: ChipFacts, hub: hub::HubHandle, cx: &App) -> AnyElement {
+pub(crate) fn model_chip(id: &'static str, facts: ChipFacts, hub: hub::HubHandle, compact: bool, cx: &App) -> AnyElement {
     let account_name = short_account_name(facts.agent_name);
     // "Loading" only while a session is really opening; an old thread without a session shows its saved model.
     let loading = facts.models.is_empty() && facts.session_opening && !facts.needs_sign_in;
@@ -88,7 +88,7 @@ pub(crate) fn model_chip(id: &'static str, facts: ChipFacts, hub: hub::HubHandle
     };
     let tooltip = if facts.needs_sign_in { format!("{account_name} · sign in needed") } else { format!("{account_name} · {}", facts.model.unwrap_or(&model_name)) };
     let level = facts.efforts.iter().find(|level| Some(level.as_str()) == facts.effort).filter(|_| !loading).map(|level| capitalized(level));
-    let content = model_pill_content(shown_model, level, loading, cx);
+    let content = model_pill_content(shown_model, level, loading, compact, cx);
     let chip = composer_kit::pill(SharedString::from(format!("{id}-pill")), true, cx.theme()).child(content).tooltip(tooltip);
     // The merged model + effort pill is the one that gives way in a narrow panel.
     let model_popover = crate::model_picker::model_picker_popover(id, chip, hub, facts.target);
@@ -96,7 +96,7 @@ pub(crate) fn model_chip(id: &'static str, facts: ChipFacts, hub: hub::HubHandle
 }
 
 /// The same chip for any thread, read from the hub: multi work mode's composer uses it.
-pub(crate) fn model_chip_for_thread(id: &'static str, hub: &hub::HubHandle, thread_id: &str, cx: &App) -> AnyElement {
+pub(crate) fn model_chip_for_thread(id: &'static str, hub: &hub::HubHandle, thread_id: &str, compact: bool, cx: &App) -> AnyElement {
     let owned = {
         let state = hub.read();
         state.thread(thread_id).map(|thread| {
@@ -117,11 +117,11 @@ pub(crate) fn model_chip_for_thread(id: &'static str, hub: &hub::HubHandle, thre
     let Some((agent_name, provider, models, model, efforts, effort, session_opening, needs_sign_in)) = owned else { return div().into_any_element() };
     let target = Target::Thread(thread_id.to_string());
     let facts = ChipFacts { target, agent_name: &agent_name, provider: &provider, models: &models, model: model.as_deref(), efforts: &efforts, effort: effort.as_deref(), session_opening, needs_sign_in };
-    model_chip(id, facts, hub.clone(), cx)
+    model_chip(id, facts, hub.clone(), compact, cx)
 }
 
 /// The same chip before the thread exists: the account, model and thinking a new thread starts on.
-pub(crate) fn model_chip_for_draft(id: &'static str, hub: &hub::HubHandle, choice: DraftChoice, on_pick: OnDraftPick, cx: &App) -> AnyElement {
+pub(crate) fn model_chip_for_draft(id: &'static str, hub: &hub::HubHandle, choice: DraftChoice, on_pick: OnDraftPick, compact: bool, cx: &App) -> AnyElement {
     let (agent_id, agent_name, provider, needs_sign_in) = {
         let state = hub.read();
         let agent_index = choice.agent_id.as_deref().and_then(|agent_id| state.pool.index_of(agent_id)).unwrap_or(state.default_agent);
@@ -135,7 +135,7 @@ pub(crate) fn model_chip_for_draft(id: &'static str, hub: &hub::HubHandle, choic
     // Without a picked model the chip names the account, as the new thread has no model of its own yet.
     let shown_model = model.clone().or_else(|| Some(short_account_name(&agent_name)));
     let facts = ChipFacts { target, agent_name: &agent_name, provider: &provider, models: &cached.models, model: shown_model.as_deref(), efforts: &cached.efforts, effort: effort.as_deref(), session_opening: false, needs_sign_in };
-    model_chip(id, facts, hub.clone(), cx)
+    model_chip(id, facts, hub.clone(), compact, cx)
 }
 
 impl MiraiWindow {
@@ -152,7 +152,7 @@ impl MiraiWindow {
             session_opening: thread.session_opening,
             needs_sign_in: thread.needs_sign_in,
         };
-        vec![model_chip("model-picker", facts, self.hub.clone(), cx)]
+        vec![model_chip("model-picker", facts, self.hub.clone(), self.composer_row_width.is_compact(), cx)]
     }
 }
 
