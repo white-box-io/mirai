@@ -1,7 +1,7 @@
 use super::*;
-use ui::kit::tokens::{border, dialog_shadow, foreground, is_dark, radius_2xl, space, text_ui_xs};
+use ui::kit::tokens::{border, dialog_shadow, foreground, is_dark, space, text_ui_xs};
 
-const MODAL_MAX_WIDTH: f32 = 1000.;
+const MODAL_MAX_WIDTH: f32 = 1200.;
 const MODAL_MAX_HEIGHT: f32 = 800.;
 const MODAL_MARGIN: f32 = 24.;
 const FOOTER_HEIGHT: f32 = 48.;
@@ -46,7 +46,6 @@ impl MiraiWindow {
             .w(px(width))
             .h(px(height))
             .overflow_hidden()
-            .rounded(radius_2xl())
             .border_1()
             .border_color(border(cx))
             .bg(cx.theme().background)
@@ -95,8 +94,8 @@ mod tests {
     use super::*;
 
     #[::core::prelude::v1::test]
-    fn the_modal_is_at_most_1000_by_800() {
-        assert_eq!(modal_size(1920., 1080.), (1000., 800.));
+    fn a_big_window_shows_the_modal_at_its_full_size() {
+        assert_eq!(modal_size(1920., 1080.), (1200., 800.));
     }
 
     #[::core::prelude::v1::test]

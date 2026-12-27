@@ -1,0 +1,8 @@
+# Cargo settings of the hot Mirai (scripts/hot.ps1). The live engine only exists where debug assertions are on.
+[profile.hot]
+inherits = "preview"
+debug-assertions = true
+opt-level = 0
+
+[profile.hot.package."*"]
+opt-level = 3

@@ -1,4 +1,4 @@
-use std::{collections::{HashMap, VecDeque}, path::PathBuf, sync::Arc};
+use std::{collections::{HashMap, VecDeque}, sync::Arc};
 use gpui_kit::{AnyWindowHandle, Task};
 use serde_json::Value;
 use debug_service::{DebugService, breakpoints::{Breakpoint, ExceptionFilter}, Scope, WatchResult};
@@ -8,7 +8,7 @@ use vscode_debug::{session::{Thread, StackFrame, Variable}, model::WatchExpressi
 pub(crate) enum DebuggerStatus {
     #[default] Idle,
     Installing(String), Starting, Running,
-    Paused { thread: i64, file: Option<PathBuf>, line: Option<u32> },
+    Paused { thread: i64 },
     Error(String),
 }
 

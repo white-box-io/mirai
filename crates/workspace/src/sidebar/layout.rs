@@ -83,7 +83,6 @@ impl MiraiWindow {
                             state: thread.state,
                             idle_seconds: thread.last_active_at.elapsed().map(|idle| idle.as_secs()).unwrap_or(0),
                             running_seconds: thread.running_for().map(|running| running.as_secs()),
-                            turns: thread.turns,
                             unread: thread.is_unread() && self.selected_thread.as_deref() != Some(thread.id.as_str()),
                             pinned: thread.pinned,
                             group_id: thread.group_id.clone(),

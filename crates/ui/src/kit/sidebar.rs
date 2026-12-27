@@ -17,8 +17,16 @@ pub enum SidebarRowSize {
 }
 
 pub fn sidebar_row(id: impl Into<SharedString>, size: SidebarRowSize, selected: bool, window: &mut Window, cx: &mut App) -> Stateful<Div> {
-    let id = id.into();
-    let hover_layer = (!selected).then(|| hover_fade(id.clone(), row_hover(cx), radius_row(), window, cx));
+    row_with_radius(id.into(), size, selected, radius_row(), window, cx)
+}
+
+/// The same row with sharp corners, also while hovered.
+pub fn square_sidebar_row(id: impl Into<SharedString>, size: SidebarRowSize, selected: bool, window: &mut Window, cx: &mut App) -> Stateful<Div> {
+    row_with_radius(id.into(), size, selected, px(0.), window, cx)
+}
+
+fn row_with_radius(id: SharedString, size: SidebarRowSize, selected: bool, radius: Pixels, window: &mut Window, cx: &mut App) -> Stateful<Div> {
+    let hover_layer = (!selected).then(|| hover_fade(id.clone(), row_hover(cx), radius, window, cx));
     let (height, text) = match size {
         SidebarRowSize::Default => (SIDEBAR_ROW_HEIGHT, text_ui_lg(cx)),
         SidebarRowSize::Small => (SIDEBAR_ROW_HEIGHT_SMALL, text_ui(cx)),
@@ -35,7 +43,7 @@ pub fn sidebar_row(id: impl Into<SharedString>, size: SidebarRowSize, selected: 
         .gap(SIDEBAR_ROW_GAP)
         .items_center()
         .overflow_hidden()
-        .rounded(radius_row())
+        .rounded(radius)
         .text_size(text)
         .line_height(relative(LEADING_SNUG))
         .cursor_pointer()

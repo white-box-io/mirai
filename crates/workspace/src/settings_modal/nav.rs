@@ -1,5 +1,5 @@
 use super::*;
-use ui::kit::sidebar::{SidebarRowSize, sidebar_row};
+use ui::kit::sidebar::{SidebarRowSize, square_sidebar_row};
 use ui::kit::tokens::{ICON_12, ICON_16, border, text_ui, text_ui_xs};
 
 pub(super) const NAV_WIDTH: f32 = 248.;
@@ -48,7 +48,7 @@ impl MiraiWindow {
     }
 
     fn render_nav_row(&self, active: bool, page: SettingsTab, label: &'static str, icon: &'static str, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        sidebar_row(format!("settings-tab-{label}"), SidebarRowSize::Default, active, window, cx)
+        square_sidebar_row(format!("settings-tab-{label}"), SidebarRowSize::Default, active, window, cx)
             .child(Icon::new(ui::mirai_icon(icon)).size(ICON_16).flex_none())
             .child(div().min_w_0().truncate().child(label))
             .on_click(cx.listener(move |this, _, _, cx| {

@@ -93,7 +93,7 @@ fn apply_batch(this: &mut MiraiWindow, events: Vec<DebugEvent>, cx: &mut Context
             DebugEvent::Stopped { thread, file, line, .. } => {
                 let thread = thread.or_else(|| this.debugger.threads.first().map(|thread| thread.id)).unwrap_or(0);
                 let file = file.map(PathBuf::from);
-                this.debugger.status = DebuggerStatus::Paused { thread, file: file.clone(), line };
+                this.debugger.status = DebuggerStatus::Paused { thread };
                 follow.stopped = Some(StoppedInfo { thread, file, line });
             }
             DebugEvent::Continued { .. } => {
