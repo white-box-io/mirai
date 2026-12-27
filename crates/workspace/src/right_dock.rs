@@ -312,7 +312,6 @@ impl MiraiWindow {
     }
 
     /// The editor area in the middle: the browser when a browser tab is in front, else the editor with its file tabs.
-    /// The Editor | Browser strip shows only while a browser tab is open.
     pub(crate) fn render_right_dock(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let body = match self.dock.active_tab() {
             Some(DockTab { pane: DockPane::Browser, id, .. }) => self.render_browser_pane(id, window, cx),
@@ -324,9 +323,8 @@ impl MiraiWindow {
     fn render_editor_column(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let has_files = self.editor_pane.read(cx).has_files() && !self.project_focus.editor_blank;
         let editor_column = if let Some(diff) = self.git_diffs.active_view().filter(|_| self.git_diffs.is_showing()) {
-            v_flex().size_full().child(self.render_file_strip(cx)).child(div().flex_1().min_h_0().w_full().overflow_hidden().child(diff)).into_any_element()
+            v_flex().size_full().child(div().flex_1().min_h_0().w_full().overflow_hidden().child(diff)).into_any_element()
         } else if has_files {
-            let path_row = self.render_path_row(cx);
             let outline = self.render_outline_column(cx);
             let live_banner = self.render_live_banner(cx);
             let editor_with_outline = h_flex().flex_1().min_h_0().w_full().child(div().flex_1().min_w_0().h_full().overflow_hidden().child(self.editor_pane.clone())).children(outline);
@@ -334,13 +332,11 @@ impl MiraiWindow {
                 .relative()
                 .size_full()
                 .child(crate::editor_header::editor_width_probe())
-                .child(self.render_file_strip(cx))
-                .children(path_row)
                 .children(live_banner)
                 .child(editor_with_outline)
                 .into_any_element()
         } else if !self.git_diffs.is_empty() {
-            v_flex().size_full().child(self.render_file_strip(cx)).into_any_element()
+            v_flex().size_full().into_any_element()
         } else {
             v_flex()
                 .size_full()

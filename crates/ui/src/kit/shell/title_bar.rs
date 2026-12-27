@@ -1,70 +1,98 @@
-//! Top bar, like Zed's: brand, menu button, project items, running status and the dock toggle.
+//! Top bar pieces of the v2 design (`.top` in the frames): mark, workspace and project pills, the search pill, icon
+//! buttons and panel toggles. 36 px tall, in the panels' gray.
 
+use super::icon_button::{hover_icon, icon_button};
 use crate::kit::tokens;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{ActiveTheme as _, Sizable as _, TitleBar, h_flex};
+use gpui_kit::component::{ActiveTheme as _, TitleBar, h_flex};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-pub const TITLE_BAR_HEIGHT: Pixels = px(38.);
+pub const TITLE_BAR_HEIGHT: Pixels = theme::sizes::TITLE_BAR_HEIGHT;
+const PILL_HEIGHT: Pixels = px(26.);
+const PILL_LABEL_MAX_WIDTH: Pixels = px(200.);
+const SEARCH_WIDTH: Pixels = px(240.);
+const SEARCH_HEIGHT: Pixels = px(24.);
 
-/// The bar itself; put one `h_flex` row inside.
+/// The bar itself; put one `title_bar_row` inside.
 pub fn title_bar_frame(row: impl IntoElement, cx: &App) -> TitleBar {
-    TitleBar::new().pl(px(0.)).h(TITLE_BAR_HEIGHT).border_b_0().bg(crate::synara::shell_bg(cx)).text_size(crate::synara::ui_size(cx)).child(row)
+    TitleBar::new().pl(px(0.)).h(TITLE_BAR_HEIGHT).border_b_1().border_color(theme::palette(cx).line).bg(crate::synara::shell_bg(cx)).text_size(crate::synara::ui_size(cx)).child(row)
 }
 
 /// The row inside the bar.
 pub fn title_bar_row() -> Div {
-    h_flex().size_full().items_center().gap_1()
+    h_flex().relative().size_full().min_w_0().items_center().gap(px(8.)).pl(px(6.)).pr(px(4.))
 }
 
-pub fn menu_toggle_button(cx: &App) -> Button {
-    Button::new("app-menu-toggle").ghost().with_size(px(32.)).icon(crate::mirai_icon("menu").text_color(cx.theme().muted_foreground)).rounded(tokens::button_radius()).tooltip("Menu")
+/// The 28 × 26 px place of the mark, 4 px from the first pill.
+pub fn brand_slot(mark: impl IntoElement) -> Div {
+    div().flex().flex_none().w(px(28.)).h(PILL_HEIGHT).items_center().justify_center().mr(px(-4.)).child(mark)
 }
 
-/// The menu button centred in the activity strip's width, when the brand block is hidden.
-pub fn menu_toggle_slot(button: Button, activity_bar_width: Pixels) -> Div {
-    h_flex().w(activity_bar_width).flex_none().justify_center().child(button)
+/// Which pill it is: the project's name is the one you read, the others are quieter.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum PillTone {
+    Strong,
+    Quiet,
 }
 
-/// Logo and name over the activity strip and the sidebar. `mark` is the logo element.
-pub fn brand_block(width: Pixels, mark: impl IntoElement, cx: &App) -> Div {
-    h_flex()
-        .w(width)
-        .h_full()
-        .flex_none()
-        .items_center()
-        .gap_2()
-        .pl((::theme::sizes::ACTIVITY_BAR_WIDTH - px(16.)) / 2.)
-        .child(mark)
-        .child(div().text_size(crate::kit::scale::TypeStyle::Body.size(cx)).font_weight(FontWeight::SEMIBOLD).text_color(cx.theme().foreground).child("Mirai"))
-}
-
-/// Ghost label button, as the project name and the File / Edit / View menu titles.
-pub fn title_text_button(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Button {
-    Button::new(id).ghost().small().label(label)
-}
-
-/// The project folder path, muted and cut short.
-pub fn folder_path_text(path: impl Into<SharedString>, cx: &App) -> Div {
-    div().max_w(px(260.)).truncate().text_color(cx.theme().muted_foreground).child(path.into())
-}
-
-/// The git branch button.
-pub fn branch_button(branch: impl Into<SharedString>, cx: &App) -> Button {
-    let muted = cx.theme().muted_foreground;
-    Button::new("title-branch").ghost().small().text_color(muted).icon(crate::mirai_icon("branch").text_color(muted)).label(branch).tooltip("Git changes")
-}
-
-/// The right dock toggle: `open` brightens the icon, `on_left` flips it.
-pub fn dock_toggle_button(open: bool, on_left: bool, cx: &App) -> Button {
-    let color = if open { tokens::foreground(cx) } else { cx.theme().muted_foreground };
-    Button::new("dock-toggle")
+/// A text pill (`.pill`): workspace, project or branch. Chain `.dropdown_menu(..)` or `.on_click(..)`.
+pub fn title_pill(id: impl Into<ElementId>, icon: Option<&'static str>, label: impl Into<SharedString>, caret: bool, tone: PillTone, cx: &App) -> Button {
+    let palette = theme::palette(cx);
+    let id = id.into();
+    let group = SharedString::from(format!("title-pill-{id}"));
+    let color = if tone == PillTone::Strong { palette.text } else { palette.text_soft };
+    let weight = if tone == PillTone::Strong { FontWeight::MEDIUM } else { FontWeight::NORMAL };
+    let label = div()
+        .min_w_0()
+        .max_w(PILL_LABEL_MAX_WIDTH)
+        .truncate()
+        .text_color(color)
+        .font_weight(weight)
+        .group_hover(group.clone(), move |label| label.text_color(palette.text))
+        .child(label.into());
+    Button::new(id)
         .ghost()
-        .w(px(40.))
-        .h(TITLE_BAR_HEIGHT)
-        .rounded(tokens::button_radius())
-        .icon(crate::mirai_icon(if on_left { "panel-left" } else { "panel-right" }).text_color(color))
-        .tooltip("Toggle the right dock")
+        .h(PILL_HEIGHT)
+        .px(px(10.))
+        .rounded(tokens::radius_lg())
+        .group(group.clone())
+        .child(
+            h_flex()
+                .gap(px(6.))
+                .items_center()
+                .children(icon.map(|name| hover_icon(name, palette.text_muted, palette.text_muted, group.clone())))
+                .child(label)
+                .when(caret, |row| row.child(hover_icon("chevron-down", palette.text_muted, palette.text_muted, group))),
+        )
+}
+
+/// The "/" between the workspace and the project.
+pub fn pill_slash(cx: &App) -> Div {
+    div().flex_none().mx(px(-4.)).text_size(px(16.)).text_color(theme::palette(cx).line_strong).child("/")
+}
+
+/// The search pill in the bar's middle; `shortcut` is plain mono ("Ctrl K").
+pub fn search_pill(id: &'static str, shortcut: SharedString, cx: &App) -> Stateful<Div> {
+    let palette = theme::palette(cx);
+    h_flex()
+        .id(id)
+        .group(id)
+        .flex_none()
+        .w(SEARCH_WIDTH)
+        .h(SEARCH_HEIGHT)
+        .px(px(8.))
+        .gap(px(6.))
+        .items_center()
+        .rounded(tokens::radius_md())
+        .bg(palette.hover)
+        .cursor_pointer()
+        .text_size(px(12.))
+        .text_color(palette.text_muted)
+        .hover(move |pill| pill.bg(palette.active))
+        .child(crate::mirai_icon("search").text_color(palette.text_muted))
+        .child(div().flex_1().min_w_0().truncate().child("Search"))
+        .child(div().flex_none().font_family(cx.theme().mono_font_family.clone()).font_weight(FontWeight::MEDIUM).child(shortcut))
 }
 
 /// Which panel a layout toggle shows or hides.
@@ -75,28 +103,21 @@ pub enum LayoutPanel {
     Right,
 }
 
-/// One of the three layout toggles at the right of the bar: side bar, bottom panel, chat panel.
-/// The panel's part of the icon is filled while `open`.
+/// One of the three panel toggles at the right of the bar: brighter while its panel is open.
 pub fn layout_toggle_button(panel: LayoutPanel, open: bool, cx: &App) -> Button {
     let (id, icon, tooltip) = match (panel, open) {
-        (LayoutPanel::Left, true) => ("layout-toggle-left", "layout-left-on", "Hide the side bar"),
-        (LayoutPanel::Left, false) => ("layout-toggle-left", "layout-left", "Show the side bar"),
-        (LayoutPanel::Bottom, true) => ("layout-toggle-bottom", "layout-bottom-on", "Hide the bottom panel"),
-        (LayoutPanel::Bottom, false) => ("layout-toggle-bottom", "layout-bottom", "Show the bottom panel"),
-        (LayoutPanel::Right, true) => ("layout-toggle-right", "layout-right-on", "Hide the chat panel"),
-        (LayoutPanel::Right, false) => ("layout-toggle-right", "layout-right", "Show the chat panel"),
+        (LayoutPanel::Left, true) => ("layout-toggle-left", "panel-left", "Hide side bar"),
+        (LayoutPanel::Left, false) => ("layout-toggle-left", "panel-left", "Show side bar"),
+        (LayoutPanel::Bottom, true) => ("layout-toggle-bottom", "panel-bottom", "Hide bottom panel"),
+        (LayoutPanel::Bottom, false) => ("layout-toggle-bottom", "panel-bottom", "Show bottom panel"),
+        (LayoutPanel::Right, true) => ("layout-toggle-right", "panel-right", "Hide agent panel"),
+        (LayoutPanel::Right, false) => ("layout-toggle-right", "panel-right", "Show agent panel"),
     };
-    let color = if open { tokens::foreground(cx) } else { cx.theme().muted_foreground };
-    Button::new(id).ghost().w(px(28.)).h(px(28.)).rounded(tokens::button_radius()).icon(crate::mirai_icon(icon).text_color(color)).tooltip(tooltip)
+    icon_button(id, icon, open, cx).tooltip(tooltip)
 }
 
-/// Work in progress at the right, like Zed's update and indexing status.
-pub fn running_status(running: usize, cx: &App) -> Div {
-    let theme = cx.theme();
-    h_flex().gap_1().px_2().items_center().text_color(theme.muted_foreground).child(crate::spinner(theme.primary)).child(format!("{running} running"))
-}
-
-/// A red "REC 00:12" while the window is being recorded.
+/// "REC 00:12" in red while the window is being recorded.
 pub fn recording_badge(seconds: u64, cx: &App) -> Div {
-    h_flex().px_2().items_center().text_color(cx.theme().danger).font_weight(FontWeight::SEMIBOLD).child(format!("● REC {:02}:{:02}", seconds / 60, seconds % 60))
+    let time = format!("REC {:02}:{:02}", seconds / 60, seconds % 60);
+    h_flex().flex_none().items_center().text_size(px(12.)).text_color(cx.theme().danger).font_weight(FontWeight::SEMIBOLD).child(time)
 }

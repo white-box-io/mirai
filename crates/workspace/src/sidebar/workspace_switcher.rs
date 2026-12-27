@@ -4,8 +4,8 @@ fn workspace_call(action: &str, name: &str) -> HubCall {
     HubCall::Project(ProjectCall::Workspace { action: action.into(), name: name.into(), new_name: String::new(), folder: String::new() })
 }
 
-/// The workspace part of the title bar's project menu: every workspace, then new and manage.
-pub(super) fn add_workspace_items(
+/// The workspace pill's menu: every workspace, then new and manage.
+fn add_workspace_items(
     menu: gpui_kit::component::menu::PopupMenu,
     workspaces: &[String],
     current: &str,
@@ -24,6 +24,21 @@ pub(super) fn add_workspace_items(
 }
 
 impl MiraiWindow {
+    pub(crate) fn render_title_workspace_switcher(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let view = cx.entity();
+        let workspace = self.hub.read().workspace.clone();
+        let workspace_label = if workspace.is_empty() { "All workspaces".to_string() } else { workspace };
+        ui::kit::shell::title_bar::title_pill("title-workspace", None, workspace_label, true, ui::kit::shell::title_bar::PillTone::Quiet, cx)
+            .tooltip("Switch workspace")
+            .dropdown_menu(move |menu, _, cx| {
+                let (workspaces, current_workspace) = {
+                    let hub = view.read(cx).hub.read();
+                    (hub.workspaces.clone(), hub.workspace.clone())
+                };
+                ui::picker_menu(add_workspace_items(menu, &workspaces, &current_workspace, &view))
+            })
+    }
+
     /// Show another workspace. When the open project is not in it, the whole window switches to the project
     /// open there last, else its most recent project, the same as picking that project in the switcher.
     pub(crate) fn switch_workspace(&mut self, name: String, cx: &mut Context<Self>) {

@@ -2,10 +2,8 @@
 //! a right-click menu on the heading (rename, colour, delete) and the "Group" part of a thread's menu.
 
 use super::*;
-use gpui_kit::component::Sizable as _;
 use gpui_kit::component::input::{Input, InputState};
 use hub::{GroupColor, ThreadGroup};
-use ui::kit::sidebar::{SidebarRowSize, sidebar_row};
 
 /// One group with the threads in it, as drawn.
 #[derive(Clone)]
@@ -68,12 +66,13 @@ impl MiraiWindow {
         let menu_view = cx.entity();
         let menu_group = block.group.clone();
         let indent = if self.show_all_projects { SIDEBAR_THREAD_INDENT - px(12.) } else { px(0.) };
-        sidebar_row(SharedString::from(format!("sidebar-group-{}", block.group.id)), SidebarRowSize::Small, false, window, cx)
+        synara::sidebar_row(SharedString::from(format!("sidebar-group-{}", block.group.id)), false, window, cx)
+            .text_size(px(12.))
             .pl(indent + px(8.))
             .child(div().size(px(8.)).flex_none().rounded_full().bg(group_color(block.group.color, &theme)))
-            .child(div().flex_1().min_w_0().truncate().font_weight(FontWeight::MEDIUM).child(block.group.name.clone()))
+            .child(div().flex_1().min_w_0().truncate().font_weight(FontWeight::MEDIUM).text_color(theme.muted_foreground).child(block.group.name.clone()))
             .child(div().flex_none().text_color(theme.muted_foreground).child(block.threads.len().to_string()))
-            .child(ui::mirai_icon(if folded { "chevron-right" } else { "chevron-down" }).xsmall().text_color(theme.muted_foreground))
+            .child(ui::mirai_icon(if folded { "chevron-right" } else { "chevron-down" }).text_color(theme.muted_foreground))
             .on_click(cx.listener(move |this, _, _, cx| this.toggle_group_folded(&group_id, cx)))
             .context_menu(move |menu, _, cx| group_menu(menu, &menu_view, &menu_group, cx))
             .into_any_element()

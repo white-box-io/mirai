@@ -5,7 +5,6 @@ use std::path::PathBuf;
 
 use ext_host_ui::{ExtHost, ExtHostEvent, ViewContainer};
 use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenuItem};
 use gpui_kit::*;
 
 use crate::{MiraiWindow, Page};
@@ -54,56 +53,6 @@ impl MiraiWindow {
 
     fn ext_container(&self, index: usize, cx: &App) -> Option<ViewContainer> {
         self.ext_host.read(cx).contributions.containers.get(index).cloned()
-    }
-
-    /// One activity bar button per pinned container, with the extension's own icon. The rest are in the
-    /// Extensions menu.
-    pub(crate) fn ext_activity_buttons(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let primary = cx.theme().primary;
-        let muted_foreground = cx.theme().muted_foreground;
-        self.ext_containers(cx)
-            .into_iter()
-            .filter(|(_, container)| self.ext_pinned(&container.id))
-            .map(|(index, container)| {
-                let index = index as u16;
-                let shown = self.ext_container_shown(index, cx);
-                let color = if shown { primary } else { muted_foreground };
-                let view = cx.entity();
-                let current = self.ext_place(index, cx);
-                let icon = ext_activity_icon(container.icon.as_deref(), color, ui::kit::tokens::ICON);
-                div()
-                    .id(SharedString::from(format!("ext-container-{index}")))
-                    .size(px(34.))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .rounded(ui::kit::tokens::button_radius())
-                    .cursor_pointer()
-                    .when(shown, |button| button.bg(primary.opacity(0.12)))
-                    .child(icon)
-                    .tooltip({ let title = container.title.clone(); move |window, cx| gpui_kit::component::tooltip::Tooltip::new(title.clone()).build(window, cx) })
-                    .on_click(cx.listener(move |this, _, _, cx| this.toggle_ext_container(index, cx)))
-                    .on_drag(crate::ext_drag::ExtContainerDrag { index, title: container.title.clone().into() }, {
-                        let view = view.downgrade();
-                        move |drag, _, _, cx| {
-                            let _ = view.update(cx, |this, cx| {
-                                this.ext_dragging = true;
-                                cx.notify();
-                            });
-                            cx.new(|_| drag.clone())
-                        }
-                    })
-                    .context_menu(move |menu, _, _| {
-                        let mut menu = menu;
-                        for place in [crate::ext_places::ExtPlace::Left, crate::ext_places::ExtPlace::Right, crate::ext_places::ExtPlace::Bottom] {
-                            let view = view.clone();
-                            menu = menu.item(PopupMenuItem::new(place.label()).checked(place == current).on_click(move |_, _, cx| view.update(cx, |this, cx| this.move_ext_container(index, place, cx))));
-                        }
-                        menu
-                    })
-                    .into_any_element()
-            })
-            .collect()
     }
 
     /// A container in the side bar or the bottom panel: its title with the move menu, then each view.
@@ -269,8 +218,6 @@ impl MiraiWindow {
         }
     }
 }
-
-use gpui_kit::prelude::FluentBuilder as _;
 
 /// The webview views of `container` whose `when` holds in `host`.
 fn shown_view_ids(host: &Entity<ExtHost>, container: &ViewContainer, cx: &App) -> Vec<String> {

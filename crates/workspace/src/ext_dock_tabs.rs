@@ -6,9 +6,9 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 use ext_host_ui::{ExtHost, ExtHostEvent, ViewContainer};
-use gpui_kit::component::{ActiveTheme as _, h_flex};
+use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::*;
-use ui::kit::shell::tabs::{tab_label, thread_tab_close_slot};
+use ui::kit::shell::tabs::{tab_label, tab_row, thread_tab_close_slot};
 
 use crate::MiraiWindow;
 use crate::ext_dock_tabs_saved::SavedDockTabs;
@@ -255,22 +255,14 @@ impl MiraiWindow {
     }
 
     /// The right panel while an extension tab is in front: the same tab row as the chat (threads, then extensions),
-    /// the + and move menus at the end, then the container's views.
+    /// the history, ⋯ and move menus at the end, then the container's views.
     pub(crate) fn render_dock_ext(&mut self, id: u32, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme().clone();
         let host = self.ensure_dock_ext_host(id, window, cx);
         let container_id = self.dock_ext_tab(id).map(|tab| tab.container.clone()).unwrap_or_default();
         let index = self.ext_host.read(cx).contributions.containers.iter().position(|container| container.id == container_id);
-        let strip = h_flex()
-            .h(px(32.))
-            .flex_none()
-            .pr_1()
-            .gap_1()
-            .items_center()
+        let strip = tab_row(cx)
             .text_size(ui::kit::scale::TypeStyle::Body.size(cx))
-            .border_b_1()
-            .border_color(ui::synara::inset_border(cx))
-            .bg(theme.tab_bar)
             .child(self.render_thread_tabs(cx))
             .child(self.render_new_thread_button(cx))
             .children(index.map(|index| self.ext_place_menu(index as u16, cx)));

@@ -79,14 +79,6 @@ impl MiraiWindow {
         self.focus_extensions(window, cx);
     }
 
-    /// "Browse extensions" in the activity bar's Extensions menu: shows or hides the Extensions view.
-    pub(crate) fn toggle_extensions(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.toggle_side_view(crate::layout_regions::SideView::Extensions, cx);
-        if self.side_view_shown(crate::layout_regions::SideView::Extensions) {
-            self.focus_extensions(window, cx);
-        }
-    }
-
     /// The page with the selected extension's editor.
     pub(crate) fn show_extension_detail(&mut self, cx: &mut Context<Self>) {
         self.page = Page::Extensions;

@@ -48,15 +48,6 @@ impl MiraiWindow {
         self.close_browser_tab_of(id, cx);
     }
 
-    /// The dock's "Browser" tab: the browser tab that was in front last.
-    pub(crate) fn show_last_browser_tab(&mut self, cx: &mut Context<Self>) {
-        let ids = self.browser_tab_ids();
-        let last = self.browser_shared.last_active.filter(|id| ids.contains(id)).or(ids.first().copied());
-        if let Some(id) = last {
-            self.select_browser_tab(id, cx);
-        }
-    }
-
     pub(crate) fn close_all_browser_tabs(&mut self, cx: &mut Context<Self>) {
         self.stash_browser_session();
         for id in self.browser_tab_ids() {

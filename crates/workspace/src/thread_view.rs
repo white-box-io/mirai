@@ -2,25 +2,21 @@
 //! and model chips.
 //! Messages follow Zed's agent panel: user turns in a card, agent text as markdown, tools as one-line rows.
 
-use agent::changes::DiffLineKind;
-use agent::thread::ThreadState;
-use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
-use gpui_kit::component::scroll::ScrollableElement as _;
-use gpui_kit::component::{ActiveTheme as _, Icon, Selectable as _, Sizable as _, h_flex, v_flex};
-use gpui_kit::prelude::FluentBuilder as _;
+use agent::thread::{ChatItem, ThreadState};
+use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
 use gpui_kit::*;
-use hub::HubCall;
+use ui::kit::shell::tabs::tab_row;
 
-use crate::{MiraiWindow, muted_row, short_folder_name};
+use crate::{MiraiWindow, short_folder_name};
 
+#[path = "thread_changes.rs"]
+mod thread_changes;
+#[path = "thread_edit_card.rs"]
+mod thread_edit_card;
 #[path = "thread_empty_state.rs"]
 mod thread_empty_state;
 #[path = "thread_snapshot_cache.rs"]
 mod thread_snapshot_cache;
-
-/// A second click on Revert must come within this time, else the first click is forgotten.
-const REVERT_CONFIRM_SECONDS: u64 = 4;
 
 /// Everything the view needs from the thread, copied out of the hub.
 pub(crate) struct ThreadSnapshot {
@@ -59,17 +55,30 @@ pub(crate) struct ThreadSnapshot {
     pub current_mode: Option<String>,
     /// What the agent may do without asking.
     pub access: agent::access::AccessLevel,
+    /// Verb and object of the live row while the thread runs.
+    pub live_step: (String, String),
 }
 
-/// The diff lines are copied only while the Changes view draws them; the header and info panel need the counts.
-fn changed_file_for_view(change: &agent::changes::FileChange, with_lines: bool) -> agent::changes::FileChange {
-    agent::changes::FileChange {
-        path: change.path.clone(),
-        added: change.added,
-        removed: change.removed,
-        lines: if with_lines { change.lines.clone() } else { Vec::new() },
-        from_disk: change.from_disk,
-    }
+/// All diff lines are copied only while the Changes view draws them; else the first file keeps a short preview.
+fn changed_file_for_view(index: usize, change: &agent::changes::FileChange, all_lines: bool) -> agent::changes::FileChange {
+    let lines = match (all_lines, index) {
+        (true, _) => change.lines.clone(),
+        (false, 0) => thread_edit_card::preview_lines(&change.lines),
+        _ => Vec::new(),
+    };
+    agent::changes::FileChange { path: change.path.clone(), added: change.added, removed: change.removed, lines, from_disk: change.from_disk }
+}
+
+/// The tool call still running in the newest reply, else whether the agent thinks or works.
+fn live_step(items: &[ChatItem]) -> (String, String) {
+    let running_tool = items.iter().rev().take_while(|item| !matches!(item, ChatItem::User(_))).find_map(|item| match item {
+        ChatItem::Tool { title, kind, status, .. } if !matches!(status.as_str(), "completed" | "failed") => Some(ui::live_tool_parts(title, kind)),
+        _ => None,
+    });
+    running_tool.unwrap_or_else(|| {
+        let verb = if matches!(items.last(), Some(ChatItem::Thought(_))) { "Thinking" } else { "Working" };
+        (verb.to_string(), String::new())
+    })
 }
 
 impl MiraiWindow {
@@ -116,7 +125,7 @@ impl MiraiWindow {
             running_workers,
             state: if thread.queued_prompt.is_some() { ThreadState::Running } else { thread.state },
             plan: thread_snapshot_cache::shared_plan(&thread.id, &thread.plan),
-            changes: thread.changes.iter().map(|change| changed_file_for_view(change, self.show_changes)).collect(),
+            changes: thread.changes.iter().enumerate().map(|(index, change)| changed_file_for_view(index, change, self.show_changes)).collect(),
             session_ready: thread.session_id.is_some(),
             session_opening: thread.session_opening,
             needs_sign_in,
@@ -133,6 +142,7 @@ impl MiraiWindow {
             modes: thread.modes.clone(),
             current_mode: thread.current_mode.clone(),
             access: thread.access,
+            live_step: live_step(&thread.items),
         });
         thread_snapshot_cache::store_snapshot(key, snapshot.clone());
         Some(snapshot)
@@ -238,102 +248,19 @@ fn readable_halo(content: impl IntoElement, background: Hsla) -> impl IntoElemen
 }
 
 impl MiraiWindow {
-    /// Left: the thread as a tab. Right: workers, diff, and a menu holding everything else.
+    /// The thread tabs, the running workers, then history and ⋯.
     fn render_thread_header(&self, thread: &ThreadSnapshot, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
-        let hub = self.hub.clone();
-        let thread_id = thread.id.clone();
-        let added: usize = thread.changes.iter().map(|change| change.added).sum();
-        let removed: usize = thread.changes.iter().map(|change| change.removed).sum();
-        let tabs = self.render_thread_tabs(cx);
         let workers = (thread.running_workers > 0).then(|| {
-            h_flex()
-                .gap_1()
-                .items_center()
-                .text_color(theme.muted_foreground)
+            div()
+                .flex_none()
+                .px_1()
+                .text_color(cx.theme().muted_foreground)
                 .child(format!("{} worker{}", thread.running_workers, if thread.running_workers == 1 { "" } else { "s" }))
         });
-        let diff_label = (!thread.changes.is_empty()).then(|| format!("Diff +{added} −{removed}"));
-        let show_changes = self.show_changes;
-        h_flex()
-            .h(px(32.))
-            .flex_none()
-            .pr_1()
-            .gap_1()
-            .items_center()
+        tab_row(cx)
             .text_size(ui::kit::scale::TypeStyle::Body.size(cx))
-            .border_b_1()
-            .border_color(ui::synara::inset_border(cx))
-            .bg(theme.tab_bar)
-            .child(tabs)
+            .child(self.render_thread_tabs(cx))
             .children(workers)
-            .child(header_icon("thread-menu", ui::mirai_icon("more"), "More", false, cx).dropdown_menu({
-                let hub = hub.clone();
-                let archived = thread.archived;
-                let view = cx.entity();
-                let show_info = self.show_thread_info;
-                let host = short_folder_name(&thread.cwd);
-                let context = thread.context.clone();
-                let has_session_file = thread.has_session_file;
-                move |menu, _, _| {
-                    let archive_hub = hub.clone();
-                    let export_hub = hub.clone();
-                    let delete_hub = hub.clone();
-                    let (archive_id, export_id, delete_id, rename_id) = (thread_id.clone(), thread_id.clone(), thread_id.clone(), thread_id.clone());
-                    let (info_view, rename_view, continue_view) = (view.clone(), view.clone(), view.clone());
-                    let continue_id = thread_id.clone();
-                    let mut menu = menu.item(PopupMenuItem::new(format!("Host: {host}")).disabled(true));
-                    if !context.is_empty() {
-                        menu = menu.item(PopupMenuItem::new(format!("Context: {context}")).disabled(true));
-                    }
-                    if has_session_file {
-                        menu = menu.item(PopupMenuItem::new("Continue in new thread").on_click(move |_, _, cx| continue_view.update(cx, |this, cx| this.continue_in_new_thread(continue_id.clone(), cx))));
-                    }
-                    menu = menu.separator()
-                        .item(PopupMenuItem::new("Thread details").checked(show_info).on_click(move |_, _, cx| {
-                            info_view.update(cx, |this, cx| {
-                                this.show_thread_info = !this.show_thread_info;
-                                this.save_layout_now();
-                                cx.notify();
-                            });
-                        }));
-                    if let Some(label) = diff_label.clone() {
-                        let diff_view = view.clone();
-                        menu = menu.item(PopupMenuItem::new(label).checked(show_changes).on_click(move |_, _, cx| {
-                            diff_view.update(cx, |this, cx| {
-                                this.show_changes = !this.show_changes;
-                                cx.notify();
-                            });
-                        }));
-                    }
-                    if voice::is_enabled() {
-                        let reading = voice::thread_reads(&thread_id);
-                        let read_id = thread_id.clone();
-                        menu = menu.item(PopupMenuItem::new("Read replies aloud").checked(reading).on_click(move |_, window, _| {
-                            voice::set_thread_reading(&read_id, !reading);
-                            if reading {
-                                voice::stop_playing();
-                            }
-                            window.refresh();
-                        }));
-                    }
-                    menu.separator()
-                        .item(PopupMenuItem::new("Rename…").on_click(move |_, window, cx| {
-                            rename_view.update(cx, |this, cx| this.rename_thread(rename_id.clone(), window, cx));
-                        }))
-                        .item(PopupMenuItem::new(if archived { "Show in list" } else { "Archive" }).on_click(move |_, _, _| {
-                            archive_hub.send(HubCall::ThreadArchive { thread_id: archive_id.clone(), archived: !archived })
-                        }))
-                        .item(PopupMenuItem::new("Export to _Memory/threads").on_click(move |_, _, _| {
-                            export_hub.send(HubCall::ThreadExport { thread_id: export_id.clone(), folder: None })
-                        }))
-                        .separator()
-                        .item(PopupMenuItem::new("Delete").on_click(move |_, _, _| {
-                            agent::sounds::play(agent::sounds::Sound::Deleted);
-                            delete_hub.send(HubCall::ThreadDelete { thread_id: delete_id.clone() });
-                        }))
-                }
-            }))
             .child(self.render_new_thread_button(cx))
     }
 
@@ -342,167 +269,10 @@ impl MiraiWindow {
             return self.render_empty_thread(thread.session_ready, cx).into_any_element();
         }
         let running = thread.state == ThreadState::Running;
-        let row = |content: AnyElement| h_flex().w_full().px_4().justify_center().child(div().w_full().max_w(ui::synara::CHAT_MAX_WIDTH).py_1().child(content));
+        let row = |content: AnyElement| h_flex().w_full().justify_center().child(div().w_full().max_w(ui::synara::CHAT_MAX_WIDTH).px(px(18.)).py(px(6.)).child(content));
         let plan = (!thread.plan.is_empty()).then(|| row(ui::plan(&thread.plan, cx).into_any_element()));
-        let working = thread.running_seconds.filter(|_| running).map(|seconds| row(ui::working_line(seconds, cx)));
-        v_flex().flex_1().min_h_0().child(self.messages.element(|this: &mut Self| &mut this.messages, cx)).children(plan).children(working).into_any_element()
-    }
-
-    fn render_changes(&self, thread: &ThreadSnapshot, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
-        let mut column = v_flex().w_full().px_4().py_3().gap_3();
-        if thread.state == ThreadState::Running {
-            column = column.child(
-                h_flex()
-                    .gap_2()
-                    .items_center()
-                    .text_xs()
-                    .text_color(theme.muted_foreground)
-                    .child("Live: updates while the worker writes"),
-            );
-        }
-        if thread.changes.is_empty() {
-            column = column.child(muted_row("No file changes yet.", cx));
-        }
-        for change in &thread.changes {
-            let mut lines = v_flex().font_family(theme.mono_font_family.clone()).text_xs();
-            for (kind, text) in &change.lines {
-                let (prefix, color, background) = match kind {
-                    DiffLineKind::Added => ("+", theme.success, Some(theme.success.opacity(0.12))),
-                    DiffLineKind::Removed => ("-", theme.danger, Some(theme.danger.opacity(0.12))),
-                    DiffLineKind::Context => (" ", theme.muted_foreground, None),
-                    DiffLineKind::Hunk => ("@", theme.info, None),
-                };
-                lines = lines.child(
-                    div().px_2().text_color(color).when_some(background, |line, background| line.bg(background)).child(format!("{prefix} {text}")),
-                );
-            }
-            column = column.child(
-                v_flex()
-                    .border_1()
-                    .border_color(theme.border)
-                    .rounded(ui::kit::tokens::radius_lg())
-                    .overflow_hidden()
-                    .child(
-                        h_flex()
-                            .px_2()
-                            .py_1()
-                            .gap_2()
-                            .bg(theme.muted)
-                            .text_xs()
-                            .child(
-                                div()
-                                    .id(SharedString::from(format!("change-path-{}", change.path)))
-                                    .flex_1()
-                                    .truncate()
-                                    .cursor_pointer()
-                                    .hover(|style| style.underline())
-                                    .child(hub::relative_path(&change.path, &thread.cwd))
-                                    .on_click({
-                                        let path = change.path.clone();
-                                        cx.listener(move |this, _, window, cx| this.open_reference(&path, window, cx))
-                                    }),
-                            )
-                            .when(change.from_disk, |row| {
-                                row.child(div().text_color(theme.muted_foreground).child("from disk").id(SharedString::from(format!("disk-{}", change.path))).tooltip(|window, cx| {
-                                    gpui_kit::component::tooltip::Tooltip::new("Read from the file: git diff when the file is in git, else the whole file").build(window, cx)
-                                }))
-                            })
-                            .child(div().text_color(theme.success).child(format!("+{}", change.added)))
-                            .child(div().text_color(theme.danger).child(format!("-{}", change.removed)))
-                            .child({
-                                let confirming = self.pending_revert.as_deref() == Some(change.path.as_str());
-                                let (path, thread_id) = (change.path.clone(), thread.id.clone());
-                                Button::new(SharedString::from(format!("revert-{}", change.path)))
-                                    .ghost()
-                                    .label(if confirming { "Click again to revert" } else { "Revert" })
-                                    .tooltip("Put this file back as it was before the thread (git checkpoint, else the last commit)")
-                                    .on_click(cx.listener(move |this, _, _, cx| this.revert_file(path.clone(), thread_id.clone(), cx)))
-                            })
-                            .child(Button::new(SharedString::from(format!("zed-{}", change.path))).ghost().label("Open in Zed").on_click({
-                                let path = change.path.clone();
-                                let hub = self.hub.clone();
-                                move |_, _, _| {
-                                    if let Err(error) = zed_bridge::open_in_zed(&path) {
-                                        hub.read().notice.replace(format!("could not open Zed: {error}"));
-                                    }
-                                }
-                            })),
-                    )
-                    .child(lines),
-            );
-        }
-        div()
-            .relative()
-            .flex_1()
-            .min_h_0()
-            .child(div().id("thread-changes").size_full().overflow_y_scroll().track_scroll(&self.changes_scroll).child(column))
-            .vertical_scrollbar(&self.changes_scroll)
+        let working = thread.running_seconds.filter(|_| running).map(|seconds| row(ui::working_row(&thread.live_step.0, &thread.live_step.1, seconds, cx)));
+        let edits = (!running && !thread.changes.is_empty()).then(|| row(self.render_edit_card(thread, cx)));
+        v_flex().flex_1().min_h_0().child(self.messages.element(|this: &mut Self| &mut this.messages, cx)).children(plan).children(edits).children(working).into_any_element()
     }
 }
-
-impl MiraiWindow {
-    /// First click arms, second click writes the old text back (or deletes a file the thread created).
-    fn revert_file(&mut self, path: String, thread_id: String, cx: &mut Context<Self>) {
-        if self.pending_revert.as_deref() != Some(path.as_str()) {
-            self.pending_revert = Some(path.clone());
-            self.forget_revert_after_delay(path, cx);
-            cx.notify();
-            return;
-        }
-        self.pending_revert = None;
-        let file = std::path::PathBuf::from(&path);
-        let name = file.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
-        let working = cx.background_spawn(async move { revert_file_on_disk(&file, &thread_id) });
-        cx.spawn(async move |this, cx| {
-            let outcome = working.await;
-            this.update(cx, |this, cx| {
-                this.hub.read().notice = Some(match outcome {
-                    Ok(done) => format!("{name}: {done}"),
-                    Err(error) => format!("could not revert {name}: {error}"),
-                });
-                cx.notify();
-            })
-            .ok();
-        })
-        .detach();
-        cx.notify();
-    }
-
-    fn forget_revert_after_delay(&self, path: String, cx: &mut Context<Self>) {
-        cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(std::time::Duration::from_secs(REVERT_CONFIRM_SECONDS)).await;
-            this.update(cx, |this, cx| {
-                if this.pending_revert.as_deref() == Some(path.as_str()) {
-                    this.pending_revert = None;
-                    cx.notify();
-                }
-            })
-            .ok();
-        })
-        .detach();
-    }
-}
-
-/// Runs git and writes the file: call it off the UI thread.
-fn revert_file_on_disk(file: &std::path::Path, thread_id: &str) -> Result<&'static str, String> {
-    let before = office::git_checkpoints::text_before_thread(file, thread_id).or_else(|| office::git_checkpoints::text_at_head(file));
-    match before {
-        None => Err("not in a git repository, so there is no earlier copy".to_string()),
-        Some(text) if text.is_empty() => std::fs::remove_file(file).map(|_| "removed (the thread created it)").map_err(|error| error.to_string()),
-        Some(text) => std::fs::write(file, text).map(|_| "reverted").map_err(|error| error.to_string()),
-    }
-}
-
-/// A quiet icon button of the thread header: muted 16 px glyph, square corners, row hover.
-fn header_icon(id: &'static str, icon: Icon, tooltip: &'static str, selected: bool, cx: &App) -> Button {
-    Button::new(id)
-        .ghost()
-        .with_size(px(28.))
-        .rounded(ui::kit::tokens::button_radius())
-        .icon(icon.size(ui::kit::tokens::ICON).text_color(cx.theme().muted_foreground))
-        .tooltip(tooltip)
-        .selected(selected)
-}
-
-

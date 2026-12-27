@@ -8,7 +8,7 @@ use crate::{Side, Size, kbd::Kbd};
 use gpui::{
     Action, Anchor, AnyElement, App, AppContext, Bounds, Context, DismissEvent, Edges, Entity,
     EventEmitter, FocusHandle, Focusable, InteractiveElement, IntoElement, KeyBinding,
-    ParentElement, Pixels, Rems, Render, Role, ScrollHandle, SharedString,
+    ParentElement, Pixels, Render, Role, ScrollHandle, SharedString,
     StatefulInteractiveElement, Styled, WeakEntity, Window, anchored, deferred, div,
     prelude::FluentBuilder, px, rems,
 };
@@ -1370,7 +1370,11 @@ impl PopupMenu {
         .find_map(|handle| Kbd::binding_for_action_in(action.as_ref(), handle, window))
         .or_else(|| Kbd::global_binding_for_action(action.as_ref(), window))
         .map(|this| {
+            // Mirai patch: plain mono key hints, like the v2 menus.
             this.p_0()
+                .font_family(cx.theme().mono_font_family.clone())
+                .font_weight(gpui::FontWeight::MEDIUM)
+                .text_size(px(11.5))
                 .flex_nowrap()
                 .border_0()
                 .bg(gpui::transparent_white())
@@ -1382,8 +1386,8 @@ impl PopupMenu {
         checked: bool,
         icon: Option<Icon>,
         _: &mut Window,
-        _: &mut Context<Self>,
-    ) -> Option<impl IntoElement> {
+        cx: &mut Context<Self>,
+    ) -> Option<impl IntoElement + use<>> {
         if !has_icon {
             return None;
         }
@@ -1396,7 +1400,8 @@ impl PopupMenu {
             Icon::empty()
         };
 
-        Some(icon.xsmall())
+        // Mirai patch: 16 px icons in the quiet colour; an icon with its own colour keeps it.
+        Some(div().flex_none().text_color(cx.theme().muted_foreground).child(icon.with_size(px(16.))))
     }
 
     /// Calculate the anchor corner and left offset for child submenu
@@ -1448,25 +1453,27 @@ impl PopupMenu {
         let has_left_icon = options.has_left_icon;
         let is_left_check = options.check_side.is_left() && item.is_checked();
         let right_check_icon = if options.check_side.is_right() && item.is_checked() {
-            Some(Icon::new(IconName::Check).xsmall())
+            Some(Icon::new(IconName::Check).with_size(px(16.)))
         } else {
             None
         };
 
         let selected = self.selected_index == Some(ix);
         const EDGE_PADDING: Pixels = px(4.);
-        const INNER_PADDING: Rems = rems(0.5);
+        const ICON_GAP: Pixels = px(10.);
+        // Mirai patch: v2 rows are 30 px tall, 10 px in, radius 8.
+        const INNER_PADDING: Pixels = px(10.);
 
         let is_submenu = matches!(item, PopupMenuItem::Submenu { .. });
 
         let (item_height, radius) = match self.size {
-            Size::Small => (rems(1.25), options.radius.half()),
-            _ => (rems(1.625), options.radius),
+            Size::Small => (px(24.), options.radius.half()),
+            _ => (px(30.), options.radius),
         };
 
         let this = MenuItemElement::new(ix)
             .relative()
-            .text_sm()
+            .text_size(cx.theme().font_size)
             .py_0()
             .px(INNER_PADDING)
             .rounded(radius)
@@ -1505,20 +1512,21 @@ impl PopupMenu {
             PopupMenuItem::Separator => this
                 .h_auto()
                 .p_0()
-                .my_0p5()
-                .mx_neg_1()
-                .border_b(px(2.))
-                .border_color(cx.theme().border)
+                // Mirai patch: a 1 px line with 6 px around it, inset 4 px.
+                .my(px(6.))
+                .mx(px(4.))
+                .rounded(px(0.))
+                .border_b_1()
+                .border_color(cx.theme().foreground.opacity(0.06))
                 .disabled(true),
-            PopupMenuItem::Label(label) => this.disabled(true).cursor_default().child(
-                h_flex()
-                    .flex_row_dir(cx)
-                    .cursor_default()
-                    .items_center()
-                    .gap_x_1()
-                    .children(Self::render_icon(has_left_icon, false, None, window, cx))
-                    .child(div().flex_1().child(label.clone())),
-            ),
+            // Mirai patch: small headings at the row's left edge, not under the icons.
+            PopupMenuItem::Label(label) => this
+                .disabled(true)
+                .cursor_default()
+                .pt(px(6.))
+                .pb(px(4.))
+                .text_size(px(11.5))
+                .child(div().flex_1().child(label.clone())),
             PopupMenuItem::ElementItem {
                 render,
                 icon,
@@ -1537,7 +1545,7 @@ impl PopupMenu {
                         .flex_1()
                         .min_h(item_height)
                         .items_center()
-                        .gap_x_1()
+                        .gap_x(ICON_GAP)
                         .children(Self::render_icon(
                             has_left_icon,
                             is_left_check,
@@ -1567,7 +1575,7 @@ impl PopupMenu {
                 })
                 .disabled(*disabled)
                 .h(item_height)
-                .gap_x_1()
+                .gap_x(ICON_GAP)
                 .children(Self::render_icon(
                     has_left_icon,
                     is_left_check,
@@ -1622,7 +1630,7 @@ impl PopupMenu {
                         .min_h(item_height)
                         .size_full()
                         .items_center()
-                        .gap_x_1()
+                        .gap_x(ICON_GAP)
                         .children(Self::render_icon(
                             has_left_icon,
                             false,
@@ -1644,7 +1652,7 @@ impl PopupMenu {
                                     } else {
                                         IconName::ChevronRight
                                     })
-                                    .xsmall()
+                                    .with_size(px(16.))
                                     .text_color(cx.theme().muted_foreground),
                                 ),
                         ),
@@ -1663,7 +1671,7 @@ impl PopupMenu {
                                         .test_support()
                                         .occlude()
                                         .when(is_bottom_pos, |this| this.bottom_0())
-                                        .when(!is_bottom_pos, |this| this.top_neg_1())
+                                        .when(!is_bottom_pos, |this| this.top(px(-6.)))
                                         .left(left)
                                         .child(gpui_base::overlay::probe())
                                         .child(menu.clone()),
@@ -1745,7 +1753,7 @@ impl Render for PopupMenu {
         let options = RenderOptions {
             has_left_icon,
             check_side: self.check_side,
-            radius: cx.theme().radius.min(px(8.)),
+            radius: cx.theme().radius_lg * (8. / 12.),
         };
 
         v_flex()
@@ -1776,9 +1784,9 @@ impl Render for PopupMenu {
                         .gap_2()
                         .items_center()
                         .border_b_1()
-                        .border_color(cx.theme().border)
-                        .text_sm()
-                        .child(Icon::new(IconName::Search).small().text_color(muted))
+                        .border_color(cx.theme().foreground.opacity(0.06))
+                        .text_size(cx.theme().font_size)
+                        .child(Icon::new(IconName::Search).with_size(px(16.)).text_color(muted))
                         .child(
                             h_flex()
                                 .flex_1()
@@ -1796,8 +1804,7 @@ impl Render for PopupMenu {
             .child(
                 v_flex()
                     .id("items")
-                    .p_1()
-                    .gap_y_0p5()
+                    .p(px(6.))
                     .min_w(rems(8.))
                     .when_some(self.min_width, |this, min_width| this.min_w(min_width))
                     .map(|this| match self.max_width {

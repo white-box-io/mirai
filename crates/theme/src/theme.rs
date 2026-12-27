@@ -48,7 +48,6 @@ pub mod sizes {
     pub const THREAD_SIDE_PANEL_WIDTH: Pixels = px(280.);
     /// Reading width of chat and rendered markdown.
     pub const READING_WIDTH: Pixels = px(880.);
-    pub const ACTIVITY_BAR_WIDTH: Pixels = px(51.);
     pub const TREE_INDENT: Pixels = px(16.);
     pub const MENU_MIN_WIDTH: Pixels = px(200.);
     pub const MENU_MAX_HEIGHT: Pixels = px(360.);

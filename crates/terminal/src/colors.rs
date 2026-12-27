@@ -47,9 +47,9 @@ fn to_hex(color: Hsla) -> u32 {
 }
 
 /// The ANSI palette for the theme's light or dark mode, with the theme's own background and text colour.
-pub(crate) fn palette_for_theme(is_dark: bool, background: Hsla, foreground: Hsla) -> Palette {
+pub(crate) fn palette_for_theme(is_dark: bool, background: Hsla, foreground: Hsla, bright_foreground: Hsla) -> Palette {
     let base = if is_dark { ONE_DARK } else { ONE_LIGHT };
-    Palette { background: to_hex(background), foreground: to_hex(foreground), bright_foreground: to_hex(foreground), ..base }
+    Palette { background: to_hex(background), foreground: to_hex(foreground), bright_foreground: to_hex(bright_foreground), ..base }
 }
 
 fn hex(value: u32) -> Hsla {

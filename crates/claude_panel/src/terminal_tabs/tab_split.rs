@@ -39,6 +39,11 @@ impl ClaudePanel {
         cx.notify();
     }
 
+    /// The bottom panel's split button: a second shell beside the shown one.
+    pub fn split_terminal_right(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.split_active_tab(false, window, cx);
+    }
+
     /// Closes the focused pane of the active tab when it has two. False when the tab has one pane.
     pub(crate) fn close_focused_pane(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let Some(tab) = self.terminal_tabs.get_mut(self.active_terminal_tab) else { return false };

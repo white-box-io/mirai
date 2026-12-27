@@ -1,4 +1,5 @@
 use super::*;
+use ui::kit::shell::tabs::small_tab_shell;
 
 impl ClaudePanel {
     pub(crate) fn new_terminal_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -224,7 +225,7 @@ impl ClaudePanel {
     /// The panel's own tab row, only when it holds more than one terminal. New terminals, shells and
     /// closing live on the bottom panel's row; split stays on its keyboard shortcuts.
     pub(crate) fn render_terminal_tab_strip(&mut self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let theme = cx.theme().clone();
+        let palette = theme::palette(cx);
         let titles: Vec<(usize, String)> = self.terminal_tabs.iter().enumerate().filter(|(_, tab)| !tab.in_thread_view).map(|(index, tab)| (index, self.terminal_tab_title(tab, cx))).collect();
         if titles.len() <= 1 {
             return None;
@@ -235,21 +236,20 @@ impl ClaudePanel {
             .map(|(index, title)| self.render_terminal_tab_item(index, title, index == active, cx).into_any_element())
             .collect();
         let strip = h_flex()
-            .h(theme::sizes::TAB_BAR_HEIGHT)
+            .h(px(34.))
             .w_full()
             .flex_none()
-            .bg(theme.tab_bar)
-            .border_b_1()
-            .border_color(theme.border)
-            .child(h_flex().id("claude-terminal-tabs").flex_1().min_w_0().h_full().overflow_x_scroll().children(tabs))
+            .px(px(6.))
+            .items_center()
+            .bg(palette.panel)
+            .child(h_flex().id("claude-terminal-tabs").flex_1().min_w_0().h_full().gap(px(2.)).items_center().overflow_x_scroll().children(tabs))
             .into_any_element();
         Some(strip)
     }
 
     pub(super) fn render_terminal_tab_item(&mut self, index: usize, title: String, active: bool, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
         let group = SharedString::from(format!("claude-terminal-tab-{index}"));
-        ui::draggable_tab(tab_shell(SharedString::from(format!("claude-terminal-tab-{index}")), active, &theme), "terminal-tabs", index, title.clone())
+        ui::draggable_tab(small_tab_shell(group.clone(), active, cx).max_w(TAB_MAX_WIDTH), "terminal-tabs", index, title.clone())
             .on_drop(cx.listener(move |this, dragged: &ui::DraggedTab, _, cx| {
                 if dragged.strip == "terminal-tabs" {
                     this.active_terminal_tab = ui::reorder_tabs(&mut this.terminal_tabs, this.active_terminal_tab, dragged.index, index);

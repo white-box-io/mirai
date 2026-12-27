@@ -97,6 +97,7 @@ pub use search_editor::SearchResultFile;
 pub use inline_diff::ShowChangesInline;
 pub use fold_commands::{Fold, FoldAll, FoldLevel1, FoldLevel2, FoldLevel3, FoldLevel4, FoldLevel5, FoldRecursively, Unfold, UnfoldAll, UnfoldRecursively};
 pub use split_view::SplitDirection;
+pub use breadcrumbs::folder_files_menu;
 pub use pane_encoding::{EncodingChoice, encoding_choices};
 pub use vscode_languages::register_language_settings as register_vscode_language_settings;
 pub use status::{EditorStatus, FileProblems, Problem, ProblemSeverity, language_label};

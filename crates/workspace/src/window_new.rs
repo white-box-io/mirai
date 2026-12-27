@@ -7,7 +7,7 @@ impl MiraiWindow {
             TextareaState::new(window, cx)
                 .auto_grow(1, 12)
                 .submit_on_enter(true)
-                .placeholder("Ask anything \u{b7} @ files \u{b7} / commands")
+                .placeholder("Ask for a change, or @ a file")
         });
         composer_mic_hotkey(&composer, window, cx);
         let subscriptions = vec![
@@ -231,7 +231,8 @@ impl MiraiWindow {
             ext_terminals: std::collections::HashMap::new(),
             ext_places: crate::ext_places::load_places(),
             pinned_ext: crate::ext_pins::load_pinned(),
-            activity_menus: crate::activity_bar::ActivityMenus::new(cx),
+            activity_menus: crate::side_tabs::ActivityMenus::new(cx),
+            activity_popover: crate::status_bar::ActivityPopover::new(cx),
             dock_ext: None,
             dock_ext_tabs: Vec::new(),
             dock_ext_memory: crate::ext_dock_tabs::DockExtMemory::load(),
@@ -243,7 +244,6 @@ impl MiraiWindow {
             claude_panel,
             dock,
             show_sidebar: !preferences.sidebar_hidden,
-            show_app_menu: false,
             project_panel,
             git_panel,
             git_graph,

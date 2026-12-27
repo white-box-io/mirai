@@ -1,9 +1,7 @@
-//! The path bar above the editor, like VS Code's breadcrumbs: the file's folders from the project root, with
-//! the file name last and brightest.
+//! Where the shown file is: its path from the project root, the symbols around the cursor, and a menu of
+//! the files beside it.
 
-use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
-use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex};
+use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
 use gpui_kit::*;
 use std::path::{Path, PathBuf};
 
@@ -116,49 +114,11 @@ fn folder_menu(menu: PopupMenu, dir: PathBuf, current: PathBuf, pane: WeakEntity
     menu
 }
 
-/// `trailing` sits at the right end (the markdown Preview / Edit button). `symbols` follow the file name.
-/// Clicking a folder lists its entries to open a file or go deeper.
-pub fn breadcrumbs(path: &Path, root: &Path, symbols: &[String], trailing: Option<AnyElement>, pane: WeakEntity<EditorPane>, cx: &App) -> impl IntoElement + use<> {
-    let theme = cx.theme().clone();
-    let root = &crumb_root(path, root);
-    // Like Zed: the path from the project root, without the project's own name.
-    let mut parts = path_parts(path, root);
-    let file_index = parts.len().saturating_sub(1);
-    let mut folder_dirs: Vec<PathBuf> = path.ancestors().skip(1).take(file_index).map(Path::to_path_buf).collect();
-    folder_dirs.reverse();
-    parts.extend(symbols.iter().cloned());
-    let last = parts.len().saturating_sub(1);
-    let mut bar = h_flex()
-        .w_full()
-        .h(px(32.))
-        .flex_none()
-        .px_3()
-        .items_center()
-        .overflow_hidden()
-        .text_sm()
-        .text_color(theme.muted_foreground);
-    for (index, part) in parts.into_iter().enumerate() {
-        if index > 0 {
-            let separator = if index > file_index { " \u{203a} " } else { "/" };
-            bar = bar.child(div().flex_none().px(px(1.)).child(separator));
-        }
-        // Folders shrink first, so a long path never hides the file name or the button at the end.
-        let part_box = match index {
-            index if index == last => div().flex_none().text_color(theme.foreground),
-            index if index >= file_index => div().flex_none(),
-            _ => div().min_w_0().truncate(),
-        };
-        let folder_dir = folder_dirs.get(index).filter(|dir| index < file_index && dir.is_dir()).cloned();
-        bar = match folder_dir {
-            Some(dir) => {
-                let (current, pane) = (path.to_path_buf(), pane.clone());
-                let folder_button = Button::new(("crumb-folder", index)).ghost().xsmall().compact().label(part).dropdown_menu(move |menu, window, cx| folder_menu(ui::picker_menu(menu), dir.clone(), current.clone(), pane.clone(), 0, window, cx));
-                bar.child(part_box.child(folder_button))
-            }
-            None => bar.child(part_box.child(part)),
-        };
-    }
-    bar.child(div().flex_1()).children(trailing.map(|button| div().flex_none().child(button)))
+/// The shown file's folder as a menu, for opening a file beside it.
+pub fn folder_files_menu(menu: PopupMenu, pane: &Entity<EditorPane>, window: &mut Window, cx: &mut Context<PopupMenu>) -> PopupMenu {
+    let Some(path) = pane.read(cx).active_file_path().map(Path::to_path_buf) else { return menu };
+    let Some(dir) = path.parent().map(Path::to_path_buf) else { return menu };
+    folder_menu(menu, dir, path, pane.downgrade(), 0, window, cx)
 }
 
 #[cfg(test)]

@@ -14,12 +14,12 @@ use gpui_kit::component::popover::Popover;
 use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
 use gpui_kit::*;
 use hub::{HubCall, HubHandle};
+use ui::kit::menu::picker_surface;
 
 use crate::chat_pickers::capitalized;
 use data::{ThreadModels, agent_groups, draft_models, mark_current_sign_in, shown_account, thread_models};
 use mmwm::OnDraftPick;
 use mmwm::data::draft_choice::DraftChoice;
-pub(crate) use thinking::effort_dots;
 
 /// What the picker changes: an open thread, or the choice a new thread will start on.
 #[derive(Clone)]
@@ -38,8 +38,12 @@ impl Target {
     }
 }
 
-const PICKER_WIDTH: Pixels = px(656.);
-const LISTS_HEIGHT: Pixels = px(288.);
+const PICKER_WIDTH: f32 = 600.;
+const LISTS_HEIGHT: f32 = 268.;
+const LISTS_MIN_HEIGHT: f32 = 96.;
+/// The search, thinking and key rows, plus the message box under the picker.
+const HEIGHT_AROUND_LISTS: f32 = 300.;
+const WINDOW_MARGIN: f32 = 16.;
 const HUB_READ_GAP: Duration = Duration::from_millis(150);
 
 pub(crate) fn agent_label(provider: &str) -> String {
@@ -92,14 +96,20 @@ fn stepped_level(current: Option<usize>, count: usize, up: bool) -> Option<usize
     })
 }
 
+/// The design's width and list height, smaller when the window is.
+fn picker_size(window_width: f32, window_height: f32) -> (f32, f32) {
+    let width = PICKER_WIDTH.min(window_width - WINDOW_MARGIN);
+    let lists_height = (window_height - HEIGHT_AROUND_LISTS).clamp(LISTS_MIN_HEIGHT, LISTS_HEIGHT);
+    (width, lists_height)
+}
+
 /// A pill that opens the picker for this thread, or for a new thread's choice. The pill is the trigger.
 pub(crate) fn model_picker_popover(id: &'static str, trigger: gpui_kit::component::button::Button, hub: HubHandle, target: Target) -> Popover {
     Popover::new(id)
-        .anchor(Anchor::BottomLeft)
+        .anchor(Anchor::BottomRight)
+        .offset(px(8.))
+        .appearance(false)
         .trigger(trigger)
-        .p_0()
-        .rounded(ui::kit::scale::radius_none())
-        .overflow_hidden()
         .content(move |_, window, cx| {
             let picker = window.use_keyed_state(SharedString::from(format!("{id}-state")), cx, |window, cx| ModelPicker::new(hub.clone(), target.clone(), window, cx));
             let popover_handle = cx.entity().downgrade();
@@ -299,34 +309,38 @@ impl ModelPicker {
 
     fn render_search(&self, cx: &App) -> impl IntoElement + use<> {
         let theme = cx.theme();
+        let palette = ::theme::palette(cx);
         h_flex()
-            .h(px(48.))
+            .h(px(46.))
             .flex_none()
             .px(px(16.))
-            .gap(px(6.))
+            .gap(px(10.))
             .items_center()
+            .text_size(px(14.))
             .border_b_1()
-            .border_color(ui::synara::hairline(theme))
-            .child(ui::mirai_icon("search").size(px(15.)).text_color(theme.muted_foreground))
-            .child(div().flex_1().child(Input::new(&self.search).appearance(false)))
-            .child(div().font_family(theme.mono_font_family.clone()).text_size(ui::kit::scale::TypeStyle::Caption.size(cx)).text_color(theme.muted_foreground).child("Esc"))
+            .border_color(palette.menu_line)
+            .child(ui::mirai_icon("search").text_color(palette.text_muted))
+            .child(div().flex_1().min_w_0().child(Input::new(&self.search).appearance(false).text_size(px(14.))))
+            .child(div().flex_none().font_family(theme.mono_font_family.clone()).font_weight(FontWeight::MEDIUM).text_size(px(11.5)).text_color(palette.text_muted).child("Esc"))
     }
 
     fn render_key_hints(&self, has_thinking: bool, cx: &App) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
+        let theme = cx.theme();
+        let palette = ::theme::palette(cx);
         let hint = |keys: &'static str, does: &'static str| {
-            h_flex().gap(px(6.)).child(div().text_color(theme.foreground).child(keys)).child(div().text_color(theme.muted_foreground).child(does))
+            h_flex().flex_none().gap(px(8.)).child(div().font_weight(FontWeight::MEDIUM).text_color(palette.text_soft).child(keys)).child(div().text_color(palette.text_muted).child(does))
         };
         h_flex()
-            .h(px(36.))
+            .h(px(34.))
             .flex_none()
             .px(px(16.))
-            .gap(px(20.))
+            .gap(px(18.))
             .items_center()
+            .overflow_hidden()
             .font_family(theme.mono_font_family.clone())
-            .text_size(ui::kit::scale::TypeStyle::Caption.size(cx))
+            .text_size(px(11.5))
             .border_t_1()
-            .border_color(ui::synara::hairline(&theme))
+            .border_color(palette.menu_line)
             .child(hint("1 to 9", "model"))
             .child(hint("Tab", "account"))
             .children(has_thinking.then(|| hint("Left, Right", "thinking")))
@@ -336,10 +350,12 @@ impl ModelPicker {
 }
 
 impl Render for ModelPicker {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let Some(data) = self.data() else {
-            return div().p(px(16.)).child("No thread open.").into_any_element();
+            return picker_surface(cx).p(px(16.)).child("No thread open.").into_any_element();
         };
+        let viewport = window.viewport_size();
+        let (width, lists_height) = picker_size(f32::from(viewport.width), f32::from(viewport.height));
         let mut groups = agent_groups(&self.hub);
         mark_current_sign_in(&mut groups, &data);
         let provider = self.agent_provider.clone().unwrap_or_else(|| data.current_provider.clone());
@@ -348,11 +364,10 @@ impl Render for ModelPicker {
         let thinking = if account == data.current_agent_id { self.render_thinking(&data, cx) } else { None };
         let has_thinking = thinking.is_some();
         let right = v_flex().flex_1().min_w_0().h_full().child(self.render_accounts(group, &account, data.running, cx)).child(self.render_models(&data, &account, cx));
-        let lists = h_flex().w_full().h(LISTS_HEIGHT).items_stretch().child(self.render_agents(&groups, &provider, cx)).child(right);
-        v_flex()
-            .w(PICKER_WIDTH)
+        let lists = h_flex().w_full().h(px(lists_height)).items_stretch().child(self.render_agents(&groups, &provider, cx)).child(right);
+        picker_surface(cx)
+            .w(px(width))
             .text_size(ui::kit::scale::TypeStyle::Body.size(cx))
-            .text_color(cx.theme().foreground)
             .capture_key_down(cx.listener(Self::on_number_key))
             .capture_action(cx.listener(|this, _: &IndentInline, window, cx| {
                 cx.stop_propagation();
@@ -379,6 +394,13 @@ mod tests {
         assert_eq!(next_highlight("up", 0, 3), Some(2));
         assert_eq!(next_highlight("down", 0, 0), None);
         assert_eq!(next_highlight("a", 0, 3), None);
+    }
+
+    #[::core::prelude::v1::test]
+    fn the_picker_shrinks_with_the_window() {
+        assert_eq!(picker_size(1600., 900.), (600., 268.));
+        assert_eq!(picker_size(500., 450.), (484., 150.));
+        assert_eq!(picker_size(500., 200.).1, 96.);
     }
 
     #[::core::prelude::v1::test]

@@ -8,9 +8,9 @@ use gpui_kit::*;
 
 pub use ui::kit::composer::*;
 
-/// The text area. Its own inner padding at Small size is 8, so 8 box + 8 = the 16px edge; no extra side padding.
+/// The text area: 14 px text on 22 px lines, one line tall until you type more; the box around it has the padding.
 pub fn text_area(state: &Entity<TextareaState>) -> Textarea {
-    Textarea::new(state).appearance(false).bordered(false).with_size(Size::Small).px(px(0.)).min_h(px(60.)).text_size(px(15.)).on_paste(crate::composer_paste::paste_handler(state.clone()))
+    Textarea::new(state).appearance(false).bordered(false).with_size(Size::Small).p(px(0.)).min_h(px(22.)).text_size(px(14.)).line_height(px(22.)).on_paste(crate::composer_paste::paste_handler(state.clone()))
 }
 
 /// The effort pill: bars, capitalised level name, chevron.

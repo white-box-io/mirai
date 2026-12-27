@@ -139,12 +139,15 @@ impl EditorPane {
 
     fn render_divider(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let down = self.split_layout.direction == SplitDirection::Down;
+        let line = div().flex_none().bg(::theme::palette(cx).line);
         div()
             .id("split-divider")
+            .flex()
             .flex_none()
-            .bg(ui::synara::inset_border(cx))
-            .when(down, |divider| divider.h(px(DIVIDER_THICKNESS)).w_full().cursor_row_resize())
+            .justify_center()
+            .when(down, |divider| divider.flex_col().h(px(DIVIDER_THICKNESS)).w_full().cursor_row_resize())
             .when(!down, |divider| divider.w(px(DIVIDER_THICKNESS)).h_full().cursor_col_resize())
+            .child(if down { line.h(px(1.)).w_full() } else { line.w(px(1.)).h_full() })
             .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| {
                 this.split_layout.dragging = true;
                 cx.stop_propagation();
@@ -172,7 +175,7 @@ impl EditorPane {
             .when(down, |pane| pane.w_full().h(relative(ratio)))
             .when(!down, |pane| pane.h_full().w(relative(ratio)))
             .child(body);
-        let second_pane = div().flex().flex_1().min_w_0().min_h_0().bg(cx.theme().background).child(second);
+        let second_pane = div().flex().flex_1().min_w_0().min_h_0().pt(crate::pane_render::FIRST_LINE_GAP).bg(cx.theme().background).child(second);
         div()
             .id("editor-split")
             .relative()

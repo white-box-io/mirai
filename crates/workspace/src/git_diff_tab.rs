@@ -1,8 +1,7 @@
-//! Git diffs as tabs next to the file tabs in the Explorer pane.
+//! Git diffs as tabs next to the file tabs.
 
-use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenuItem};
-use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex};
+use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::*;
 use office::side_by_side::SideRow;
 use std::path::Path;
@@ -10,10 +9,8 @@ use std::path::Path;
 use crate::MiraiWindow;
 use crate::diff_view::DiffView;
 use crate::dock_tabs::DockPane;
-use crate::file_tabs::tab_shell;
+use ui::kit::shell::tabs::{close_button, close_slot, tab_label, tab_shell};
 
-const CLOSE_BUTTON: Pixels = px(24.);
-const TAB_LABEL_MAX_WIDTH: Pixels = px(180.);
 
 struct GitDiffTab {
     key: String,
@@ -149,33 +146,26 @@ impl MiraiWindow {
 
     fn show_git_diff_tab(&mut self, index: usize, cx: &mut Context<Self>) {
         self.git_diffs.active = Some(index);
+        self.open_dock_pane(DockPane::Explorer, cx);
         cx.notify();
     }
 
-    pub(crate) fn render_git_diff_tabs(&mut self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    pub(crate) fn render_git_diff_tabs(&mut self, in_front: bool, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let theme = cx.theme().clone();
         let view = cx.entity();
-        let labels: Vec<(usize, String, bool)> = self.git_diffs.items.iter().enumerate().map(|(index, tab)| (index, tab.label.clone(), self.git_diffs.active == Some(index))).collect();
+        let labels: Vec<(usize, String, bool)> = self.git_diffs.items.iter().enumerate().map(|(index, tab)| (index, tab.label.clone(), in_front && self.git_diffs.active == Some(index))).collect();
         labels
             .into_iter()
             .map(|(index, label, active)| {
                 let menu_view = view.clone();
-                tab_shell(SharedString::from(format!("git-diff-tab-{index}")), active, &theme)
-                    .child(div().min_w_0().max_w(TAB_LABEL_MAX_WIDTH).truncate().child(label))
-                    .child(
-                        h_flex().size(CLOSE_BUTTON).mr(px(-6.)).flex_none().child(
-                            Button::new(("close-git-diff", index))
-                                .ghost()
-                                .with_size(CLOSE_BUTTON)
-                                .rounded(ui::kit::tokens::button_radius())
-                                .icon(ui::mirai_icon("close").text_color(theme.muted_foreground))
-                                .tooltip("Close")
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    cx.stop_propagation();
-                                    this.close_git_diff_tab(index, cx);
-                                })),
-                        ),
-                    )
+                let group = SharedString::from(format!("git-diff-tab-{index}"));
+                let close_view = view.clone();
+                let on_close = Box::new(move |_: &mut Window, cx: &mut App| close_view.update(cx, |this, cx| this.close_git_diff_tab(index, cx)));
+                let close = close_button(("close-git-diff", index), "Close", &theme, on_close);
+                tab_shell(group.clone(), active, &theme)
+                    .group(group.clone())
+                    .child(tab_label(label, false))
+                    .child(close_slot(close, active, group, &theme))
                     .on_click(cx.listener(move |this, _, _, cx| this.show_git_diff_tab(index, cx)))
                     .on_mouse_up(MouseButton::Middle, cx.listener(move |this, _, _, cx| this.close_git_diff_tab(index, cx)))
                     .context_menu(move |popup, _, _| {

@@ -16,8 +16,8 @@ use gpui_base::TestSupportExt as _;
 use smallvec::SmallVec;
 
 pub const TITLE_BAR_HEIGHT: Pixels = px(34.);
-/// Mirai patch: Windows caption buttons are 46 px wide.
-const CONTROL_WIDTH: Pixels = px(40.);
+/// Mirai patch: the v2 design's window buttons are 36 px wide.
+const CONTROL_WIDTH: Pixels = px(36.);
 #[cfg(target_os = "macos")]
 const TITLE_BAR_LEFT_PADDING: Pixels = px(80.);
 #[cfg(not(target_os = "macos"))]
@@ -247,7 +247,7 @@ impl RenderOnce for ControlIcon {
                     }
                 })
             })
-            .child(Icon::new(self.icon()).size(px(14.)))
+            .child(Icon::new(self.icon()).size(px(16.)))
     }
 }
 

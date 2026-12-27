@@ -230,6 +230,21 @@ impl EditorPane {
         cx.notify();
     }
 
+    /// "src/app/cart.php › Cart › add": the path from the project root, then the symbols around the cursor.
+    pub fn location_label(&mut self, cx: &App) -> Option<String> {
+        self.refresh_crumb_symbols(cx);
+        let file = self.files.get(self.active)?;
+        let root = breadcrumbs::crumb_root(&file.path, &self.project_root);
+        let mut label = breadcrumbs::path_parts(&file.path, &root).join("/");
+        if let Some((_, _, symbols)) = self.crumb_symbols.as_ref().filter(|(path, _, _)| *path == file.path) {
+            for symbol in symbols {
+                label.push_str(" › ");
+                label.push_str(symbol);
+            }
+        }
+        Some(label)
+    }
+
     pub(super) fn refresh_crumb_symbols(&mut self, cx: &App) {
         let Some(file) = self.files.get(self.active) else { return };
         if markdown_view::is_markdown(&file.path) {

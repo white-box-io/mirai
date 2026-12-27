@@ -1,11 +1,9 @@
-//! Pages (Settings, Usage, Todo, Database, Extensions) open as tabs in the editor area's strip, next to the
-//! Editor and Browser tabs, the way VS Code opens Settings as an editor tab. Closing a page tab goes back to
-//! the editor; the activity bar still jumps straight to a page.
+//! Pages (Usage, Database, Notes, Git graph, Brain, extension panels) open as tabs in the editor area's tab row,
+//! the way VS Code opens Settings as an editor tab. Closing a page tab goes back to the editor.
 
-use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, h_flex};
-use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::component::{ActiveTheme as _, Icon};
 use gpui_kit::*;
+use ui::kit::shell::tabs::{close_button, close_slot, tab_label, tab_shell};
 
 use crate::{MiraiWindow, Page, SettingsTab};
 
@@ -65,55 +63,40 @@ impl MiraiWindow {
         cx.notify();
     }
 
-    /// One tab per open page, for the editor area's strip.
+    /// One tab per open page, for the editor area's tab row.
     pub(crate) fn render_page_tabs(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        self.open_pages.iter().enumerate().map(|(index, &page)| self.render_page_tab(index, page, cx)).collect()
+    }
+
+    fn render_page_tab(&self, index: usize, page: Page, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme().clone();
-        let selected_fill = ui::kit::tokens::sidebar_selected(cx);
-        self.open_pages
-            .iter()
-            .enumerate()
-            .map(|(index, &page)| {
-                let active = same_tab(self.page, page);
-                let color = if active { ui::kit::tokens::foreground(cx) } else { theme.muted_foreground };
-                h_flex()
-                    .id(("page-tab", index))
-                    .h_full()
-                    .flex_none()
-                    .pl_2()
-                    .pr_1()
-                    .gap_1p5()
-                    .items_center()
-                    .cursor_pointer()
-                    .text_size(ui::synara::ui_size(cx))
-                    .text_color(color)
-                    .when(active, |tab| tab.bg(selected_fill))
-                    .child(page_icon(page).text_color(color))
-                    .child(match page {
-                        Page::ExtPanel(number) => self.ext_panel_title(number, cx),
-                        page => page_label(page).to_string(),
-                    })
-                    .child(
-                        Button::new(("page-tab-close", index))
-                            .ghost()
-                            .with_size(px(24.))
-                            .rounded(ui::kit::tokens::button_radius())
-                            .icon(ui::mirai_icon("close").text_color(theme.muted_foreground))
-                            .tooltip(format!("Close {}", page_label(page)))
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                cx.stop_propagation();
-                                if let Page::ExtPanel(number) = page {
-                                    this.close_ext_panel(number, cx);
-                                }
-                                this.close_page_tab(page, cx);
-                            })),
-                    )
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        agent::sounds::play(agent::sounds::Sound::TabSwitch);
-                        this.show_page(page, cx);
-                    }))
-                    .into_any_element()
-            })
-            .collect()
+        let active = same_tab(self.page, page);
+        let group = SharedString::from(format!("page-tab-{index}"));
+        let title = match page {
+            Page::ExtPanel(number) => self.ext_panel_title(number, cx),
+            page => page_label(page).to_string(),
+        };
+        let view = cx.entity();
+        let on_close = Box::new(move |_: &mut Window, cx: &mut App| view.update(cx, |this, cx| this.close_page(page, cx)));
+        let close = close_button(("page-tab-close", index), "Close", &theme, on_close);
+        tab_shell(group.clone(), active, &theme)
+            .group(group.clone())
+            .child(page_icon(page))
+            .child(tab_label(title, false))
+            .child(close_slot(close, active, group, &theme))
+            .on_click(cx.listener(move |this, _, _, cx| {
+                agent::sounds::play(agent::sounds::Sound::TabSwitch);
+                this.show_page(page, cx);
+            }))
+            .on_mouse_up(MouseButton::Middle, cx.listener(move |this, _, _, cx| this.close_page(page, cx)))
+            .into_any_element()
+    }
+
+    fn close_page(&mut self, page: Page, cx: &mut Context<Self>) {
+        if let Page::ExtPanel(number) = page {
+            self.close_ext_panel(number, cx);
+        }
+        self.close_page_tab(page, cx);
     }
 }
 

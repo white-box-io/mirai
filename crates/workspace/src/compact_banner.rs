@@ -14,22 +14,22 @@ pub(crate) fn should_show(used: Option<u64>, window_tokens: Option<u64>, thresho
     }
 }
 
-pub(crate) fn banner(hub: HubHandle, thread_id: String, theme: &Theme) -> impl IntoElement {
+pub(crate) fn banner(hub: HubHandle, thread_id: String, theme: &Theme, cx: &App) -> impl IntoElement + use<> {
     h_flex()
         .w_full()
         .gap_2()
-        .px_3()
-        .py_1p5()
+        .px(px(10.))
+        .py(px(6.))
         .items_center()
-        .rounded(ui::kit::tokens::radius_lg())
+        .rounded(ui::kit::tokens::radius_xl())
         .border_1()
         .border_color(theme.border)
-        .bg(theme.secondary)
+        .bg(::theme::palette(cx).recess)
         .text_xs()
         .text_color(theme.muted_foreground)
-        .child(ui::mirai_icon("info").xsmall())
+        .child(ui::mirai_icon("info"))
         .child(div().flex_1().min_w_0().truncate().child("Context nearly full"))
-        .child(Button::new("compact-banner-button").ghost().label("Compact").on_click(move |_, _, _| hub.send(HubCall::CompactThread { thread_id: thread_id.clone() })))
+        .child(Button::new("compact-banner-button").primary().small().label("Compact").on_click(move |_, _, _| hub.send(HubCall::CompactThread { thread_id: thread_id.clone() })))
 }
 
 #[cfg(test)]

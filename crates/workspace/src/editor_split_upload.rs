@@ -10,7 +10,7 @@ use gpui_kit::*;
 use crate::MiraiWindow;
 use crate::keymap::{CycleRecentFile, SplitDown, ToggleSplit};
 
-/// What the path row shows next to Saved: "Uploading…" then "Uploaded" (or a failure word).
+/// What the tab row shows while a save uploads: "Uploading…" then "Uploaded" (or a failure word).
 static UPLOAD_STATUS: Mutex<Option<&'static str>> = Mutex::new(None);
 
 pub(crate) fn upload_status() -> Option<&'static str> {

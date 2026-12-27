@@ -1,4 +1,4 @@
-//! Notification center, like VS Code's: every notice is kept in a list behind a bell in the status bar.
+//! Notification center, like VS Code's: every notice is kept in a list behind a bell in the top bar.
 //! The toasts stay; this is where an old one can be read again.
 
 use std::path::PathBuf;
@@ -18,6 +18,8 @@ use crate::{MiraiWindow, NoticeKind, notice_kind};
 const HISTORY_LIMIT: usize = 200;
 const PANEL_WIDTH: Pixels = px(380.);
 const PANEL_MAX_HEIGHT: Pixels = px(420.);
+/// Puts the panel under the bell at the right of the top bar.
+const PANEL_RIGHT: Pixels = px(150.);
 const OUTSIDE_CLICK_GUARD: Duration = Duration::from_millis(400);
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -178,37 +180,6 @@ impl MiraiWindow {
         cx.notify();
     }
 
-    pub(crate) fn render_notification_bell(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
-        let unread = self.notice_center.unread();
-        div()
-            .relative()
-            .child(
-                crate::activity_bar::strip_button("notifications-toggle", ui::mirai_icon("zed-bell"), self.notice_center.is_open(), cx)
-                    .tooltip("Notifications")
-                    .on_click(cx.listener(|this, _, window, cx| this.toggle_notifications(window, cx))),
-            )
-            .when(unread > 0, |bell| {
-                bell.child(
-                    div()
-                        .absolute()
-                        .top(px(-2.))
-                        .right(px(-2.))
-                        .min_w(px(14.))
-                        .h(px(14.))
-                        .px_1()
-                        .rounded_full()
-                        .bg(theme.primary)
-                        .text_color(theme.primary_foreground)
-                        .text_size(ui::kit::scale::TypeStyle::Caption.size(cx))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .child(if unread > 9 { "9+".to_string() } else { unread.to_string() }),
-                )
-            })
-    }
-
     pub(crate) fn render_notification_panel(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let theme = cx.theme().clone();
         let center = &self.notice_center;
@@ -223,7 +194,7 @@ impl MiraiWindow {
                 .vertical_scrollbar(&center.scroll)
                 .into_any_element()
         };
-        v_flex()
+        ui::kit::menu::popover_surface(cx)
             .id("notification-panel")
             .probe("notification-panel", "panel", "Notifications")
             .track_focus(&center.focus)
@@ -234,15 +205,10 @@ impl MiraiWindow {
             }))
             .on_mouse_down_out(cx.listener(|this, _, window, cx| this.close_notifications(window, cx)))
             .absolute()
-            .bottom(theme::sizes::STATUS_BAR_HEIGHT + px(8.))
-            .left(theme::sizes::ACTIVITY_BAR_WIDTH + px(8.))
+            .top(theme::sizes::TITLE_BAR_HEIGHT + px(6.))
+            .right(PANEL_RIGHT)
             .w(PANEL_WIDTH)
             .max_h(PANEL_MAX_HEIGHT + px(40.))
-            .rounded(ui::kit::scale::radius_none())
-            .border_1()
-            .border_color(theme.border)
-            .bg(theme.popover)
-            .shadow_md()
             .occlude()
             .child(
                 h_flex()
@@ -252,7 +218,7 @@ impl MiraiWindow {
                     .gap_1()
                     .items_center()
                     .border_b_1()
-                    .border_color(theme.border)
+                    .border_color(theme::palette(cx).line)
                     .child(div().flex_1().text_sm().font_weight(FontWeight::MEDIUM).child("Notifications"))
                     .when(center.unread() > 0, |header| {
                         header.child(Button::new("notifications-read").ghost().label("Mark all read").on_click(cx.listener(|this, _, _, cx| this.mark_notifications_read(cx))))
@@ -290,9 +256,9 @@ impl MiraiWindow {
             .px_3()
             .py_2()
             .border_b_1()
-            .border_color(theme.border)
+            .border_color(theme::palette(cx).line)
             .cursor_pointer()
-            .hover(|row| row.bg(theme.accent))
+            .hover(|row| row.bg(theme::palette(cx).hover))
             .on_click(cx.listener(move |this, _, window, cx| match target.clone() {
                 Some(NoticeTarget::Thread(thread_id)) => {
                     this.close_notifications(window, cx);

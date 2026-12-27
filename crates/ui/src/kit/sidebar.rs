@@ -17,15 +17,8 @@ pub enum SidebarRowSize {
 }
 
 pub fn sidebar_row(id: impl Into<SharedString>, size: SidebarRowSize, selected: bool, window: &mut Window, cx: &mut App) -> Stateful<Div> {
-    row_with_radius(id.into(), size, selected, radius_row(), window, cx)
-}
-
-/// The same row with sharp corners, also while hovered.
-pub fn square_sidebar_row(id: impl Into<SharedString>, size: SidebarRowSize, selected: bool, window: &mut Window, cx: &mut App) -> Stateful<Div> {
-    row_with_radius(id.into(), size, selected, px(0.), window, cx)
-}
-
-fn row_with_radius(id: SharedString, size: SidebarRowSize, selected: bool, radius: Pixels, window: &mut Window, cx: &mut App) -> Stateful<Div> {
+    let id: SharedString = id.into();
+    let radius = radius_row();
     let hover_layer = (!selected).then(|| hover_fade(id.clone(), row_hover(cx), radius, window, cx));
     let (height, text) = match size {
         SidebarRowSize::Default => (SIDEBAR_ROW_HEIGHT, text_ui_lg(cx)),

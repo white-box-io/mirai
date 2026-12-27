@@ -40,7 +40,7 @@ impl MiraiWindow {
         };
         let limited = text.starts_with("Limit");
         let color = if limited { theme.warning } else { theme.muted_foreground };
-        Some(div().flex_none().whitespace_nowrap().text_size(ui::kit::scale::TypeStyle::Small.size(cx)).text_color(color).child(text).into_any_element())
+        Some(div().min_w_0().truncate().text_size(ui::kit::scale::TypeStyle::Small.size(cx)).text_color(color).child(text).into_any_element())
     }
 }
 

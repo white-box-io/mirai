@@ -1,4 +1,4 @@
-//! The path row under the file tabs: breadcrumb on the left, server tools and the Saved / Save state on the right.
+//! The open file's server side for the editor's ⋯ menu (link and sync state), and the editor width.
 
 use std::path::{Path, PathBuf};
 use std::collections::HashMap;
@@ -6,16 +6,13 @@ use std::sync::{LazyLock, Mutex};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
-use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
-use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex};
-use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
 use gpui_kit::*;
 
 use crate::{MiraiWindow, NoticeExt as _};
-use crate::keymap::{OpenFileFinder, SaveFile};
+use crate::keymap::OpenFileFinder;
 
-/// Below this editor width the server chip shows only its icon and dot.
+/// The window redraws when the editor width crosses this.
 const NARROW_BELOW: f32 = 520.;
 const LINK_CACHE_SECONDS: u64 = 3;
 static EDITOR_WIDTH: AtomicU32 = AtomicU32::new(0);
@@ -57,17 +54,6 @@ impl SyncState {
             SyncState::InSync => "In sync",
             SyncState::NotUploaded => "Not uploaded",
             SyncState::ServerChanged => "Server changed",
-        }
-    }
-
-    /// None keeps the neutral grey.
-    fn color(self, cx: &App) -> Option<Hsla> {
-        let theme = cx.theme();
-        match self {
-            SyncState::Unknown => None,
-            SyncState::InSync => Some(theme.success),
-            SyncState::NotUploaded => Some(theme.warning),
-            SyncState::ServerChanged => Some(theme.danger),
         }
     }
 }
@@ -144,13 +130,8 @@ pub(crate) fn editor_width() -> f32 {
     EDITOR_WIDTH.load(Ordering::Relaxed) as f32
 }
 
-fn editor_is_narrow() -> bool {
-    let width = EDITOR_WIDTH.load(Ordering::Relaxed) as f32;
-    width > 0. && width < NARROW_BELOW
-}
-
 /// The server items of the editor's ⋯ menu.
-pub(crate) fn server_menu_items(menu: PopupMenu, view: &WeakEntity<MiraiWindow>, path: &Path) -> PopupMenu {
+pub(crate) fn server_menu_items(menu: PopupMenu, view: &WeakEntity<MiraiWindow>, path: &Path, state: &str) -> PopupMenu {
     let item = |menu: PopupMenu, label: &'static str, action: fn(&mut MiraiWindow, PathBuf, &mut Window, &mut Context<MiraiWindow>)| {
         let view = view.clone();
         let path = path.to_path_buf();
@@ -158,7 +139,7 @@ pub(crate) fn server_menu_items(menu: PopupMenu, view: &WeakEntity<MiraiWindow>,
             view.update(cx, |this, cx| action(this, path.clone(), window, cx)).ok();
         }))
     };
-    let menu = item(menu.separator().label("Server"), "Compare with server", MiraiWindow::diff_with_server);
+    let menu = item(menu.separator().label(format!("Server · {state}")), "Compare with server", MiraiWindow::diff_with_server);
     let menu = item(menu, "Download from server", MiraiWindow::download_from_server);
     let menu = item(menu, "Upload to server", MiraiWindow::confirm_upload_file);
     let menu = item(menu, "Open server terminal", MiraiWindow::open_server_terminal);
@@ -184,62 +165,28 @@ impl MiraiWindow {
         }
     }
 
-    /// Row 2: breadcrumb, then (when linked) the server group, then Saved / Save.
-    pub(crate) fn render_path_row(&mut self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let pane = self.editor_pane.read(cx);
-        let active_path = pane.active_file_path()?.to_path_buf();
-        let dirty = pane.files().get(pane.active_index()).is_some_and(|file| file.is_dirty());
-        let linked = is_linked_to_server(&active_path);
-        let actions = h_flex()
-            .gap_1()
-            .items_center()
-            .when(linked, |row| row.child(self.render_server_group(&active_path, cx)).child(self.render_row_divider(cx)))
-            .child(self.render_split_button(cx))
-            .children(crate::editor_split_upload::upload_status().map(|status| div().px_1().text_color(cx.theme().muted_foreground).child(status)))
-            .child(self.render_save_state(dirty, cx))
-            .into_any_element();
-        self.editor_pane.update(cx, |pane, cx| pane.render_path_row(actions, cx))
-    }
-
-    fn render_split_button(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let is_split = self.editor_pane.read(cx).is_split();
-        let view = cx.entity();
-        Button::new("editor-split")
-            .ghost()
-            .with_size(ui::ICON_BUTTON)
-            .icon(ui::mirai_icon("split"))
-            .tooltip("Split editor")
-            .dropdown_menu(move |menu, _, _| MiraiWindow::split_menu_items(menu, &view, is_split))
-    }
-
-    fn render_row_divider(&self, cx: &App) -> impl IntoElement + use<> {
-        div().w(px(1.)).h(px(16.)).flex_none().bg(ui::synara::inset_border(cx))
-    }
-
-    fn render_save_state(&self, dirty: bool, cx: &mut Context<Self>) -> AnyElement {
-        if !dirty {
-            return div().px_1().text_color(cx.theme().muted_foreground).child("Saved").into_any_element();
+    /// "Server changed" or "Not uploaded" for the shown file; None while there is nothing to act on.
+    pub(crate) fn server_warning(&mut self, cx: &mut Context<Self>) -> Option<(&'static str, Hsla)> {
+        let path = self.editor_pane.read(cx).active_file_path()?.to_path_buf();
+        if !is_linked_to_server(&path) {
+            return None;
         }
-        Button::new("editor-save")
-            .ghost()
-            .rounded(ui::kit::tokens::button_radius())
-            .label("Save")
-            .tooltip("Save the file")
-            .on_click(cx.listener(|this, _, window, cx| this.on_save_file(&SaveFile, window, cx)))
-            .into_any_element()
+        let palette = theme::palette(cx);
+        match self.server_sync_state(&path, cx) {
+            state @ SyncState::ServerChanged => Some((state.label(), palette.red)),
+            state @ SyncState::NotUploaded => Some((state.label(), palette.amber)),
+            _ => None,
+        }
     }
 
-    fn render_server_group(&mut self, path: &Path, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let state = self.server_sync_state(path, cx);
-        let state_color = state.color(cx);
-        let highlight = |wanted: SyncState| if state == wanted { state_color } else { None };
-        h_flex()
-            .gap_1()
-            .items_center()
-            .child(self.render_server_chip(state, path, cx))
-            .child(self.render_server_button("server-compare", "diff", "Compare with server", path, None, MiraiWindow::diff_with_server, cx))
-            .child(self.render_server_button("server-download", "download", "Download from server", path, highlight(SyncState::ServerChanged), MiraiWindow::download_from_server, cx))
-            .child(self.render_server_button("server-upload", "upload", "Upload to server", path, highlight(SyncState::NotUploaded), MiraiWindow::confirm_upload_file, cx))
+    /// "In sync", "Not uploaded" and so on, with what the live copy last did.
+    pub(crate) fn server_state_text(&mut self, path: &Path, cx: &mut Context<Self>) -> String {
+        let state = self.server_sync_state(path, cx).label();
+        match crate::live_server::live_note(path) {
+            Some(crate::live_server::LiveNote::Pulled) => format!("{state} · Pulled from server"),
+            Some(crate::live_server::LiveNote::LiveIsNewer) => format!("{state} · Live copy is newer"),
+            None => state.to_string(),
+        }
     }
 
     /// The cached state for `path` now; starts a background check when the cache is missing or stale.
@@ -281,54 +228,5 @@ impl MiraiWindow {
             return SyncState::ServerChanged;
         }
         state
-    }
-
-    fn render_server_chip(&self, state: SyncState, path: &Path, cx: &App) -> impl IntoElement + use<> {
-        let muted = cx.theme().muted_foreground;
-        let dot_color = state.color(cx).unwrap_or(muted);
-        let tooltip = match crate::live_server::live_note(path) {
-            Some(crate::live_server::LiveNote::Pulled) => Some("Pulled from server"),
-            Some(crate::live_server::LiveNote::LiveIsNewer) => Some("Live copy is newer than your file"),
-            None => None,
-        };
-        h_flex()
-            .id("server-chip")
-            .when_some(tooltip, |chip, text| chip.tooltip(move |window, cx| gpui_kit::component::tooltip::Tooltip::new(text).build(window, cx)))
-            .h(px(24.))
-            .px_1p5()
-            .gap_1p5()
-            .items_center()
-            .flex_none()
-            .text_color(muted)
-            .child(div().size(px(6.)).rounded_full().bg(dot_color))
-            .when(!editor_is_narrow(), |chip| chip.child(state.label()))
-    }
-
-    fn render_server_button(
-        &self,
-        id: &'static str,
-        icon: &'static str,
-        tooltip: &'static str,
-        path: &Path,
-        highlight: Option<Hsla>,
-        action: fn(&mut MiraiWindow, PathBuf, &mut Window, &mut Context<MiraiWindow>),
-        cx: &mut Context<Self>,
-    ) -> impl IntoElement + use<> {
-        let path = path.to_path_buf();
-        let icon_element = match highlight {
-            Some(color) => ui::mirai_icon(icon).text_color(color),
-            None => ui::mirai_icon(icon),
-        };
-        div()
-            .rounded(ui::kit::tokens::button_radius())
-            .when_some(highlight, |wrapper, color| wrapper.bg(color.opacity(0.12)))
-            .child(
-                Button::new(id)
-                    .ghost()
-                    .with_size(ui::ICON_BUTTON)
-                    .icon(icon_element)
-                    .tooltip(tooltip)
-                    .on_click(cx.listener(move |this, _, window, cx| action(this, path.clone(), window, cx))),
-            )
     }
 }

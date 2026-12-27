@@ -1,22 +1,5 @@
 use super::*;
 
-pub(super) fn tab_shell(id: SharedString, active: bool, theme: &Theme) -> Stateful<Div> {
-    h_flex()
-        .id(id)
-        .h_full()
-        .flex_none()
-        .max_w(TAB_MAX_WIDTH)
-        .px_3()
-        .gap_2()
-        .items_center()
-        .cursor_pointer()
-        .text_sm()
-        .border_r_1()
-        .border_color(theme.border)
-        .bg(if active { theme.tab_active } else { theme.tab_bar })
-        .text_color(if active { theme.tab_active_foreground } else { theme.tab_foreground })
-}
-
 /// The x of a tab: shown on hover and on the active tab.
 pub(super) fn close_slot(index: usize, active: bool, group: SharedString, cx: &mut Context<ClaudePanel>) -> impl IntoElement + use<> {
     let close = div()

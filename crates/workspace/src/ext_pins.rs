@@ -1,6 +1,6 @@
-//! Which extension view containers keep a button on the activity bar ("pinned"), by container id. The list is kept
-//! in the preferences (`pinned_extensions`). Never chosen yet means every container counts as pinned, so the strip
-//! looks as it did before the Extensions menu; the first pin or unpin writes the list down.
+//! Which extension view containers get a tab over the sidebar ("pinned"), by container id. The list is kept
+//! in the preferences (`pinned_extensions`). Never chosen yet means every container counts as pinned; the first
+//! pin or unpin writes the list down.
 
 use gpui_kit::*;
 

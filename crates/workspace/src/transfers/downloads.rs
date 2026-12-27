@@ -86,14 +86,15 @@ impl MiraiWindow {
 
     /// Status bar item: the running transfer, or the last one. None when nothing was transferred yet.
     pub(crate) fn render_transfer_status(&self, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
-        let theme = cx.theme().clone();
+        let palette = theme::palette(cx);
         let transfer = self.transfers.list.iter().rev().find(|transfer| !transfer.finished).or(self.transfers.list.last())?;
+        let mark = |name: &'static str, color: Hsla| ui::mirai_icon(name).size(ui::kit::tokens::ICON_14).text_color(color).into_any_element();
         let icon = if !transfer.finished {
-            ui::spinner(theme.primary).into_any_element()
+            ui::spinner(palette.text_muted).into_any_element()
         } else if transfer.error.is_some() || transfer.failed > 0 {
-            div().text_color(theme.danger).child("✕").into_any_element()
+            mark("close", palette.red)
         } else {
-            div().text_color(theme.success).child("✓").into_any_element()
+            mark("check", palette.green)
         };
         Some(
             crate::status_bar::status_segment("transfer-status", cx)

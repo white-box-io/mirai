@@ -48,7 +48,7 @@ impl Render for MiraiWindow {
             None => self.render_thread_page(window, cx).into_any_element(),
         });
         let (mut sidebar, mut middle, mut dock) = (Some(sidebar), Some(middle), dock);
-        // Panels already draw their own border; the handle stays invisible so the 3 px gap shows no extra line.
+        // Panels draw their own hairline, so the handle stays invisible.
         let invisible_handle: std::rc::Rc<dyn Fn(&_, &mut Window, &mut App) -> Option<AnyElement>> = std::rc::Rc::new(|_, _, _| Some(div().into_any_element()));
         let mut layout = h_resizable(layout_id).with_handle_appearance(invisible_handle).with_state(&self.main_layout_state).on_resize(cx.listener({
             let panels = panels.clone();
@@ -57,11 +57,12 @@ impl Render for MiraiWindow {
                 this.remember_panel_widths(&sizes, &panels, f32::from(window.viewport_size().width), cx);
             }
         }));
-        for kind in &panels {
+        for (position, kind) in panels.iter().enumerate() {
+            let first = position == 0;
             let panel = match kind {
-                PanelKind::Sidebar => resizable_panel().size(sidebar_width).fixed().child(Self::inset_card(sidebar.take(), cx)),
-                PanelKind::Middle => resizable_panel().child(Self::inset_card(Some(div().size_full().min_w_0().overflow_hidden().probe("middle", "panel", "").children(middle.take()).into_any_element()), cx)),
-                PanelKind::Dock => resizable_panel().size(dock_width).fixed().child(Self::inset_card(dock.take(), cx)),
+                PanelKind::Sidebar => resizable_panel().size(sidebar_width).fixed().child(Self::window_panel(sidebar.take(), first, cx)),
+                PanelKind::Middle => resizable_panel().child(Self::window_panel(Some(div().size_full().min_w_0().overflow_hidden().probe("middle", "panel", "").children(middle.take()).into_any_element()), first, cx)),
+                PanelKind::Dock => resizable_panel().size(dock_width).fixed().child(Self::window_panel(dock.take(), first, cx)),
             }
             .size_range(if squeezed(*kind) { px(SQUEEZED_PANEL_WIDTH)..Self::panel_size_range(*kind).end } else { Self::panel_size_range(*kind) });
             layout = layout.child(panel);
@@ -144,10 +145,10 @@ impl Render for MiraiWindow {
             .size_full()
             .bg(ui::synara::shell_bg(cx))
             .text_color(theme.foreground)
-            .child(self.render_title_bar(self.show_sidebar.then(|| theme::sizes::ACTIVITY_BAR_WIDTH + sidebar_width), window, cx))
+            .child(self.render_title_bar(window, cx))
             .child(
                 // One layout state per panel set (see layout_id): hiding a panel must not hand its width to another.
-                div().flex().flex_row().flex_1().min_h_0().child(self.render_activity_bar(cx)).child(div().flex_1().min_w_0().h_full().child(layout)),
+                div().flex_1().min_h_0().w_full().child(layout),
             )
             .child(self.render_status_bar(window, cx))
             .children(super::agent_cursor::render_agent_cursor())

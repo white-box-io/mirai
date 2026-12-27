@@ -107,8 +107,7 @@ impl MiraiWindow {
             .count()
     }
 
-    /// The project name in the title bar: a menu of every project with what runs and what needs you there,
-    /// then the workspaces. This is the one place to switch either one.
+    /// The project pill in the title bar: a menu of every project with what runs and what needs you there.
     /// Picking a project swaps the whole window to it (threads, chat tabs, files, explorer), with no new window.
     pub(crate) fn render_title_project_switcher(&self, project_name: String, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let view = cx.entity();
@@ -116,21 +115,16 @@ impl MiraiWindow {
         let workspace_label = if workspace.is_empty() { "All workspaces".to_string() } else { workspace };
         let waiting = self.needs_you_elsewhere();
         let warning = cx.theme().warning;
-        let button = ui::kit::shell::title_bar::title_text_button("title-project", project_name)
+        let button = ui::kit::shell::title_bar::title_pill("title-project", None, project_name, true, ui::kit::shell::title_bar::PillTone::Strong, cx)
             .tooltip(format!("{}  ·  Switch project (Ctrl+Alt+R)", self.project_root))
             .dropdown_menu(move |menu, _, cx| {
                 let projects = view.read(cx).title_switcher_projects();
-                let (workspaces, current_workspace) = {
-                    let hub = view.read(cx).hub.read();
-                    (hub.workspaces.clone(), hub.workspace.clone())
-                };
                 let recent_view = view.clone();
                 let menu = build_project_menu(menu, &projects, workspace_label.clone(), &view).item(
                     PopupMenuItem::new("Open recent…").on_click(move |_, window, cx| {
                         recent_view.update(cx, |this, cx| this.on_open_recent_projects(&crate::keymap::OpenRecentProjects, window, cx))
                     }),
                 );
-                let menu = super::workspace_switcher::add_workspace_items(menu, &workspaces, &current_workspace, &view);
                 ui::picker_menu(menu)
             });
         h_flex().items_center().gap_1().child(button).when(waiting > 0, |row| {

@@ -231,10 +231,22 @@ impl Styled for Kbd {
     }
 }
 
+impl Kbd {
+    /// Mirai patch: the hint as shown, keys apart by a space ("Ctrl K"). The "+" key itself stays.
+    pub fn spaced(key: &Keystroke) -> String {
+        let label = Self::format(key);
+        match label.strip_suffix("++") {
+            Some(modifiers) => format!("{} +", modifiers.replace('+', " ")),
+            None if label == "+" => label,
+            None => label.replace('+', " "),
+        }
+    }
+}
+
 impl RenderOnce for Kbd {
     fn render(self, _: &mut gpui::Window, cx: &mut gpui::App) -> impl gpui::IntoElement {
         if !self.appearance {
-            return Self::format(&self.stroke).into_any_element();
+            return Self::spaced(&self.stroke).into_any_element();
         }
 
         div()
@@ -258,7 +270,7 @@ impl RenderOnce for Kbd {
             .whitespace_normal()
             .flex_shrink_0()
             .refine_style(&self.style)
-            .child(Self::format(&self.stroke))
+            .child(Self::spaced(&self.stroke))
             .test_text(Self::format(&self.stroke))
             .into_any_element()
     }

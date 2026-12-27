@@ -20,7 +20,7 @@ pub(super) fn theme_picker(dark: bool, preferences: &agent::store::Preferences, 
 /// Dropdown of file icon themes: Seti plus the Zed-format ones on disk. Picking one saves it and repaints at once.
 pub(super) fn icon_theme_picker(preferences: &agent::store::Preferences) -> impl IntoElement {
     let saved = preferences.icon_theme_name.clone();
-    let current = if saved.is_empty() { project_panel::BUILT_IN_ICON_THEME.to_string() } else { saved };
+    let current = if saved.is_empty() { PLAIN_ICONS.to_string() } else { saved };
     let names = cached_icon_theme_names();
     Button::new("icon-theme-name").outline().label(current).dropdown_caret(true).dropdown_menu(move |menu, _, _| {
         let mut menu = ui::picker_menu(menu);
@@ -34,9 +34,13 @@ pub(super) fn icon_theme_picker(preferences: &agent::store::Preferences) -> impl
 static ICON_THEME_NAMES: std::sync::Mutex<Option<Vec<String>>> = std::sync::Mutex::new(None);
 static ICON_THEME_SCAN_STARTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
+/// The default: Mirai's own file icons. Saved as an empty name.
+const PLAIN_ICONS: &str = "Plain (built-in)";
+
 fn cached_icon_theme_names() -> Vec<String> {
     let cached = ICON_THEME_NAMES.lock().ok().and_then(|names| names.clone());
-    cached.unwrap_or_else(|| vec![project_panel::BUILT_IN_ICON_THEME.to_string()])
+    let themes = cached.unwrap_or_else(|| vec![project_panel::BUILT_IN_ICON_THEME.to_string()]);
+    std::iter::once(PLAIN_ICONS.to_string()).chain(themes).collect()
 }
 
 /// Marks the cached list stale; the next Appearance render rescans in the background.
@@ -60,7 +64,7 @@ pub(super) fn ensure_icon_theme_scan(cx: &mut Context<MiraiWindow>) {
 }
 
 pub(super) fn choose_icon_theme(name: &str, cx: &mut App) {
-    let stored = if name == project_panel::BUILT_IN_ICON_THEME { "" } else { name };
+    let stored = if name == PLAIN_ICONS { "" } else { name };
     let mut preferences = agent::store::load_preferences();
     preferences.icon_theme_name = stored.to_string();
     agent::store::save_preferences(&preferences);

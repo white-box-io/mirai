@@ -62,7 +62,7 @@ impl EditorPane {
         let rows = headers.into_iter().map(|(_, text)| {
             div().h(line_height).pl(gutter).pr_2().overflow_hidden().whitespace_nowrap().font_family(theme::CODE_FONT).text_size(px(theme::CODE_FONT_SIZE)).text_color(theme.muted_foreground).child(text.replace('\t', "    "))
         });
-        Some(div().absolute().top_0().left_0().right_0().occlude().bg(theme.background).border_b_1().border_color(theme.border).children(rows).into_any_element())
+        Some(div().absolute().top_0().left_0().right_0().occlude().bg(theme.background).border_b_1().border_color(::theme::palette(cx).line).children(rows).into_any_element())
     }
 }
 

@@ -2,6 +2,7 @@
 
 use agent::thread::{ChatItem, ToolDetails};
 use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::{ChatList, ChatListOf};
@@ -28,25 +29,30 @@ impl ChatList {
             return row_element;
         }
         let open = self.open_groups.contains(&(thread_id.to_string(), OPEN_KEY_BASE + index));
-        let mut block = v_flex().w_full().gap_1().child(row_element).child(self.details_header(index, open, row, of, cx));
+        let mut block = v_flex().w_full().gap_1().child(self.details_toggle(index, row_element, open, row, of, cx));
         if open {
             block = block.child(self.details_body(index, details, thread_id, row, of, cx));
         }
         block.into_any_element()
     }
 
-    fn details_header<V: 'static>(&self, index: usize, open: bool, row: usize, of: ChatListOf<V>, cx: &mut Context<V>) -> impl IntoElement + use<V> {
-        let theme = cx.theme().clone();
+    /// The tool row itself opens its input and output; the chevron shows on hover and while open.
+    fn details_toggle<V: 'static>(&self, index: usize, row_element: AnyElement, open: bool, row: usize, of: ChatListOf<V>, cx: &mut Context<V>) -> impl IntoElement + use<V> {
+        let group = SharedString::from(format!("{}-tool-row-{index}", self.id_prefix));
+        let chevron = div()
+            .flex_none()
+            .when(!open, |chevron| chevron.invisible().group_hover(group.clone(), |style| style.visible()))
+            .child(ui::mirai_icon(if open { "chevron-down" } else { "chevron-right" }).text_color(cx.theme().muted_foreground));
         h_flex()
             .id(SharedString::from(format!("{}-tool-details-{index}", self.id_prefix)))
-            .gap_1p5()
+            .group(group)
+            .w_full()
+            .min_w_0()
+            .gap_2()
             .items_center()
             .cursor_pointer()
-            .text_size(ui::kit::scale::TypeStyle::Small.size(cx))
-            .text_color(theme.muted_foreground)
-            .hover(|style| style.text_color(theme.foreground))
-            .child(ui::mirai_icon(if open { "chevron-down" } else { "chevron-right" }))
-            .child("Input / Output")
+            .child(div().flex_1().min_w_0().child(row_element))
+            .child(chevron)
             .on_click(cx.listener(move |view, _, _, cx| {
                 of(view).toggle_group(OPEN_KEY_BASE + index, row);
                 cx.notify();
@@ -55,7 +61,7 @@ impl ChatList {
 
     fn details_body<V: 'static>(&self, index: usize, details: &ToolDetails, thread_id: &str, row: usize, of: ChatListOf<V>, cx: &mut Context<V>) -> impl IntoElement + use<V> {
         let show_all = self.open_groups.contains(&(thread_id.to_string(), SHOW_ALL_KEY_BASE + index));
-        let mut body = v_flex().w_full().gap_2().pl_4();
+        let mut body = v_flex().w_full().gap_2().pl(px(24.));
         if !details.input.is_empty() {
             body = body.child(self.detail_section("Input", &details.input, cx));
         }
@@ -76,15 +82,12 @@ impl ChatList {
             .gap_1()
             .child(div().text_size(ui::kit::scale::TypeStyle::Small.size(cx)).text_color(theme.muted_foreground).child(label.to_string()))
             .child(
-                div()
-                    .w_full()
-                    .px_3()
-                    .py_2()
-                    .bg(theme.muted)
-                    .border_1()
-                    .border_color(theme.border)
+                ui::chat_card(cx)
+                    .px(px(10.))
+                    .py(px(6.))
                     .font_family(theme.mono_font_family.clone())
                     .text_size(ui::kit::scale::TypeStyle::Small.size(cx))
+                    .line_height(px(20.))
                     .text_color(theme.foreground)
                     .child(text.to_string()),
             )

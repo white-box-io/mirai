@@ -73,11 +73,10 @@ impl MiraiWindow {
                 .into_any_element(),
         ];
         // Projects and workspaces are switched only from the title bar menu.
-        // pl(2px) puts "Threads" on the same left edge as the rows' icons (header pl_3 vs list px_1p5 + row pl_2).
-        let header = sidebar_header(div().pl(px(2.)).text_color(theme.muted_foreground).child("Threads"), header_buttons);
+        let header = sidebar_header(div().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).text_color(theme::palette(cx).text_soft).child("Threads"), header_buttons);
         v_flex()
             .size_full()
-            .bg(theme.background)
+            .bg(theme::palette(cx).panel)
             .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| this.sidebar_key(event, window, cx)))
             .child(header)
             .when(self.sidebar_search_open, |column| column.child(div().px_1p5().pb_1().child(gpui_kit::component::input::Input::new(&self.search).cleanable(true))))

@@ -1,4 +1,4 @@
-//! Dragging an extension's activity bar icon to another place, like VS Code: while it drags, three drop zones
+//! Dragging an extension's tab to another place, like VS Code: while it drags, three drop zones
 //! cover the window (left side bar, right panel, bottom panel) and the one under the pointer lights up. Native
 //! webviews hide during the drag so the zones get the mouse.
 
@@ -8,7 +8,7 @@ use gpui_kit::*;
 use crate::MiraiWindow;
 use crate::ext_places::ExtPlace;
 
-/// What an activity bar icon carries while dragged.
+/// What a dragged extension tab carries.
 #[derive(Clone)]
 pub(crate) struct ExtContainerDrag {
     pub index: u16,
@@ -79,7 +79,7 @@ impl MiraiWindow {
             .absolute()
             .top(px(40.))
             .bottom(px(28.))
-            .left(::theme::sizes::ACTIVITY_BAR_WIDTH)
+            .left_0()
             .right_0()
             .p_3()
             .gap_3()

@@ -142,18 +142,19 @@ impl MiraiWindow {
         let went_back = self.went_back.as_ref().filter(|went_back| went_back.thread_id == thread_id && checkpoints::can_undo_restore(thread_id))?;
         let theme = cx.theme().clone();
         let thread_id = thread_id.to_string();
-        let undo = Button::new("went-back-undo").ghost().xsmall().label("Undo").on_click(cx.listener(move |this, _, _, cx| this.undo_going_back(thread_id.clone(), cx)));
+        let undo = Button::new("went-back-undo").primary().small().label("Undo").on_click(cx.listener(move |this, _, _, cx| this.undo_going_back(thread_id.clone(), cx)));
         let line = h_flex()
             .w_full()
-            .px_2()
+            .px(px(10.))
+            .py(px(6.))
             .gap_2()
             .items_center()
             .text_xs()
             .text_color(theme.muted_foreground)
-            .child(ui::mirai_icon("undo").small())
+            .child(ui::mirai_icon("undo"))
             .child(div().flex_1().min_w_0().truncate().child(format!("Went back: {} as they were before your message", file_word(went_back.files))))
             .child(undo);
-        Some(line.into_any_element())
+        Some(ui::chat_card(cx).child(line).into_any_element())
     }
 }
 

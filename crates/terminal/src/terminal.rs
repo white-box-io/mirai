@@ -45,13 +45,14 @@ use find::FindState;
 use lock_ext::LockExt;
 use shell_marks::{Mark, ShellState};
 
-const DEFAULT_FONT_SIZE: f32 = 14.;
-const LINE_HEIGHT_RATIO: f32 = 1.35;
+const DEFAULT_FONT_SIZE: f32 = 12.5;
+/// 21 px lines at the default size.
+const LINE_HEIGHT_RATIO: f32 = 1.68;
 static FONT_SIZE_BITS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(DEFAULT_FONT_SIZE.to_bits());
 static FONT_FAMILY: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
 static FONT_GENERATION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
-/// Settings → Terminal: size in px (0 = 14) and font family (empty = the built-in code font). Every terminal repaints with it.
+/// Settings → Terminal: size in px (0 = 12.5) and font family (empty = the built-in code font). Every terminal repaints with it.
 pub fn set_font(size: f32, family: &str) {
     let size = if size > 0. { size.clamp(8., 40.) } else { DEFAULT_FONT_SIZE };
     FONT_SIZE_BITS.store(size.to_bits(), std::sync::atomic::Ordering::Relaxed);

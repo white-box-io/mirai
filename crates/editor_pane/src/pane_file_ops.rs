@@ -78,42 +78,16 @@ impl EditorPane {
         self.reload_path(&path, window, cx);
     }
 
-    /// The path row above the editor: breadcrumb on the left, the markdown toggle and the caller's `actions` on the right.
-    pub fn render_path_row(&mut self, actions: AnyElement, cx: &mut Context<Self>) -> Option<AnyElement> {
-        use gpui_kit::component::h_flex;
-        self.refresh_crumb_symbols(cx);
-        let file = self.files.get(self.active)?;
-        let toggle = markdown_view::is_markdown(&file.path).then(|| self.render_markdown_toggle(file.markdown_view, cx));
-        let side_button = self.can_side_preview().then(|| self.render_side_preview_button(cx));
-        let symbols = self.crumb_symbols.as_ref().filter(|(path, _, _)| *path == file.path).map(|(_, _, symbols)| symbols.as_slice()).unwrap_or_default();
-        let trailing = h_flex().gap_1().items_center().children(side_button).children(toggle).child(actions).into_any_element();
-        Some(breadcrumbs::breadcrumbs(&file.path, &self.project_root, symbols, Some(trailing), cx.weak_entity(), cx).into_any_element())
+    /// Whether the shown markdown file is rendered; None when it is not markdown.
+    pub fn markdown_rendered(&self) -> Option<bool> {
+        self.files.get(self.active).filter(|file| markdown_view::is_markdown(&file.path)).map(|file| file.markdown_view)
     }
 
-    pub(super) fn render_side_preview_button(&self, cx: &mut Context<Self>) -> AnyElement {
-        use gpui_kit::component::Selectable as _;
-        use gpui_kit::component::button::{Button, ButtonVariants as _};
-        Button::new("markdown-side-preview")
-            .ghost()
-            .label("Side preview")
-            .selected(self.side_preview_on())
-            .on_click(cx.listener(|this, _, _, cx| this.toggle_side_preview(cx)))
-            .into_any_element()
-    }
-
-    pub(super) fn render_markdown_toggle(&self, showing_rendered: bool, cx: &mut Context<Self>) -> AnyElement {
-        use gpui_kit::component::button::{Button, ButtonVariants as _};
-        let label = if showing_rendered { "Edit" } else { "Preview" };
-        Button::new("markdown-toggle")
-            .ghost()
-            .label(label)
-            .on_click(cx.listener(|this, _, _, cx| {
-                if let Some(file) = this.files.get_mut(this.active) {
-                    file.markdown_view = !file.markdown_view;
-                }
-                cx.notify();
-            }))
-            .into_any_element()
+    pub fn toggle_markdown_view(&mut self, cx: &mut Context<Self>) {
+        if let Some(file) = self.files.get_mut(self.active) {
+            file.markdown_view = !file.markdown_view;
+        }
+        cx.notify();
     }
 
     pub fn close(&mut self, index: usize, cx: &mut Context<Self>) {

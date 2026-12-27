@@ -25,7 +25,9 @@ const SURFACE_SHADOW_INK: f32 = 0.1;
 /// as part of one grounded surface rather than as an outline with a separate
 /// shadow below it. An opaque border cannot reproduce that — a border composites
 /// over the element's own background, not over the shadow.
-const POPOVER_RING_INK: f32 = 0.1;
+/// Mirai patch: the v2 design's 6% ring in the dark, 9% in the light.
+const POPOVER_RING_INK_DARK: f32 = 0.06;
+const POPOVER_RING_INK_LIGHT: f32 = 0.09;
 
 /// The colour of a popup surface's hairline ring in this theme.
 ///
@@ -34,7 +36,8 @@ const POPOVER_RING_INK: f32 = 0.1;
 /// token: a fixed black ring would all but vanish on a dark surface.
 ///
 pub(crate) fn popover_ring(cx: &App) -> Hsla {
-    cx.theme().foreground.alpha(POPOVER_RING_INK)
+    let ink = if cx.theme().mode.is_dark() { POPOVER_RING_INK_DARK } else { POPOVER_RING_INK_LIGHT };
+    cx.theme().foreground.alpha(ink)
 }
 
 /// shadcn/ui's popup surface shadow — a hairline `ring` plus `shadow-md` — at
@@ -58,19 +61,19 @@ pub(crate) fn popover_ring(cx: &App) -> Hsla {
 /// animation can hold it across frames, where no `App` is in hand.
 pub(crate) fn popover_shadow(ring: Hsla, strength: f32) -> Vec<BoxShadow> {
     let strength = strength.clamp(0., 1.);
-    let ink = hsla(0., 0., 0., SURFACE_SHADOW_INK * strength);
+    // Mirai patch: the v2 design's one deep shadow (`0 12 32`, blur halved for GPUI) and a light top edge. The ring
+    // follows the text colour, so a light ring means a dark theme.
+    let dark = ring.l > 0.5;
+    let ink = hsla(0., 0., 0., if dark { 0.45 } else { 0.18 } * strength);
+    let shine = hsla(0., 0., 1., if dark { 0.08 } else { 0.9 } * strength);
     vec![
         // The ring, sitting in the 1px band outside the surface. No blur, so it
         // takes the shader's crisp path rather than the gaussian one.
         BoxShadow::new(px(0.), px(0.), ring.alpha(ring.a * strength))
             .blur_radius(px(0.))
             .spread_radius(px(1.)),
-        BoxShadow::new(px(0.), px(4.), ink)
-            .blur_radius(px(3.))
-            .spread_radius(px(-1.)),
-        BoxShadow::new(px(0.), px(2.), ink)
-            .blur_radius(px(2.))
-            .spread_radius(px(-2.)),
+        BoxShadow::new(px(0.), px(12.), ink).blur_radius(px(16.)),
+        BoxShadow { inset: true, ..BoxShadow::new(px(0.), px(1.), shine) },
     ]
 }
 
@@ -83,15 +86,9 @@ pub(crate) fn popover_shadow(ring: Hsla, strength: f32) -> Vec<BoxShadow> {
 ///
 /// The radii are Tailwind's halved, for the reason [`popover_shadow`] explains.
 pub(crate) fn toast_shadow(strength: f32) -> Vec<BoxShadow> {
-    let ink = hsla(0., 0., 0., SURFACE_SHADOW_INK * strength.clamp(0., 1.));
-    vec![
-        BoxShadow::new(px(0.), px(10.), ink)
-            .blur_radius(px(7.5))
-            .spread_radius(px(-3.)),
-        BoxShadow::new(px(0.), px(4.), ink)
-            .blur_radius(px(3.))
-            .spread_radius(px(-4.)),
-    ]
+    // Mirai patch: one deep shadow, like the v2 menus.
+    let ink = hsla(0., 0., 0., 0.3 * strength.clamp(0., 1.));
+    vec![BoxShadow::new(px(0.), px(12.), ink).blur_radius(px(16.))]
 }
 
 /// shadcn/ui's `shadow-sm`, the elevation it spends on a control raised out of
@@ -190,7 +187,8 @@ impl<T: Styled + Sized> ThemeStyled for T {
         self.bg(theme.popover)
             .text_color(theme.popover_foreground)
             .shadow(popover_shadow(popover_ring(cx), 1.))
-            .rounded(theme.radius)
+            // Mirai patch: floating surfaces take the large radius (12 px).
+            .rounded(theme.radius_lg)
     }
 }
 

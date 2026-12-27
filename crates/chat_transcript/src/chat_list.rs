@@ -247,7 +247,7 @@ impl ChatList {
 
     /// The list with its scrollbar and the "Latest" button.
     pub fn element<V: ChatActions + 'static>(&self, of: ChatListOf<V>, cx: &mut Context<V>) -> Div {
-        let rows = list(self.state.clone(), cx.processor(move |view: &mut V, row, _, cx| of(view).render_row(row, of, cx))).size_full();
+        let rows = list(self.state.clone(), cx.processor(move |view: &mut V, row, _, cx| of(view).render_row(row, of, cx))).size_full().pt(px(12.)).pb(px(4.));
         // Like Zed's agent panel: reading older messages is never interrupted; "Latest" jumps to the end.
         let jump_to_latest = (!self.is_following()).then(|| {
             div().absolute().bottom_2().right_4().child(
@@ -263,10 +263,10 @@ impl ChatList {
     fn render_row<V: ChatActions + 'static>(&self, row: usize, of: ChatListOf<V>, cx: &mut Context<V>) -> AnyElement {
         let element = self.row_content(row, of, cx);
         if !self.reading_width {
-            return div().w_full().px_3().py_1().child(element).into_any_element();
+            return div().w_full().px(px(18.)).py(px(6.)).child(element).into_any_element();
         }
         // A list row takes the list's width, so the reading column is centred inside a full-width row.
-        h_flex().w_full().justify_center().child(div().w_full().max_w(ui::synara::CHAT_MAX_WIDTH).px_4().py_2().child(element)).into_any_element()
+        h_flex().w_full().justify_center().child(div().w_full().max_w(ui::synara::CHAT_MAX_WIDTH).px(px(18.)).py(px(6.)).child(element)).into_any_element()
     }
 
     /// A plain message copied out of the hub, so the (slow) drawing of it runs without the hub lock.
@@ -331,23 +331,22 @@ impl ChatList {
         let theme = cx.theme().clone();
         let open = self.open_groups.contains(&(thread_id.to_string(), key));
         
+        let hover = theme.list_hover;
         let header = h_flex()
             .id(SharedString::from(format!("{}-steps-{thread_id}-{key}", self.id_prefix)))
-            .h(px(26.))
-            .gap_2()
+            .h(px(24.))
+            .min_w_0()
+            .max_w_full()
+            .pl(px(2.))
+            .pr(px(6.))
+            .gap(px(4.))
             .items_center()
+            .rounded(ui::kit::tokens::radius_sm())
             .cursor_pointer()
-            .text_size(ui::synara::ui_sm_size(cx))
+            .text_size(ui::synara::ui_size(cx))
             .text_color(theme.muted_foreground)
-            .hover(|style| style.text_color(theme.foreground))
-            // While working, a small clay dot; once done, the chevron that opens the steps.
-            .child(
-                div().w(px(14.)).flex_none().flex().items_center().justify_center().child(if running {
-                    div().size(px(6.)).rounded_full().bg(theme.primary).into_any_element()
-                } else {
-                    ui::mirai_icon(if open { "chevron-down" } else { "chevron-right" }).size(px(14.)).into_any_element()
-                }),
-            )
+            .hover(move |style| style.bg(hover))
+            .child(ui::mirai_icon(if open { "chevron-down" } else { "chevron-right" }))
             .child({
                 // Summary text with shimmer animation while running
                 let summary_text = step_groups::summary(items, steps, tool_count, running);
@@ -371,10 +370,9 @@ impl ChatList {
                 of(view).toggle_group(key, row);
                 cx.notify();
             }));
-        let mut group = v_flex().w_full().gap_0p5().child(header);
+        let mut group = v_flex().w_full().child(h_flex().w_full().min_w_0().child(header));
         if open {
-            // The steps hang off a thin guide line under the chevron, so they read as part of this reply.
-            let mut body = v_flex().w_full().min_w_0().gap(px(2.)).ml(px(6.)).pl(px(13.)).py_1().border_l_1().border_color(theme.border);
+            let mut body = v_flex().w_full().min_w_0().pt_1();
             let notices: Vec<&str> = steps
                 .iter()
                 .filter_map(|&index| match items.get(index) {
@@ -390,7 +388,6 @@ impl ChatList {
                         ui::chat_item(index, item, None, thread_id, &self.open_path, Vec::new(), cx)
                     };
                     body = body.child(div().w_full().min_w_0().child(chat_row));
-
                 }
             }
             for (text, count) in count_duplicates(&notices) {

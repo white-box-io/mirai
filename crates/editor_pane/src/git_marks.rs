@@ -410,9 +410,9 @@ impl EditorPane {
             .top(bounds.top() - area.origin.y)
             .w(px(max_width))
             .truncate()
-            .text_xs()
-            .italic()
-            .text_color(theme.muted_foreground)
+            .text_size(px(12.))
+            .font_family(theme.font_family.clone())
+            .text_color(::theme::palette(cx).text_muted)
             .child(text.clone());
         Some(div().absolute().top_0().left_0().size_full().overflow_hidden().child(label).into_any_element())
     }

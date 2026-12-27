@@ -1,5 +1,5 @@
-//! The activity bar's launcher menus (More, Extensions): which one is open, the button it hangs from, and how it
-//! floats beside the strip, takes focus, and closes on Escape or a press outside.
+//! The sidebar's ⋯ menu: whether it is open, the tab it hangs from, and how it floats under it, takes focus,
+//! and closes on Escape or a press outside.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -8,15 +8,12 @@ use gpui_kit::*;
 
 use crate::MiraiWindow;
 
-/// From the button's left edge to the menu's: the rest of the strip, then a 4 px gap.
-const MENU_LEFT: Pixels = px(46.);
-/// Lifts the menu by its padding, so its first row lines up with the button.
-const MENU_TOP: Pixels = px(-6.);
+/// From the ⋯ tab's top to the menu's.
+const MENU_TOP: Pixels = px(32.);
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum ActivityMenu {
     More,
-    Extensions,
 }
 
 type ButtonBounds = Rc<RefCell<Option<Bounds<Pixels>>>>;
@@ -24,20 +21,18 @@ type ButtonBounds = Rc<RefCell<Option<Bounds<Pixels>>>>;
 pub(crate) struct ActivityMenus {
     open: Option<ActivityMenu>,
     focus: FocusHandle,
-    /// Where each menu's button was last painted, so a press on it is not taken as a press outside the menu.
+    /// Where the menu's button was last painted, so a press on it is not taken as a press outside the menu.
     more_button: ButtonBounds,
-    extensions_button: ButtonBounds,
 }
 
 impl ActivityMenus {
     pub(crate) fn new(cx: &mut App) -> Self {
-        Self { open: None, focus: cx.focus_handle(), more_button: ButtonBounds::default(), extensions_button: ButtonBounds::default() }
+        Self { open: None, focus: cx.focus_handle(), more_button: ButtonBounds::default() }
     }
 
     fn button_bounds(&self, menu: ActivityMenu) -> ButtonBounds {
         match menu {
             ActivityMenu::More => self.more_button.clone(),
-            ActivityMenu::Extensions => self.extensions_button.clone(),
         }
     }
 }
@@ -64,12 +59,12 @@ impl MiraiWindow {
         }
     }
 
-    /// The button that opens `menu` and, when given (the menu is open), `body` floating at the strip's right edge.
+    /// The button that opens `menu` and, when given (the menu is open), `body` floating under it, right edges aligned.
     pub(crate) fn activity_menu_anchor(&self, menu: ActivityMenu, button: impl IntoElement, body: Option<AnyElement>, cx: &mut Context<Self>) -> Div {
         let bounds = self.activity_menus.button_bounds(menu);
         let tracker = canvas(move |painted, _, _| *bounds.borrow_mut() = Some(painted), |_, _, _, _| {}).absolute().top_0().left_0().size_full();
         let floating = body.map(|body| self.float_activity_menu(menu, body, cx));
-        div().relative().child(button).child(tracker).children(floating)
+        div().relative().flex_none().child(button).child(tracker).children(floating)
     }
 
     fn float_activity_menu(&self, menu: ActivityMenu, body: AnyElement, cx: &mut Context<Self>) -> AnyElement {
@@ -94,6 +89,6 @@ impl MiraiWindow {
             .child(body)
             // Native webviews (extension views, the browser) step aside so the menu shows above them.
             .child(crate::browser_overlay::overlay_probe());
-        div().absolute().top(MENU_TOP).left(MENU_LEFT).child(deferred(anchored().child(panel)).with_priority(1)).into_any_element()
+        div().absolute().top(MENU_TOP).right_0().child(deferred(anchored().anchor(Anchor::TopRight).child(panel)).with_priority(1)).into_any_element()
     }
 }

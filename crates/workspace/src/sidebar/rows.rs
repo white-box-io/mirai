@@ -1,26 +1,51 @@
 use super::select_mode::select_checkbox;
 use super::*;
 use ui::kit::shell::sidebar_chrome::{ProjectHeadingLook, project_heading, project_heading_actions, project_menu_button, project_new_thread_button, show_more_row, sort_button};
-use ui::kit::shell::thread_rows::{ThreadMeta, ThreadRowLook, compact_thread_row};
+use ui::kit::shell::thread_rows::{ThreadMeta, ThreadRowLook, compact_thread_row, running_spinner};
 
-/// Right side of a thread row: "Needs you", a spinner while running, else the time since last activity.
+const GLYPH_SLOT: Pixels = px(12.);
+const STATE_DOT: Pixels = px(7.);
+
+/// Right side of a thread row: the agent's logo, then "Needs you", "Running" in detailed rows, else the time.
 pub(super) fn thread_meta(thread: &ThreadRow, theme: &gpui_kit::component::theme::Theme, running_label: bool, cx: &mut App) -> AnyElement {
     let meta = if thread.needs_approval {
         ThreadMeta::NeedsYou
-    } else if thread.state == ThreadState::Running {
+    } else if thread.state == ThreadState::Running && running_label {
         ThreadMeta::Running
+    } else if thread.state == ThreadState::Running {
+        ThreadMeta::Idle("now".into())
     } else {
         ThreadMeta::Idle(relative_time(thread.idle_seconds))
     };
-    ui::kit::shell::thread_rows::thread_meta(meta, &thread.id, running_label, theme, cx)
+    let meta = ui::kit::shell::thread_rows::thread_meta(meta, &thread.id, running_label, theme, cx);
+    h_flex().flex_none().gap(px(6.)).items_center().child(agent_icon(thread, theme)).child(meta).into_any_element()
 }
 
-fn thread_icon(thread: &ThreadRow, is_terminal: bool, theme: &gpui_kit::component::theme::Theme) -> AnyElement {
-    if is_terminal { ui::mirai_icon("terminal").size(px(12.)).text_color(theme.muted_foreground).into_any_element() } else { ui::brand_icon(&thread.provider, px(12.), theme) }
+fn agent_icon(thread: &ThreadRow, theme: &gpui_kit::component::theme::Theme) -> AnyElement {
+    if crate::terminal_thread_rows::raw_id(&thread.id).is_some() { ui::mirai_icon("terminal").size(px(12.)).text_color(theme.muted_foreground).into_any_element() } else { ui::brand_icon(&thread.provider, px(12.), theme) }
 }
 
-pub(super) fn thread_row_look(thread: &ThreadRow, is_terminal: bool, selected: bool, indent: Pixels, meta: AnyElement, checkbox: Option<AnyElement>, theme: &gpui_kit::component::theme::Theme) -> ThreadRowLook {
-    ThreadRowLook { id: thread.id.clone(), selected, indent, icon: thread_icon(thread, is_terminal, theme), title: thread.title.clone().into(), meta, checkbox }
+/// The state at the left of a row: a spinner while running, else a dot (needs you, failed, unread when done, idle).
+fn state_glyph(thread: &ThreadRow, cx: &mut App) -> AnyElement {
+    let palette = theme::palette(cx);
+    let slot = div().flex_none().size(GLYPH_SLOT).flex().items_center().justify_center();
+    if !thread.needs_approval && thread.state == ThreadState::Running {
+        return slot.child(running_spinner(&thread.id, palette.text_soft, cx)).into_any_element();
+    }
+    let color = if thread.needs_approval {
+        palette.amber
+    } else if thread.state == ThreadState::Failed {
+        palette.red
+    } else if thread.unread {
+        palette.green
+    } else {
+        palette.line_strong
+    };
+    slot.child(div().size(STATE_DOT).rounded_full().bg(color)).into_any_element()
+}
+
+pub(super) fn thread_row_look(thread: &ThreadRow, selected: bool, indent: Pixels, meta: AnyElement, checkbox: Option<AnyElement>, cx: &mut App) -> ThreadRowLook {
+    ThreadRowLook { id: thread.id.clone(), selected, indent, icon: state_glyph(thread, cx), title: thread.title.clone().into(), meta, checkbox }
 }
 
 impl MiraiWindow {
@@ -87,7 +112,7 @@ impl MiraiWindow {
         let base_indent = if pinned || !self.show_all_projects { px(8.) } else { SIDEBAR_THREAD_INDENT };
         let indent = base_indent + px(12.) * if pinned { 0. } else { thread.depth as f32 };
         let checkbox = self.select_mode.then(|| select_checkbox(self.picked_threads.contains(&thread.id), &theme).into_any_element());
-        let look = thread_row_look(thread, terminal_raw_id.is_some(), selected, indent, meta, checkbox, &theme);
+        let look = thread_row_look(thread, selected, indent, meta, checkbox, cx);
         compact_thread_row(look, window, cx)
             .probe(format!("thread-{}", thread.id), "row", thread.title.clone())
             .on_click(cx.listener(move |this, event: &ClickEvent, _, cx| this.click_thread_row(thread_id.clone(), event.modifiers(), cx)))

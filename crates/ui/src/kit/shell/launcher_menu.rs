@@ -1,5 +1,5 @@
-//! The activity bar's launcher menus (More and Extensions), like Zed's context menu: a white panel with a hairline
-//! border, mono headings, 28 px rows with a 16 px icon, the label and a mono shortcut on the right.
+//! Menus the app lays out itself (the sidebar's More menu, the agent menu): small headings, 30 px rows with a 16 px
+//! icon, the label and a mono shortcut on the right (`_Memory/design-v2/frames/main-more`).
 //! Plain pieces; the app keeps which menu is open and what a row does.
 
 use crate::kit::tokens;
@@ -8,13 +8,13 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 const MENU_PADDING: Pixels = px(6.);
-const ROW_HEIGHT: Pixels = px(28.);
-const ROW_PADDING_X: Pixels = px(8.);
+const ROW_HEIGHT: Pixels = px(30.);
+const ROW_PADDING_X: Pixels = px(10.);
 const ROW_GAP: Pixels = px(10.);
 const ROW_ICON: Pixels = px(16.);
-const MONO_SIZE: Pixels = px(11.);
+const SMALL_SIZE: Pixels = px(11.5);
 /// The pin at the right end of an extension row.
-pub const PIN_ICON: Pixels = px(14.);
+pub const PIN_ICON: Pixels = px(16.);
 
 /// The panel: popover fill, hairline border, a soft shadow, `width` wide.
 pub fn launcher_surface(width: Pixels, cx: &App) -> Div {
@@ -24,41 +24,32 @@ pub fn launcher_surface(width: Pixels, cx: &App) -> Div {
         .p(MENU_PADDING)
         .bg(theme.popover)
         .text_color(theme.popover_foreground)
-        .border_1()
-        .border_color(theme.border)
         .rounded(tokens::radius_picker_panel())
-        .shadow(launcher_shadow())
+        .shadow(crate::kit::menu::menu_shadow(cx))
 }
 
-/// `0 6 20 black 8%`.
-fn launcher_shadow() -> Vec<BoxShadow> {
-    vec![BoxShadow { color: black().opacity(0.08), offset: point(px(0.), px(6.)), blur_radius: px(20.), spread_radius: px(0.), inset: false }]
-}
-
-/// A group heading like "SIDE VIEWS": mono 11, muted.
+/// A group heading like "Views": 11.5 px, muted.
 pub fn launcher_heading(text: impl Into<SharedString>, cx: &App) -> Div {
     let theme = cx.theme();
     div()
         .pt(px(6.))
         .pb(px(4.))
         .px(ROW_PADDING_X)
-        .font_family(theme.mono_font_family.clone())
-        .text_size(MONO_SIZE)
+        .text_size(SMALL_SIZE)
         .text_color(theme.muted_foreground)
         .child(text.into())
 }
 
-/// The 1 px line between groups, with 4 px above and below.
+/// The 1 px line between groups.
 pub fn launcher_separator(cx: &App) -> Div {
-    div().my(px(4.)).h(tokens::ONE_PX).w_full().bg(cx.theme().border)
+    div().my(px(6.)).mx(px(4.)).h(tokens::ONE_PX).bg(theme::palette(cx).menu_line)
 }
 
 /// One row: icon, label and, when given, the shortcut in mono on the right. `active` marks what shows now.
 /// Add `.on_click` and any trailing child (a pin) at the call site.
 pub fn launcher_row(id: impl Into<ElementId>, icon: AnyElement, label: impl Into<SharedString>, shortcut: Option<SharedString>, active: bool, cx: &App) -> Stateful<Div> {
-    let theme = cx.theme();
-    let hover = theme.foreground.opacity(0.04);
-    let label_color = if active { theme.primary } else { theme.foreground };
+    let palette = theme::palette(cx);
+    let label_color = if active { palette.text } else { palette.text_soft };
     h_flex()
         .id(id)
         .w_full()
@@ -70,10 +61,9 @@ pub fn launcher_row(id: impl Into<ElementId>, icon: AnyElement, label: impl Into
         .rounded(tokens::radius_picker_option())
         .cursor_pointer()
         .text_size(crate::kit::scale::TypeStyle::Body.size(cx))
-        .font_weight(FontWeight::MEDIUM)
         .text_color(label_color)
-        .when(active, |row| row.bg(theme.primary.opacity(0.08)))
-        .hover(move |row| row.bg(hover))
+        .when(active, |row| row.bg(palette.menu_selected))
+        .hover(move |row| row.bg(palette.menu_hover).text_color(palette.text))
         .child(div().flex_none().size(ROW_ICON).flex().items_center().justify_center().child(icon))
         .child(div().flex_1().min_w_0().truncate().child(label.into()))
         .children(shortcut.map(|keys| launcher_shortcut(keys, cx)))
@@ -82,18 +72,18 @@ pub fn launcher_row(id: impl Into<ElementId>, icon: AnyElement, label: impl Into
 /// A row icon from Mirai's icon set, muted, or in the accent colour when `active`.
 pub fn launcher_icon(name: &'static str, active: bool, cx: &App) -> AnyElement {
     let theme = cx.theme();
-    let color = if active { theme.primary } else { theme.muted_foreground.opacity(tokens::ICON_OPACITY) };
+    let color = if active { theme.foreground } else { theme.muted_foreground };
     Icon::empty().path(format!("mirai-icons/{name}.svg")).size(ROW_ICON).text_color(color).into_any_element()
 }
 
 fn launcher_shortcut(keys: SharedString, cx: &App) -> Div {
     let theme = cx.theme();
-    div().flex_none().font_family(theme.mono_font_family.clone()).text_size(MONO_SIZE).text_color(theme.muted_foreground).child(keys)
+    div().flex_none().font_family(theme.mono_font_family.clone()).text_size(SMALL_SIZE).font_weight(FontWeight::MEDIUM).text_color(theme.muted_foreground).child(keys)
 }
 
-/// "ctrl-shift-f" becomes "Ctrl+Shift+F"; chords stay apart ("Ctrl+K Ctrl+S").
+/// "ctrl-shift-f" becomes "Ctrl Shift F"; a chord's two strokes stay apart ("Ctrl K, Ctrl S").
 pub fn shortcut_label(key: &str) -> String {
-    key.split_whitespace().map(chord_label).collect::<Vec<_>>().join(" ")
+    key.split_whitespace().map(chord_label).collect::<Vec<_>>().join(", ")
 }
 
 fn chord_label(chord: &str) -> String {
@@ -103,7 +93,7 @@ fn chord_label(chord: &str) -> String {
         parts.truncate(parts.len().saturating_sub(2));
         parts.push("-");
     }
-    parts.into_iter().filter(|part| !part.is_empty()).map(key_label).collect::<Vec<_>>().join("+")
+    parts.into_iter().filter(|part| !part.is_empty()).map(key_label).collect::<Vec<_>>().join(" ")
 }
 
 fn key_label(part: &str) -> String {
@@ -128,10 +118,10 @@ mod tests {
 
     #[test]
     fn shortcuts_read_like_the_design() {
-        assert_eq!(shortcut_label("ctrl-shift-f"), "Ctrl+Shift+F");
-        assert_eq!(shortcut_label("ctrl-alt-t"), "Ctrl+Alt+T");
-        assert_eq!(shortcut_label("ctrl-k ctrl-s"), "Ctrl+K Ctrl+S");
-        assert_eq!(shortcut_label("ctrl--"), "Ctrl+-");
+        assert_eq!(shortcut_label("ctrl-shift-f"), "Ctrl Shift F");
+        assert_eq!(shortcut_label("ctrl-alt-t"), "Ctrl Alt T");
+        assert_eq!(shortcut_label("ctrl-k ctrl-s"), "Ctrl K, Ctrl S");
+        assert_eq!(shortcut_label("ctrl--"), "Ctrl -");
         assert_eq!(shortcut_label("f12"), "F12");
     }
 }

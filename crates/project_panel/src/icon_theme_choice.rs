@@ -9,6 +9,15 @@ pub struct ActiveIconTheme(pub Option<Arc<icon_theme::IconTheme>>);
 
 impl Global for ActiveIconTheme {}
 
+/// Set while the built-in Seti icons were picked by name; with nothing picked the tree shows plain file icons.
+struct SetiChosen(bool);
+
+impl Global for SetiChosen {}
+
+pub(super) fn seti_chosen(cx: &App) -> bool {
+    cx.try_global::<SetiChosen>().is_some_and(|chosen| chosen.0)
+}
+
 fn language_suffixes(extensions: &[vscode_ext::InstalledExtension]) -> icon_theme::LanguageSuffixes {
     let mut suffixes = icon_theme::LanguageSuffixes::new();
     for language in extensions.iter().flat_map(|extension| &extension.contributes.languages) {
@@ -68,6 +77,7 @@ pub fn set_icon_theme(name: &str, cx: &mut App) {
     let generation = ICON_THEME_GENERATION.fetch_add(1, Ordering::Relaxed) + 1;
     let name = name.to_string();
     let dark = theme::is_dark(cx);
+    cx.set_global(SetiChosen(name == BUILT_IN_ICON_THEME));
     cx.spawn(async move |cx| {
         let scanned = cx.background_executor().spawn(async move { scan_icon_themes() }).await;
         let _ = cx.update(|cx| {
@@ -94,17 +104,17 @@ fn themed_svg(path: String, size: Pixels) -> AnyElement {
 
 pub(super) fn themed_file_icon(file_name: &str, cx: &App) -> Option<AnyElement> {
     let path = active_theme(cx)?.file_icon(file_name)?;
-    Some(themed_svg(path, ui::kit::tokens::ICON_14))
+    Some(themed_svg(path, ui::kit::tokens::ICON))
 }
 
 pub(super) fn themed_folder_icon(folder_name: &str, open: bool, cx: &App) -> Option<AnyElement> {
     let path = active_theme(cx)?.folder_icon(folder_name, open)?;
-    Some(themed_svg(path, ui::kit::tokens::ICON_14))
+    Some(themed_svg(path, ui::kit::tokens::ICON))
 }
 
 pub(super) fn themed_chevron(open: bool, cx: &App) -> Option<AnyElement> {
     let path = active_theme(cx)?.chevron(open)?;
-    Some(themed_svg(path, ui::kit::tokens::ICON_12))
+    Some(themed_svg(path, ui::kit::tokens::ICON))
 }
 
 #[cfg(test)]

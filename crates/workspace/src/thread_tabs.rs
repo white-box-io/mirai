@@ -178,7 +178,7 @@ impl MiraiWindow {
         let open_id = info.id.clone();
         let middle_id = info.id.clone();
         let close_id = info.id.clone();
-        let spinner = info.running.then(thread_tab_spinner);
+        let spinner = info.running.then(|| thread_tab_spinner(cx));
         let terminal_icon = is_new_terminal_tab(&info.id).then(|| terminal_tab_icon(&theme));
         let view = cx.entity();
         let on_close = Box::new(move |_: &mut Window, cx: &mut App| view.update(cx, |this, cx| this.close_thread_tab(&close_id, cx)));

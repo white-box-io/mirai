@@ -14,7 +14,8 @@ impl ChatList {
         let open = self.open_groups.contains(&(thread_id.to_string(), key));
         let header = h_flex()
             .id(SharedString::from(format!("{}-folded-{thread_id}-{index}", self.id_prefix)))
-            .gap_1p5()
+            .h(px(24.))
+            .gap(px(4.))
             .items_center()
             .cursor_pointer()
             .text_size(ui::kit::scale::TypeStyle::Body.size(cx))
@@ -29,7 +30,7 @@ impl ChatList {
         let mut group = v_flex().w_full().gap_1().child(header);
         if open {
             let text = TextView::markdown(SharedString::from(format!("{thread_id}-folded-{index}")), summary.to_string()).selectable(true).text_size(ui::synara::ui_size(cx));
-            group = group.child(div().px_3().py_2().rounded(ui::kit::tokens::radius_lg()).border_1().border_color(theme.border).child(text));
+            group = group.child(ui::chat_card(cx).px(px(12.)).py(px(8.)).child(text));
         }
         group.into_any_element()
     }

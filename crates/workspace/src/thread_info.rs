@@ -209,15 +209,19 @@ impl MiraiWindow {
             files = files.child(
                 h_flex()
                     .id(SharedString::from(format!("info-file-{path}")))
+                    .h(px(32.))
+                    .px_1()
                     .gap_2()
                     .items_center()
+                    .rounded(ui::kit::tokens::radius_md())
                     .text_sm()
                     .cursor_pointer()
-                    .hover(|style| style.text_color(theme.primary))
-                    .child(ui::mirai_icon("code").xsmall().text_color(theme.muted_foreground))
+                    .hover(|style| style.bg(theme.list_hover))
+                    .child(ui::mirai_icon("file-code").text_color(theme.muted_foreground))
                     .child(div().flex_1().min_w_0().truncate().child(name))
                     .when_some(change, |row, change| {
-                        row.child(div().text_xs().text_color(theme.success).child(format!("+{}", change.added))).child(div().text_xs().text_color(theme.danger).child(format!("-{}", change.removed)))
+                        row.child(div().font_family(theme.mono_font_family.clone()).text_xs().text_color(theme.success).child(format!("+{}", change.added)))
+                            .child(div().font_family(theme.mono_font_family.clone()).text_xs().text_color(theme.danger).child(format!("−{}", change.removed)))
                     })
                     .tooltip({
                         let shown = hub::relative_path(path, &thread.cwd);

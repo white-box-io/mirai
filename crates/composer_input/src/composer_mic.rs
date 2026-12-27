@@ -25,7 +25,7 @@ pub fn mic_button(composer: &Entity<TextareaState>, theme: &Theme) -> Option<Any
     let composer = composer.clone();
     let border = match state {
         ListenState::Listening => theme.danger,
-        _ => ui::synara::hairline(theme),
+        _ => transparent_black(),
     };
     Some(
         div()
@@ -60,8 +60,8 @@ fn mic_content(state: &ListenState, theme: &Theme) -> AnyElement {
     match state {
         ListenState::Listening => div().flex().gap(px(6.)).items_center().child(mic_wave::listening_bars(theme)).child(stop_square(theme)).into_any_element(),
         ListenState::Transcribing => mic_wave::transcribing_bars(theme),
-        ListenState::Failed(_) => ui::mirai_icon("mic-off").size(px(14.)).text_color(theme.danger).into_any_element(),
-        ListenState::Idle => ui::mirai_icon("mic").size(px(14.)).text_color(theme.muted_foreground).into_any_element(),
+        ListenState::Failed(_) => ui::mirai_icon("mic-off").text_color(theme.danger).into_any_element(),
+        ListenState::Idle => ui::mirai_icon("mic").text_color(theme.muted_foreground).into_any_element(),
     }
 }
 

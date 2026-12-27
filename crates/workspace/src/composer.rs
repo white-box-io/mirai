@@ -1,9 +1,9 @@
-//! The message box under a thread, like Zed's message editor: text, then a footer with
-//! templates, voice, and send or stop. Typing `@` opens the file picker above the box.
+//! The message box under a thread: the text, a control row (attach, access, voice, model, send or stop) and the
+//! context strip on the frame. Typing `@` opens the list above the box.
 
 use agent::thread::ThreadState;
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
-use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use hub::HubCall;
@@ -18,11 +18,12 @@ mod context_ring;
 mod composer_provider;
 #[path = "composer_drafts.rs"]
 mod composer_drafts;
+#[path = "composer/keys.rs"]
+mod keys;
+#[path = "composer/mention_suggestions.rs"]
+mod mention_suggestions;
 
 use crate::composer_kit;
-use crate::file_picker::{self, Suggestion};
-use crate::symbol_mentions;
-use crate::table_mentions;
 use crate::token_counter;
 use crate::thread_extras;
 use crate::thread_view::ThreadSnapshot;
@@ -46,21 +47,19 @@ impl MiraiWindow {
             Some(_) => String::new(),
             None => "starts a new thread".to_string(),
         };
-        let mut controls = match thread {
+        let model_chip = match thread {
             Some(thread) => self.render_session_controls(thread, cx),
             None => vec![self.render_draft_model_chip(cx)],
         };
-        // Access (the same four levels for every agent, and Plan first), then quota news when there is any.
-        controls.push(div().flex_none().child(self.render_access_pill(thread, cx)).into_any_element());
-        if let Some(thread) = thread {
-            controls.extend(self.render_quota_hint(&thread.id, cx));
-        }
+        // Access: the same four levels for every agent, and Plan first. Quota news shows only when there is any.
+        let access = div().flex_none().child(self.render_access_pill(thread, cx));
+        let quota = thread.and_then(|thread| self.render_quota_hint(&thread.id, cx));
         let commands = self.matching_commands(cx);
         let permission = thread.and_then(|thread| Some((thread.pending_permission.as_ref()?, mmwm::data::projects::project_name(&self.hub.read(), &thread.cwd))));
         let permission = permission.map(|(request, project)| thread_extras::render_permission(request, &project, Self::answer_permission, Self::allow_always, cx));
         let has_text = !self.composer.read(cx).value().trim().is_empty();
         let routing_state = thread.map(|thread| (thread.id.clone(), thread.smart_routing));
-        let send = composer_kit::send_button("send-or-stop", running, has_text, &theme).on_click(cx.listener(move |this, _, window, cx| match (running, thread_id.clone()) {
+        let send = composer_kit::send_button("send-or-stop", running, has_text, cx).on_click(cx.listener(move |this, _, window, cx| match (running, thread_id.clone()) {
             (true, Some(thread_id)) => {
                 agent::sounds::play(agent::sounds::Sound::Cancelled);
                 this.hub.send(HubCall::StopThread { thread_id })
@@ -68,12 +67,12 @@ impl MiraiWindow {
             _ => this.send_and_remember(window, cx),
         }));
         let context_ring = thread.and_then(|thread| match (thread.context_used, thread.context_window) {
-            (Some(used), Some(window_tokens)) if window_tokens > 0 => Some(context_ring::context_ring(self.hub.clone(), thread.id.clone(), used, window_tokens, thread.can_compact, &theme)),
+            (Some(used), Some(window_tokens)) if used > 0 && window_tokens > 0 => Some(context_ring::context_ring(self.hub.clone(), thread.id.clone(), used, window_tokens, thread.can_compact, &theme)),
             _ => None,
         });
         let compact_offer = thread
             .filter(|thread| thread.can_compact && compact_banner::should_show(thread.context_used, thread.context_window, agent::context_prefs::compact_threshold_percent(), thread.state == ThreadState::Running))
-            .map(|thread| compact_banner::banner(self.hub.clone(), thread.id.clone(), &theme));
+            .map(|thread| compact_banner::banner(self.hub.clone(), thread.id.clone(), &theme, cx));
         let composer_text = self.composer.read(cx).value().to_string();
         let token_count = token_counter::draft_tokens(&composer_text, &self.mention_folder());
         let attachment_chips = attachment_chips::chip_row(
@@ -99,8 +98,7 @@ impl MiraiWindow {
         let went_back = thread.and_then(|thread| self.render_went_back(&thread.id, cx));
         let paused_chains = thread.map(|thread| self.render_paused_chains(&thread.id, cx)).unwrap_or_default();
         let placeholder_hint = (!hint.is_empty()).then(|| div().flex_1().min_w_0().truncate().text_xs().text_color(theme.muted_foreground).child(hint));
-        let control_gap = if composer_kit::is_compact() { px(4.) } else { px(8.) };
-        div().w_full().px_4().pb_2().pt_2().child(
+        div().w_full().px(px(10.)).pb(px(10.)).child(
             v_flex()
                 .w_full()
                 .max_w(ui::synara::CHAT_MAX_WIDTH)
@@ -114,44 +112,27 @@ impl MiraiWindow {
                 .when(commands.is_empty() && !self.file_suggestions.is_empty(), |column| column.child(self.render_file_suggestions(cx)))
                 .children(queued)
                 .child(composer_kit::composer_frame(
-                    "thread-composer-frame",
                     focused,
-                    running,
-                    &theme,
-                    vec![
-                        self.render_context_strip(cx).into_any_element(),
-                    ]
+                    attachment_chips
                     .into_iter()
-                    .chain(attachment_chips)
                     .chain([
                         crate::composer_paste::wrap(composer_kit::text_area(&self.composer), &self.composer, "thread-composer-drop").into_any_element(),
-                        // Left side shrinks and clips when the panel is narrow; the actions on the right
-                        // never shrink, so Send always stays on screen.
+                        // Only the model chip and the notes give way when the panel is narrow, so Send stays on screen.
                         composer_kit::control_row()
-                            .child(
-                                h_flex()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .overflow_hidden()
-                                    .gap(control_gap)
-                                    .items_center()
-                                    .child(self.render_plus_button(routing_state, &theme, cx))
-                                    .children(controls)
-                                    .child(div().flex_1().min_w_0().children(placeholder_hint)),
-                            )
-                            .child(
-                                h_flex()
-                                    .flex_none()
-                                    .gap(control_gap)
-                                    .items_center()
-                                    .children(token_counter::counter(token_count, composer_kit::is_compact(), &theme))
-                                    .children(context_ring)
-                                    .children(crate::composer_mic::mic_button(&self.composer, &theme))
-                                    .child(send),
-                            )
+                            .child(div().flex_none().child(self.render_plus_button(routing_state, cx)))
+                            .child(access)
+                            .child(div().flex_1().min_w_0().children(placeholder_hint))
+                            .children(quota)
+                            .children(token_counter::counter(token_count, composer_kit::is_compact(), &theme))
+                            .children(context_ring)
+                            .children(crate::composer_mic::mic_button(&self.composer, &theme))
+                            .children(model_chip)
+                            .child(div().flex_none().child(send))
                             .into_any_element(),
                     ])
                     .collect(),
+                    Some(self.render_context_strip(cx).into_any_element()),
+                    cx,
                 )),
         )
     }
@@ -169,13 +150,13 @@ impl MiraiWindow {
     }
 
     /// "+": routing, attachments and templates.
-    fn render_plus_button(&self, routing_state: Option<(String, bool)>, theme: &gpui_kit::component::theme::Theme, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    fn render_plus_button(&self, routing_state: Option<(String, bool)>, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let view = cx.entity();
         let hub = self.hub.clone();
         let draft_routing_on = self.draft_routing.unwrap_or_else(agent::routing_prefs::smart_routing_enabled);
         let project_root = self.project_root.clone();
         let current_text = self.composer.read(cx).value().to_string();
-        composer_kit::add_button("composer-plus", theme).dropdown_menu_with_anchor(Anchor::BottomLeft, move |menu, window, cx| {
+        composer_kit::add_button("composer-plus", cx).dropdown_menu_with_anchor(Anchor::BottomLeft, move |menu, window, cx| {
             let mut menu = menu.max_h(::theme::sizes::MENU_MAX_HEIGHT).scrollable(true);
             if let Some((thread_id, routing_on)) = routing_state.clone() {
                 let hub = hub.clone();
@@ -214,151 +195,6 @@ impl MiraiWindow {
         .detach();
     }
 
-    fn render_file_suggestions(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
-        let mut list = v_flex().w_full().py_1().rounded(theme.radius_lg).border_1().border_color(theme.border).bg(theme.popover).shadow_md();
-        let highlighted = self.file_highlight.min(self.file_suggestions.len().saturating_sub(1));
-        for (position, suggestion) in self.file_suggestions.iter().enumerate() {
-            let chosen = suggestion.clone();
-            let is_table = suggestion.path.starts_with(table_mentions::PREFIX) && !suggestion.is_folder;
-            let is_indexing = suggestion.path == symbol_mentions::INDEXING_ROW;
-            let is_symbol = suggestion.path.starts_with(symbol_mentions::PREFIX);
-            let icon = ui::mirai_icon(if is_table { "database" } else if is_symbol { "code" } else if suggestion.is_folder { "folder" } else { "file" });
-            list = list.child(
-                h_flex()
-                    .id(SharedString::from(format!("file-suggestion-{position}")))
-                    .h(theme::sizes::ROW_HEIGHT)
-                    .px_2()
-                    .gap_2()
-                    .items_center()
-                    .cursor_pointer()
-                    .when(position == highlighted && !is_indexing, |row| row.bg(theme.list_active))
-                    .when(!is_indexing, |row| row.hover(|style| style.bg(theme.list_hover)))
-                    .child(icon.text_color(theme.muted_foreground))
-                    .child(div().flex_1().min_w_0().truncate().text_sm().when(is_indexing, |label| label.text_color(theme.muted_foreground)).child(suggestion.path.clone()))
-                    .when(position == highlighted && !is_indexing, |row| row.child(div().text_xs().text_color(theme.muted_foreground).child("Enter")))
-                    .when(!is_indexing, |row| row.on_click(cx.listener(move |this, _, window, cx| this.choose_file(chosen.clone(), window, cx)))),
-            );
-        }
-        list
-    }
-
-    /// The folder `@` paths are relative to: the open thread's, else where new threads open.
-    pub(crate) fn mention_folder(&self) -> String {
-        let hub = self.hub.read();
-        self.selected_thread.as_deref().and_then(|thread_id| hub.thread(thread_id)).map(|thread| thread.cwd.clone()).unwrap_or_else(|| hub.working_folder.clone())
-    }
-
-    pub(crate) fn update_file_suggestions(&mut self, cx: &mut Context<Self>) {
-        let text = self.composer.read(cx).value().to_string();
-        if self.open_team_room().is_some() {
-            let members = self.team_mention_suggestions(&text).filter(|_| !self.file_suggestions_dismissed).unwrap_or_default();
-            if members != self.file_suggestions {
-                self.file_suggestions = members;
-                cx.notify();
-            }
-            return;
-        }
-        let query = file_picker::active_query(&text).filter(|_| !self.file_suggestions_dismissed);
-        let suggestions = match query {
-            Some(query) => {
-                let folder = self.mention_folder();
-                if folder.is_empty() {
-                    Vec::new()
-                } else if let Some(filter) = table_mentions::table_filter(query) {
-                    self.table_suggestions(&folder, filter, cx)
-                } else if let Some(filter) = symbol_mentions::symbol_filter(query) {
-                    self.symbol_suggestions(&folder, filter, cx)
-                } else {
-                    if !query.is_empty() && !query.contains(['/', '\\']) {
-                        self.list_project_files(&folder, cx);
-                    }
-                    let files = self.file_picker.suggestions(&folder, query);
-                    self.with_tables_entry(files, query)
-                }
-            }
-            None => Vec::new(),
-        };
-        if suggestions != self.file_suggestions {
-            self.file_suggestions = suggestions;
-            cx.notify();
-        }
-    }
-
-    /// Adds the "Tables" and "Symbols" entries (`table:`, `fn:`; they stay open) when the typed text could still become them.
-    fn with_tables_entry(&self, mut suggestions: Vec<Suggestion>, query: &str) -> Vec<Suggestion> {
-        for prefix in [symbol_mentions::PREFIX, table_mentions::PREFIX] {
-            let entry = Suggestion { path: prefix.to_string(), is_folder: true };
-            if query.is_empty() {
-                suggestions.insert(0, entry);
-            } else if prefix.starts_with(&query.to_lowercase()) {
-                suggestions.push(entry);
-            }
-        }
-        suggestions
-    }
-
-    fn symbol_suggestions(&mut self, folder: &str, filter: &str, cx: &mut Context<Self>) -> Vec<Suggestion> {
-        match symbol_mentions::cached_map(folder) {
-            Some((map, stale)) => {
-                if stale {
-                    self.index_project(folder, cx);
-                }
-                symbol_mentions::suggestions(&map, filter)
-            }
-            None => {
-                self.index_project(folder, cx);
-                vec![Suggestion { path: symbol_mentions::INDEXING_ROW.to_string(), is_folder: false }]
-            }
-        }
-    }
-
-    fn table_suggestions(&mut self, folder: &str, filter: &str, cx: &mut Context<Self>) -> Vec<Suggestion> {
-        if let Some(tables) = table_mentions::cached_tables(folder) {
-            return table_mentions::table_suggestions(&tables, filter);
-        }
-        if table_mentions::start_loading(folder) {
-            let folder = folder.to_string();
-            let loading = cx.background_spawn(async move { table_mentions::load_tables(&folder) });
-            cx.spawn(async move |this, cx| {
-                loading.await;
-                this.update(cx, |this, cx| this.update_file_suggestions(cx)).ok();
-            })
-            .detach();
-        }
-        Vec::new()
-    }
-
-    fn list_project_files(&mut self, folder: &str, cx: &mut Context<Self>) {
-        if !self.file_picker.start_listing(folder) {
-            return;
-        }
-        let folder = folder.to_string();
-        let listing = cx.background_spawn({
-            let folder = folder.clone();
-            async move { file_picker::list_files(&folder) }
-        });
-        cx.spawn(async move |this, cx| {
-            let files = listing.await;
-            this.update(cx, |this, cx| {
-                this.file_picker.finish_listing(&folder, files);
-                this.update_file_suggestions(cx);
-            })
-            .ok();
-        })
-        .detach();
-    }
-
-    pub(crate) fn choose_file(&mut self, choice: Suggestion, window: &mut Window, cx: &mut Context<Self>) {
-        if choice.path == symbol_mentions::INDEXING_ROW {
-            return;
-        }
-        let text = self.composer.read(cx).value().to_string();
-        let new_text = file_picker::input_with_choice(&text, &choice);
-        self.set_composer_text(new_text, window, cx);
-        self.update_file_suggestions(cx);
-    }
-
     fn insert_template(&mut self, name: &str, window: &mut Window, cx: &mut Context<Self>) {
         let Some(template) = agent::orchestration::template_text(name) else { return };
         let text = self.composer.read(cx).value().to_string();
@@ -379,15 +215,6 @@ impl MiraiWindow {
         if let Some(thread_id) = self.selected_thread.clone() {
             agent::sounds::play(agent::sounds::Sound::Confirm);
             self.hub.send(HubCall::AllowCommand { thread_id, command });
-        }
-    }
-
-    pub(crate) fn on_composer_enter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let commands = self.matching_commands(cx);
-        let text = self.composer.read(cx).value().to_string();
-        match thread_extras::completion_text(&commands, self.command_highlight, &text) {
-            Some(completed) => self.set_composer_text(completed, window, cx),
-            None => self.send_and_remember(window, cx),
         }
     }
 
@@ -418,78 +245,6 @@ impl MiraiWindow {
                 this.set_composer_text(text, window, cx);
             }
         });
-    }
-
-    /// Up and Down walk the sent prompts; Esc on an empty box stops a running reply. True when the key was used.
-    fn on_history_or_stop_key(&mut self, key: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        if !self.composer.read(cx).focus_handle(cx).is_focused(window) {
-            return false;
-        }
-        let text = self.composer.read(cx).value().to_string();
-        let thread_key = composer_drafts::thread_key(self.selected_thread.as_deref());
-        let recalled = match key {
-            "up" => composer_drafts::recall_older(&thread_key, &text),
-            "down" => composer_drafts::recall_newer(&thread_key, &text),
-            "escape" => return self.stop_running_reply(&text),
-            _ => return false,
-        };
-        let Some(recalled) = recalled else { return false };
-        self.composer.update(cx, |composer, cx| composer.set_value(recalled, window, cx));
-        true
-    }
-
-    fn stop_running_reply(&self, composer_text: &str) -> bool {
-        let Some(thread_id) = self.selected_thread.clone().filter(|_| composer_text.is_empty()) else { return false };
-        let running = self.hub.read().thread(&thread_id).is_some_and(|thread| thread.state == ThreadState::Running);
-        if running {
-            agent::sounds::play(agent::sounds::Sound::Cancelled);
-            self.hub.send(HubCall::StopThread { thread_id });
-        }
-        running
-    }
-
-    pub(crate) fn on_composer_key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        let count = self.matching_commands(cx).len();
-        let key = event.keystroke.key.as_str();
-        let plain_key = !event.keystroke.modifiers.control && !event.keystroke.modifiers.alt && !event.keystroke.modifiers.shift && !event.keystroke.modifiers.platform;
-        if count == 0 && plain_key && self.file_suggestions.is_empty() && self.on_history_or_stop_key(key, window, cx) {
-            cx.stop_propagation();
-            cx.notify();
-            return;
-        }
-        if count == 0 {
-            self.on_file_suggestions_key(key, window, cx);
-            return;
-        }
-        match (thread_extras::highlight_after_key(key, self.command_highlight, count), key) {
-            (Some(highlight), _) => self.command_highlight = highlight,
-            (None, "tab") => self.on_composer_enter(window, cx),
-            (None, "escape") => self.set_composer_text(String::new(), window, cx),
-            _ => return,
-        }
-        cx.stop_propagation();
-        cx.notify();
-    }
-
-    fn on_file_suggestions_key(&mut self, key: &str, window: &mut Window, cx: &mut Context<Self>) {
-        let count = self.file_suggestions.len();
-        if count == 0 {
-            return;
-        }
-        match (thread_extras::highlight_after_key(key, self.file_highlight, count), key) {
-            (Some(highlight), _) => self.file_highlight = highlight,
-            (None, "tab") => {
-                let chosen = self.file_suggestions[self.file_highlight.min(count - 1)].clone();
-                self.choose_file(chosen, window, cx);
-            }
-            (None, "escape") => {
-                self.file_suggestions_dismissed = true;
-                self.file_suggestions.clear();
-            }
-            _ => return,
-        }
-        cx.stop_propagation();
-        cx.notify();
     }
 
     pub(crate) fn set_composer_text(&mut self, text: String, window: &mut Window, cx: &mut Context<Self>) {

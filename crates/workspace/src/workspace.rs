@@ -22,7 +22,7 @@ mod api_keys_list;
 mod api_keys_mirai_agent;
 mod api_keys_usage;
 mod api_keys_view;
-mod activity_bar;
+mod side_tabs;
 mod agent_team;
 mod brain_view;
 mod debugger;
@@ -57,6 +57,7 @@ mod upload_check;
 mod file_links;
 mod fuzzy;
 mod files_area;
+mod bottom_panel;
 mod browser;
 use browser::{engine as browser_engine, overlay as browser_overlay, pane as browser_pane, urls as browser_urls};
 mod dock_tabs;
@@ -65,6 +66,7 @@ mod layout_regions;
 mod project_focus;
 mod page_tabs;
 mod editor_header;
+mod editor_tabs;
 mod explorer_resize;
 mod git_view;
 mod file_tabs;
@@ -185,8 +187,8 @@ pub(crate) enum PanelKind {
 /// Smallest width of each panel. Dragging stops there; the user closes panels by hand.
 /// Narrowest a side panel may get when the window is too small for every panel's normal minimum.
 const SQUEEZED_PANEL_WIDTH: f32 = 220.;
-/// The activity strip on the left plus the resize handles.
-const WINDOW_CHROME_WIDTH: f32 = 48.;
+/// Room for the resize handles.
+const WINDOW_CHROME_WIDTH: f32 = 4.;
 
 /// Widths for the fixed side panels that fit the window: when they and the middle's minimum do not fit,
 /// the file panel gives way first, then the threads sidebar, then the leader. Saved widths are untouched.
@@ -248,7 +250,8 @@ pub struct MiraiWindow {
     /// Containers with a button on the activity bar, by id; None = never chosen, all of them (see `ext_pins.rs`).
     pinned_ext: Option<Vec<String>>,
     /// The activity bar's More and Extensions menus.
-    activity_menus: activity_bar::ActivityMenus,
+    activity_menus: side_tabs::ActivityMenus,
+    activity_popover: status_bar::ActivityPopover,
     /// The extension tab the right panel shows instead of the chat, by tab id.
     dock_ext: Option<u32>,
     /// The extension tabs of every project, in tab order (see `ext_dock_tabs.rs`).
@@ -295,7 +298,6 @@ pub struct MiraiWindow {
     terminal_projects: std::collections::HashMap<u32, String>,
     show_sidebar: bool,
     /// The title bar shows the File / Edit / View menu row instead of the project and branch.
-    show_app_menu: bool,
     project_panel: Entity<ProjectPanel>,
     git_panel: Entity<GitPanel>,
     git_graph: Entity<GitGraph>,

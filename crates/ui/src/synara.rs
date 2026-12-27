@@ -52,19 +52,19 @@ pub fn composer_radius() -> Pixels {
 }
 /// Corner radius of the inset block that holds the panels: square, like the rest of the layout.
 pub const INSET_RADIUS: Pixels = px(0.);
-/// Gap between the inset block and the window's right and bottom edges.
-pub const INSET_GAP: Pixels = px(3.);
+/// Panels sit edge to edge.
+pub const INSET_GAP: Pixels = px(0.);
 /// Composer chip height.
-pub const CHIP_HEIGHT: Pixels = px(28.);
+pub const CHIP_HEIGHT: Pixels = px(26.);
 
 /// Background of the title band, the left rail and the status bar.
 pub fn shell_bg(cx: &App) -> Hsla {
     cx.theme().sidebar
 }
 
-/// Hairline for the inset block and the composer: black 10% in light, white 9% in dark.
+/// The hairline between panels and around cards.
 pub fn hairline(theme: &gpui_kit::component::theme::Theme) -> Hsla {
-    if theme.mode.is_dark() { white().opacity(0.09) } else { black().opacity(0.10) }
+    theme.border
 }
 
 /// `hairline` for the active theme.
@@ -72,7 +72,7 @@ pub fn inset_border(cx: &App) -> Hsla {
     hairline(cx.theme())
 }
 
-/// A composer chip: capsule, 28 px high, muted 12 px text, quiet hover fill, no border.
+/// A composer chip: 26 px high, muted 12 px text, quiet hover fill, no border.
 pub fn composer_chip(id: impl Into<SharedString>, label: impl Into<SharedString>, icon: Option<gpui_kit::component::Icon>, window: &mut Window, cx: &mut App) -> Stateful<Div> {
     let id = id.into();
     let hover_layer = hover_fade(id.clone(), cx.theme().secondary, radius_lg(), window, cx);
@@ -82,7 +82,7 @@ pub fn composer_chip(id: impl Into<SharedString>, label: impl Into<SharedString>
         .relative()
         .h(CHIP_HEIGHT)
         .flex_none()
-        .px(px(10.))
+        .px(px(8.))
         .gap(px(6.))
         .items_center()
         .rounded(radius_lg())
@@ -91,7 +91,7 @@ pub fn composer_chip(id: impl Into<SharedString>, label: impl Into<SharedString>
         .cursor_pointer()
         .hover(move |chip| chip.text_color(foreground))
         .child(hover_layer)
-        .children(icon.map(|icon| Icon::new(icon).size(px(14.))))
+        .children(icon.map(|icon| Icon::new(icon).size(px(16.))))
         .child(label.into())
 }
 
@@ -284,38 +284,15 @@ pub fn column_heading(label: impl Into<SharedString>, cx: &App) -> Div {
     div().px_2().pt_1p5().pb_1().text_size(ui_xs_size(cx)).text_color(cx.theme().muted_foreground).child(label.into())
 }
 
-/// The floating panel behind every menu and picker: white card, hairline border, soft shadow.
+/// The floating panel behind every menu and picker.
 pub fn popover_surface(cx: &App) -> Div {
-    let theme = cx.theme();
-    let dark = theme.mode.is_dark();
-    v_flex()
-        .bg(theme.popover)
-        .text_color(theme.popover_foreground)
-        .border_1()
-        .border_color(theme.border)
-        .rounded(radius_lg())
-        .overflow_hidden()
-        .shadow(vec![
-            BoxShadow { color: black().opacity(if dark { 0.3 } else { 0.04 }), offset: point(px(0.), px(1.)), blur_radius: px(2.), spread_radius: px(0.), inset: false },
-            BoxShadow { color: black().opacity(if dark { 0.5 } else { 0.1 }), offset: point(px(0.), px(12.)), blur_radius: px(32.), spread_radius: px(0.), inset: false },
-        ])
+    crate::kit::menu::popover_surface(cx)
 }
 
-/// A message you sent: a square right-aligned block with a hairline edge, matching the thread view.
+/// A message you sent: the same raised bubble as the thread view.
 pub fn user_message(id: impl Into<SharedString>, text: &str, cx: &App) -> Div {
-    let theme = cx.theme();
-    let id = id.into();
-    h_flex().w_full().justify_end().child(
-        div()
-            .max_w(relative(0.8))
-            .px_3p5()
-            .py_2p5()
-            .bg(theme.secondary)
-            .border_1()
-            .border_color(hairline(theme))
-            .text_color(theme.foreground)
-            .child(TextView::markdown(id, text.to_string()).selectable(true).text_size(ui_size(cx))),
-    )
+    let text = TextView::markdown(id.into(), text.to_string()).selectable(true).text_size(ui_lg_size(cx)).line_height(px(22.)).style(crate::chat::reply_text_style(cx));
+    h_flex().w_full().justify_end().child(crate::chat::user_bubble(cx).max_w(relative(0.86)).child(text))
 }
 
 /// An agent reply: plain text, with Copy and the time on a quiet row under it.
@@ -343,6 +320,7 @@ pub fn agent_message(id: impl Into<SharedString>, text: &str, time: Option<Share
     v_flex()
         .w_full()
         .gap_1()
-        .child(TextView::markdown(id, text.to_string()).selectable(true).text_size(ui_size(cx)))
+        .text_color(theme::palette(cx).text_soft)
+        .child(TextView::markdown(id, text.to_string()).selectable(true).text_size(ui_lg_size(cx)).line_height(px(22.)).style(crate::chat::reply_text_style(cx)))
         .child(actions)
 }

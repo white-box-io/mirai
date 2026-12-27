@@ -1,12 +1,12 @@
-//! The middle tab bar (the page, then one tab per open file) and the project panel's place in the window.
+//! The file tabs of the editor area's tab row, and the project panel's place in the window.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::menu::{ContextMenuExt as _, DropdownMenu as _, PopupMenu, PopupMenuItem};
+use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenu, PopupMenuItem};
 use gpui_kit::component::theme::Theme;
 use hub::{HubCall, ProjectCall};
 use project_panel::ProjectPanel;
 use gpui_kit::component::dialog::{DialogAction, DialogClose, DialogFooter};
-use gpui_kit::component::{ActiveTheme as _, Sizable as _, WindowExt as _};
+use gpui_kit::component::{ActiveTheme as _, WindowExt as _};
 use gpui_kit::*;
 use std::path::PathBuf;
 
@@ -46,11 +46,15 @@ impl MiraiWindow {
         cx.notify();
     }
 
-    fn show_file_tab(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn show_file_tab(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
         let previous = self.editor_pane.read(cx).active_index();
         let was_diff = self.git_diffs.is_showing();
         self.git_diffs.hide();
         self.project_focus.editor_blank = false;
+        if self.page != Page::Thread || self.dock.active_pane() == Some(DockPane::Browser) {
+            agent::sounds::play(agent::sounds::Sound::TabSwitch);
+        }
+        self.open_dock_pane(DockPane::Explorer, cx);
         if previous != index && !was_diff {
             self.auto_save_on_tab_leave(previous, window, cx);
         }
@@ -229,9 +233,8 @@ impl MiraiWindow {
         self.middle(window, cx)
     }
 
-    /// The open project's files as tabs above the editor. The file in front always shows, even from another folder.
-    pub(crate) fn render_file_strip(&mut self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let showing_file = self.showing_file(cx);
+    /// The open project's files as tabs. The file in front always shows, even from another folder.
+    pub(crate) fn file_row_tabs(&mut self, in_front: bool, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let blank = self.project_focus.editor_blank;
         let pane = self.editor_pane.read(cx);
         let active_file = pane.active_index();
@@ -239,15 +242,12 @@ impl MiraiWindow {
         let paths: Vec<&std::path::Path> = pane.files().iter().map(|file| file.path()).collect();
         let labels = tab_labels(&paths);
         let files: Vec<(String, bool, bool, bool)> = pane.files().iter().zip(labels).map(|(file, label)| (label, file.is_dirty(), file.is_preview(), file.is_pinned())).collect();
-        let file_tabs: Vec<AnyElement> = files
+        files
             .into_iter()
             .enumerate()
             .filter(|(index, _)| shown.get(*index).copied().unwrap_or(true))
-            .map(|(index, (name, dirty, preview, pinned))| self.render_file_tab(index, name, (dirty, preview, pinned), showing_file && index == active_file, cx).into_any_element())
-            .collect();
-        let diff_tabs = self.render_git_diff_tabs(cx);
-        let tabs = ui::kit::shell::tabs::tab_strip_row("file-tabs").children(file_tabs).children(diff_tabs);
-        ui::kit::shell::tabs::tab_bar(tabs, Some(self.render_editor_menu(cx).into_any_element()), cx)
+            .map(|(index, (name, dirty, preview, pinned))| self.render_file_tab(index, name, (dirty, preview, pinned), in_front && index == active_file, cx).into_any_element())
+            .collect()
     }
 
     fn render_file_tab(&mut self, index: usize, name: String, (dirty, preview, pinned): (bool, bool, bool), active: bool, cx: &mut Context<Self>) -> impl IntoElement + use<> {
@@ -256,6 +256,7 @@ impl MiraiWindow {
         let view = cx.entity();
         let panel = self.project_panel.clone();
         let path = self.editor_pane.read(cx).files().get(index).map(|file| file.path().to_path_buf()).unwrap_or_default();
+        let full_path = SharedString::from(path.display().to_string());
         ui::draggable_tab(tab_shell(SharedString::from(format!("file-tab-{index}")), active, &theme), "file-tabs", index, name.clone())
             .on_drop(cx.listener(move |this, dragged: &ui::DraggedTab, _, cx| {
                 if dragged.strip == "file-tabs" {
@@ -265,6 +266,7 @@ impl MiraiWindow {
             .group(group.clone())
             .child(ui::kit::shell::tabs::tab_label(name, preview))
             .child(close_slot(index, (dirty, pinned), active, group, &theme, cx))
+            .tooltip(move |window, cx| gpui_kit::component::tooltip::Tooltip::new(full_path.clone()).build(window, cx))
             .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
                 if event.click_count() >= 2 {
                     this.editor_pane.update(cx, |pane, cx| pane.keep_open(index, cx));
@@ -276,89 +278,6 @@ impl MiraiWindow {
                 let popup = tab_close_items(popup, &view, index, pinned);
                 ProjectPanel::file_menu(popup.separator(), &panel, path.clone(), cx)
             })
-    }
-
-    /// The editor's ⋯ menu (like VS Code's): word wrap, whitespace, tab size, preview tabs, collapse folders.
-    fn render_editor_menu(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let view = cx.entity();
-        let pane = self.editor_pane.read(cx);
-        let (wrap, whitespace, tab_size, preview) = (pane.soft_wrap(), pane.show_whitespace(), pane.tab_size(), pane.preview_tabs());
-        let outline_on = self.outline_is_open();
-        let minimap = pane.minimap_visible();
-        let active_path = pane.active_file_path().map(|path| path.to_path_buf());
-        let is_split = pane.is_split();
-        let (can_side_preview, side_preview_on, has_closed) = (pane.can_side_preview(), pane.side_preview_on(), pane.has_closed_tabs());
-        let server_path = active_path.filter(|path| crate::editor_header::is_linked_to_server(path));
-        Button::new("editor-menu").ghost().with_size(ui::ICON_BUTTON).icon(ui::mirai_icon("more")).tooltip("Editor options").dropdown_menu(move |menu, window, cx| {
-            let toggle = |label: &'static str, checked: bool, action: fn(&mut MiraiWindow, bool, &mut Window, &mut Context<MiraiWindow>)| {
-                let view = view.clone();
-                PopupMenuItem::new(label).checked(checked).on_click(move |_, window, cx| view.update(cx, |this, cx| action(this, !checked, window, cx)))
-            };
-            let tab_view = view.clone();
-            let weak_view = view.downgrade();
-            let history_view = view.clone();
-            let menu = menu
-                .item(PopupMenuItem::new("Local history\u{2026}").on_click(move |_, window, cx| history_view.update(cx, |this, cx| this.open_local_history(window, cx))))
-                .item(MiraiWindow::go_to_file_item(&weak_view));
-            let menu = MiraiWindow::split_menu_items(menu, &view, is_split);
-            let menu = if can_side_preview {
-                let side_view = view.clone();
-                menu.item(PopupMenuItem::new("Preview to the side").checked(side_preview_on).on_click(move |_, _, cx| side_view.update(cx, |this, cx| this.editor_pane.update(cx, |pane, cx| pane.toggle_side_preview(cx)))))
-            } else {
-                menu
-            };
-            let menu = if has_closed {
-                let reopen_view = view.clone();
-                menu.item(PopupMenuItem::new("Reopen closed tab").on_click(move |_, window, cx| reopen_view.update(cx, |this, cx| this.on_reopen_closed_tab(&ReopenClosedTab, window, cx))))
-            } else {
-                menu
-            };
-            let menu = menu.separator();
-            let menu = menu.item(toggle("Word wrap", wrap, |this, on, window, cx| this.set_editor_wrap(on, window, cx)))
-                .item(toggle("Show whitespace", whitespace, |this, on, window, cx| this.set_editor_whitespace(on, window, cx)))
-                .item(toggle("Minimap", minimap, |this, on, _, cx| this.set_editor_minimap(on, cx)))
-                .item(toggle("Outline", outline_on, |this, _, window, cx| this.on_toggle_outline(&crate::keymap::ToggleOutline, window, cx)))
-                .item(toggle("Preview tabs", preview, |this, on, _, cx| this.set_editor_preview_tabs(on, cx)))
-                .submenu(format!("Tab size · {tab_size}"), window, cx, move |mut submenu, _, _| {
-                    for size in [2, 4, 8] {
-                        let view = tab_view.clone();
-                        submenu = submenu.item(PopupMenuItem::new(size.to_string()).checked(size == tab_size).on_click(move |_, _, cx| view.update(cx, |this, cx| this.set_editor_tab_size(size, cx))));
-                    }
-                    submenu
-                })
-                .separator()
-                .item(toggle("Collapse all folders", false, |this, _, _, cx| this.project_panel.update(cx, |panel, cx| panel.collapse_all(cx))));
-            match &server_path {
-                Some(path) => crate::editor_header::server_menu_items(menu, &weak_view, path),
-                None => menu,
-            }
-        })
-    }
-
-    fn save_editor_preferences(change: impl FnOnce(&mut agent::store::Preferences)) {
-        let mut preferences = agent::store::load_preferences();
-        change(&mut preferences);
-        agent::store::save_preferences(&preferences);
-    }
-
-    fn set_editor_wrap(&mut self, on: bool, window: &mut Window, cx: &mut Context<Self>) {
-        Self::save_editor_preferences(|preferences| preferences.editor_no_wrap = !on);
-        self.editor_pane.update(cx, |pane, cx| pane.set_soft_wrap(on, window, cx));
-    }
-
-    fn set_editor_whitespace(&mut self, on: bool, window: &mut Window, cx: &mut Context<Self>) {
-        Self::save_editor_preferences(|preferences| preferences.editor_show_whitespace = on);
-        self.editor_pane.update(cx, |pane, cx| pane.set_show_whitespace(on, window, cx));
-    }
-
-    fn set_editor_preview_tabs(&mut self, on: bool, cx: &mut Context<Self>) {
-        Self::save_editor_preferences(|preferences| preferences.editor_preview_tabs_off = !on);
-        self.editor_pane.update(cx, |pane, cx| pane.set_preview_tabs(on, cx));
-    }
-
-    fn set_editor_tab_size(&mut self, size: usize, cx: &mut Context<Self>) {
-        Self::save_editor_preferences(|preferences| preferences.editor_tab_size = size);
-        self.editor_pane.update(cx, |pane, cx| pane.set_tab_size(size, cx));
     }
 
     fn close_other_file_tabs(&mut self, keep: usize, cx: &mut Context<Self>) {

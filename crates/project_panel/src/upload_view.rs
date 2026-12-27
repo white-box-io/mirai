@@ -10,7 +10,7 @@ use gpui_kit::*;
 use std::path::{Path, PathBuf};
 
 use crate::tree::name_of;
-use crate::{INDENT, ProjectPanel, ProjectPanelEvent, ROW_PADDING};
+use crate::{INDENT, ProjectPanel, ProjectPanelEvent, ROW_PADDING, TREE_ROW_HEIGHT};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum UploadMode {
@@ -148,13 +148,13 @@ impl ProjectPanel {
         let files = group.files.clone();
         h_flex()
             .id(("upload-group", index))
-            .h(theme::sizes::ROW_HEIGHT)
+            .h(TREE_ROW_HEIGHT)
             .w_full()
             .pl(ROW_PADDING)
             .pr_2()
             .gap_1()
             .items_center()
-            .text_sm()
+            .text_size(ui::synara::ui_size(cx))
             .child(ui::mirai_icon("message").small().text_color(theme.muted_foreground))
             .child(div().flex_1().min_w_0().truncate().font_weight(FontWeight::SEMIBOLD).child(group.title))
             .child(div().text_xs().text_color(theme.muted_foreground).child(count.to_string()))
@@ -171,6 +171,7 @@ impl ProjectPanel {
     fn render_upload_file_row(&self, index: usize, path: PathBuf, uploading_now: bool, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let progress = self.render_progress(index, &path, uploading_now, cx);
         let theme = cx.theme();
+        let palette = theme::palette(cx);
         let selected = self.selected.as_ref() == Some(&path);
         let label = shown_path(&path, self.root.as_deref());
         let target = path.clone();
@@ -179,17 +180,17 @@ impl ProjectPanel {
         let clicked = path.clone();
         h_flex()
             .id(("upload-file", index))
-            .h(theme::sizes::ROW_HEIGHT)
+            .h(TREE_ROW_HEIGHT)
             .w_full()
             .pl(ROW_PADDING + INDENT)
             .pr_2()
-            .gap_1()
+            .gap(px(6.))
             .items_center()
+            .rounded(ui::kit::tokens::radius_lg())
             .cursor_pointer()
-            .text_sm()
-            .border_l_2()
-            .when(selected, |row| row.bg(theme.primary.opacity(0.22)).border_color(theme.primary))
-            .when(!selected, |row| row.border_color(theme.transparent).hover(|style| style.bg(theme.foreground.opacity(0.08))))
+            .text_size(ui::synara::ui_size(cx))
+            .when(selected, |row| row.bg(palette.active).text_color(palette.text).font_weight(FontWeight::MEDIUM))
+            .when(!selected, |row| row.hover(move |style| style.bg(palette.hover)))
             .child(ui::mirai_icon("file").small().text_color(theme.muted_foreground))
             .child(div().flex_1().min_w_0().truncate().child(label))
             .children(progress)

@@ -25,7 +25,6 @@ use crate::browser_overlay::overlay_probe;
 
 pub(crate) use toolbar::TOOLBAR_HEIGHT;
 
-const TAB_STRIP_HEIGHT: f32 = tab_strip::STRIP_HEIGHT;
 const SUGGESTION_ROW_HEIGHT: f32 = 30.;
 /// Lets a click on a suggestion land before the list closes when the address loses focus.
 const CLOSE_DELAY: Duration = Duration::from_millis(180);
@@ -99,7 +98,7 @@ impl MiraiWindow {
             .collect();
         let list = v_flex()
             .absolute()
-            .top(px(TAB_STRIP_HEIGHT + TOOLBAR_HEIGHT))
+            .top(px(TOOLBAR_HEIGHT))
             .left(px(88.))
             .right(px(96.))
             .p_1()
@@ -148,9 +147,9 @@ impl MiraiWindow {
             .into_any_element()
     }
 
-    /// Tab strip, toolbar, load bar and find bar, with the suggestion list floating over the page.
+    /// Toolbar, load bar and find bar, with the suggestion list floating over the page.
     pub(crate) fn render_browser_chrome(&mut self, id: u32, window: &mut Window, cx: &mut Context<Self>) -> (Vec<AnyElement>, Option<AnyElement>) {
-        let mut rows = vec![self.render_browser_tab_strip(id, cx), self.render_browser_toolbar(id, window, cx)];
+        let mut rows = vec![self.render_browser_toolbar(id, window, cx)];
         rows.push(self.render_load_bar(id, cx));
         rows.extend(self.render_prompt_bar(id, cx));
         rows.extend(self.render_http_status_notice(id, cx));

@@ -11,6 +11,8 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 const ROW_HEIGHT: Pixels = px(30.);
+const HEADER_HEIGHT: Pixels = px(32.);
+const HEADER_BUTTON: Pixels = px(26.);
 
 /// What a project heading shows.
 pub struct ProjectHeadingLook {
@@ -28,11 +30,11 @@ pub fn section_title(label: &'static str, theme: &Theme, cx: &App) -> Div {
 /// The top row: workspace switcher, then icon buttons at the right.
 pub fn sidebar_header(workspace_switcher: impl IntoElement, buttons: Vec<AnyElement>) -> Div {
     h_flex()
-        .h(::theme::sizes::PANEL_HEADER_HEIGHT)
+        .h(HEADER_HEIGHT)
         .flex_none()
-        .pl_3()
-        // No right padding: the last button sits flush with the panel edge.
-        .gap_0p5()
+        .pl(px(14.))
+        .pr(px(6.))
+        .gap(px(2.))
         .items_center()
         .child(workspace_switcher)
         .child(div().flex_1())
@@ -40,7 +42,7 @@ pub fn sidebar_header(workspace_switcher: impl IntoElement, buttons: Vec<AnyElem
 }
 
 pub fn sidebar_header_button(id: &'static str, icon_name: &'static str, tooltip: &'static str, theme: &Theme) -> Button {
-    Button::new(id).ghost().with_size(px(32.)).rounded(tokens::button_radius()).icon(crate::mirai_icon(icon_name).text_color(theme.muted_foreground)).tooltip(tooltip)
+    Button::new(id).ghost().with_size(HEADER_BUTTON).rounded(tokens::radius_md()).icon(crate::mirai_icon(icon_name).text_color(theme.muted_foreground)).tooltip(tooltip)
 }
 
 /// The workspace name with a caret; add `.dropdown_menu(..)`.
@@ -98,7 +100,7 @@ pub fn list_toolbar(label: &'static str, sort_button: impl IntoElement, cx: &App
 
 /// The sort and view button; it sits in the sidebar header next to +, sized like the header's other buttons.
 pub fn sort_button(cx: &App) -> Button {
-    Button::new("sort-projects").ghost().with_size(px(32.)).rounded(tokens::button_radius()).icon(crate::mirai_icon("list-filter").text_color(cx.theme().muted_foreground)).tooltip("Sort and view")
+    Button::new("sort-projects").ghost().with_size(HEADER_BUTTON).rounded(tokens::radius_md()).icon(crate::mirai_icon("list-filter").text_color(cx.theme().muted_foreground)).tooltip("Sort and view")
 }
 
 pub fn show_more_row(folder: &str, label: String, indent: Pixels, window: &mut Window, cx: &mut App) -> Stateful<Div> {
@@ -124,8 +126,8 @@ pub fn project_heading(look: ProjectHeadingLook, actions: Div, window: &mut Wind
     row.group("project-heading")
         .h(ROW_HEIGHT)
         .mt(synara::SIDEBAR_ROW_GAP)
-        .child(crate::mirai_icon(chevron).size(px(12.)).text_color(theme.muted_foreground))
-        .child(crate::mirai_icon("folder").size(px(14.)).text_color(theme.muted_foreground))
+        .child(crate::mirai_icon(chevron).text_color(theme.muted_foreground))
+        .child(crate::mirai_icon("folder").text_color(theme.muted_foreground))
         .child(div().flex_1().min_w_0().truncate().font_weight(name_weight).text_color(name_color).child(look.title))
         .when(look.folded, |row| {
             row.child(div().flex_none().text_size(synara::ui_xs_size(cx)).text_color(theme.muted_foreground).group_hover("project-heading", |style| style.invisible()).child(look.thread_count.to_string()))
@@ -148,9 +150,9 @@ pub fn project_heading_actions(new_thread_button: impl IntoElement, menu_button:
 }
 
 pub fn project_new_thread_button(folder: &str, theme: &Theme) -> Button {
-    Button::new(SharedString::from(format!("new-in-{folder}"))).ghost().with_size(px(28.)).icon(crate::mirai_icon("plus").text_color(theme.muted_foreground)).tooltip("New thread here")
+    Button::new(SharedString::from(format!("new-in-{folder}"))).ghost().with_size(HEADER_BUTTON).rounded(tokens::radius_md()).icon(crate::mirai_icon("plus").text_color(theme.muted_foreground)).tooltip("New thread here")
 }
 
 pub fn project_menu_button(folder: &str, theme: &Theme) -> Button {
-    Button::new(SharedString::from(format!("menu-{folder}"))).ghost().with_size(px(32.)).icon(crate::mirai_icon("more").text_color(theme.muted_foreground)).tooltip("Project actions")
+    Button::new(SharedString::from(format!("menu-{folder}"))).ghost().with_size(HEADER_BUTTON).rounded(tokens::radius_md()).icon(crate::mirai_icon("more").text_color(theme.muted_foreground)).tooltip("Project actions")
 }

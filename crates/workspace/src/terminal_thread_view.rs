@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use claude_panel::terminal_threads::TerminalThread;
 use gpui_kit::component::button::Button;
-use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, v_flex};
 use gpui_kit::*;
 
 use crate::{MiraiWindow, muted_row};
@@ -65,17 +65,8 @@ impl MiraiWindow {
     }
 
     pub(crate) fn render_terminal_header(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
-        h_flex()
-            .h(px(32.))
-            .flex_none()
-            .pr_1()
-            .gap_1()
-            .items_center()
+        ui::kit::shell::tabs::tab_row(cx)
             .text_size(ui::kit::scale::TypeStyle::Body.size(cx))
-            .border_b_1()
-            .border_color(ui::synara::inset_border(cx))
-            .bg(theme.tab_bar)
             .child(self.render_thread_tabs(cx))
             .child(self.render_new_thread_button(cx))
     }

@@ -67,7 +67,7 @@ impl MiraiWindow {
             "Message the team. @ to mention"
         };
         let hint = (!has_text).then(|| div().flex_1().min_w_0().truncate().text_xs().text_color(theme.muted_foreground).child(placeholder));
-        let send = composer_kit::send_button("team-send", false, has_text, &theme).on_click(cx.listener(|this, _, window, cx| this.send_team_post(window, cx)));
+        let send = composer_kit::send_button("team-send", false, has_text, cx).on_click(cx.listener(|this, _, window, cx| this.send_team_post(window, cx)));
         let left: AnyElement = if notes {
             let active = NoteKind::ALL.iter().position(|kind| Some(*kind) == self.team_ui.note_kind).unwrap_or(1);
             let segments: Vec<(String, Option<String>)> = NoteKind::ALL.iter().map(|kind| (kind.picker_label().to_string(), None)).collect();
@@ -122,14 +122,13 @@ impl MiraiWindow {
                         .gap_1()
                         .children(suggestions)
                         .child(composer_kit::composer_frame(
-                            "team-composer-frame",
                             focused,
-                            false,
-                            &theme,
                             vec![
                                 crate::composer_paste::wrap(composer_kit::text_area(&self.composer), &self.composer, "team-composer-drop").into_any_element(),
                                 composer_kit::control_row().child(left).child(h_flex().flex_none().gap_2().items_center().children(crate::composer_mic::mic_button(&self.composer, &theme)).child(send)).into_any_element(),
                             ],
+                            None,
+                            cx,
                         )),
                 )
                 .into_any_element(),

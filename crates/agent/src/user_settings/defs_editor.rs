@@ -4,7 +4,7 @@ use super::definition::{NumberRange, SettingDef, choice_def, list_def, number_de
 
 /// Same as `theme::CODE_FONT_SIZE`: the size the editor uses until a font size is chosen.
 pub const DEFAULT_EDITOR_FONT_SIZE: f64 = 15.;
-pub const DEFAULT_TERMINAL_FONT_SIZE: f64 = 14.;
+pub const DEFAULT_TERMINAL_FONT_SIZE: f64 = 12.5;
 pub const DEFAULT_LINE_HEIGHT: f64 = 0.;
 pub const DEFAULT_TAB_SIZE: f64 = 4.;
 pub const DEFAULT_AUTOFETCH_SECONDS: f64 = 180.;

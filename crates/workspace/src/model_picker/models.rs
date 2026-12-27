@@ -10,24 +10,24 @@ use super::data::{ThreadModels, matching_models};
 use crate::session_chips::model_label;
 
 fn quiet_line(text: impl Into<SharedString>, cx: &App) -> Div {
-    div().px(px(16.)).py(px(12.)).text_size(ui::kit::scale::TypeStyle::Small.size(cx)).text_color(cx.theme().muted_foreground).child(text.into())
+    div().px(px(12.)).py(px(8.)).text_size(ui::kit::scale::TypeStyle::Small.size(cx)).text_color(cx.theme().muted_foreground).child(text.into())
 }
 
 /// A small outlined button for the one thing you can do here.
 fn action(id: &'static str, label: impl Into<SharedString>, cx: &App) -> Stateful<Div> {
-    let theme = cx.theme();
-    let hover = theme.foreground.opacity(0.05);
+    let palette = ::theme::palette(cx);
     div()
         .id(id)
-        .mx(px(16.))
+        .mx(px(12.))
         .h(px(28.))
         .px(px(12.))
         .flex()
         .items_center()
+        .rounded(ui::kit::tokens::radius_md())
         .border_1()
-        .border_color(theme.foreground.opacity(0.16))
+        .border_color(palette.line_strong)
         .cursor_pointer()
-        .hover(move |style| style.bg(hover))
+        .hover(move |style| style.bg(palette.menu_hover))
         .child(label.into())
 }
 
@@ -51,13 +51,13 @@ impl ModelPicker {
             vec![quiet_line("This account's models show after its first session. Until then it uses its own default.", cx).into_any_element()]
         } else if data.has_session {
             let name = data.model.clone().unwrap_or_else(|| "Default".into());
-            vec![div().px(px(16.)).pt(px(14.)).child(name).into_any_element(), quiet_line("This agent offers no other models.", cx).into_any_element()]
+            vec![div().px(px(12.)).pt(px(8.)).child(name).into_any_element(), quiet_line("This agent offers no other models.", cx).into_any_element()]
         } else if let Some(error) = data.session_error.clone() {
             vec![self.open_failure(error, cx)]
         } else {
             self.loading_rows(cx)
         };
-        v_flex().id("picker-models").flex_1().min_h_0().w_full().py(px(8.)).overflow_y_scroll().track_scroll(&self.scroll).children(rows)
+        v_flex().id("picker-models").flex_1().min_h_0().w_full().p(px(6.)).gap(px(2.)).overflow_y_scroll().track_scroll(&self.scroll).children(rows)
     }
 
     /// Another account is shown: its models load once the thread is on it.
@@ -97,7 +97,7 @@ impl ModelPicker {
             self.warmed = true;
             self.hub.send(HubCall::ThreadWarm { thread_id });
         }
-        let skeletons = (0..4).map(|index| div().px(px(8.)).child(ui::synara::skeleton_row(index, cx)).into_any_element());
+        let skeletons = (0..4).map(|index| div().px(px(4.)).child(ui::synara::skeleton_row(index, cx)).into_any_element());
         std::iter::once(quiet_line("Loading models", cx).into_any_element()).chain(skeletons).collect()
     }
 
@@ -114,32 +114,36 @@ impl ModelPicker {
 
     fn model_row(&self, data: &ThreadModels, index: usize, model: &(String, String), highlighted: bool, numbered: bool, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme().clone();
+        let palette = ::theme::palette(cx);
         let (model_id, name) = model;
         let is_current = data.model.as_ref() == Some(model_id);
         let note = data.notes.iter().find(|(note_id, _)| note_id == model_id).map(|(_, note)| note.clone()).filter(|note| !note.is_empty());
         let picked = model_id.clone();
-        let mono = |text: String| div().flex_none().w(px(12.)).text_right().font_family(theme.mono_font_family.clone()).text_size(ui::kit::scale::TypeStyle::Caption.size(cx)).text_color(theme.muted_foreground).child(text);
+        let number = if numbered && index < 9 { (index + 1).to_string() } else { String::new() };
         h_flex()
             .id(SharedString::from(format!("picker-model-{model_id}")))
-            .min_h(px(if note.is_some() { 52. } else { 40. }))
+            .min_h(px(40.))
             .flex_none()
-            .px(px(16.))
+            .px(px(12.))
+            .py(px(6.))
             .gap(px(12.))
             .items_center()
+            .rounded(ui::kit::tokens::corner(9.))
             .cursor_pointer()
-            .when(is_current, |row| row.bg(theme.foreground.opacity(0.08)))
-            .when(highlighted && !is_current, |row| row.bg(theme.foreground.opacity(0.05)))
-            .hover(|style| style.bg(theme.foreground.opacity(0.05)))
+            .text_color(if is_current { palette.text } else { palette.text_soft })
+            .when(is_current, |row| row.bg(palette.menu_selected))
+            .when(highlighted && !is_current, |row| row.bg(palette.menu_hover))
+            .when(!is_current, |row| row.hover(|style| style.bg(palette.menu_hover)))
+            .child(div().flex_none().w(px(12.)).text_right().font_family(theme.mono_font_family.clone()).text_size(px(11.5)).text_color(palette.text_muted).child(number))
             .child(
                 v_flex()
                     .flex_1()
                     .min_w_0()
-                    .gap(px(2.))
-                    .child(div().truncate().text_size(ui::kit::scale::TypeStyle::Title.size(cx)).when(is_current, |name| name.font_weight(FontWeight::MEDIUM)).child(model_label(&data.current_provider, model_id, name)))
-                    .children(note.map(|note| div().truncate().text_size(ui::kit::scale::TypeStyle::Small.size(cx)).text_color(theme.muted_foreground).child(note))),
+                    .gap(px(1.))
+                    .child(div().truncate().text_size(px(14.)).when(is_current, |name| name.font_weight(FontWeight::MEDIUM)).child(model_label(&data.current_provider, model_id, name)))
+                    .children(note.map(|note| div().truncate().text_size(ui::kit::scale::TypeStyle::Small.size(cx)).text_color(palette.text_muted).child(note))),
             )
-            .children(is_current.then(|| ui::mirai_icon("check").size(px(14.)).text_color(theme.foreground)))
-            .children((numbered && index < 9).then(|| mono((index + 1).to_string())))
+            .children(is_current.then(|| ui::mirai_icon("check").text_color(palette.text)))
             .on_click(cx.listener(move |this, _, window, cx| {
                 this.pick_model(picked.clone(), cx);
                 cx.stop_propagation();

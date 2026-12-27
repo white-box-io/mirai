@@ -1,16 +1,20 @@
 use super::*;
 use super::drag_move::DraggedPaths;
 use super::file_icons::{FileIcon, icon_for_file};
-use super::icon_theme_choice::{themed_chevron, themed_file_icon, themed_folder_icon};
+use super::icon_theme_choice::{seti_chosen, themed_chevron, themed_file_icon, themed_folder_icon};
+use ui::kit::shell::icon_button::small_icon_button;
 use ui_probe::ProbeExt as _;
 
+const HEADER_HEIGHT: Pixels = px(32.);
+const ROW_GAP: Pixels = px(6.);
+const LIST_PADDING: Pixels = px(6.);
 const IGNORED_ROW_OPACITY: f32 = 0.5;
 const SKELETON_ROWS: usize = 7;
 
 impl ProjectPanel {
-    /// VS Code style: the four everyday icons, everything else in the ⋯ menu.
+    /// The project name, the four everyday icons, and everything else in the ⋯ menu.
     pub(super) fn render_header(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme();
+        let palette = theme::palette(cx);
         let title = match self.upload_view {
             UploadView::Off => self.root.as_deref().map(name_of).unwrap_or_else(|| "No folder".to_string()),
             _ => self.upload_view.title(),
@@ -19,14 +23,14 @@ impl ProjectPanel {
         let to_upload = self.upload_view.all_files();
         let has_root = self.root.is_some();
         h_flex()
-            .h(theme::sizes::ROW_HEIGHT)
+            .h(HEADER_HEIGHT)
             .flex_none()
-            .pl_2()
-            .gap_1()
+            .pl(px(14.))
+            .pr(px(6.))
+            .gap(px(2.))
             .items_center()
-            .border_b_1()
-            .border_color(theme.sidebar_border)
-            .child(div().flex_1().min_w_0().truncate().text_sm().font_weight(FontWeight::SEMIBOLD).child(title))
+            .text_color(palette.text_soft)
+            .child(div().flex_1().min_w_0().truncate().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).child(title))
             .when(!to_upload.is_empty(), |header| {
                 header.child(
                     Button::new("project-panel-upload")
@@ -37,18 +41,14 @@ impl ProjectPanel {
                 )
             })
             .when(mode.is_some(), |header| {
-                header.child(
-                    Button::new("project-panel-leave-upload")
-                        .ghost()
-                        .with_size(super::panel_widgets::HEADER_BUTTON)
-                        .rounded(ui::kit::tokens::button_radius())
-                        .icon(ui::mirai_icon("close"))
-                        .tooltip("Back to all files")
-                        .on_click(cx.listener(|this, _, _, cx| this.close_upload_list(cx))),
-                )
+                header.child(small_icon_button("project-panel-leave-upload", "close", cx).tooltip("Back to all files").on_click(cx.listener(|this, _, _, cx| this.close_upload_list(cx))))
             })
             .when(mode.is_none() && has_root, |header| {
-                header.child(header_icon("project-panel-collapse", ui::mirai_icon("collapse"), "Collapse all folders", cx.listener(|this, _, _, cx| this.collapse_all(cx))))
+                header
+                    .child(small_icon_button("project-panel-new-file", "file-add", cx).tooltip("New file").on_click(cx.listener(|this, _, window, cx| this.start_new_in_selected(false, window, cx))))
+                    .child(small_icon_button("project-panel-new-folder", "folder-add", cx).tooltip("New folder").on_click(cx.listener(|this, _, window, cx| this.start_new_in_selected(true, window, cx))))
+                    .child(small_icon_button("project-panel-refresh", "refresh", cx).tooltip("Refresh").on_click(cx.listener(|this, _, _, cx| this.refresh(cx))))
+                    .child(small_icon_button("project-panel-collapse", "collapse", cx).tooltip("Collapse all folders").on_click(cx.listener(|this, _, _, cx| this.collapse_all(cx))))
             })
             .when(has_root, |header| header.child(self.render_more_menu(cx)))
     }
@@ -57,7 +57,7 @@ impl ProjectPanel {
         let view = cx.entity();
         let linked = self.root.as_deref().is_some_and(|root| self.is_office_linked(root));
         let mode = self.upload_view.mode();
-        Button::new("project-panel-more").ghost().with_size(super::panel_widgets::HEADER_BUTTON).rounded(ui::kit::tokens::button_radius()).icon(ui::mirai_icon("more")).tooltip("More").dropdown_menu(move |mut menu, _, _| {
+        small_icon_button("project-panel-more", "more", cx).tooltip("More file actions").dropdown_menu(move |mut menu, _, _| {
             let item = |label: &'static str, checked: bool, action: fn(&mut ProjectPanel, &mut Context<ProjectPanel>)| {
                 let view = view.clone();
                 PopupMenuItem::new(label).checked(checked).on_click(move |_, _, cx| view.update(cx, |panel, cx| action(panel, cx)))
@@ -86,8 +86,10 @@ impl ProjectPanel {
                     .item(item("Compare whole project with server", mode == Some(UploadMode::ServerCompare), |panel, cx| panel.toggle_upload_list(UploadMode::ServerCompare, cx)))
                     .separator();
             }
-            menu.item(item("Scroll to top", false, |panel, cx| panel.scroll_to_end(false, cx)))
-                .item(item("Scroll to bottom", false, |panel, cx| panel.scroll_to_end(true, cx)))
+            ui::picker_menu(
+                menu.item(item("Scroll to top", false, |panel, cx| panel.scroll_to_end(false, cx)))
+                    .item(item("Scroll to bottom", false, |panel, cx| panel.scroll_to_end(true, cx))),
+            )
         })
     }
 
@@ -112,15 +114,10 @@ impl ProjectPanel {
     }
 
     pub(super) fn render_row(&self, index: usize, entry: &Entry, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme();
+        let palette = theme::palette(cx);
         let selected = self.is_row_selected(&entry.path);
         let open = entry.is_dir && self.expanded.contains(&entry.path);
-        let icon_color = theme.muted_foreground;
-        let (chevron, kind_icon) = match (entry.is_dir, open) {
-            (true, true) => (Some(ui::mirai_icon("chevron-down")), ui::mirai_icon("folder-open")),
-            (true, false) => (Some(ui::mirai_icon("chevron-right")), ui::mirai_icon("folder")),
-            (false, _) => (None, ui::mirai_icon("file")),
-        };
+        let icons = row_icons(entry, open, cx);
         let target = MenuTarget { path: entry.path.clone(), is_dir: entry.is_dir, is_root: false };
         let right_clicked = entry.path.clone();
         let drop_path = entry.path.clone();
@@ -128,29 +125,22 @@ impl ProjectPanel {
         let dragged = self.paths_for_drag(&entry.path);
         let view = cx.entity();
         let name = self.render_name(entry, cx);
-        let file_icon = (!entry.is_dir).then(|| icon_for_file(&name_of(&entry.path)));
-        let row_hover = ui::kit::tokens::row_hover(cx);
         h_flex()
             .id(("project-row", index))
             .h(TREE_ROW_HEIGHT)
             .w_full()
             .pl(ROW_PADDING + INDENT * entry.depth as f32)
-            .pr_2()
-            .gap_1()
+            .pr(ROW_PADDING)
+            .gap(ROW_GAP)
             .items_center()
+            .rounded(ui::kit::tokens::radius_lg())
             .cursor_pointer()
-            .text_size(ui::kit::tokens::text_ui(cx))
+            .text_size(ui::synara::ui_size(cx))
+            .text_color(palette.text_soft)
             .when(entry.ignored, |row| row.opacity(IGNORED_ROW_OPACITY))
-            .when(selected, |row| row.bg(cx.theme().primary.opacity(0.22)))
-            .when(!selected, |row| row.hover(|style| style.bg(row_hover)))
-            .child(match chevron {
-                Some(chevron) => themed_chevron(open, cx).unwrap_or_else(|| Icon::new(chevron).size(ui::kit::tokens::ICON_12).text_color(icon_color).into_any_element()),
-                None => div().w(ui::kit::tokens::ICON_12).flex_none().into_any_element(),
-            })
-            .child(match &file_icon {
-                Some(icon) => themed_file_icon(&name_of(&entry.path), cx).unwrap_or_else(|| file_glyph(icon).into_any_element()),
-                None => themed_folder_icon(&name_of(&entry.path), open, cx).unwrap_or_else(|| Icon::new(kind_icon).size(ui::kit::tokens::ICON_14).text_color(icon_color).into_any_element()),
-            })
+            .when(selected, |row| row.bg(palette.active).text_color(palette.text).font_weight(FontWeight::MEDIUM))
+            .when(!selected, |row| row.hover(move |style| style.bg(palette.hover)))
+            .children(icons)
             .child(name)
             .probe(format!("tree-row:{}", entry.path.to_string_lossy()), "row", name_of(&entry.path))
             .on_drag(dragged, |dragged, _, _, cx| cx.new(|_| dragged.clone()))
@@ -197,6 +187,8 @@ impl ProjectPanel {
         } else {
             let list = div()
                 .size_full()
+                .px(LIST_PADDING)
+                .pb(LIST_PADDING)
                 .child(uniform_list("project-rows", self.row_count(), cx.processor(|this, range, _, cx| this.render_rows(range, cx))).track_scroll(&self.scroll).size_full());
             if self.upload_view == UploadView::Off {
                 let animation_id = ElementId::Name(format!("project-rows-enter:{}", root.display()).into());
@@ -217,14 +209,15 @@ impl ProjectPanel {
 
     fn render_tree_skeleton(&self, cx: &App) -> AnyElement {
         v_flex()
+            .px(LIST_PADDING)
             .children((0..SKELETON_ROWS).map(|index| {
                 let depth = index % 3;
                 h_flex()
                     .h(TREE_ROW_HEIGHT)
                     .w_full()
                     .pl(ROW_PADDING + INDENT * depth as f32)
-                    .pr_2()
-                    .gap_1()
+                    .pr(ROW_PADDING)
+                    .gap(ROW_GAP)
                     .items_center()
                     .child(ui::kit::skeleton::skeleton(
                         format!("project-row-skeleton-icon-{index}"),
@@ -242,6 +235,28 @@ impl ProjectPanel {
             }))
             .into_any_element()
     }
+}
+
+/// The icons before a row's name. Folders show a chevron, files a plain file icon; a picked icon theme draws its own.
+fn row_icons(entry: &Entry, open: bool, cx: &App) -> Vec<AnyElement> {
+    let name = name_of(&entry.path);
+    if entry.is_dir {
+        let chevron = themed_chevron(open, cx).unwrap_or_else(|| plain_icon(if open { "chevron-down" } else { "chevron-right" }, cx));
+        return std::iter::once(chevron).chain(themed_folder_icon(&name, open, cx)).collect();
+    }
+    let themed = themed_file_icon(&name, cx);
+    if let Some(icon) = themed {
+        // Under an icon theme folders have a chevron and an icon, so file icons stay under the folder icons.
+        return vec![div().size(ui::kit::tokens::ICON).flex_none().into_any_element(), icon];
+    }
+    if seti_chosen(cx) {
+        return vec![file_glyph(&icon_for_file(&name)).into_any_element()];
+    }
+    vec![plain_icon("file-code", cx)]
+}
+
+fn plain_icon(name: &'static str, cx: &App) -> AnyElement {
+    ui::mirai_icon(name).text_color(theme::palette(cx).text_muted).into_any_element()
 }
 
 fn file_glyph(icon: &FileIcon) -> impl IntoElement + use<> {

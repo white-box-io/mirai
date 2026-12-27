@@ -1,5 +1,8 @@
 use super::*;
 
+/// Room above the first line of code.
+pub(crate) const FIRST_LINE_GAP: Pixels = px(8.);
+
 impl Render for EditorPane {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.reload_changed_markdown(window, cx);
@@ -95,24 +98,26 @@ impl Render for EditorPane {
                         }
                     }))
                     .child(
-                        div()
-                            .relative()
-                            .flex_1()
-                            .min_w_0()
-                            .h_full()
-                            .capture_any_mouse_down(cx.listener(|this, event: &MouseDownEvent, _, cx| this.on_gutter_mouse_down(event, cx)))
-                            .child(editor)
-                            .children(rulers)
-                            .children(self.render_paused_line(cx))
-                            .children(self.render_test_marks(cx))
-                            .children(self.render_breakpoint_dots(cx))
-                            .children(self.render_breakpoint_gutter_input(cx))
-                            .children(self.render_sticky_scroll(cx))
-                            .child(self.text_area_probe())
-                            .children(self.render_inline_blame(cx))
-                            .children(self.render_code_action_bulb(cx))
-                            .children(self.render_agent_caption(cx))
-                            .children(self.render_change_peek(cx)),
+                        div().flex().flex_col().flex_1().min_w_0().h_full().pt(FIRST_LINE_GAP).child(
+                            div()
+                                .relative()
+                                .flex_1()
+                                .min_h_0()
+                                .w_full()
+                                .capture_any_mouse_down(cx.listener(|this, event: &MouseDownEvent, _, cx| this.on_gutter_mouse_down(event, cx)))
+                                .child(editor)
+                                .children(rulers)
+                                .children(self.render_paused_line(cx))
+                                .children(self.render_test_marks(cx))
+                                .children(self.render_breakpoint_dots(cx))
+                                .children(self.render_breakpoint_gutter_input(cx))
+                                .children(self.render_sticky_scroll(cx))
+                                .child(self.text_area_probe())
+                                .children(self.render_inline_blame(cx))
+                                .children(self.render_code_action_bulb(cx))
+                                .children(self.render_agent_caption(cx))
+                                .children(self.render_change_peek(cx)),
+                        ),
                     )
                     .when(self.minimap_on && !file.heavy, |body| body.child(minimap::minimap(file.editor.clone(), lines, cx)))
                     .context_menu(move |menu, _, cx| editor_menu(crate::test_gutter::test_menu_items(menu, menu_pane.clone(), cx), focus_handle.clone(), read_only))

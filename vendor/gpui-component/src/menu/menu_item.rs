@@ -119,7 +119,8 @@ impl RenderOnce for MenuItemElement {
             .py_1()
             .px_2()
             .text_base()
-            .text_color(cx.theme().foreground)
+            // Mirai patch: resting rows use the softer menu text; the row in front uses the full text colour.
+            .text_color(cx.theme().popover_foreground)
             .relative()
             .items_center()
             .justify_between()
@@ -133,13 +134,11 @@ impl RenderOnce for MenuItemElement {
                 // the pointer's item lit after a key moves the highlight away.
                 // Mirai patch: the pointer's row is a lighter tint than the selected one, so two rows never look
                 // selected at once (a key moves the selection while the mouse rests on another row).
+                let ink = cx.theme().foreground;
                 this.when(!self.selected, |this| {
-                    this.hover(|this| this.bg(cx.theme().accent.opacity(0.45)))
+                    this.hover(|this| this.bg(ink.opacity(0.03)))
                 })
-                .when(self.selected, |this| {
-                    this.bg(cx.theme().tokens.accent)
-                        .text_color(cx.theme().accent_foreground)
-                })
+                .when(self.selected, |this| this.bg(ink.opacity(0.06)).text_color(ink))
                 .when_some(self.on_click, |this, on_click| {
                     this.on_mouse_down(MouseButton::Left, move |_, _, cx| {
                         cx.stop_propagation();

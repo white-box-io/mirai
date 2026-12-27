@@ -9,6 +9,8 @@ pub(super) struct Account {
     pub name: String,
     pub provider: String,
     pub limited: bool,
+    /// When the limit ends, as the agent said it.
+    pub limit_reset: Option<String>,
     pub needs_sign_in: bool,
 }
 
@@ -25,6 +27,15 @@ impl Account {
             "at limit"
         } else {
             "ready"
+        }
+    }
+
+    /// The state word, with the reset time of a limit when the agent gave one.
+    pub fn state_line(&self) -> String {
+        let word = self.state_word();
+        match self.limit_reset.as_deref().filter(|reset| !reset.is_empty() && !self.needs_sign_in) {
+            Some(reset) => format!("{word} · {reset}"),
+            None => word.to_string(),
         }
     }
 
@@ -87,6 +98,7 @@ pub(super) fn agent_groups(hub: &HubHandle) -> Vec<AgentGroup> {
             name: short_account_name(&slot.spec.display_name),
             provider: slot.spec.provider.clone(),
             limited: slot.status.lock().map(|status| status.limit.is_some()).unwrap_or(false),
+            limit_reset: slot.status.lock().ok().and_then(|status| status.limit.as_ref().map(|limit| limit.reset_at.clone())),
             needs_sign_in: crate::sign_in_needed::slot_needs_sign_in(slot),
         };
         match groups.iter_mut().find(|group| group.provider == account.provider) {
@@ -154,7 +166,7 @@ mod tests {
     use super::*;
 
     fn account(id: &str, name: &str, limited: bool, needs_sign_in: bool) -> Account {
-        Account { id: id.into(), name: name.into(), provider: "claude".into(), limited, needs_sign_in }
+        Account { id: id.into(), name: name.into(), provider: "claude".into(), limited, limit_reset: None, needs_sign_in }
     }
 
     #[::core::prelude::v1::test]

@@ -25,7 +25,7 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Escape, Input};
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::menu::{ContextMenuExt as _, DropdownMenu as _, PopupMenuItem};
-use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use std::collections::HashSet;
@@ -44,7 +44,7 @@ use upload_view::UploadView;
 use watcher::FolderWatcher;
 
 const INDENT: Pixels = px(16.);
-const TREE_ROW_HEIGHT: Pixels = px(24.);
+const TREE_ROW_HEIGHT: Pixels = px(28.);
 const ROW_PADDING: Pixels = px(8.);
 const NAME_INPUT_HEIGHT: Pixels = px(22.);
 const WATCH_INTERVAL: Duration = Duration::from_millis(300);

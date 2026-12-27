@@ -20,20 +20,21 @@ impl MiraiWindow {
             .map(|(chain_id, waiting)| {
                 let resume_id = chain_id.clone();
                 let drop_id = chain_id.clone();
-                let resume = Button::new(SharedString::from(format!("chain-continue-{chain_id}"))).ghost().xsmall().label("Continue").on_click(cx.listener(move |this, _, _, cx| this.answer_paused_chain(HubCall::ResumeChain { chain_id: resume_id.clone() }, cx)));
-                let drop = Button::new(SharedString::from(format!("chain-drop-{chain_id}"))).ghost().xsmall().label("Drop").on_click(cx.listener(move |this, _, _, cx| this.answer_paused_chain(HubCall::DropChain { chain_id: drop_id.clone() }, cx)));
-                h_flex()
+                let resume = Button::new(SharedString::from(format!("chain-continue-{chain_id}"))).primary().small().label("Continue").on_click(cx.listener(move |this, _, _, cx| this.answer_paused_chain(HubCall::ResumeChain { chain_id: resume_id.clone() }, cx)));
+                let drop = Button::new(SharedString::from(format!("chain-drop-{chain_id}"))).ghost().small().label("Drop").on_click(cx.listener(move |this, _, _, cx| this.answer_paused_chain(HubCall::DropChain { chain_id: drop_id.clone() }, cx)));
+                let line = h_flex()
                     .w_full()
-                    .px_2()
+                    .px(px(10.))
+                    .py(px(6.))
                     .gap_2()
                     .items_center()
                     .text_xs()
                     .text_color(muted)
-                    .child(ui::mirai_icon("info").xsmall())
+                    .child(ui::mirai_icon("info"))
                     .child(div().flex_1().min_w_0().truncate().child(format!("{} waiting since Mirai restarted", steps_word(waiting))))
                     .child(resume)
-                    .child(drop)
-                    .into_any_element()
+                    .child(drop);
+                ui::chat_card(cx).child(line).into_any_element()
             })
             .collect()
     }

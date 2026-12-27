@@ -130,19 +130,10 @@ impl MiraiWindow {
         format!("mirai-layout-{}", names.join("-"))
     }
 
-    /// One panel as an inset card: content surface, hairline border, small radius, a 3 px gap to its neighbours.
-    pub(super) fn inset_card(content: Option<AnyElement>, cx: &App) -> Div {
-        div().size_full().min_w_0().pr(ui::synara::INSET_GAP).pb(ui::synara::INSET_GAP).child(
-            div()
-                .size_full()
-                .min_w_0()
-                .overflow_hidden()
-                .rounded(ui::synara::INSET_RADIUS)
-                .border_1()
-                .border_color(ui::synara::inset_border(cx))
-                .bg(cx.theme().background)
-                .children(content),
-        )
+    /// One panel, edge to edge with its neighbours; every panel but the first has a hairline on its left.
+    pub(super) fn window_panel(content: Option<AnyElement>, first: bool, cx: &App) -> Div {
+        let palette = theme::palette(cx);
+        div().size_full().min_w_0().overflow_hidden().bg(palette.panel).when(!first, |panel| panel.border_l_1().border_color(palette.line)).children(content)
     }
 
     pub(crate) fn toggle_sidebar(&mut self, cx: &mut Context<Self>) {
@@ -167,8 +158,7 @@ impl MiraiWindow {
         self.remembered_view = view;
     }
 
-    /// The editor area: the editor, a browser or a page, under one strip of tabs (shown once there is more
-    /// than the editor to switch to).
+    /// The editor area: the editor, a browser or a page, under one row of tabs.
     pub(super) fn middle(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         self.note_open_page();
         self.sync_ext_webviews(window, cx);
@@ -183,7 +173,6 @@ impl MiraiWindow {
             Page::Settings(_) => div().into_any_element(),
             Page::ExtPanel(number) => self.render_ext_panel(number, window, cx),
         };
-        // The strip with Editor, + and maximize always shows, even with only files open.
         gpui_kit::component::v_flex()
             .size_full()
             .min_w_0()

@@ -21,8 +21,8 @@ pub(super) fn current_palette(cx: &mut AsyncApp) -> Palette {
 }
 
 pub(super) fn theme_palette(cx: &App) -> Palette {
-    use gpui_kit::component::ActiveTheme as _;
-    colors::palette_for_theme(theme::is_dark(cx), cx.theme().background, cx.theme().foreground)
+    let roles = theme::palette(cx);
+    colors::palette_for_theme(theme::is_dark(cx), roles.panel, roles.text_soft, roles.text)
 }
 
 impl Focusable for TerminalView {
@@ -99,8 +99,9 @@ impl Render for TerminalView {
             .size_full()
             .cursor(CursorStyle::IBeam)
             .bg(palette.background())
-            .px_2()
-            .py_1()
+            .px(px(16.))
+            .pt(px(6.))
+            .pb(px(10.))
             .on_key_down(cx.listener(Self::on_key_down))
             .on_mouse_down(MouseButton::Left, cx.listener(Self::on_mouse_down))
             .on_mouse_down(MouseButton::Right, cx.listener(Self::on_right_click))
@@ -232,7 +233,8 @@ pub(super) fn paint_grid(term: &FairMutex<Term<Listener>>, layout: &Layout, font
     if show_cursor && cursor_row >= 0 && (cursor_row as usize) < layout.lines && term.mode().contains(TermMode::SHOW_CURSOR) {
         let left = layout.origin.x + layout.cell_width * cursor_point.column.0 as f32;
         let top = layout.origin.y + layout.line_height * cursor_row as f32;
-        window.paint_quad(fill(Bounds::new(point(left, top), size(px(2.), layout.line_height)), palette.foreground()));
+        // A block one cell wide (7 px at the default size), see-through so the character under it stays readable.
+        window.paint_quad(fill(Bounds::new(point(left, top), size(layout.cell_width.floor(), layout.line_height)), palette.foreground().opacity(0.55)));
     }
 }
 
