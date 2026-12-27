@@ -2,7 +2,7 @@
 //! Resources.
 
 use gpui_kit::component::scroll::ScrollableElement as _;
-use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
+use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::*;
 
 use super::ExtensionsView;
@@ -28,14 +28,14 @@ fn short_date(iso: &str) -> String {
 
 impl ExtensionsView {
     pub(super) fn render_detail_side(&self, cx: &mut Context<Self>) -> AnyElement {
-        let theme = cx.theme().clone();
+        let palette = ::theme::palette(cx);
         let Some(detail) = self.selected.as_ref() else { return div().into_any_element() };
         let market = detail.market.as_ref().and_then(|market| market.as_ref().ok());
         let local = self.installed(&detail.id);
         let fact = |label: &str, value: String| {
-            h_flex().gap_2().text_xs().child(div().w(px(100.)).flex_none().text_color(theme.muted_foreground).child(label.to_owned())).child(div().flex_1().min_w_0().truncate().text_color(theme.foreground).child(value))
+            h_flex().gap_2().text_xs().child(div().w(px(100.)).flex_none().text_color(palette.text_muted).child(label.to_owned())).child(div().flex_1().min_w_0().truncate().text_color(palette.text).child(value))
         };
-        let title = |text: &str| div().pt_3().pb_1().text_xs().font_weight(FontWeight::SEMIBOLD).text_color(theme.foreground).child(text.to_owned());
+        let title = |text: &str| div().pt_3().pb_1().text_xs().text_color(palette.text_muted).child(text.to_owned());
         let mut column = v_flex().gap_1();
         if let Some(extension) = local {
             column = column.child(title("Installation")).child(fact("Identifier", extension.id.to_lowercase())).child(fact("Version", extension.version.clone()));
@@ -52,11 +52,11 @@ impl ExtensionsView {
                 column = column.child(fact("License", details.license.clone()));
             }
         } else if matches!(detail.market, Some(Err(_))) {
-            column = column.child(title("Marketplace")).child(div().text_xs().text_color(theme.muted_foreground).child("Not found on Open VSX."));
+            column = column.child(title("Marketplace")).child(div().text_xs().text_color(palette.text_muted).child("Not found on Open VSX."));
         }
         let categories = market.map(|details| details.categories.clone()).filter(|categories| !categories.is_empty()).or_else(|| local.map(|extension| extension.categories.clone())).unwrap_or_default();
         if !categories.is_empty() {
-            let chips = h_flex().flex_wrap().gap_1().children(categories.into_iter().map(|category| div().px_1p5().py_0p5().rounded_sm().bg(theme.secondary).text_xs().text_color(theme.foreground).child(category)));
+            let chips = h_flex().flex_wrap().gap_1().children(categories.into_iter().map(|category| div().px_1p5().py_0p5().rounded(ui::kit::tokens::radius_md()).bg(palette.field).text_xs().text_color(palette.text).child(category)));
             column = column.child(title("Categories")).child(chips);
         }
         let mut links: Vec<(&'static str, String)> = Vec::new();
@@ -85,7 +85,7 @@ impl ExtensionsView {
                     div()
                         .id(id)
                         .text_xs()
-                        .text_color(theme.link)
+                        .text_color(palette.link)
                         .cursor_pointer()
                         .hover(|link| link.underline())
                         .child(label)
@@ -99,7 +99,7 @@ impl ExtensionsView {
                 );
             }
         }
-        div().id("ext-detail-side").w(SIDE_WIDTH).flex_none().h_full().border_l_1().border_color(theme.border).overflow_y_scrollbar().child(div().px_4().py_2().child(column)).into_any_element()
+        div().id("ext-detail-side").w(SIDE_WIDTH).flex_none().h_full().border_l_1().border_color(palette.line).overflow_y_scrollbar().child(div().px_4().py_2().child(column)).into_any_element()
     }
 }
 

@@ -21,6 +21,7 @@ mod git_timeout;
 pub mod git_patch;
 pub mod hunk_patch;
 mod history_view;
+mod panel_pieces;
 pub mod github_issues;
 mod quick_commit;
 pub mod thread_ship;
@@ -30,9 +31,10 @@ mod top_bar;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
-use gpui_kit::component::{ActiveTheme as _, Disableable as _, v_flex};
+use gpui_kit::component::{Disableable as _, v_flex};
 use gpui_kit::*;
 use office::side_by_side::SideRow;
+use ui::kit::shell::icon_button::small_icon_button;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -258,33 +260,37 @@ impl GitPanel {
         self.snapshot.as_ref().map(|snapshot| snapshot.top.clone())
     }
 
+    fn render_header(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let graph_button = self.snapshot.is_some().then(|| {
+            small_icon_button("git-open-graph", "commit", cx)
+                .tooltip("Open the Git tab: branches and commit graph")
+                .on_click(cx.listener(|_, _, _, cx| cx.emit(GitPanelEvent::OpenGraph)))
+        });
+        panel_pieces::side_header("Git", cx).children(graph_button)
+    }
+
     fn render_not_a_repo(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
-        v_flex()
-            .size_full()
-            .items_center()
-            .justify_center()
-            .gap_3()
-            .p_4()
-            .child(ui::mirai_icon("folder").size_8().text_color(theme.muted_foreground))
-            .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).child("Not a git repository"))
-            .child(div().text_xs().text_color(theme.muted_foreground).child("Track changes, commit and sync this folder."))
-            .child(Button::new("git-init").primary().label("Initialise git here").disabled(self.busy).on_click(cx.listener(|this, _, window, cx| this.init_repository(window, cx))))
+        let init = Button::new("git-init")
+            .primary()
+            .h(panel_pieces::CONTROL_HEIGHT)
+            .label("Initialise git here")
+            .disabled(self.busy)
+            .on_click(cx.listener(|this, _, window, cx| this.init_repository(window, cx)));
+        panel_pieces::state_note("folder", "Not a git repository. Initialise it to commit and sync.", Some(init.into_any_element()), cx)
     }
 }
 
 impl Render for GitPanel {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.theme().clone();
-        let root = v_flex().size_full().bg(theme.sidebar);
+        let root = v_flex().size_full().bg(theme::palette(cx).panel).child(self.render_header(cx));
         if self.root.is_none() {
-            return root.child(ui::muted_row("Open a thread in a project folder to use git.", cx)).into_any_element();
+            return root.child(panel_pieces::state_note("folder", "Open a thread in a project folder to use git.", None, cx)).into_any_element();
         }
         if !self.loaded {
-            return root.items_center().justify_center().child(ui::spinner(theme.primary)).into_any_element();
+            return root.child(panel_pieces::loading_note("Reading the repository…", cx)).into_any_element();
         }
         if self.snapshot.is_none() {
-            return root.child(self.render_not_a_repo(cx)).into_any_element();
+            return root.child(div().flex_1().min_h_0().child(self.render_not_a_repo(cx))).into_any_element();
         }
         // Like Zed, the branch bar sits at the bottom, above the commit box (Changes draws it there).
         let body = match self.tab {

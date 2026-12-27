@@ -257,7 +257,7 @@ impl MiraiWindow {
     /// The right panel while an extension tab is in front: the same tab row as the chat (threads, then extensions),
     /// the history, ⋯ and move menus at the end, then the container's views.
     pub(crate) fn render_dock_ext(&mut self, id: u32, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let theme = cx.theme().clone();
+        let background = ::theme::palette(cx).panel;
         let host = self.ensure_dock_ext_host(id, window, cx);
         let container_id = self.dock_ext_tab(id).map(|tab| tab.container.clone()).unwrap_or_default();
         let index = self.ext_host.read(cx).contributions.containers.iter().position(|container| container.id == container_id);
@@ -270,7 +270,7 @@ impl MiraiWindow {
             (Some(host), Some(container)) => self.render_container_views(&host, &container, window, cx),
             _ => div().into_any_element(),
         };
-        div().size_full().flex().flex_col().bg(theme.background).child(strip).child(div().flex_1().min_h_0().child(body)).into_any_element()
+        div().size_full().flex().flex_col().bg(background).child(strip).child(div().flex_1().min_h_0().child(body)).into_any_element()
     }
 }
 

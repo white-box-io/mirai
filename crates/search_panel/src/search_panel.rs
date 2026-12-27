@@ -4,18 +4,18 @@ mod atomic_write;
 mod folder_search;
 pub use folder_search::set_settings_exclude;
 mod results_view;
+mod search_inputs;
 mod text_search;
 
-use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::dialog::{DialogAction, DialogClose, DialogFooter};
-use gpui_kit::component::input::{Input, InputEvent, InputState};
-use gpui_kit::component::{ActiveTheme as _, Disableable as _, Selectable as _, Sizable as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::input::{InputEvent, InputState};
+use gpui_kit::component::{Sizable as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::*;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use folder_search::{FileMatches, RESULT_CAP, SearchOutcome};
@@ -214,15 +214,15 @@ impl SearchPanel {
         }
         let detail = format!("Replace {} in {}? This rewrites the files on disk.", count_label(outcome.match_count, "match", "matches"), count_label(outcome.files.len(), "file", "files"));
         let panel = cx.entity();
-        window.open_dialog(cx, move |dialog, _, _| {
+        window.open_dialog(cx, move |dialog, _, cx| {
             let panel = panel.clone();
             dialog
                 .title("Replace all")
-                .child(v_flex().gap_2().child(div().text_sm().child(detail.clone())))
+                .child(v_flex().gap_2().child(div().text_size(ui::kit::tokens::text_ui(cx)).text_color(theme::palette(cx).text_soft).child(detail.clone())))
                 .footer(
                     DialogFooter::new()
-                        .child(DialogClose::new().child(Button::new("search-replace-cancel").label("Cancel").outline()))
-                        .child(DialogAction::new().child(Button::new("search-replace-ok").label("Replace all").danger())),
+                        .child(DialogClose::new().child(Button::new("search-replace-cancel").label("Cancel").ghost().h(px(28.))))
+                        .child(DialogAction::new().child(Button::new("search-replace-ok").label("Replace all").danger().h(px(28.)))),
                 )
                 .on_ok(move |_, _, cx| {
                     panel.update(cx, |panel, cx| panel.replace_all(cx));
@@ -277,30 +277,6 @@ impl SearchPanel {
     }
 }
 
-const NARROW_BELOW: f32 = 340.;
-static PANEL_WIDTH: AtomicU32 = AtomicU32::new(0);
-
-fn is_narrow() -> bool {
-    let width = PANEL_WIDTH.load(Ordering::Relaxed) as f32;
-    width > 0. && width < NARROW_BELOW
-}
-
-/// An invisible element that records the panel width, so the option toggles can move into the filters row.
-fn width_probe() -> impl IntoElement {
-    canvas(
-        |bounds, window, _| {
-            let width = f32::from(bounds.size.width) as u32;
-            let old = PANEL_WIDTH.swap(width, Ordering::Relaxed);
-            if old == 0 || ((old as f32) < NARROW_BELOW) != ((width as f32) < NARROW_BELOW) {
-                window.refresh();
-            }
-        },
-        |_, _, _, _| {},
-    )
-    .absolute()
-    .size_full()
-}
-
 fn count_label(count: usize, one: &str, many: &str) -> String {
     format!("{count} {}", if count == 1 { one } else { many })
 }
@@ -317,78 +293,6 @@ fn replace_summary(report: &folder_search::ReplaceReport, skipped_unsaved: usize
 }
 
 impl SearchPanel {
-    fn render_option_button(&self, id: &'static str, icon: IconName, tooltip: &'static str, on: bool, change: fn(&mut SearchOptions), cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        Button::new(id)
-            .small()
-            .ghost()
-            .icon(icon)
-            .tooltip(tooltip)
-            .selected(on)
-            .on_click(cx.listener(move |this, _, _, cx| this.toggle_option(change, cx)))
-    }
-
-    fn render_inputs(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
-        let options = self.options;
-        let toggles = h_flex()
-            .gap_0p5()
-            .child(self.render_option_button("search-case", IconName::CaseSensitive, "Match case", options.case_sensitive, |options| options.case_sensitive = !options.case_sensitive, cx))
-            .child(self.render_option_button("search-word", IconName::WholeWord, "Match whole word", options.whole_word, |options| options.whole_word = !options.whole_word, cx))
-            .child(self.render_option_button("search-regex", IconName::Regex, "Use regular expression", options.regex, |options| options.regex = !options.regex, cx));
-        let can_replace = !self.searching && self.outcome.as_ref().is_some_and(|outcome| outcome.match_count > 0);
-        let replace_toggle = Button::new("search-replace-toggle")
-            .ghost()
-            .with_size(ui::ICON_BUTTON)
-            .icon(if self.show_replace { IconName::ChevronDown } else { IconName::ChevronRight })
-            .tooltip("Toggle replace")
-            .on_click(cx.listener(|this, _, _, cx| {
-                this.show_replace = !this.show_replace;
-                cx.notify();
-            }));
-        let filters_toggle = Button::new("search-filters-toggle")
-            .ghost()
-            .with_size(ui::ICON_BUTTON)
-            .icon(IconName::Ellipsis)
-            .tooltip("Files to include and exclude")
-            .selected(self.show_filters)
-            .on_click(cx.listener(|this, _, _, cx| {
-                this.show_filters = !this.show_filters;
-                cx.notify();
-            }));
-        let replace_row = self.show_replace.then(|| {
-            h_flex().gap_1().items_center().pl(ui::ICON_BUTTON + px(4.)).child(div().flex_1().min_w_0().child(Input::new(&self.replacement))).child(
-                Button::new("search-replace-all")
-                    .xsmall()
-                    .outline()
-                    .icon(IconName::ReplaceAll)
-                    .tooltip("Replace all")
-                    .disabled(!can_replace)
-                    .on_click(cx.listener(|this, _, window, cx| this.ask_replace_all(window, cx))),
-            )
-        });
-        let narrow = is_narrow();
-        let (suffix_toggles, filter_toggles) = if narrow { (None, Some(toggles)) } else { (Some(toggles), None) };
-        let filters = self.show_filters.then(|| {
-            v_flex().gap_1().pl(ui::ICON_BUTTON + px(4.)).children(filter_toggles).child(Input::new(&self.include)).child(Input::new(&self.exclude))
-        });
-        let query_input = Input::new(&self.query);
-        let query_input = match suffix_toggles {
-            Some(toggles) => query_input.suffix(toggles),
-            None => query_input,
-        };
-        v_flex()
-            .relative()
-            .flex_none()
-            .gap_1()
-            .p_2()
-            .border_b_1()
-            .border_color(theme.sidebar_border)
-            .child(width_probe())
-            .child(h_flex().gap_1().items_center().child(replace_toggle).child(div().flex_1().min_w_0().child(query_input)).child(filters_toggle))
-            .children(replace_row)
-            .children(filters)
-    }
-
     fn open_in_editor(&mut self, cx: &mut Context<Self>) {
         let Some(outcome) = self.outcome.as_ref().filter(|outcome| outcome.match_count > 0) else { return };
         let query = self.query.read(cx).value().to_string();
@@ -433,19 +337,42 @@ mod tests {
     }
 }
 
+impl SearchPanel {
+    /// What stands in place of the result list: nothing typed yet, still searching, or no match.
+    fn render_body_note(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if self.outcome.as_ref().is_some_and(|outcome| outcome.match_count > 0) {
+            return None;
+        }
+        if self.searching {
+            return Some(results_view::note_column().child(ui::spinner(theme::palette(cx).text_muted)).into_any_element());
+        }
+        if self.error.is_some() {
+            return Some(results_view::state_note("warning", "Fix the search text or the file filters.", None, cx).into_any_element());
+        }
+        if self.outcome.is_none() {
+            return Some(results_view::state_note("search", "Type to search this project.", None, cx).into_any_element());
+        }
+        let clear = Button::new("search-clear").outline().h(px(28.)).label("Clear search").on_click(cx.listener(|this, _, window, cx| {
+            this.query.update(cx, |query, cx| query.set_value("", window, cx));
+            this.search_now(cx);
+        }));
+        Some(results_view::state_note("search", "No results", Some(clear.into_any_element()), cx).into_any_element())
+    }
+}
+
 impl Render for SearchPanel {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.theme().clone();
-        let root = v_flex().size_full().bg(theme.sidebar);
+        let palette = theme::palette(cx);
+        let root = v_flex().size_full().bg(palette.panel);
         if self.root.is_none() {
-            return root.child(ui::muted_row("Open a thread in a project folder to search it.", cx)).into_any_element();
+            return root.child(results_view::state_note("folder", "Open a thread in a project folder to search it.", None, cx)).into_any_element();
         }
         let can_open = !self.searching && self.error.is_none() && self.outcome.as_ref().is_some_and(|outcome| outcome.match_count > 0);
         let status = self.status_line().map(|line| {
-            let color = if self.error.is_some() { theme.danger } else { theme.muted_foreground };
+            let color = if self.error.is_some() { palette.red } else { palette.text_muted };
             h_flex()
                 .flex_none()
-                .px_2()
+                .px(px(14.))
                 .py_1()
                 .gap_2()
                 .items_center()
@@ -454,6 +381,10 @@ impl Render for SearchPanel {
                     Button::new("search-open-in-editor").xsmall().ghost().label("Open in editor").tooltip("Edit every result line in one tab, then save to write them back").on_click(cx.listener(|this, _, _, cx| this.open_in_editor(cx)))
                 }))
         });
-        root.child(self.render_inputs(cx)).children(status).child(self.render_results(cx)).into_any_element()
+        let results = match self.render_body_note(cx) {
+            Some(note) => note,
+            None => self.render_results(cx).into_any_element(),
+        };
+        root.child(self.render_header(cx)).child(self.render_inputs(cx)).children(status).child(results).into_any_element()
     }
 }

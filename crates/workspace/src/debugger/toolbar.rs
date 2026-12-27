@@ -1,9 +1,8 @@
 //! Debug toolbar: continue/pause, stepping, restart and stop, plus the keys for them when the editor has focus.
 
-use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _, h_flex};
-use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::component::{Disableable as _, h_flex};
 use gpui_kit::*;
+use ui::kit::shell::icon_button::small_icon_button;
 
 use super::DebuggerStatus;
 use crate::MiraiWindow;
@@ -62,40 +61,32 @@ impl MiraiWindow {
     }
 
     pub(super) fn render_debug_toolbar(&self, cx: &mut Context<Self>) -> AnyElement {
-        let theme = cx.theme().clone();
+        let line = ::theme::palette(cx).line;
         let paused = matches!(self.debugger.status, DebuggerStatus::Paused { .. });
         let running = matches!(self.debugger.status, DebuggerStatus::Running);
-        let icon_button = |id: &'static str, icon: &'static str, tooltip: &'static str| {
-            Button::new(id)
-                .ghost()
-                .with_size(px(22.))
-                .rounded(ui::kit::tokens::button_radius())
-                .icon(ui::mirai_icon(icon))
-                .tooltip(tooltip)
-        };
+        let icon_button = |id: &'static str, icon: &'static str, tooltip: &'static str| small_icon_button(id, icon, cx).tooltip(tooltip);
+        let pause_button = icon_button("debug-pause", "pause", "Pause (F6)");
+        let continue_button = icon_button("debug-continue", "play", "Continue (F5)");
+        let step_over_button = icon_button("debug-step-over", "arrow-down", "Step Over (F10)");
+        let step_in_button = icon_button("debug-step-in", "chevron-down", "Step Into (F11)");
+        let step_out_button = icon_button("debug-step-out", "chevron-up", "Step Out (Shift+F11)");
+        let restart_button = icon_button("debug-restart", "refresh", "Restart (Ctrl+Shift+F5)");
+        let stop_button = icon_button("debug-stop", "stop", "Stop (Shift+F5)");
         h_flex()
-            .h(px(26.))
+            .h(px(32.))
             .flex_none()
-            .px_2()
-            .gap_0p5()
+            .px(px(8.))
+            .gap(px(2.))
             .items_center()
             .border_b_1()
-            .border_color(theme.border)
-            .when(running, |row| {
-                row.child(icon_button("debug-pause", "pause", "Pause (F6)").on_click(cx.listener(|this, _, _, cx| this.debug_pause(cx))))
-            })
-            .when(!running, |row| {
-                row.child(
-                    icon_button("debug-continue", "play", "Continue (F5)")
-                        .disabled(!paused)
-                        .on_click(cx.listener(|this, _, _, cx| this.debug_continue(cx))),
-                )
-            })
-            .child(icon_button("debug-step-over", "arrow-down", "Step Over (F10)").disabled(!paused).on_click(cx.listener(|this, _, _, cx| this.debug_step_over(cx))))
-            .child(icon_button("debug-step-in", "chevron-down", "Step Into (F11)").disabled(!paused).on_click(cx.listener(|this, _, _, cx| this.debug_step_in(cx))))
-            .child(icon_button("debug-step-out", "chevron-up", "Step Out (Shift+F11)").disabled(!paused).on_click(cx.listener(|this, _, _, cx| this.debug_step_out(cx))))
-            .child(icon_button("debug-restart", "refresh", "Restart (Ctrl+Shift+F5)").on_click(cx.listener(|this, _, _, cx| this.debug_restart(cx))))
-            .child(icon_button("debug-stop", "stop", "Stop (Shift+F5)").on_click(cx.listener(|this, _, _, cx| this.debug_stop(cx))))
+            .border_color(line)
+            .children(running.then(|| pause_button.on_click(cx.listener(|this, _, _, cx| this.debug_pause(cx)))))
+            .children((!running).then(|| continue_button.disabled(!paused).on_click(cx.listener(|this, _, _, cx| this.debug_continue(cx)))))
+            .child(step_over_button.disabled(!paused).on_click(cx.listener(|this, _, _, cx| this.debug_step_over(cx))))
+            .child(step_in_button.disabled(!paused).on_click(cx.listener(|this, _, _, cx| this.debug_step_in(cx))))
+            .child(step_out_button.disabled(!paused).on_click(cx.listener(|this, _, _, cx| this.debug_step_out(cx))))
+            .child(restart_button.on_click(cx.listener(|this, _, _, cx| this.debug_restart(cx))))
+            .child(stop_button.on_click(cx.listener(|this, _, _, cx| this.debug_stop(cx))))
             .into_any_element()
     }
 }

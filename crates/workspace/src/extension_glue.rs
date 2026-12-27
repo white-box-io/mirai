@@ -4,9 +4,9 @@
 use std::path::PathBuf;
 
 use ext_host_ui::{ExtHost, ExtHostEvent, ViewContainer};
-use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::*;
 
+use crate::drawer::{loading_note, side_header, state_note};
 use crate::{MiraiWindow, Page};
 
 impl MiraiWindow {
@@ -58,20 +58,7 @@ impl MiraiWindow {
     /// A container in the side bar or the bottom panel: its title with the move menu, then each view.
     pub(crate) fn render_ext_container(&mut self, index: u16, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let Some(container) = self.ext_container(index as usize, cx) else { return div().into_any_element() };
-        let theme = cx.theme().clone();
-        let header = div()
-            .h(px(32.))
-            .pl_3()
-            .pr_1()
-            .flex()
-            .items_center()
-            .justify_between()
-            .flex_none()
-            .text_xs()
-            .font_weight(FontWeight::SEMIBOLD)
-            .text_color(theme.muted_foreground)
-            .child(container.title.to_uppercase())
-            .child(self.ext_place_menu(index, cx));
+        let header = side_header(container.title.clone(), cx).child(self.ext_place_menu(index, cx));
         let body = self.render_ext_container_body(index, window, cx);
         div().size_full().flex().flex_col().child(header).child(div().flex_1().min_h_0().child(body)).into_any_element()
     }
@@ -86,22 +73,21 @@ impl MiraiWindow {
     pub(crate) fn render_container_views(&self, host: &Entity<ExtHost>, container: &ViewContainer, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let context = host.read(cx).context_keys();
         let views: Vec<_> = container.views.iter().filter(|view| ext_host_ui::when::holds(&view.when, &context)).cloned().collect();
-        let theme = cx.theme().clone();
         if views.is_empty() {
             // The extension sets the context its views wait for once it runs.
-            let text = match &host.read(cx).status {
-                ext_host_ui::HostStatus::Off(reason) => format!("{} is not running: {reason}.", container.title),
-                _ => format!("Loading {}…", container.title),
+            return match &host.read(cx).status {
+                ext_host_ui::HostStatus::Off(reason) => state_note("warning", format!("{} is not running: {reason}.", container.title), None, cx).into_any_element(),
+                _ => loading_note(format!("Loading {}…", container.title), cx).into_any_element(),
             };
-            return div().p_3().text_sm().text_color(theme.muted_foreground).child(text).into_any_element();
         }
+        let muted = ::theme::palette(cx).text_muted;
         let bodies: Vec<AnyElement> = views
             .iter()
             .map(|view| {
                 let body = if view.webview {
                     host.update(cx, |host, cx| host.render_view_body(&view.id, &view.name, window, cx))
                 } else {
-                    div().p_3().text_sm().text_color(theme.muted_foreground).child(format!("{} (tree views come later)", view.name)).into_any_element()
+                    div().p_3().text_sm().text_color(muted).child(format!("{} (tree views come later)", view.name)).into_any_element()
                 };
                 div().flex_1().min_h_0().w_full().child(body).into_any_element()
             })

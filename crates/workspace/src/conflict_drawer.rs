@@ -12,8 +12,10 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::MiraiWindow;
-use crate::drawer::Drawer;
+use crate::dialogs::dialog_button;
+use crate::drawer::{Drawer, card, state_note};
 use crate::git_ai;
+use crate::settings_kit::CONTROL_HEIGHT;
 
 const COLUMN_MAX_HEIGHT: Pixels = px(180.);
 const CONTEXT_SHOWN_LINES: usize = 6;
@@ -36,6 +38,12 @@ struct ConflictView {
 }
 
 impl ConflictView {
+    /// Reads the file again after it could not be read.
+    fn reload(&mut self, cx: &mut Context<Self>) {
+        *self = Self::new(self.top.clone(), self.path.clone(), self.panel.clone(), self.mirai.clone());
+        cx.notify();
+    }
+
     fn new(top: PathBuf, path: String, panel: Entity<GitPanel>, mirai: WeakEntity<MiraiWindow>) -> Self {
         let (mut segments, load_error) = match conflicts::read_file(&top, &path) {
             Ok(text) => (conflicts::parse(&text), None),
@@ -232,43 +240,44 @@ impl ConflictView {
         } else {
             lines.join("\n")
         };
-        div().id(("conflict-context", id)).px_3().py_1().text_xs().font_family(theme.mono_font_family.clone()).text_color(theme.muted_foreground).child(shown)
+        div().id(("conflict-context", id)).px_3().py_1().text_xs().font_family(theme.mono_font_family.clone()).text_color(::theme::palette(cx).text_muted).child(shown)
     }
 
     fn render_column(&self, id: (&'static str, usize), label: &'static str, text: String, accent: Hsla, cx: &App) -> impl IntoElement + use<> {
         let theme = cx.theme();
+        let palette = ::theme::palette(cx);
         let placeholder = text.is_empty();
         v_flex()
             .flex_1()
             .min_w_0()
             .gap_1()
-            .child(div().text_xs().font_weight(FontWeight::SEMIBOLD).text_color(accent).child(label))
+            .child(div().text_xs().font_weight(FontWeight::MEDIUM).text_color(accent).child(label))
             .child(
                 div()
                     .id(id)
                     .max_h(COLUMN_MAX_HEIGHT)
                     .overflow_y_scrollbar()
                     .p_2()
-                    .rounded(theme.radius)
+                    .rounded(ui::kit::tokens::radius_lg())
                     .border_1()
-                    .border_color(theme.border)
-                    .bg(theme.secondary)
+                    .border_color(palette.line)
+                    .bg(palette.recess)
                     .font_family(theme.mono_font_family.clone())
                     .text_xs()
-                    .when(placeholder, |column| column.text_color(theme.muted_foreground))
+                    .when(placeholder, |column| column.text_color(palette.text_muted))
                     .child(if placeholder { "(empty)".to_string() } else { text }),
             )
     }
 
     fn render_hunk(&self, hunk_index: usize, hunk: &Hunk, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
+        let palette = ::theme::palette(cx);
         let resolution = self.resolutions[hunk_index].clone();
         let proposal = self.proposals[hunk_index].clone();
         let asking = self.asking == Some(hunk_index);
         let (status, status_color) = match (&resolution, &proposal) {
-            (_, Some(_)) => ("AI proposal", theme.primary),
-            (Some(_), None) => ("Resolved", theme.success),
-            (None, None) => ("Unresolved", theme.danger),
+            (_, Some(_)) => ("AI proposal", palette.text),
+            (Some(_), None) => ("Resolved", palette.green),
+            (None, None) => ("Unresolved", palette.red),
         };
         let (result_label, result_text) = match (&proposal, &resolution) {
             (Some(text), _) => ("Result (AI proposal)", text.clone()),
@@ -278,25 +287,26 @@ impl ConflictView {
         let header = h_flex()
             .gap_2()
             .items_center()
-            .child(div().flex_1().min_w_0().text_sm().font_weight(FontWeight::SEMIBOLD).child(format!("Conflict {} of {}", hunk_index + 1, self.resolutions.len())))
+            .child(div().flex_1().min_w_0().text_size(ui::kit::tokens::text_ui(cx)).font_weight(FontWeight::MEDIUM).text_color(palette.text).child(format!("Conflict {} of {}", hunk_index + 1, self.resolutions.len())))
             .child(div().text_xs().text_color(status_color).child(status));
-        let base_column = hunk.base.clone().map(|base| self.render_column(("conflict-base", hunk_index), "Base", base, theme.muted_foreground, cx));
+        let base_column = hunk.base.clone().map(|base| self.render_column(("conflict-base", hunk_index), "Base", base, palette.text_muted, cx));
         let columns = h_flex()
             .gap_2()
             .items_start()
-            .child(self.render_column(("conflict-ours", hunk_index), "Ours", hunk.ours.clone(), theme.success, cx))
+            .child(self.render_column(("conflict-ours", hunk_index), "Ours", hunk.ours.clone(), palette.green, cx))
             .children(base_column)
             .child(self.render_column(("conflict-result", hunk_index), result_label, result_text, status_color, cx))
-            .child(self.render_column(("conflict-theirs", hunk_index), "Theirs", hunk.theirs.clone(), theme.warning, cx));
-        let ours = Button::new(("conflict-accept-ours", hunk_index)).outline().label("Accept ours").on_click(cx.listener(move |this, _, _, cx| this.accept_ours(hunk_index, cx)));
-        let theirs = Button::new(("conflict-accept-theirs", hunk_index)).outline().label("Accept theirs").on_click(cx.listener(move |this, _, _, cx| this.accept_theirs(hunk_index, cx)));
-        let both = Button::new(("conflict-accept-both", hunk_index)).outline().label("Accept both").on_click(cx.listener(move |this, _, _, cx| this.accept_both(hunk_index, cx)));
+            .child(self.render_column(("conflict-theirs", hunk_index), "Theirs", hunk.theirs.clone(), palette.amber, cx));
+        let ours = Button::new(("conflict-accept-ours", hunk_index)).h(CONTROL_HEIGHT).outline().label("Accept ours").on_click(cx.listener(move |this, _, _, cx| this.accept_ours(hunk_index, cx)));
+        let theirs = Button::new(("conflict-accept-theirs", hunk_index)).h(CONTROL_HEIGHT).outline().label("Accept theirs").on_click(cx.listener(move |this, _, _, cx| this.accept_theirs(hunk_index, cx)));
+        let both = Button::new(("conflict-accept-both", hunk_index)).h(CONTROL_HEIGHT).outline().label("Accept both").on_click(cx.listener(move |this, _, _, cx| this.accept_both(hunk_index, cx)));
         let merge = self.merges[hunk_index].clone();
         let simple = merge.as_ref().is_some_and(|merge| merge.auto.is_some());
         let can_combine = merge.as_ref().is_some_and(|merge| merge.auto.is_some() || merge.combined.is_some());
         let can_combine_theirs_first = merge.as_ref().is_some_and(|merge| merge.auto.is_none() && merge.combined_theirs_first.is_some());
         let combine = can_combine.then(|| {
             Button::new(("conflict-combine", hunk_index))
+                .h(CONTROL_HEIGHT)
                 .outline()
                 .label(if simple { "Merge automatically" } else { "Combine" })
                 .tooltip(if simple { "Only one side changed these lines, or both made the same change" } else { "Apply both sides' changes to the base text" })
@@ -304,33 +314,35 @@ impl ConflictView {
         });
         let combine_theirs_first = can_combine_theirs_first.then(|| {
             Button::new(("conflict-combine-theirs-first", hunk_index))
+                .h(CONTROL_HEIGHT)
                 .ghost()
                 .label("Combine, theirs first")
                 .on_click(cx.listener(move |this, _, _, cx| this.accept_combined(hunk_index, true, cx)))
         });
         let ai = Button::new(("conflict-ai", hunk_index))
+            .h(CONTROL_HEIGHT)
             .ghost()
-            .icon(ui::mirai_icon("sparkle"))
+            .icon(ui::mirai_icon("bot"))
             .label(if asking { "Asking\u{2026}" } else { "Resolve with AI" })
             .disabled(self.asking.is_some())
             .on_click(cx.listener(move |this, _, window, cx| this.ask_ai(hunk_index, window, cx)));
         let proposal_buttons = proposal.is_some().then(|| {
             h_flex()
                 .gap_2()
-                .child(Button::new(("conflict-accept-ai", hunk_index)).primary().label("Accept AI result").on_click(cx.listener(move |this, _, _, cx| this.accept_proposal(hunk_index, cx))))
-                .child(Button::new(("conflict-discard-ai", hunk_index)).ghost().label("Discard").on_click(cx.listener(move |this, _, _, cx| this.discard_proposal(hunk_index, cx))))
+                .child(Button::new(("conflict-accept-ai", hunk_index)).h(CONTROL_HEIGHT).outline().label("Accept AI result").on_click(cx.listener(move |this, _, _, cx| this.accept_proposal(hunk_index, cx))))
+                .child(Button::new(("conflict-discard-ai", hunk_index)).h(CONTROL_HEIGHT).ghost().label("Discard").on_click(cx.listener(move |this, _, _, cx| this.discard_proposal(hunk_index, cx))))
         });
-        let reset = resolution.is_some().then(|| Button::new(("conflict-reset", hunk_index)).ghost().label("Undo").on_click(cx.listener(move |this, _, _, cx| this.reset(hunk_index, cx))));
-        let buttons = h_flex().gap_2().flex_wrap().items_center().child(ours).child(theirs).child(both).children(combine).children(combine_theirs_first).child(ai).children(asking.then(|| ui::spinner(theme.primary))).children(reset).children(proposal_buttons);
-        v_flex().gap_2().p_3().mx_3().my_1().rounded(theme.radius).border_1().border_color(theme.border).child(header).child(columns).child(buttons)
+        let reset = resolution.is_some().then(|| Button::new(("conflict-reset", hunk_index)).h(CONTROL_HEIGHT).ghost().label("Undo").on_click(cx.listener(move |this, _, _, cx| this.reset(hunk_index, cx))));
+        let buttons = h_flex().gap_2().flex_wrap().items_center().child(ours).child(theirs).child(both).children(combine).children(combine_theirs_first).child(ai).children(asking.then(|| ui::spinner(palette.text_muted))).children(reset).children(proposal_buttons);
+        card(cx).gap_2().p_3().mx_3().my_1().child(header).child(columns).child(buttons)
     }
 }
 
 impl Render for ConflictView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.theme().clone();
         if let Some(error) = self.load_error.clone() {
-            return div().size_full().p_4().text_sm().text_color(theme.danger).child(error).into_any_element();
+            let retry = dialog_button("conflict-reload", "Retry").outline().on_click(cx.listener(|this, _, _, cx| this.reload(cx)));
+            return state_note("warning", error, Some(retry.into_any_element()), cx).size_full().into_any_element();
         }
         let hunks: Vec<Hunk> = self.hunks().into_iter().cloned().collect();
         let mut rows: Vec<AnyElement> = Vec::new();
@@ -359,7 +371,7 @@ struct ConflictFooter {
 
 impl Render for ConflictFooter {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.theme().clone();
+        let palette = ::theme::palette(cx);
         let (left, saving, empty, simple) = {
             let view = self.view.read(cx);
             (view.unresolved_count(), view.saving, view.resolutions.is_empty(), view.simple_open_count())
@@ -368,7 +380,7 @@ impl Render for ConflictFooter {
         let view = self.view.clone();
         let simple_button = (simple > 0).then(|| {
             let view = view.clone();
-            Button::new("conflict-merge-simple")
+            dialog_button("conflict-merge-simple", "")
                 .outline()
                 .label(format!("Merge {simple} simple"))
                 .tooltip("Resolve the conflicts where only one side changed the lines, or both made the same change")
@@ -379,10 +391,10 @@ impl Render for ConflictFooter {
             .px_4()
             .gap_2()
             .items_center()
-            .child(div().flex_1().min_w_0().truncate().text_sm().text_color(theme.muted_foreground).child(status))
+            .child(div().flex_1().min_w_0().truncate().text_size(ui::kit::tokens::text_ui(cx)).text_color(palette.text_muted).child(status))
             .children(simple_button)
             .child(
-                Button::new("conflict-save")
+                dialog_button("conflict-save", "")
                     .primary()
                     .label(if left == 0 { "Save and stage" } else { "Save" })
                     .disabled(saving || empty)

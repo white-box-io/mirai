@@ -3,18 +3,17 @@
 use std::collections::HashSet;
 
 use git_panel::{ChangedEntry, GitPanel, GitPanelEvent, status_badge_for};
-use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::button::ButtonVariants as _;
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{Textarea, TextareaState};
 use gpui_kit::component::scroll::ScrollableElement as _;
-use gpui_kit::component::{ActiveTheme as _, Disableable as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, h_flex, v_flex};
 use gpui_kit::*;
 
 use crate::MiraiWindow;
-use crate::drawer::Drawer;
+use crate::dialogs::dialog_button;
+use crate::drawer::{Drawer, list_row, state_note};
 use crate::git_ai;
-
-const ROW_HEIGHT: Pixels = px(30.);
 const MESSAGE_ROWS: usize = 4;
 
 struct CommitView {
@@ -102,17 +101,17 @@ impl CommitView {
     }
 
     fn render_message_header(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
+        let palette = ::theme::palette(cx);
         let writing = self.writing;
         h_flex()
             .gap_2()
             .items_center()
-            .child(div().flex_1().min_w_0().truncate().text_xs().font_weight(FontWeight::SEMIBOLD).text_color(theme.muted_foreground).child("Message"))
-            .children(writing.then(|| ui::spinner(theme.primary)))
+            .child(div().flex_1().min_w_0().truncate().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text_muted).child("Message"))
+            .children(writing.then(|| ui::spinner(palette.text_muted)))
             .child(
-                Button::new("commit-write-ai")
+                dialog_button("commit-write-ai", "")
                     .ghost()
-                    .icon(ui::mirai_icon("sparkle"))
+                    .icon(ui::mirai_icon("pencil"))
                     .label(if writing { "Writing\u{2026}" } else { "Write with AI" })
                     .tooltip("Draft the message from the ticked files")
                     .disabled(writing)
@@ -125,55 +124,48 @@ impl CommitView {
     }
 
     fn render_row(&self, index: usize, entry: &ChangedEntry, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
+        let palette = ::theme::palette(cx);
         let path = entry.path.clone();
         let (name, folder) = match entry.path.rsplit_once('/') {
             Some((folder, name)) => (name.to_string(), folder.to_string()),
             None => (entry.path.clone(), String::new()),
         };
         let path_for_check = path.clone();
-        h_flex()
-            .id(("commit-row", index))
-            .h(ROW_HEIGHT)
-            .w_full()
-            .px_3()
-            .gap_2()
-            .items_center()
-            .cursor_pointer()
-            .hover(|style| style.bg(theme.foreground.opacity(0.06)))
+        list_row(("commit-row", index), false, cx)
             .child(Checkbox::new(("commit-check", index)).checked(!self.unchecked.contains(&entry.path)).on_click(cx.listener(move |this, _, _, cx| this.toggle(&path_for_check, cx))))
             .child(status_badge_for(entry))
-            .child(div().flex_none().max_w_2_3().truncate().text_sm().font_weight(FontWeight::SEMIBOLD).child(name))
-            .child(div().flex_1().min_w_0().truncate().text_xs().text_color(theme.muted_foreground).child(folder))
+            .child(div().flex_none().max_w_2_3().truncate().text_color(palette.text).child(name))
+            .child(div().flex_1().min_w_0().truncate().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text_muted).child(folder))
             .on_click(cx.listener(move |this, _, _, cx| this.show_diff(&path, cx)))
     }
 }
 
 impl Render for CommitView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.theme().clone();
+        let palette = ::theme::palette(cx);
         let message_header = self.render_message_header(cx);
         let checked_count = self.checked_paths().len();
         let all_checked = self.unchecked.is_empty();
         let rows: Vec<AnyElement> = self.entries.iter().enumerate().map(|(index, entry)| self.render_row(index, entry, cx).into_any_element()).collect();
         let heading = h_flex()
-            .h(ROW_HEIGHT)
+            .h(px(38.))
             .flex_none()
-            .px_3()
+            .px(px(14.))
             .gap_2()
             .items_center()
             .child(Checkbox::new("commit-check-all").checked(all_checked).indeterminate(!all_checked && checked_count > 0).on_click(cx.listener(|this, _, _, cx| this.toggle_all(cx))))
-            .child(div().flex_1().min_w_0().truncate().text_sm().font_weight(FontWeight::SEMIBOLD).child(format!("{checked_count} of {} files", self.entries.len())));
+            .child(div().flex_1().min_w_0().truncate().text_size(ui::kit::tokens::text_ui(cx)).font_weight(FontWeight::MEDIUM).text_color(palette.text).child(format!("{checked_count} of {} files", self.entries.len())));
         let list = if rows.is_empty() {
-            div().size_full().flex().items_center().justify_center().text_sm().text_color(theme.muted_foreground).child("No changes to commit").into_any_element()
+            let refresh = dialog_button("commit-refresh", "Refresh").outline().on_click(cx.listener(|this, _, _, cx| this.panel.update(cx, |panel, cx| panel.refresh(cx))));
+            state_note("check-circle", "No changes to commit", Some(refresh.into_any_element()), cx).size_full().into_any_element()
         } else {
-            v_flex().id("commit-files").size_full().overflow_y_scroll().track_scroll(&self.files_scroll).children(rows).into_any_element()
+            v_flex().id("commit-files").size_full().px(px(6.)).py(px(4.)).overflow_y_scroll().track_scroll(&self.files_scroll).children(rows).into_any_element()
         };
         v_flex()
             .size_full()
             .child(heading)
-            .child(div().relative().flex_1().min_h_0().border_t_1().border_color(theme.border).child(list).vertical_scrollbar(&self.files_scroll))
-            .child(v_flex().flex_none().p_3().gap_2().border_t_1().border_color(theme.border).child(message_header).child(Textarea::new(&self.message)))
+            .child(div().relative().flex_1().min_h_0().border_t_1().border_color(palette.line).child(list).vertical_scrollbar(&self.files_scroll))
+            .child(v_flex().flex_none().p_3().gap_2().border_t_1().border_color(palette.line).child(message_header).child(Textarea::new(&self.message)))
     }
 }
 
@@ -193,8 +185,8 @@ impl Render for CommitFooter {
             .gap_2()
             .items_center()
             .justify_end()
-            .child(Button::new("commit-only").label("Commit").outline().disabled(!can_commit).on_click(move |_, window, cx| commit_view.update(cx, |view, cx| view.commit(false, window, cx))))
-            .child(Button::new("commit-and-push").label("Commit & push").primary().disabled(!can_commit).on_click(move |_, window, cx| push_view.update(cx, |view, cx| view.commit(true, window, cx))))
+            .child(dialog_button("commit-only", "Commit").outline().disabled(!can_commit).on_click(move |_, window, cx| commit_view.update(cx, |view, cx| view.commit(false, window, cx))))
+            .child(dialog_button("commit-and-push", "Commit & push").primary().disabled(!can_commit).on_click(move |_, window, cx| push_view.update(cx, |view, cx| view.commit(true, window, cx))))
     }
 }
 

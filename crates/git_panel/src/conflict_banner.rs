@@ -1,10 +1,11 @@
 //! Banners above the file list: merge conflicts, a merge ready to finish, branches that diverged.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{ActiveTheme as _, Disableable as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, h_flex, v_flex};
 use gpui_kit::*;
 
 use crate::git_ops::InProgress;
+use crate::panel_pieces::{CONTROL_HEIGHT, list_row};
 use crate::GitPanel;
 
 impl GitPanel {
@@ -28,55 +29,31 @@ impl GitPanel {
     }
 
     fn render_conflict_banner(&self, files: &[String], cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
         let title = format!("Conflicts ({})", files.len());
-        let list = v_flex().gap_0p5().children(files.iter().enumerate().map(|(index, file)| {
+        let list = v_flex().children(files.iter().enumerate().map(|(index, file)| {
             let path = file.clone();
-            div()
-                .id(("git-conflict-file", index))
-                .px_1()
-                .truncate()
-                .text_xs()
-                .text_color(theme.foreground)
-                .cursor_pointer()
-                .rounded(theme.radius)
-                .hover(|style| style.bg(theme.foreground.opacity(0.08)))
+            list_row(("git-conflict-file", index), false, cx)
+                .h(px(26.))
                 .tooltip(|window, cx| gpui_kit::component::tooltip::Tooltip::new("Resolve this file").build(window, cx))
-                .child(file.clone())
+                .child(div().min_w_0().truncate().child(file.clone()))
                 .on_click(cx.listener(move |this, _, _, cx| this.open_conflict(path.clone(), cx)))
         }));
-        v_flex()
-            .flex_none()
-            .m_2()
-            .p_2()
-            .gap_2()
-            .rounded(theme.radius)
-            .border_1()
-            .border_color(theme.danger)
-            .bg(theme.danger.opacity(0.12))
-            .child(h_flex().gap_2().items_center().child(ui::mirai_icon("alert").text_color(theme.danger)).child(div().text_sm().font_weight(FontWeight::SEMIBOLD).text_color(theme.danger).child(title)))
+        banner_card(cx)
+            .child(banner_title("warning", theme::palette(cx).red, title))
             .child(list)
             .child(
                 h_flex()
+                    .flex_wrap()
                     .gap_2()
-                    .child(Button::new("git-resolve-agent").primary().label("Resolve with an agent").on_click(cx.listener(|this, _, _, cx| this.resolve_with_agent(cx))))
-                    .child(Button::new("git-abort").outline().label("Abort merge").disabled(self.busy).on_click(cx.listener(|this, _, window, cx| this.confirm_abort(window, cx)))),
+                    .child(Button::new("git-resolve-agent").primary().h(CONTROL_HEIGHT).label("Resolve with an agent").on_click(cx.listener(|this, _, _, cx| this.resolve_with_agent(cx))))
+                    .child(Button::new("git-abort").outline().h(CONTROL_HEIGHT).label("Abort merge").disabled(self.busy).on_click(cx.listener(|this, _, window, cx| this.confirm_abort(window, cx)))),
             )
     }
 
     fn render_login_banner(&self, message: String, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
-        v_flex()
-            .flex_none()
-            .m_2()
-            .p_2()
-            .gap_2()
-            .rounded(theme.radius)
-            .border_1()
-            .border_color(theme.warning)
-            .bg(theme.warning.opacity(0.1))
-            .child(div().text_sm().child(message))
-            .child(Button::new("git-open-terminal").outline().label("Open terminal here").on_click(cx.listener(|this, _, _, cx| {
+        banner_card(cx)
+            .child(banner_title("warning", theme::palette(cx).amber, message))
+            .child(Button::new("git-open-terminal").outline().h(CONTROL_HEIGHT).label("Open terminal here").on_click(cx.listener(|this, _, _, cx| {
                 if let Some(folder) = this.top() {
                     cx.emit(crate::GitPanelEvent::OpenTerminal { folder });
                 }
@@ -84,38 +61,30 @@ impl GitPanel {
     }
 
     fn render_continue_banner(&self, kind: InProgress, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
         let name = if kind == InProgress::Rebase { "Rebase" } else { "Merge" };
-        v_flex()
-            .flex_none()
-            .m_2()
-            .p_2()
-            .gap_2()
-            .rounded(theme.radius)
-            .border_1()
-            .border_color(theme.success)
-            .bg(theme.success.opacity(0.1))
-            .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).child(format!("{name} in progress: no conflicts left")))
+        banner_card(cx)
+            .child(banner_title("check-circle", theme::palette(cx).green, format!("{name} in progress: no conflicts left")))
             .child(
                 h_flex()
+                    .flex_wrap()
                     .gap_2()
-                    .child(Button::new("git-continue").primary().label(format!("Continue {}", name.to_lowercase())).disabled(self.busy).on_click(cx.listener(|this, _, window, cx| this.continue_in_progress(window, cx))))
-                    .child(Button::new("git-abort").outline().label(format!("Abort {}", name.to_lowercase())).disabled(self.busy).on_click(cx.listener(|this, _, window, cx| this.confirm_abort(window, cx)))),
+                    .child(Button::new("git-continue").primary().h(CONTROL_HEIGHT).label(format!("Continue {}", name.to_lowercase())).disabled(self.busy).on_click(cx.listener(|this, _, window, cx| this.continue_in_progress(window, cx))))
+                    .child(Button::new("git-abort").outline().h(CONTROL_HEIGHT).label(format!("Abort {}", name.to_lowercase())).disabled(self.busy).on_click(cx.listener(|this, _, window, cx| this.confirm_abort(window, cx)))),
             )
     }
 
     fn render_diverged_banner(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
-        v_flex()
-            .flex_none()
-            .m_2()
-            .p_2()
-            .gap_2()
-            .rounded(theme.radius)
-            .border_1()
-            .border_color(theme.warning)
-            .bg(theme.warning.opacity(0.1))
-            .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).child("Branch and origin both have new commits"))
-            .child(Button::new("git-merge-origin").outline().label("Merge from origin").disabled(self.busy).on_click(cx.listener(|this, _, window, cx| this.merge_from_origin(window, cx))))
+        banner_card(cx)
+            .child(banner_title("warning", theme::palette(cx).amber, "Branch and origin both have new commits"))
+            .child(Button::new("git-merge-origin").outline().h(CONTROL_HEIGHT).label("Merge from origin").disabled(self.busy).on_click(cx.listener(|this, _, window, cx| this.merge_from_origin(window, cx))))
     }
+}
+
+fn banner_card(cx: &App) -> Div {
+    let palette = theme::palette(cx);
+    v_flex().flex_none().m_2().p_2().gap_2().rounded(ui::kit::tokens::radius_2xl()).border_1().border_color(palette.line).bg(palette.raised)
+}
+
+fn banner_title(icon: &'static str, color: Hsla, title: impl Into<SharedString>) -> Div {
+    h_flex().gap_2().items_center().child(ui::mirai_icon(icon).flex_none().text_color(color)).child(div().flex_1().min_w_0().text_sm().font_weight(FontWeight::MEDIUM).child(title.into()))
 }

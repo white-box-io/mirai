@@ -1,11 +1,12 @@
 //! One file's history in the History tab (opened from the file tree or an editor tab), and cherry-pick of a commit.
 
-use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex};
+use gpui_kit::component::{Sizable as _, h_flex};
 use gpui_kit::*;
 use std::path::{Path, PathBuf};
+use ui::kit::shell::icon_button::small_icon_button;
 
 use crate::git_cli::Commit;
+use crate::panel_pieces::{ROW_HEIGHT, meta_text};
 use crate::{GitPanel, GitPanelEvent, GitTab, git_ops};
 
 /// The commits that changed one file, newest first.
@@ -72,21 +73,22 @@ impl GitPanel {
 
     pub(crate) fn render_file_history_header(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let history = self.file_history.as_ref()?;
-        let theme = cx.theme().clone();
+        let palette = theme::palette(cx);
         let count = if history.loading { "Loading…".to_string() } else { format!("{} commit{}", history.commits.len(), if history.commits.len() == 1 { "" } else { "s" }) };
         Some(
             h_flex()
                 .flex_none()
-                .h(theme::sizes::ROW_HEIGHT)
-                .px_2()
+                .h(ROW_HEIGHT)
+                .pl(px(14.))
+                .pr(px(6.))
                 .gap_2()
                 .items_center()
                 .border_b_1()
-                .border_color(theme.sidebar_border)
-                .child(ui::mirai_icon("commit").small().text_color(theme.muted_foreground))
+                .border_color(palette.line)
+                .child(ui::mirai_icon("commit").small().text_color(palette.text_muted))
                 .child(div().flex_1().min_w_0().truncate().text_sm().child(history.path.clone()))
-                .child(div().flex_none().text_xs().text_color(theme.muted_foreground).child(count))
-                .child(Button::new("git-file-history-close").ghost().with_size(ui::ICON_BUTTON).icon(ui::mirai_icon("close")).tooltip("Show every commit").on_click(cx.listener(|this, _, _, cx| this.close_file_history(cx))))
+                .child(meta_text(count, cx))
+                .child(small_icon_button("git-file-history-close", "close", cx).tooltip("Show every commit").on_click(cx.listener(|this, _, _, cx| this.close_file_history(cx))))
                 .into_any_element(),
         )
     }

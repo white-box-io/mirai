@@ -2,10 +2,11 @@
 
 use std::collections::VecDeque;
 
-use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
 use gpui_kit::*;
 
 use crate::MiraiWindow;
+use crate::drawer::meta_text;
 
 pub(crate) const MAX_OUTPUT_LINES: usize = 5_000;
 const PANE_HEIGHT: Pixels = px(160.);
@@ -47,19 +48,21 @@ impl MiraiWindow {
         let theme = cx.theme().clone();
         let output = &self.testing.output;
         let expanded = output.expanded;
+        let palette = ::theme::palette(cx);
         let header = h_flex()
             .id("testing-output-toggle")
-            .h(px(24.))
+            .h(px(28.))
             .flex_none()
-            .px_3()
-            .gap_1()
+            .px(px(14.))
+            .gap(px(6.))
             .items_center()
             .border_t_1()
-            .border_color(theme.border)
+            .border_color(palette.line)
             .cursor_pointer()
-            .hover(|style| style.bg(theme.list_hover))
-            .child(ui::mirai_icon(if expanded { "chevron-down" } else { "chevron-right" }).xsmall().text_color(theme.muted_foreground))
-            .child(div().text_xs().text_color(theme.muted_foreground).child(format!("Output ({})", output.len())))
+            .hover(move |style| style.bg(palette.hover))
+            .child(ui::mirai_icon(if expanded { "chevron-down" } else { "chevron-right" }).text_color(palette.text_muted))
+            .child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text_muted).child("Output"))
+            .child(meta_text(output.len().to_string(), cx))
             .on_click(cx.listener(|this, _, _, cx| this.toggle_testing_output(cx)));
         // Up to MAX_OUTPUT_LINES lines: a uniform list lays out only the rows on screen.
         let body = expanded.then(|| {

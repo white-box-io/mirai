@@ -1,11 +1,13 @@
 //! Debug console: console lines and the REPL input in a collapsible pane at the bottom of the view.
 
 use gpui_kit::component::input::Input;
-use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
 use gpui_kit::*;
 
 use super::view::DebugViewState;
 use crate::MiraiWindow;
+use crate::drawer::meta_text;
+use crate::settings_kit::CONTROL_HEIGHT;
 
 const PANE_HEIGHT: Pixels = px(160.);
 
@@ -17,19 +19,21 @@ impl MiraiWindow {
         let scroll = state.read(cx).console_scroll.clone();
         let repl_input = state.read(cx).repl_input.clone();
         let toggle_view = state.clone();
+        let palette = ::theme::palette(cx);
         let header = h_flex()
             .id("debug-console-toggle")
-            .h(px(24.))
+            .h(px(28.))
             .flex_none()
-            .px_3()
-            .gap_1()
+            .px(px(14.))
+            .gap(px(6.))
             .items_center()
             .border_t_1()
-            .border_color(theme.border)
+            .border_color(palette.line)
             .cursor_pointer()
-            .hover(|style| style.bg(theme.list_hover))
-            .child(ui::mirai_icon(if expanded { "chevron-down" } else { "chevron-right" }).xsmall().text_color(theme.muted_foreground))
-            .child(div().text_xs().text_color(theme.muted_foreground).child(format!("Debug Console ({line_count})")))
+            .hover(move |style| style.bg(palette.hover))
+            .child(ui::mirai_icon(if expanded { "chevron-down" } else { "chevron-right" }).text_color(palette.text_muted))
+            .child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text_muted).child("Debug console"))
+            .child(meta_text(line_count.to_string(), cx))
             .on_click(cx.listener(move |_this, _, _, cx| {
                 toggle_view.update(cx, |view, _| view.console_expanded = !view.console_expanded);
                 cx.notify();
@@ -55,7 +59,7 @@ impl MiraiWindow {
                         .size_full(),
                     ),
                 )
-                .child(div().px_3().pb_1().child(Input::new(&repl_input)))
+                .child(div().px(px(8.)).pb_1().child(Input::new(&repl_input).h(CONTROL_HEIGHT)))
         });
         v_flex().w_full().flex_none().child(header).children(body).into_any_element()
     }

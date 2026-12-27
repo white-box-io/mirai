@@ -1,9 +1,8 @@
 //! The result list: one header row per file, then its matching lines.
 
-use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::scroll::ScrollableElement as _;
-use gpui_kit::component::{ActiveTheme as _, Icon, h_flex};
+use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::*;
 use std::ops::Range;
 
@@ -11,6 +10,22 @@ use crate::folder_search::FileMatches;
 use crate::{SearchPanel, SearchPanelEvent};
 
 const LINE_NUMBER_WIDTH: Pixels = px(36.);
+const FILE_ROW_HEIGHT: Pixels = px(28.);
+const LINE_ROW_HEIGHT: Pixels = px(26.);
+const LIST_INSET: Pixels = px(6.);
+
+pub(crate) fn note_column() -> Div {
+    v_flex().w_full().flex_1().items_center().justify_center().gap(px(8.)).px(px(24.)).py(px(24.))
+}
+
+/// The empty and error states: an icon, one line and, when there is something to do, its button.
+pub(crate) fn state_note(icon: &'static str, line: &'static str, action: Option<AnyElement>, cx: &App) -> Div {
+    let palette = theme::palette(cx);
+    note_column()
+        .child(ui::mirai_icon(icon).text_color(palette.text_muted))
+        .child(div().text_center().text_size(ui::kit::tokens::text_ui(cx)).text_color(palette.text_soft).child(line))
+        .children(action)
+}
 
 enum Row {
     File(usize),
@@ -37,6 +52,7 @@ impl SearchPanel {
             .relative()
             .flex_1()
             .min_h_0()
+            .px(LIST_INSET)
             .child(uniform_list("search-results", count, cx.processor(move |this, range: Range<usize>, _, cx| this.render_rows(&rows, range, cx))).track_scroll(&self.scroll).size_full())
             .vertical_scrollbar(&self.scroll)
     }
@@ -58,23 +74,24 @@ impl SearchPanel {
     }
 
     fn render_file_row(&self, index: usize, file: &FileMatches, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
+        let palette = theme::palette(cx);
         let open = !self.collapsed.contains(&file.path);
         let (name, folder) = split_name(&file.relative);
         let path = file.path.clone();
         h_flex()
             .id(("search-file", index))
-            .h(theme::sizes::ROW_HEIGHT)
+            .h(FILE_ROW_HEIGHT)
             .w_full()
-            .px_2()
+            .px(px(8.))
             .gap_1()
             .items_center()
             .cursor_pointer()
-            .hover(|style| style.bg(theme.list_hover))
-            .child(Icon::new(if open { IconName::ChevronDown } else { IconName::ChevronRight }).size_4().text_color(theme.muted_foreground))
-            .child(div().min_w_0().truncate().text_sm().font_weight(FontWeight::SEMIBOLD).child(name))
-            .child(div().flex_1().min_w_0().truncate().text_xs().text_color(theme.muted_foreground).child(folder))
-            .child(div().flex_none().px_1p5().rounded(theme.radius).bg(theme.secondary).text_xs().text_color(theme.muted_foreground).child(file.match_count.to_string()))
+            .rounded(ui::kit::tokens::radius_md())
+            .hover(move |style| style.bg(palette.hover))
+            .child(ui::mirai_icon(if open { "chevron-down" } else { "chevron-right" }).text_color(palette.text_muted))
+            .child(div().min_w_0().truncate().text_size(ui::kit::tokens::text_ui(cx)).text_color(palette.text).child(name))
+            .child(div().flex_1().min_w_0().truncate().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text_muted).child(folder))
+            .child(div().flex_none().font_family(theme::CODE_FONT).text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text_muted).child(file.match_count.to_string()))
             .children(self.show_replace.then(|| {
                 let replace_path = file.path.clone();
                 let button = Button::new(("search-file-replace", index)).ghost().label("All").tooltip("Replace all in this file").on_click(cx.listener(move |this, _, _, cx| this.replace_in_file(replace_path.clone(), None, cx)));
@@ -84,23 +101,24 @@ impl SearchPanel {
     }
 
     fn render_line_row(&self, index: usize, file: &FileMatches, line_index: usize, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
+        let palette = theme::palette(cx);
         let line = &file.lines[line_index];
-        let highlight = HighlightStyle { background_color: Some(theme.warning.opacity(0.35)), ..Default::default() };
+        let highlight = HighlightStyle { background_color: Some(palette.amber.opacity(0.3)), ..Default::default() };
         let highlights = line.ranges.iter().map(|range| (range.clone(), highlight));
         let (path, line_number) = (file.path.clone(), line.line_number);
         h_flex()
             .id(("search-line", index))
-            .h(theme::sizes::ROW_HEIGHT)
+            .h(LINE_ROW_HEIGHT)
             .w_full()
-            .pl_6()
-            .pr_2()
+            .pl_4()
+            .pr(px(8.))
             .gap_2()
             .items_center()
             .cursor_pointer()
-            .hover(|style| style.bg(theme.list_hover))
-            .child(div().flex_none().w(LINE_NUMBER_WIDTH).text_xs().text_right().text_color(theme.muted_foreground).child(line_number.to_string()))
-            .child(div().flex_1().min_w_0().truncate().text_xs().font_family(theme::CODE_FONT).child(StyledText::new(line.preview.clone()).with_highlights(highlights)))
+            .rounded(ui::kit::tokens::radius_md())
+            .hover(move |style| style.bg(palette.hover))
+            .child(div().flex_none().w(LINE_NUMBER_WIDTH).text_xs().text_right().font_family(theme::CODE_FONT).text_color(palette.text_muted).child(line_number.to_string()))
+            .child(div().flex_1().min_w_0().truncate().text_xs().text_color(palette.text_soft).font_family(theme::CODE_FONT).child(StyledText::new(line.preview.clone()).with_highlights(highlights)))
             .children(self.show_replace.then(|| {
                 let replace_path = path.clone();
                 let button = Button::new(("search-line-replace", index)).ghost().label("Replace").tooltip("Replace on this line").on_click(cx.listener(move |this, _, _, cx| this.replace_in_file(replace_path.clone(), Some(line_number), cx)));

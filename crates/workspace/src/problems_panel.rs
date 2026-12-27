@@ -3,14 +3,16 @@
 use editor_pane::{FileProblems, Problem, ProblemSeverity};
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::*;
 use gpui_kit::prelude::FluentBuilder as _;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use crate::MiraiWindow;
+use crate::drawer::{list_row, meta_text, side_header, state_note};
 use crate::keymap::ToggleProblems;
+use crate::settings_kit::{CONTROL_HEIGHT, segment, segment_track};
 
 fn display_path(path: &Path, root: &str) -> String {
     let shown = path.strip_prefix(root).unwrap_or(path);
@@ -131,22 +133,23 @@ impl MiraiWindow {
 
     fn render_scope_row(&self, running: bool, cx: &mut Context<Self>) -> AnyElement {
         let project = self.problems_project_scope;
-        let switch = ui::segmented(cx)
-            .child(ui::segment("problems-scope-open", "Open files", !project, true, cx).on_click(cx.listener(|this, _, _, cx| this.set_problems_scope(false, cx))))
-            .child(ui::segment("problems-scope-project", "Project", project, false, cx).on_click(cx.listener(|this, _, _, cx| this.set_problems_scope(true, cx))));
+        let muted = ::theme::palette(cx).text_muted;
+        let switch = segment_track(cx)
+            .child(segment("problems-scope-open", !project, cx).child("Open files").on_click(cx.listener(|this, _, _, cx| this.set_problems_scope(false, cx))))
+            .child(segment("problems-scope-project", project, cx).child("Project").on_click(cx.listener(|this, _, _, cx| this.set_problems_scope(true, cx))));
         h_flex()
             .h(px(36.))
             .flex_none()
-            .px_3()
+            .px(px(8.))
             .gap_2()
             .items_center()
             .child(switch)
             .child(div().flex_1())
             .when(project && running, |row| {
-                row.child(h_flex().gap_1p5().items_center().text_sm().text_color(cx.theme().muted_foreground).child(ui::spinner(cx.theme().muted_foreground)).child("Running checks…"))
+                row.child(h_flex().gap_1p5().items_center().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(muted).child(ui::spinner(muted)).child("Running checks…"))
             })
             .when(project && !running, |row| {
-                row.child(Button::new("problems-run-checks").ghost().small().label("Run checks").on_click(cx.listener(|this, _, _, cx| {
+                row.child(Button::new("problems-run-checks").ghost().h(CONTROL_HEIGHT).label("Run checks").on_click(cx.listener(|this, _, _, cx| {
                     this.run_project_checks();
                     cx.notify();
                 })))
@@ -171,12 +174,12 @@ impl MiraiWindow {
     }
 
     fn render_task_controls(&self, cx: &mut Context<Self>) -> AnyElement {
-        let theme = cx.theme().clone();
+        let palette = ::theme::palette(cx);
         let Some(state) = self.task_runs.state.clone() else { return div().into_any_element() };
         let color = match &state {
-            crate::task_runs::RunState::Finished { code: Some(0), .. } => theme.muted_foreground,
-            crate::task_runs::RunState::Running(_) | crate::task_runs::RunState::Stopped(_) => theme.muted_foreground,
-            _ => theme.danger,
+            crate::task_runs::RunState::Finished { code: Some(0), .. } => palette.text_muted,
+            crate::task_runs::RunState::Running(_) | crate::task_runs::RunState::Stopped(_) => palette.text_muted,
+            _ => palette.red,
         };
         let showing_output = self.task_runs.show_output;
         h_flex()
@@ -216,23 +219,35 @@ impl MiraiWindow {
                 (true, false) => "No problems from the project's checks",
                 (false, _) => "No problems in the open files",
             };
-            ui::muted_row(empty, cx).into_any_element()
+            let run_checks = (project && !running).then(|| {
+                Button::new("problems-empty-run-checks")
+                    .outline()
+                    .h(CONTROL_HEIGHT)
+                    .label("Run checks")
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.run_project_checks();
+                        cx.notify();
+                    }))
+                    .into_any_element()
+            });
+            state_note("check-circle", empty, run_checks, cx).into_any_element()
         } else {
             let rows: Vec<AnyElement> = files.iter().enumerate().map(|(index, file)| self.render_file_problems(index, file, cx).into_any_element()).collect();
-            v_flex().w_full().children(rows).into_any_element()
+            v_flex().w_full().px(px(6.)).children(rows).into_any_element()
         };
         v_flex()
             .size_full()
+            .child(side_header("Problems", cx))
             .child(self.render_scope_row(running, cx))
             .child(
                 h_flex()
-                    .h(px(24.))
+                    .h(px(28.))
                     .flex_none()
-                    .px_3()
+                    .px(px(14.))
                     .gap_2()
                     .items_center()
-                    .text_sm()
-                    .text_color(cx.theme().muted_foreground)
+                    .text_size(ui::kit::tokens::text_ui_sm(cx))
+                    .text_color(::theme::palette(cx).text_muted)
                     .child(div().flex_1().child(summary(errors, warnings, notes)))
                     .when(!project, |row| row.child(self.render_task_controls(cx))),
             )
@@ -248,7 +263,7 @@ impl MiraiWindow {
     }
 
     fn render_file_problems(&self, file_index: usize, file: &FileProblems, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
+        let palette = ::theme::palette(cx);
         let collapsed = self.collapsed_problem_files.contains(&file.path);
         let rows: Vec<AnyElement> = if collapsed {
             Vec::new()
@@ -262,20 +277,12 @@ impl MiraiWindow {
         let path = file.path.clone();
         v_flex()
             .child(
-                h_flex()
-                    .id(SharedString::from(format!("problem-file-{file_index}")))
-                    .h(theme::sizes::ROW_HEIGHT)
-                    .px_3()
-                    .gap_2()
-                    .items_center()
-                    .text_sm()
-                    .cursor_pointer()
-                    .hover(|style| style.bg(theme.list_hover))
-                    .child(chevron.small().text_color(theme.muted_foreground))
-                    .child(ui::mirai_icon("file").small().text_color(theme.muted_foreground))
-                    .child(div().flex_none().child(name))
-                    .child(div().min_w_0().truncate().text_xs().text_color(theme.muted_foreground).child(dir))
-                    .child(div().text_xs().text_color(theme.muted_foreground).child(file.problems.len().to_string()))
+                list_row(SharedString::from(format!("problem-file-{file_index}")), false, cx)
+                    .child(chevron.text_color(palette.text_muted))
+                    .child(ui::mirai_icon("file").text_color(palette.text_muted))
+                    .child(div().flex_none().text_color(palette.text).child(name))
+                    .child(div().flex_1().min_w_0().truncate().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text_muted).child(dir))
+                    .child(meta_text(file.problems.len().to_string(), cx))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         toggle_membership(&mut this.collapsed_problem_files, &path);
                         cx.notify();
@@ -285,26 +292,18 @@ impl MiraiWindow {
     }
 
     fn render_problem(&self, file_index: usize, index: usize, path: &Path, problem: &Problem, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
+        let palette = ::theme::palette(cx);
         let (icon, color) = match problem.severity {
-            ProblemSeverity::Error => (ui::mirai_icon("x-circle"), theme.danger),
-            ProblemSeverity::Warning => (ui::mirai_icon("warning"), theme.warning),
-            ProblemSeverity::Info => (ui::mirai_icon("info"), theme.muted_foreground),
+            ProblemSeverity::Error => (ui::mirai_icon("x-circle"), palette.red),
+            ProblemSeverity::Warning => (ui::mirai_icon("warning"), palette.amber),
+            ProblemSeverity::Info => (ui::mirai_icon("info"), palette.text_muted),
         };
         let (path, line) = (path.to_path_buf(), problem.line + 1);
-        h_flex()
-            .id(SharedString::from(format!("problem-{file_index}-{index}")))
-            .h(theme::sizes::ROW_HEIGHT)
-            .pl_8()
-            .pr_3()
-            .gap_2()
-            .items_center()
-            .text_sm()
-            .cursor_pointer()
-            .hover(|style| style.bg(theme.list_hover))
-            .child(Icon::new(icon).small().text_color(color))
+        list_row(SharedString::from(format!("problem-{file_index}-{index}")), false, cx)
+            .pl(px(30.))
+            .child(icon.text_color(color))
             .child(div().flex_1().min_w_0().truncate().child(problem.message.clone()))
-            .child(div().flex_none().text_xs().text_color(theme.muted_foreground).child(format!("Ln {}, Col {}", line, problem.column + 1)))
+            .child(meta_text(format!("Ln {}, Col {}", line, problem.column + 1), cx))
             .on_click(cx.listener(move |this, _, window, cx| this.open_file_at(path.clone(), Some(line), window, cx)))
     }
 }

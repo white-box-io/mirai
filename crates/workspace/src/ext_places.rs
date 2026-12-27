@@ -8,11 +8,10 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
-use gpui_kit::component::{ActiveTheme as _, Sizable as _};
 use gpui_kit::*;
 use serde::{Deserialize, Serialize};
+use ui::kit::shell::icon_button::small_icon_button;
 
 use crate::MiraiWindow;
 use crate::layout_regions::{BottomTab, SideView};
@@ -154,10 +153,7 @@ impl MiraiWindow {
     pub(crate) fn ext_place_menu(&self, index: u16, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let current = self.ext_place(index, cx);
         let view = cx.entity();
-        Button::new(ElementId::Name(format!("ext-place-{index}").into()))
-            .ghost()
-            .with_size(px(22.))
-            .icon(ui::mirai_icon("more").text_color(cx.theme().muted_foreground))
+        small_icon_button(ElementId::Name(format!("ext-place-{index}").into()), "more", cx)
             .tooltip("Move view")
             .dropdown_menu(move |menu: PopupMenu, _, _| {
                 let mut menu = menu;

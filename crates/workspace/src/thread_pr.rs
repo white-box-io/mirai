@@ -3,10 +3,11 @@
 
 use agent::thread::PrLink;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::*;
 use hub::pr_status::PrStatus;
 
+use crate::settings_kit::CONTROL_HEIGHT;
 use crate::{MiraiWindow, NoticeExt as _};
 
 const MAX_CHECKS_SHOWN: usize = 6;
@@ -48,15 +49,15 @@ impl MiraiWindow {
     }
 
     pub(crate) fn render_pr_section(&self, thread_id: &str, cx: &mut Context<Self>) -> Option<Div> {
-        let theme = cx.theme().clone();
+        let palette = ::theme::palette(cx);
         let facts = self.pr_facts(thread_id)?;
-        let title = h_flex().items_center().gap_1().child(div().flex_1().text_xs().font_weight(FontWeight::MEDIUM).text_color(theme.muted_foreground).child("Pull request"));
-        let column = v_flex().gap_1().pb_3().mb_3().border_b_1().border_color(theme.border);
+        let title = h_flex().items_center().gap_1().child(div().flex_1().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text_muted).child("Pull request"));
+        let column = v_flex().gap_1().pb_3().mb_3().border_b_1().border_color(palette.line);
         let Some(link) = facts.link else {
             let watch_thread = thread_id.to_string();
             let button = Button::new("thread-pr-watch")
                 .outline()
-                .small()
+                .h(CONTROL_HEIGHT)
                 .icon(ui::mirai_icon("git-pull-request"))
                 .label("Watch pull request")
                 .tooltip("Find the pull request for this thread's branch and follow its checks")
@@ -70,25 +71,25 @@ impl MiraiWindow {
                 .gap_2()
                 .items_center()
                 .text_sm()
-                .child(ui::mirai_icon("git-pull-request").xsmall().text_color(theme.primary))
-                .child(div().font_weight(FontWeight::SEMIBOLD).child(format!("#{}", link.number)))
-                .child(div().flex_1().min_w_0().truncate().text_color(theme.muted_foreground).child(link.branch.clone())),
+                .child(ui::mirai_icon("git-pull-request").text_color(palette.text_muted))
+                .child(div().font_weight(FontWeight::MEDIUM).text_color(palette.text).child(format!("#{}", link.number)))
+                .child(div().flex_1().min_w_0().truncate().text_color(palette.text_muted).child(link.branch.clone())),
         );
         let Some(status) = facts.status else {
-            return Some(column.child(div().text_xs().text_color(theme.muted_foreground).child("Reading checks\u{2026} (only while Mirai has focus)")));
+            return Some(column.child(div().text_xs().text_color(palette.text_muted).child("Reading checks\u{2026} (only while Mirai has focus)")));
         };
         let mut summary = format!("{} · {} passed", state_text(&status.state), status.passed.len());
         if !status.failed.is_empty() { summary.push_str(&format!(" · {} failed", status.failed.len())); }
         if !status.pending.is_empty() { summary.push_str(&format!(" · {} running", status.pending.len())); }
         if let Some(review) = review_text(status.review_decision.as_deref()) { summary.push_str(&format!(" · {review}")); }
-        column = column.child(div().text_xs().text_color(theme.muted_foreground).child(summary));
+        column = column.child(div().text_xs().text_color(palette.text_muted).child(summary));
         for check in status.failed.iter().take(MAX_CHECKS_SHOWN) {
             column = column.child(
                 h_flex()
                     .gap_2()
                     .items_center()
                     .text_sm()
-                    .child(ui::mirai_icon("close").xsmall().text_color(theme.danger))
+                    .child(ui::mirai_icon("close").text_color(palette.red))
                     .child(div().flex_1().min_w_0().truncate().child(check.name.clone())),
             );
         }
@@ -99,8 +100,8 @@ impl MiraiWindow {
             column = column.child(
                 Button::new("thread-pr-fix")
                     .primary()
-                    .small()
-                    .icon(ui::mirai_icon("sparkle"))
+                    .h(CONTROL_HEIGHT)
+                    .icon(ui::mirai_icon("send"))
                     .label(if facts.gathering { "Reading logs\u{2026}" } else { "Send fixes to agent" })
                     .tooltip("Sends failed check logs and open review comments to this thread")
                     .disabled(facts.gathering)

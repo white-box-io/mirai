@@ -8,16 +8,25 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::scroll::ScrollableElement as _;
-use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use serde_json::Value;
+use ui::kit::shell::icon_button::small_icon_button;
 use vscode_debug::session::{StackFrame, Variable};
 
 use super::DebuggerStatus;
 use crate::MiraiWindow;
+use crate::drawer::{group_label, list_row, meta_text, side_header};
+use crate::settings_kit::CONTROL_HEIGHT;
 
 const INDENT: f32 = 12.;
+const TREE_ROW_HEIGHT: Pixels = px(26.);
+
+/// The line a section shows while it has nothing to list.
+fn empty_line(text: &'static str, cx: &App) -> Div {
+    div().px(px(8.)).py_1().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(::theme::palette(cx).text_muted).child(text)
+}
 
 /// View-only state: which sections are folded and the scroll handles. Kept in a keyed window
 /// entity, so the debugger state stays plain data.
@@ -94,12 +103,12 @@ fn short_file(path: &str) -> &str {
 }
 
 fn debug_checkbox(id: SharedString, checked: bool, cx: &App) -> Stateful<Div> {
-    let theme = cx.theme();
-    let checkbox = div().id(id).flex_none().size(px(14.)).rounded(ui::kit::tokens::radius_md()).flex().items_center().justify_center().cursor_pointer();
+    let palette = ::theme::palette(cx);
+    let checkbox = div().id(id).flex_none().size(px(14.)).rounded(ui::kit::tokens::radius_xs()).flex().items_center().justify_center().cursor_pointer();
     if checked {
-        checkbox.bg(theme.foreground).child(ui::mirai_icon("check").size(px(10.)).text_color(theme.background))
+        checkbox.bg(palette.text).child(ui::mirai_icon("check").size(px(10.)).text_color(palette.panel))
     } else {
-        checkbox.border_1().border_color(theme.muted_foreground)
+        checkbox.border_1().border_color(palette.text_muted)
     }
 }
 
@@ -134,24 +143,23 @@ impl MiraiWindow {
     }
 
     fn render_debug_header(&self, cx: &mut Context<Self>) -> AnyElement {
-        let theme = cx.theme().clone();
+        let palette = ::theme::palette(cx);
         let configs = &self.debugger.launch_configs;
         let labels: Vec<String> = configs.iter().map(|config| config.get("name").and_then(Value::as_str).unwrap_or("Unnamed").to_string()).collect();
         let selected = self.debugger.selected_config.min(labels.len().saturating_sub(1));
         let selected_label = labels.get(selected).cloned().unwrap_or_else(|| "No configurations".to_string());
         let status_text = match &self.debugger.status {
-            DebuggerStatus::Installing(label) => Some((format!("Installing {label}…"), theme.muted_foreground)),
-            DebuggerStatus::Starting => Some(("Starting…".to_string(), theme.muted_foreground)),
-            DebuggerStatus::Error(message) => Some((message.clone(), theme.danger)),
+            DebuggerStatus::Installing(label) => Some((format!("Installing {label}…"), palette.text_muted)),
+            DebuggerStatus::Starting => Some(("Starting…".to_string(), palette.text_muted)),
+            DebuggerStatus::Error(message) => Some((message.clone(), palette.red)),
             _ => None,
         };
         let active = matches!(self.debugger.status, DebuggerStatus::Running | DebuggerStatus::Paused { .. });
         let busy = matches!(self.debugger.status, DebuggerStatus::Installing(_) | DebuggerStatus::Starting);
         let view = cx.entity();
         let config_button = Button::new("debug-config")
-            .ghost()
-            .with_size(px(22.))
-            .rounded(ui::kit::tokens::button_radius())
+            .outline()
+            .h(CONTROL_HEIGHT)
             .label(selected_label)
             .disabled(configs.is_empty() || active)
             .dropdown_menu(move |menu, _, _| {
@@ -168,29 +176,19 @@ impl MiraiWindow {
                 }
                 ui::picker_menu(menu)
             });
-        h_flex()
-            .h(px(28.))
+        let start_button = (!active).then(|| small_icon_button("debug-start", "play", cx).tooltip("Start debugging (F5)").disabled(busy));
+        let header = side_header("Run and debug", cx).children(start_button.map(|button| button.on_click(cx.listener(|this, _, _, cx| this.debug_start(cx)))));
+        let config_row = h_flex()
             .flex_none()
-            .px_2()
-            .gap_1()
+            .px(px(8.))
+            .pb(px(8.))
+            .gap_2()
             .items_center()
             .border_b_1()
-            .border_color(theme.border)
+            .border_color(palette.line)
             .child(div().flex_1().min_w_0().child(config_button))
-            .when_some(status_text, |row, (text, color)| row.child(div().min_w_0().truncate().text_xs().text_color(color).child(text)))
-            .when(!active, |row| {
-                row.child(
-                    Button::new("debug-start")
-                        .ghost()
-                        .with_size(px(22.))
-                        .rounded(ui::kit::tokens::button_radius())
-                        .icon(ui::mirai_icon("play"))
-                        .tooltip("Start debugging (F5)")
-                        .disabled(busy)
-                        .on_click(cx.listener(|this, _, _, cx| this.debug_start(cx))),
-                )
-            })
-            .into_any_element()
+            .when_some(status_text, |row, (text, color)| row.child(div().min_w_0().truncate().text_xs().text_color(color).child(text)));
+        v_flex().flex_none().child(header).child(config_row).into_any_element()
     }
 
     fn render_debug_body(&self, state: &Entity<DebugViewState>, cx: &mut Context<Self>) -> AnyElement {
@@ -215,23 +213,19 @@ impl MiraiWindow {
         if breakpoints_open {
             self.push_breakpoint_rows(&mut rows, cx);
         }
-        v_flex().w_full().children(rows).into_any_element()
+        v_flex().w_full().px(px(6.)).children(rows).into_any_element()
     }
 
     fn debug_section_header(&self, title: &'static str, open: bool, section: &'static str, state: &Entity<DebugViewState>, cx: &mut Context<Self>) -> AnyElement {
-        let theme = cx.theme().clone();
+        let palette = ::theme::palette(cx);
         let view_state = state.clone();
-        h_flex()
+        group_label("", cx)
             .id(SharedString::from(format!("debug-section-{section}")))
-            .h(px(24.))
-            .flex_none()
-            .px_2()
-            .gap_1()
-            .items_center()
+            .rounded(ui::kit::tokens::radius_md())
             .cursor_pointer()
-            .hover(|style| style.bg(theme.list_hover))
-            .child(ui::mirai_icon(if open { "chevron-down" } else { "chevron-right" }).xsmall().text_color(theme.muted_foreground))
-            .child(div().text_xs().text_color(theme.muted_foreground).child(title))
+            .hover(move |style| style.bg(palette.hover))
+            .child(ui::mirai_icon(if open { "chevron-down" } else { "chevron-right" }).text_color(palette.text_muted))
+            .child(title)
             .on_click(cx.listener(move |_this, _, _, cx| {
                 view_state.update(cx, |view, _| view.toggle_section(section));
                 cx.notify();
@@ -240,9 +234,8 @@ impl MiraiWindow {
     }
 
     fn push_call_stack_rows(&self, rows: &mut Vec<AnyElement>, cx: &mut Context<Self>) {
-        let theme = cx.theme().clone();
         if self.debugger.threads.is_empty() {
-            rows.push(ui::muted_row("No threads", cx).into_any_element());
+            rows.push(empty_line("No threads", cx).into_any_element());
             return;
         }
         let active_thread = match &self.debugger.status {
@@ -251,17 +244,11 @@ impl MiraiWindow {
         };
         for thread in &self.debugger.threads {
             rows.push(
-                h_flex()
-                    .id(SharedString::from(format!("debug-thread-{}", thread.id)))
-                    .h(theme::sizes::ROW_HEIGHT)
-                    .flex_none()
-                    .px_2()
-                    .gap_1p5()
-                    .items_center()
-                    .text_sm()
-                    .child(ui::mirai_icon("threads").xsmall().text_color(theme.muted_foreground))
+                list_row(SharedString::from(format!("debug-thread-{}", thread.id)), false, cx)
+                    .h(TREE_ROW_HEIGHT)
+                    .child(ui::mirai_icon("threads").text_color(::theme::palette(cx).text_muted))
                     .child(div().flex_1().min_w_0().truncate().child(thread.name.clone()))
-                    .child(div().flex_none().text_xs().text_color(theme.muted_foreground).child(thread.state_label()))
+                    .child(meta_text(thread.state_label(), cx))
                     .into_any_element(),
             );
             if active_thread == Some(thread.id) {
@@ -273,27 +260,16 @@ impl MiraiWindow {
     }
 
     fn render_frame_row(&self, frame: &StackFrame, cx: &mut Context<Self>) -> AnyElement {
-        let theme = cx.theme().clone();
         let selected = self.debugger.selected_frame == Some(frame.id);
         let frame_id = frame.id;
         let path = frame.path().map(PathBuf::from);
         let line = frame.line;
         let location = format!("{}:{}", frame.source_name(), frame.line);
-        let selected_bg = ui::kit::tokens::sidebar_selected(cx);
-        h_flex()
-            .id(SharedString::from(format!("debug-frame-{frame_id}")))
-            .h(theme::sizes::ROW_HEIGHT)
-            .flex_none()
+        list_row(SharedString::from(format!("debug-frame-{frame_id}")), selected, cx)
+            .h(TREE_ROW_HEIGHT)
             .pl(px(22.))
-            .pr_2()
-            .gap_2()
-            .items_center()
-            .text_sm()
-            .cursor_pointer()
-            .when(selected, |row| row.bg(selected_bg))
-            .hover(|style| style.bg(theme.list_hover))
             .child(div().flex_1().min_w_0().truncate().child(frame.name.clone()))
-            .child(div().flex_none().text_xs().text_color(theme.muted_foreground).child(location))
+            .child(meta_text(location, cx))
             .on_click(cx.listener(move |this, _, window, cx| {
                 this.debug_select_frame(frame_id, cx);
                 if let Some(path) = path.clone() {
@@ -311,26 +287,18 @@ impl MiraiWindow {
     }
 
     fn push_variable_scope_rows(&self, rows: &mut Vec<AnyElement>, cx: &mut Context<Self>) {
-        let theme = cx.theme().clone();
+        let muted = ::theme::palette(cx).text_muted;
         if self.debugger.scopes.is_empty() {
-            rows.push(ui::muted_row("No variables", cx).into_any_element());
+            rows.push(empty_line("No variables", cx).into_any_element());
             return;
         }
         for scope in &self.debugger.scopes {
             let reference = scope.variables_reference;
             let expanded = self.debugger.variables.contains_key(&reference);
             rows.push(
-                h_flex()
-                    .id(SharedString::from(format!("debug-scope-{reference}")))
-                    .h(theme::sizes::ROW_HEIGHT)
-                    .flex_none()
-                    .px_2()
-                    .gap_1p5()
-                    .items_center()
-                    .text_sm()
-                    .cursor_pointer()
-                    .hover(|style| style.bg(theme.list_hover))
-                    .child(ui::mirai_icon(if expanded { "chevron-down" } else { "chevron-right" }).xsmall().text_color(theme.muted_foreground))
+                list_row(SharedString::from(format!("debug-scope-{reference}")), false, cx)
+                    .h(TREE_ROW_HEIGHT)
+                    .child(ui::mirai_icon(if expanded { "chevron-down" } else { "chevron-right" }).text_color(muted))
                     .child(div().flex_1().min_w_0().truncate().child(scope.name.clone()))
                     .on_click(cx.listener(move |this, _, _, cx| this.toggle_variable_node(reference, cx)))
                     .into_any_element(),
@@ -346,26 +314,19 @@ impl MiraiWindow {
     }
 
     fn push_variable_rows(&self, variable: &Variable, depth: usize, rows: &mut Vec<AnyElement>, cx: &mut Context<Self>) {
-        let theme = cx.theme().clone();
+        let palette = ::theme::palette(cx);
         let reference = variable.variables_reference;
         let expandable = reference > 0;
         let expanded = expandable && self.debugger.variables.contains_key(&reference);
-        let value_color = if variable.error { theme.danger } else { theme.muted_foreground };
+        let value_color = if variable.error { palette.red } else { palette.text_muted };
         let row_id = SharedString::from(format!("debug-variable-{reference}-{}-{depth}", variable.name));
         rows.push(
-            h_flex()
-                .id(row_id)
-                .h(theme::sizes::ROW_HEIGHT)
-                .flex_none()
+            list_row(row_id, false, cx)
+                .h(TREE_ROW_HEIGHT)
                 .pl(px(8. + depth as f32 * INDENT + 8.))
-                .pr_2()
                 .gap_1p5()
-                .items_center()
-                .text_sm()
-                .cursor_pointer()
-                .hover(|style| style.bg(theme.list_hover))
                 .when(expandable, |row| {
-                    row.child(ui::mirai_icon(if expanded { "chevron-down" } else { "chevron-right" }).xsmall().text_color(theme.muted_foreground))
+                    row.child(ui::mirai_icon(if expanded { "chevron-down" } else { "chevron-right" }).text_color(palette.text_muted))
                 })
                 .child(div().flex_none().child(variable.name.clone()))
                 .child(div().flex_1().min_w_0().truncate().text_xs().text_color(value_color).child(variable.value.clone()))
@@ -386,35 +347,25 @@ impl MiraiWindow {
     }
 
     fn push_watch_rows(&self, state: &Entity<DebugViewState>, rows: &mut Vec<AnyElement>, cx: &mut Context<Self>) {
-        let theme = cx.theme().clone();
+        let palette = ::theme::palette(cx);
         let watch_input = state.read(cx).watch_input.clone();
-        rows.push(div().px_2().py_1().child(Input::new(&watch_input)).into_any_element());
+        rows.push(div().px(px(2.)).py_1().child(Input::new(&watch_input).h(CONTROL_HEIGHT)).into_any_element());
         for watch in &self.debugger.watches {
             let id = watch.id.clone();
             let result = self.debugger.watch_results.iter().find(|result| result.id == watch.id);
             let (value_text, value_color) = match result {
-                Some(result) if result.error.is_some() => (result.error.clone().unwrap_or_default(), theme.danger),
-                Some(result) => (result.value.clone().unwrap_or_default(), theme.muted_foreground),
-                None => (String::new(), theme.muted_foreground),
+                Some(result) if result.error.is_some() => (result.error.clone().unwrap_or_default(), palette.red),
+                Some(result) => (result.value.clone().unwrap_or_default(), palette.text_muted),
+                None => (String::new(), palette.text_muted),
             };
             let remove_id = id.clone();
             rows.push(
-                h_flex()
-                    .id(SharedString::from(format!("debug-watch-{id}")))
-                    .h(theme::sizes::ROW_HEIGHT)
-                    .flex_none()
-                    .px_2()
-                    .gap_2()
-                    .items_center()
-                    .text_sm()
+                list_row(SharedString::from(format!("debug-watch-{id}")), false, cx)
+                    .h(TREE_ROW_HEIGHT)
                     .child(div().flex_none().child(watch.name.clone()))
                     .child(div().flex_1().min_w_0().truncate().text_xs().text_color(value_color).child(value_text))
                     .child(
-                        Button::new(SharedString::from(format!("debug-watch-remove-{id}")))
-                            .ghost()
-                            .with_size(px(20.))
-                            .rounded(ui::kit::tokens::button_radius())
-                            .icon(ui::mirai_icon("close").xsmall())
+                        small_icon_button(SharedString::from(format!("debug-watch-remove-{id}")), "close", cx)
                             .tooltip("Remove watch")
                             .on_click(cx.listener(move |this, _, _, cx| this.debug_remove_watch(remove_id.clone(), cx))),
                     )
@@ -424,28 +375,22 @@ impl MiraiWindow {
     }
 
     fn push_breakpoint_rows(&self, rows: &mut Vec<AnyElement>, cx: &mut Context<Self>) {
-        let theme = cx.theme().clone();
+        let palette = ::theme::palette(cx);
         if self.debugger.breakpoints.is_empty() {
-            rows.push(ui::muted_row("No breakpoints", cx).into_any_element());
+            rows.push(empty_line("No breakpoints", cx).into_any_element());
         }
         for breakpoint in &self.debugger.breakpoints {
             let id = breakpoint.id.clone();
             let enabled = breakpoint.enabled;
             let label = format!("{}:{}", short_file(&breakpoint.file), breakpoint.line);
             rows.push(
-                h_flex()
-                    .id(SharedString::from(format!("debug-breakpoint-{id}")))
-                    .h(theme::sizes::ROW_HEIGHT)
-                    .flex_none()
-                    .px_2()
-                    .gap_2()
-                    .items_center()
-                    .text_sm()
+                list_row(SharedString::from(format!("debug-breakpoint-{id}")), false, cx)
+                    .h(TREE_ROW_HEIGHT)
                     .child(
                         debug_checkbox(SharedString::from(format!("debug-breakpoint-toggle-{id}")), enabled, cx)
                             .on_click(cx.listener(move |this, _, _, cx| this.debug_set_breakpoint_enabled(id.clone(), !enabled, cx))),
                     )
-                    .child(ui::mirai_icon("circle").xsmall().text_color(if enabled { theme.danger } else { theme.muted_foreground }))
+                    .child(ui::mirai_icon("circle").text_color(if enabled { palette.red } else { palette.text_muted }))
                     .child(div().flex_1().min_w_0().truncate().child(label))
                     .into_any_element(),
             );
@@ -455,14 +400,8 @@ impl MiraiWindow {
             let enabled = filter.enabled;
             let label = if filter.label.is_empty() { filter.filter.clone() } else { filter.label.clone() };
             rows.push(
-                h_flex()
-                    .id(SharedString::from(format!("debug-filter-{name}")))
-                    .h(theme::sizes::ROW_HEIGHT)
-                    .flex_none()
-                    .px_2()
-                    .gap_2()
-                    .items_center()
-                    .text_sm()
+                list_row(SharedString::from(format!("debug-filter-{name}")), false, cx)
+                    .h(TREE_ROW_HEIGHT)
                     .child(
                         debug_checkbox(SharedString::from(format!("debug-filter-toggle-{name}")), enabled, cx)
                             .on_click(cx.listener(move |this, _, _, cx| this.debug_set_exception_filter(name.clone(), !enabled, cx))),

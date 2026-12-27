@@ -5,12 +5,14 @@
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::text::TextView;
-use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::row::{format_count, letter_icon};
 use super::{DetailTab, ExtensionsView};
+use crate::drawer::{card, list_row, loading_note, meta_text, state_note};
+use crate::settings_kit::CONTROL_HEIGHT;
 
 const HEADER_ICON: Pixels = px(128.);
 
@@ -49,17 +51,8 @@ impl ExtensionsView {
     }
 
     pub(super) fn render_detail(&mut self, cx: &mut Context<Self>) -> AnyElement {
-        let theme = cx.theme().clone();
         let Some(header) = self.header_facts() else {
-            return v_flex()
-                .flex_1()
-                .size_full()
-                .items_center()
-                .justify_center()
-                .gap_2()
-                .child(div().text_lg().text_color(theme.muted_foreground).child("Select an extension"))
-                .child(div().text_sm().text_color(theme.muted_foreground).child("Its details, features and changelog show here."))
-                .into_any_element();
+            return state_note("extensions", "Select an extension to see its details, features and changelog.", None, cx).h_full().justify_center().into_any_element();
         };
         let tab = self.selected.as_ref().map(|detail| detail.tab).unwrap_or_default();
         let body = match tab {
@@ -71,7 +64,7 @@ impl ExtensionsView {
             .flex_1()
             .min_w_0()
             .h_full()
-            .bg(theme.background)
+            .bg(::theme::palette(cx).panel)
             .child(self.render_detail_header(&header, cx))
             .child(self.render_detail_tabs(tab, cx))
             .child(div().flex_1().min_h_0().child(body))
@@ -79,7 +72,7 @@ impl ExtensionsView {
     }
 
     fn render_detail_header(&mut self, header: &Header, cx: &mut Context<Self>) -> AnyElement {
-        let theme = cx.theme().clone();
+        let palette = ::theme::palette(cx);
         let icon = match self.icon_for(&header.id, header.icon_url.as_deref(), cx) {
             Some(path) => img(path).size(HEADER_ICON).flex_none().into_any_element(),
             None => letter_icon(&header.name, HEADER_ICON, cx),
@@ -88,8 +81,8 @@ impl ExtensionsView {
             .gap_3()
             .items_center()
             .text_sm()
-            .text_color(theme.muted_foreground)
-            .child(h_flex().gap_1().items_center().child(div().text_color(theme.foreground).child(header.publisher.clone())).when(header.verified, |line| line.child(div().text_color(theme.primary).child("✓"))))
+            .text_color(palette.text_muted)
+            .child(h_flex().gap_1().items_center().child(div().text_color(palette.text).child(header.publisher.clone())).when(header.verified, |line| line.child(div().text_color(palette.text_soft).child("✓"))))
             .when_some(header.downloads, |line, downloads| line.child(div().child("|")).child(format!("⤓ {}", format_count(downloads))))
             .when_some(header.rating.filter(|rating| *rating > 0.), |line, rating| line.child(div().child("|")).child(format!("{} ({})", stars(rating), header.reviews)));
         h_flex()
@@ -109,11 +102,11 @@ impl ExtensionsView {
                         h_flex()
                             .gap_2()
                             .items_baseline()
-                            .child(div().text_2xl().font_weight(FontWeight::SEMIBOLD).text_color(theme.foreground).child(header.name.clone()))
-                            .when(!header.version.is_empty(), |line| line.child(div().px_1p5().rounded_sm().bg(theme.secondary).text_xs().text_color(theme.muted_foreground).child(format!("v{}", header.version)))),
+                            .child(div().text_2xl().font_weight(FontWeight::MEDIUM).text_color(palette.text).child(header.name.clone()))
+                            .when(!header.version.is_empty(), |line| line.child(meta_text(format!("v{}", header.version), cx))),
                     )
                     .child(facts)
-                    .child(div().text_sm().text_color(theme.foreground).child(header.description.clone()))
+                    .child(div().text_sm().text_color(palette.text_soft).child(header.description.clone()))
                     .child(self.render_detail_buttons(&header.id, cx)),
             )
             .into_any_element()
@@ -123,12 +116,12 @@ impl ExtensionsView {
         let buttons = h_flex().gap_2().pt_1().items_center();
         if self.is_busy(id) {
             let label = if self.is_vscode_installed(id) { "Working…" } else { "Installing…" };
-            return buttons.child(Button::new("ext-detail-busy").small().primary().label(label).disabled(true)).into_any_element();
+            return buttons.child(Button::new("ext-detail-busy").primary().h(CONTROL_HEIGHT).label(label).disabled(true)).into_any_element();
         }
         let id = id.to_owned();
         let Some(installed_id) = self.installed(&id).map(|extension| extension.id.clone()) else {
             return buttons
-                .child(Button::new("ext-detail-install").small().primary().label("Install").on_click(cx.listener(move |this, _, _, cx| this.install_vscode(id.clone(), cx))))
+                .child(Button::new("ext-detail-install").primary().h(CONTROL_HEIGHT).label("Install").on_click(cx.listener(move |this, _, _, cx| this.install_vscode(id.clone(), cx))))
                 .into_any_element();
         };
         let disabled = self.is_disabled(&installed_id);
@@ -136,51 +129,38 @@ impl ExtensionsView {
         let (update_id, toggle_id, remove_id) = (installed_id.clone(), installed_id.clone(), installed_id);
         buttons
             .when_some(update, |buttons, version| {
-                buttons.child(Button::new("ext-detail-update").small().primary().label(format!("Update to v{version}")).on_click(cx.listener(move |this, _, _, cx| this.install_vscode(update_id.clone(), cx))))
+                buttons.child(Button::new("ext-detail-update").primary().h(CONTROL_HEIGHT).label(format!("Update to v{version}")).on_click(cx.listener(move |this, _, _, cx| this.install_vscode(update_id.clone(), cx))))
             })
-            .child(Button::new("ext-detail-toggle").small().outline().label(if disabled { "Enable" } else { "Disable" }).on_click(cx.listener(move |this, _, _, cx| this.set_vscode_disabled(toggle_id.clone(), !disabled, cx))))
-            .child(Button::new("ext-detail-uninstall").small().outline().label("Uninstall").on_click(cx.listener(move |this, _, _, cx| this.uninstall_vscode(remove_id.clone(), cx))))
-            .when(disabled, |buttons| buttons.child(div().text_xs().text_color(cx.theme().muted_foreground).child("This extension is disabled.")))
+            .child(Button::new("ext-detail-toggle").outline().h(CONTROL_HEIGHT).label(if disabled { "Enable" } else { "Disable" }).on_click(cx.listener(move |this, _, _, cx| this.set_vscode_disabled(toggle_id.clone(), !disabled, cx))))
+            .child(Button::new("ext-detail-uninstall").danger().h(CONTROL_HEIGHT).label("Uninstall").on_click(cx.listener(move |this, _, _, cx| this.uninstall_vscode(remove_id.clone(), cx))))
+            .when(disabled, |buttons| buttons.child(div().text_xs().text_color(::theme::palette(cx).text_muted).child("This extension is disabled.")))
             .into_any_element()
     }
 
     fn render_detail_tabs(&self, current: DetailTab, cx: &mut Context<Self>) -> AnyElement {
-        let theme = cx.theme().clone();
+        let line = ::theme::palette(cx).line;
         let tab = |id: &'static str, label: &'static str, tab: DetailTab, cx: &mut Context<Self>| {
-            let active = tab == current;
-            div()
-                .id(id)
-                .px_1()
-                .py_1p5()
-                .cursor_pointer()
-                .text_xs()
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(if active { theme.foreground } else { theme.muted_foreground })
-                .border_b_1()
-                .border_color(if active { theme.primary } else { gpui_kit::transparent_black() })
-                .hover(|tab| tab.text_color(theme.foreground))
-                .child(label)
-                .on_click(cx.listener(move |this, _, _, cx| this.set_detail_tab(tab, cx)))
+            list_row(id, tab == current, cx).w_auto().child(label).on_click(cx.listener(move |this, _, _, cx| this.set_detail_tab(tab, cx)))
         };
         h_flex()
             .flex_none()
             .px_5()
-            .gap_5()
+            .pb_2()
+            .gap(px(2.))
             .border_b_1()
-            .border_color(theme.border)
-            .child(tab("ext-tab-details", "DETAILS", DetailTab::Details, cx))
-            .child(tab("ext-tab-features", "FEATURES", DetailTab::Features, cx))
-            .child(tab("ext-tab-changelog", "CHANGELOG", DetailTab::Changelog, cx))
+            .border_color(line)
+            .child(tab("ext-tab-details", "Details", DetailTab::Details, cx))
+            .child(tab("ext-tab-features", "Features", DetailTab::Features, cx))
+            .child(tab("ext-tab-changelog", "Changelog", DetailTab::Changelog, cx))
             .into_any_element()
     }
 
     fn render_markdown_pane(&self, id: &'static str, readme: bool, cx: &mut Context<Self>) -> AnyElement {
-        let theme = cx.theme().clone();
         let detail = self.selected.as_ref();
         let text = if readme { detail.and_then(|detail| detail.readme.clone()) } else { detail.and_then(|detail| detail.changelog.clone()) };
         let content = match text {
-            None => div().text_sm().text_color(theme.muted_foreground).child("Loading…").into_any_element(),
-            Some(text) if text.trim().is_empty() => div().text_sm().text_color(theme.muted_foreground).child(if readme { "This extension has no README." } else { "This extension has no changelog." }).into_any_element(),
+            None => loading_note("Loading…", cx).into_any_element(),
+            Some(text) if text.trim().is_empty() => state_note("extensions", if readme { "This extension has no README." } else { "This extension has no changelog." }, None, cx).into_any_element(),
             Some(text) => {
                 let key = format!("{id}-{}", detail.map(|detail| detail.id.as_str()).unwrap_or_default());
                 TextView::markdown(SharedString::from(key), text).selectable(true).into_any_element()
@@ -190,27 +170,27 @@ impl ExtensionsView {
     }
 
     fn render_features(&self, cx: &mut Context<Self>) -> AnyElement {
-        let theme = cx.theme().clone();
+        let palette = ::theme::palette(cx);
         let groups = self.selected.as_ref().and_then(|detail| detail.features.clone());
         let content: Vec<AnyElement> = match groups {
-            None => vec![div().text_sm().text_color(theme.muted_foreground).child("Loading…").into_any_element()],
-            Some(groups) if groups.is_empty() => vec![div().text_sm().text_color(theme.muted_foreground).child("This extension adds no features VS Code lists.").into_any_element()],
+            None => vec![loading_note("Loading…", cx).into_any_element()],
+            Some(groups) if groups.is_empty() => vec![state_note("extensions", "This extension adds no features VS Code lists.", None, cx).into_any_element()],
             Some(groups) => groups
                 .into_iter()
                 .map(|group| {
                     let count = group.items.len();
                     v_flex()
                         .gap_1()
-                        .child(h_flex().gap_2().items_center().child(div().text_sm().font_weight(FontWeight::SEMIBOLD).text_color(theme.foreground).child(group.title)).child(div().px_1p5().rounded_full().bg(theme.secondary).text_xs().text_color(theme.muted_foreground).child(count.to_string())))
+                        .child(h_flex().gap_2().items_center().child(div().text_sm().font_weight(FontWeight::MEDIUM).text_color(palette.text).child(group.title)).child(meta_text(count.to_string(), cx)))
                         .child(
-                            v_flex().border_1().border_color(theme.border).rounded_md().children(group.items.into_iter().take(200).enumerate().map(|(position, (name, about))| {
+                            card(cx).children(group.items.into_iter().take(200).enumerate().map(|(position, (name, about))| {
                                 h_flex()
                                     .px_3()
                                     .py_1p5()
                                     .gap_4()
-                                    .when(position > 0, |row| row.border_t_1().border_color(theme.border))
-                                    .child(div().w(px(280.)).flex_none().truncate().text_xs().font_family("monospace").text_color(theme.foreground).child(name))
-                                    .child(div().flex_1().min_w_0().text_xs().text_color(theme.muted_foreground).child(about))
+                                    .when(position > 0, |row| row.border_t_1().border_color(palette.line))
+                                    .child(div().w(px(280.)).flex_none().truncate().text_xs().font_family(::theme::CODE_FONT).text_color(palette.text).child(name))
+                                    .child(div().flex_1().min_w_0().text_xs().text_color(palette.text_muted).child(about))
                             })),
                         )
                         .into_any_element()

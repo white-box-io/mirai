@@ -4,13 +4,15 @@
 use git_core::branch::{BranchCommit, BranchFile};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
-use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use office::side_by_side::{Line, RowKind, SideRow};
+use ui::kit::shell::icon_button::small_icon_button;
 
 use crate::changes_view::{line_counts_label, split_path};
 use crate::git_cli::LineCounts;
+use crate::panel_pieces::{CONTROL_HEIGHT, ROW_HEIGHT, group_label, list_row, loading_note, meta_text, state_note};
 use crate::{GitPanel, GitPanelEvent};
 
 /// "Review all" puts at most this many files in one tab, so a huge branch stays quick to open.
@@ -51,12 +53,11 @@ fn file_heading_row(file: &BranchFile) -> SideRow {
 }
 
 fn status_color(status: char, cx: &App) -> Hsla {
-    let theme = cx.theme();
+    let palette = theme::palette(cx);
     match status {
-        'A' => theme.success,
-        'D' => theme.danger,
-        'R' => theme.info,
-        _ => theme.warning,
+        'A' => palette.green,
+        'D' => palette.red,
+        _ => palette.amber,
     }
 }
 
@@ -138,30 +139,37 @@ impl GitPanel {
     }
 
     pub(crate) fn render_branch(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
         let review = &self.branch;
         let body: AnyElement = if !review.loaded {
-            v_flex().size_full().items_center().justify_center().child(ui::spinner(theme.muted_foreground)).into_any_element()
+            loading_note("Comparing the branch…", cx).into_any_element()
         } else if let Some(error) = review.error.clone() {
-            ui::muted_row(error, cx).into_any_element()
+            let retry = self.branch_reload_button("git-branch-retry", "Retry", cx);
+            state_note("warning", error, Some(retry), cx).into_any_element()
         } else if review.files.is_empty() && review.commits.is_empty() {
-            ui::muted_row(format!("Nothing changed since {}", review.base), cx).into_any_element()
+            let line = format!("Nothing changed since {}", review.base);
+            let refresh = self.branch_reload_button("git-branch-empty-refresh", "Refresh", cx);
+            state_note("branch", line, Some(refresh), cx).into_any_element()
         } else {
             v_flex()
                 .id("git-branch-review")
                 .size_full()
+                .px(px(6.))
                 .overflow_y_scroll()
-                .child(section_label(plural(review.commits.len(), "commit"), cx))
+                .child(group_label(plural(review.commits.len(), "commit"), cx))
                 .children(review.commits.iter().enumerate().map(|(index, commit)| commit_row(index, commit, cx).into_any_element()))
-                .child(section_label(plural(review.files.len(), "changed file"), cx))
+                .child(group_label(plural(review.files.len(), "changed file"), cx))
                 .children(review.files.iter().enumerate().map(|(index, file)| self.branch_file_row(index, file, cx).into_any_element()))
                 .into_any_element()
         };
         v_flex().size_full().child(self.render_branch_header(cx)).child(div().flex_1().min_h_0().child(body))
     }
 
+    fn branch_reload_button(&self, id: &'static str, label: &'static str, cx: &mut Context<Self>) -> AnyElement {
+        Button::new(id).outline().h(CONTROL_HEIGHT).label(label).on_click(cx.listener(|this, _, _, cx| this.load_branch_review(cx))).into_any_element()
+    }
+
     fn render_branch_header(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
+        let palette = theme::palette(cx);
         let review = &self.branch;
         let base_label = if review.base.is_empty() { "…".to_string() } else { review.base.clone() };
         let branches: Vec<String> = self.snapshot.as_ref().map(|snapshot| snapshot.branches.iter().filter(|branch| !branch.current).map(|branch| branch.name.clone()).collect()).unwrap_or_default();
@@ -174,24 +182,21 @@ impl GitPanel {
             .gap_1()
             .items_center()
             .border_b_1()
-            .border_color(theme.sidebar_border)
-            .child(div().flex_none().text_sm().text_color(theme.muted_foreground).child("Compared with"))
+            .border_color(palette.line)
+            .child(div().flex_none().text_sm().text_color(palette.text_muted).child("Compared with"))
             .child(
                 Button::new("git-branch-base")
                     .ghost()
-                    .small()
+                    .h(CONTROL_HEIGHT)
                     .label(base_label)
                     .dropdown_caret(true)
                     .tooltip("The branch these changes are compared with")
                     .dropdown_menu(move |menu, _, _| base_menu(menu, &branches, chosen.as_deref(), &panel)),
             )
             .child(div().flex_1())
-            .when(review.loading, |row| row.child(ui::spinner(theme.muted_foreground)))
+            .when(review.loading, |row| row.child(ui::spinner(palette.text_muted)))
             .child(
-                Button::new("git-branch-refresh")
-                    .ghost()
-                    .with_size(ui::ICON_BUTTON)
-                    .icon(ui::mirai_icon("refresh"))
+                small_icon_button("git-branch-refresh", "refresh", cx)
                     .tooltip("Read the branch again")
                     .disabled(review.loading)
                     .on_click(cx.listener(|this, _, _, cx| this.load_branch_review(cx))),
@@ -199,7 +204,7 @@ impl GitPanel {
             .child(
                 Button::new("git-branch-review-all")
                     .ghost()
-                    .small()
+                    .h(CONTROL_HEIGHT)
                     .label("Review all")
                     .tooltip("Every changed file in one diff tab")
                     .disabled(review.files.is_empty())
@@ -208,7 +213,7 @@ impl GitPanel {
     }
 
     fn branch_file_row(&self, index: usize, file: &BranchFile, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
+        let muted = theme::palette(cx).text_muted;
         let (name, folder) = split_path(&file.path);
         let color = status_color(file.status, cx);
         let chosen = file.clone();
@@ -216,40 +221,28 @@ impl GitPanel {
             Some(old) => format!("{folder}  (was {old})"),
             None => folder.to_string(),
         };
-        h_flex()
-            .id(("git-branch-file", index))
-            .h(theme::sizes::ROW_HEIGHT)
-            .w_full()
-            .px_2()
-            .gap_2()
-            .items_center()
-            .cursor_pointer()
-            .hover(|style| style.bg(theme.foreground.opacity(0.08)))
-            .child(div().w(px(12.)).flex_none().text_xs().font_weight(FontWeight::SEMIBOLD).text_color(color).child(file.status.to_string()))
-            .child(div().flex_none().max_w_3_5().truncate().text_sm().child(name.to_string()))
-            .child(div().flex_1().min_w_0().truncate().text_xs().text_color(theme.muted_foreground).child(folder))
+        list_row(("git-branch-file", index), false, cx)
+            .child(div().w(px(12.)).flex_none().font_family(theme::CODE_FONT).text_xs().text_color(color).child(file.status.to_string()))
+            .child(div().flex_none().max_w_3_5().truncate().child(name.to_string()))
+            .child(div().flex_1().min_w_0().truncate().text_xs().text_color(muted).child(folder))
             .child(line_counts_label(LineCounts { added: file.added, removed: file.removed }, cx))
             .on_click(cx.listener(move |this, _, _, cx| this.show_branch_file(chosen.clone(), cx)))
     }
 }
 
-fn section_label(text: String, cx: &App) -> impl IntoElement + use<> {
-    let muted = cx.theme().muted_foreground;
-    div().px_2().pt_2().pb_1().text_xs().font_weight(FontWeight::SEMIBOLD).text_color(muted).child(text)
-}
-
 fn commit_row(index: usize, commit: &BranchCommit, cx: &App) -> impl IntoElement + use<> {
-    let theme = cx.theme().clone();
+    let palette = theme::palette(cx);
     h_flex()
         .id(("git-branch-commit", index))
-        .h(theme::sizes::ROW_HEIGHT)
+        .h(ROW_HEIGHT)
         .w_full()
+        .flex_none()
         .px_2()
         .gap_2()
         .items_center()
-        .child(ui::mirai_icon("commit").small().text_color(theme.muted_foreground))
+        .child(ui::mirai_icon("commit").small().text_color(palette.text_muted))
         .child(div().flex_1().min_w_0().truncate().text_sm().child(commit.subject.clone()))
-        .child(div().flex_none().text_xs().font_family(theme::CODE_FONT).text_color(theme.muted_foreground).child(commit.short_hash.clone()))
+        .child(meta_text(commit.short_hash.clone(), cx))
 }
 
 fn base_menu(menu: PopupMenu, branches: &[String], chosen: Option<&str>, panel: &Entity<GitPanel>) -> PopupMenu {

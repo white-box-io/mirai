@@ -6,7 +6,7 @@ use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{Input, Textarea};
 use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenuItem};
 use gpui_kit::component::scroll::ScrollableElement as _;
-use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -15,7 +15,8 @@ use std::ops::Range;
 use crate::GitPanel;
 use crate::change_tree::{ChangeRow, Section};
 use crate::git_cli::{ChangedFile, LineCounts};
-use crate::status_style::{status_icon, status_style};
+use crate::panel_pieces::{CONTROL_HEIGHT, ROW_HEIGHT, list_row, meta_text, state_note};
+use crate::status_style::{status_badge, status_style};
 
 const INDENT: f32 = 16.;
 const ROW_PADDING: f32 = 8.;
@@ -30,13 +31,14 @@ pub fn split_path(path: &str) -> (&str, &str) {
 }
 
 pub fn line_counts_label(counts: LineCounts, cx: &App) -> impl IntoElement + use<> {
-    let theme = cx.theme().clone();
+    let palette = theme::palette(cx);
     h_flex()
         .flex_none()
         .gap_1()
         .text_xs()
-        .child(div().text_color(theme.success).child(format!("+{}", counts.added)))
-        .child(div().text_color(theme.danger).child(format!("\u{2212}{}", counts.removed)))
+        .font_family(theme::CODE_FONT)
+        .child(div().text_color(palette.green).child(format!("+{}", counts.added)))
+        .child(div().text_color(palette.red).child(format!("\u{2212}{}", counts.removed)))
 }
 
 fn row_left_padding(depth: usize) -> Pixels {
@@ -56,39 +58,32 @@ impl GitPanel {
         v_flex().size_full().children(banners).child(div().flex_1().min_h_0().child(body)).child(self.render_top_bar(cx)).child(self.render_commit_box(cx))
     }
 
-    fn render_clean_state(&self, cx: &App) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
-        v_flex()
-            .size_full()
-            .items_center()
-            .justify_center()
-            .gap_2()
-            .child(ui::mirai_icon("check-circle").size_8().text_color(theme.success.opacity(0.7)))
-            .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).child("No local changes"))
-            .child(div().text_xs().text_color(theme.muted_foreground).child("Edit a file and it shows up here."))
+    fn render_clean_state(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let refresh = Button::new("git-clean-refresh").outline().h(CONTROL_HEIGHT).label("Refresh").on_click(cx.listener(|this, _, _, cx| this.refresh(cx)));
+        state_note("check-circle", "No local changes. Edit a file and it shows up here.", Some(refresh.into_any_element()), cx)
     }
 
     fn render_file_list(&self, file_count: usize, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let row_count = self.change_rows.len();
         let list = uniform_list("git-files", row_count, cx.processor(|this, range: Range<usize>, _, cx| this.render_change_rows(range, cx))).track_scroll(&self.files_scroll).size_full();
-        v_flex().size_full().child(self.render_changes_bar(file_count, cx)).child(div().relative().flex_1().min_h_0().child(list).vertical_scrollbar(&self.files_scroll))
+        v_flex().size_full().child(self.render_changes_bar(file_count, cx)).child(div().relative().flex_1().min_h_0().px(px(6.)).child(list).vertical_scrollbar(&self.files_scroll))
     }
 
     fn render_changes_bar(&self, file_count: usize, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
+        let palette = theme::palette(cx);
         // Some entries (nested repositories) never stage, so "everything staged" may never be true: any staged file offers Unstage All.
         let all_staged = self.staged_count > 0;
         let label = format!("{file_count} Change{}", if file_count == 1 { "" } else { "s" });
         h_flex()
-            .h(theme::sizes::ROW_HEIGHT)
+            .h(ROW_HEIGHT)
             .flex_none()
-            .pl(px(ROW_PADDING))
-            .pr_1()
+            .pl(px(14.))
+            .pr(px(6.))
             .gap_1()
             .items_center()
             .border_b_1()
-            .border_color(theme.sidebar_border)
-            .child(div().flex_1().text_xs().text_color(theme.muted_foreground).child(label))
+            .border_color(palette.line)
+            .child(div().flex_1().text_xs().text_color(palette.text_muted).child(label))
             .child(
                 Button::new("git-stage-all")
                     .ghost()
@@ -120,24 +115,16 @@ impl GitPanel {
     }
 
     fn render_section_header(&self, index: usize, section: Section, count: usize, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
+        let muted = theme::palette(cx).text_muted;
         let collapsed = self.collapsed_sections.contains(&section);
         let staged = self.section_staged_count(section);
         let panel = cx.entity();
-        h_flex()
-            .id(("git-section", index))
-            .h(theme::sizes::ROW_HEIGHT)
-            .w_full()
-            .pl(px(ROW_PADDING))
-            .pr_2()
+        list_row(("git-section", index), false, cx)
             .gap_1()
-            .items_center()
-            .cursor_pointer()
-            .hover(|style| style.bg(theme.foreground.opacity(0.06)))
             .on_click(cx.listener(move |this, _, _, cx| this.toggle_section_collapsed(section, cx)))
-            .child(ui::mirai_icon(if collapsed { "chevron-right" } else { "chevron-down" }).xsmall().text_color(theme.muted_foreground))
-            .child(div().flex_1().text_xs().text_color(theme.muted_foreground).child(section.title()))
-            .child(div().px_1().rounded(ui::kit::tokens::radius_md()).bg(theme.muted).text_xs().text_color(theme.muted_foreground).child(count.to_string()))
+            .child(ui::mirai_icon(if collapsed { "chevron-right" } else { "chevron-down" }).xsmall().text_color(muted))
+            .child(div().flex_1().text_xs().text_color(muted).child(section.title()))
+            .child(meta_text(count.to_string(), cx))
             .child(
                 Checkbox::new(("git-section-check", index))
                     .checked(staged == count)
@@ -151,7 +138,7 @@ impl GitPanel {
     }
 
     fn render_file_row(&self, index: usize, file: &ChangedFile, depth: usize, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
+        let guide_color = theme::palette(cx).line;
         let style = status_style(file, cx);
         let counts = self.snapshot.as_ref().and_then(|snapshot| snapshot.counts.get(&file.path).copied());
         let selected = self.selected_path.as_deref() == Some(file.path.as_str());
@@ -160,23 +147,15 @@ impl GitPanel {
         let panel = cx.entity();
         let meaning = style.meaning;
         let (for_menu, for_check, for_open) = (file.clone(), file.clone(), file.clone());
-        h_flex()
-            .id(("git-file-row", index))
+        list_row(("git-file-row", index), selected, cx)
             .relative()
-            .h(theme::sizes::ROW_HEIGHT)
-            .w_full()
             .pl(row_left_padding(depth))
-            .pr_2()
             .gap_1p5()
-            .items_center()
-            .cursor_pointer()
-            .children(indent_guides(depth, theme.border.opacity(0.6)))
-            .when(selected, |row| row.bg(theme.primary.opacity(0.18)))
-            .when(!selected, |row| row.hover(|style| style.bg(theme.foreground.opacity(0.06))))
+            .children(indent_guides(depth, guide_color))
             .tooltip(move |window, cx| gpui_kit::component::tooltip::Tooltip::new(meaning).build(window, cx))
             .on_click(cx.listener(move |this, _, _, cx| this.show_working_diff(for_open.clone(), cx)))
-            .child(status_icon(&style))
-            .child(div().flex_1().min_w_0().truncate().text_sm().child(name))
+            .child(status_badge(&style))
+            .child(div().flex_1().min_w_0().truncate().child(name))
             .when_some(counts, |row, counts| row.child(line_counts_label(counts, cx)))
             .child(
                 Checkbox::new(("git-file-check", index))
@@ -195,7 +174,7 @@ impl GitPanel {
     }
 
     fn render_commit_box(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
+        let line = theme::palette(cx).line;
         let staged = self.staged_count;
         let summary_empty = self.summary.read(cx).value().trim().is_empty();
         let label = if staged == 0 { "Commit".to_string() } else { format!("Commit {staged}") };
@@ -204,13 +183,14 @@ impl GitPanel {
             .p_2()
             .gap_1p5()
             .border_t_1()
-            .border_color(theme.sidebar_border)
-            .child(Input::new(&self.summary))
+            .border_color(line)
+            .child(Input::new(&self.summary).h(CONTROL_HEIGHT))
             .child(Textarea::new(&self.description))
             .child(
                 h_flex().gap_2().items_center().child(div().flex_1()).child(
                     Button::new("git-commit")
                         .primary()
+                        .h(CONTROL_HEIGHT)
                         .label(label)
                         .tooltip("Commit the ticked files")
                         .disabled(staged == 0 || summary_empty || self.busy)
@@ -221,12 +201,12 @@ impl GitPanel {
     }
 
     fn render_undo_row(&self, summary: String, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
+        let palette = theme::palette(cx);
         h_flex()
             .gap_2()
             .items_center()
-            .child(ui::mirai_icon("commit").small().text_color(theme.success))
-            .child(div().flex_1().min_w_0().truncate().text_xs().text_color(theme.muted_foreground).child(summary))
+            .child(ui::mirai_icon("commit").small().text_color(palette.green))
+            .child(div().flex_1().min_w_0().truncate().text_xs().text_color(palette.text_muted).child(summary))
             .child(
                 Button::new("git-undo-commit")
                     .ghost()
@@ -240,18 +220,18 @@ impl GitPanel {
 }
 
 fn render_folder_row(label: &str, depth: usize, cx: &App) -> impl IntoElement + use<> {
-    let theme = cx.theme();
+    let palette = theme::palette(cx);
     h_flex()
         .relative()
-        .h(theme::sizes::ROW_HEIGHT)
+        .h(ROW_HEIGHT)
         .w_full()
         .pl(row_left_padding(depth))
         .pr_2()
         .gap_1p5()
         .items_center()
-        .children(indent_guides(depth, theme.border.opacity(0.6)))
-        .child(ui::mirai_icon("folder-open").small().text_color(theme.muted_foreground))
-        .child(div().flex_1().min_w_0().truncate().text_sm().text_color(theme.muted_foreground).child(label.to_string()))
+        .children(indent_guides(depth, palette.line))
+        .child(ui::mirai_icon("folder-open").small().text_color(palette.text_muted))
+        .child(div().flex_1().min_w_0().truncate().text_sm().text_color(palette.text_muted).child(label.to_string()))
 }
 
 fn file_menu(popup: gpui_kit::component::menu::PopupMenu, panel: &Entity<GitPanel>, file: &ChangedFile) -> gpui_kit::component::menu::PopupMenu {

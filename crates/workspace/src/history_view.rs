@@ -3,17 +3,16 @@
 use gpui_kit::component::scroll::ScrollableElement as _;
 use std::path::PathBuf;
 
-use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
+use gpui_kit::component::button::ButtonVariants as _;
+use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::*;
 use office::side_by_side::{align_lines, count_changes};
 
+use crate::dialogs::dialog_button;
 use crate::diff_view::DiffView;
-use crate::drawer::Drawer;
+use crate::drawer::{Drawer, list_row, loading_note, state_note};
 use crate::local_history::{self, HistoryVersion};
 use crate::{MiraiWindow, NoticeExt as _};
-
-const ROW_HEIGHT: Pixels = px(40.);
 
 struct VersionRow {
     version: HistoryVersion,
@@ -115,40 +114,31 @@ impl HistoryView {
     }
 
     fn render_row(&self, index: usize, row: &VersionRow, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
+        let palette = ::theme::palette(cx);
         let version = row.version.clone();
-        h_flex()
-            .id(SharedString::from(format!("history-version-{index}")))
-            .h(ROW_HEIGHT)
-            .px_4()
-            .gap_3()
-            .items_center()
-            .cursor_pointer()
-            .border_b_1()
-            .border_color(theme.border)
-            .hover(|style| style.bg(theme.list_hover))
-            .child(div().flex_1().min_w_0().truncate().text_sm().child(relative_time(row.version.saved_at_millis)))
-            .child(div().flex_none().text_xs().text_color(theme.muted_foreground).child(size_label(row.version.bytes)))
-            .child(div().flex_none().text_xs().text_color(theme.success).child(format!("+{}", row.added)))
-            .child(div().flex_none().text_xs().text_color(theme.danger).child(format!("\u{2212}{}", row.removed)))
+        list_row(SharedString::from(format!("history-version-{index}")), false, cx)
+            .child(div().flex_1().min_w_0().truncate().child(relative_time(row.version.saved_at_millis)))
+            .child(div().flex_none().font_family(::theme::CODE_FONT).text_xs().text_color(palette.text_muted).child(size_label(row.version.bytes)))
+            .child(div().flex_none().font_family(::theme::CODE_FONT).text_xs().text_color(palette.green).child(format!("+{}", row.added)))
+            .child(div().flex_none().font_family(::theme::CODE_FONT).text_xs().text_color(palette.red).child(format!("\u{2212}{}", row.removed)))
             .on_click(cx.listener(move |this, _, window, cx| this.open_diff(version.clone(), window, cx)))
     }
 }
 
 impl Render for HistoryView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let muted = cx.theme().muted_foreground;
+        let muted = ::theme::palette(cx).text_muted;
         let body = match &self.state {
-            ListState::Loading => h_flex().p_4().gap_2().items_center().text_sm().text_color(muted).child(ui::spinner(muted)).child("Loading versions...").into_any_element(),
-            ListState::Ready(rows) if rows.is_empty() => div().p_4().text_sm().text_color(muted).child("No saved versions yet. One is kept on every save.").into_any_element(),
+            ListState::Loading => loading_note("Loading versions\u{2026}", cx).into_any_element(),
+            ListState::Ready(rows) if rows.is_empty() => state_note("clock", "No saved versions yet. One is kept on every save.", None, cx).into_any_element(),
             ListState::Ready(rows) => {
                 let items: Vec<AnyElement> = rows.iter().enumerate().map(|(index, row)| self.render_row(index, row, cx).into_any_element()).collect();
-                v_flex().children(items).into_any_element()
+                v_flex().px(px(6.)).py(px(4.)).children(items).into_any_element()
             }
         };
         v_flex()
             .size_full()
-            .child(div().px_4().py_2().text_xs().text_color(muted).child("+/- shows what changed from that version to the open file. Click one to compare."))
+            .child(div().px(px(14.)).py_2().text_xs().text_color(muted).child("+/- shows what changed from that version to the open file. Click one to compare."))
             .child(div().id("history-list").flex_1().min_h_0().overflow_y_scrollbar().child(body))
     }
 }
@@ -161,8 +151,8 @@ impl Render for RestoreFooter {
             .px_4()
             .gap_2()
             .items_center()
-            .child(div().flex_1().min_w_0().truncate().text_xs().text_color(cx.theme().muted_foreground).child("Replaces the editor text. Nothing is saved until you save."))
-            .child(Button::new("history-restore").label("Restore this version").primary().on_click(move |_, window, cx| {
+            .child(div().flex_1().min_w_0().truncate().text_xs().text_color(::theme::palette(cx).text_muted).child("Replaces the editor text. Nothing is saved until you save."))
+            .child(dialog_button("history-restore", "Restore this version").primary().on_click(move |_, window, cx| {
                 let (path, text) = (path.clone(), text.clone());
                 let _ = mirai.update(cx, |mirai, cx| mirai.restore_history_text(path, text, window, cx));
             }))

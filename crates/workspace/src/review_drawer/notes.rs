@@ -4,12 +4,13 @@
 use agent::review_notes::{NoteSide, ReviewNote, notes_prompt};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
-use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Sizable as _, h_flex, v_flex};
 use gpui_kit::*;
 use hub::HubCall;
 use office::hunks::Hunk;
 
 use super::ReviewView;
+use crate::settings_kit::CONTROL_HEIGHT;
 
 const EXCERPT_LINES: usize = 12;
 
@@ -93,7 +94,7 @@ impl ReviewView {
 
     /// The notes under a block, and the input when this block is being noted.
     pub(super) fn render_block_notes(&self, row: usize, file_index: usize, hunk_index: usize, cx: &mut Context<Self>) -> Option<Div> {
-        let theme = cx.theme().clone();
+        let palette = ::theme::palette(cx);
         let file = &self.files[file_index];
         let hunk = &file.hunks[hunk_index];
         let saved: Vec<&ReviewNote> = self.notes.iter().filter(|note| note_on(note, &file.path, hunk)).collect();
@@ -101,7 +102,7 @@ impl ReviewView {
         if saved.is_empty() && !editing {
             return None;
         }
-        let mut column = v_flex().gap_1().px_2().py_1().border_t_1().border_color(theme.border).bg(theme.muted.opacity(0.4));
+        let mut column = v_flex().gap_1().px_2().py_1().border_t_1().border_color(palette.line).bg(palette.recess);
         for (index, note) in saved.into_iter().enumerate() {
             let note_id = note.id.clone();
             column = column.child(
@@ -109,7 +110,7 @@ impl ReviewView {
                     .gap_2()
                     .items_start()
                     .text_xs()
-                    .child(ui::mirai_icon("message").xsmall().text_color(theme.primary))
+                    .child(ui::mirai_icon("message").text_color(palette.text_muted))
                     .child(div().flex_1().min_w_0().child(note.text.clone()))
                     .child(
                         Button::new(SharedString::from(format!("review-note-remove-{row}-{index}")))
@@ -126,9 +127,9 @@ impl ReviewView {
                 h_flex()
                     .gap_1()
                     .items_center()
-                    .child(div().flex_1().child(Input::new(&self.block_note).small()))
-                    .child(Button::new(("review-note-save", row)).primary().small().label("Add").on_click(cx.listener(|this, _, window, cx| this.save_block_note(window, cx))))
-                    .child(Button::new(("review-note-cancel", row)).ghost().small().label("Cancel").on_click(cx.listener(|this, _, window, cx| this.cancel_block_note(window, cx)))),
+                    .child(div().flex_1().child(Input::new(&self.block_note).h(CONTROL_HEIGHT)))
+                    .child(Button::new(("review-note-save", row)).outline().h(CONTROL_HEIGHT).label("Add").on_click(cx.listener(|this, _, window, cx| this.save_block_note(window, cx))))
+                    .child(Button::new(("review-note-cancel", row)).ghost().h(CONTROL_HEIGHT).label("Cancel").on_click(cx.listener(|this, _, window, cx| this.cancel_block_note(window, cx)))),
             );
         }
         Some(column)

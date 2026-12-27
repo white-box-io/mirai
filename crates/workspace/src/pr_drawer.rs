@@ -5,13 +5,15 @@ use git_panel::git_assist;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputState, Textarea, TextareaState};
 use gpui_kit::component::switch::Switch;
-use gpui_kit::component::{ActiveTheme as _, Disableable as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::MiraiWindow;
-use crate::drawer::Drawer;
+use crate::dialogs::dialog_button;
+use crate::drawer::{Drawer, card};
 use crate::git_ai;
+use crate::settings_kit::CONTROL_HEIGHT;
 
 /// The thread working in the repo, told about the new pull request so its checks are watched.
 struct PrOwner {
@@ -124,27 +126,26 @@ impl PrView {
     }
 
     fn render_field(&self, label: &'static str, field: impl IntoElement, cx: &App) -> impl IntoElement {
-        v_flex().gap_1().child(div().text_xs().font_weight(FontWeight::SEMIBOLD).text_color(cx.theme().muted_foreground).child(label)).child(field)
+        v_flex().gap_1().child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(::theme::palette(cx).text_muted).child(label)).child(field)
     }
 
     fn render_result(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let theme = cx.theme().clone();
-        let card = v_flex().gap_2().p_3().rounded(theme.radius).border_1();
+        let palette = ::theme::palette(cx);
+        let result_card = card(cx).gap_2().p_3();
         match self.result.clone()? {
-            Err(message) => Some(card.border_color(theme.danger).bg(theme.danger.opacity(0.1)).child(div().text_sm().text_color(theme.danger).child(message)).into_any_element()),
+            Err(message) => Some(result_card.child(div().text_size(ui::kit::tokens::text_ui(cx)).text_color(palette.red).child(message)).into_any_element()),
             Ok(url) => {
                 let url_to_open = url.clone();
                 let url_to_copy = url.clone();
                 Some(
-                    card.border_color(theme.success)
-                        .bg(theme.success.opacity(0.1))
-                        .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).child("Pull request created"))
-                        .child(div().min_w_0().truncate().text_xs().text_color(theme.muted_foreground).child(url))
+                    result_card
+                        .child(h_flex().gap_2().items_center().child(ui::mirai_icon("check-circle").text_color(palette.green)).child(div().text_size(ui::kit::tokens::text_ui(cx)).font_weight(FontWeight::MEDIUM).text_color(palette.text).child("Pull request created")))
+                        .child(div().min_w_0().truncate().text_xs().text_color(palette.text_muted).child(url))
                         .child(
                             h_flex()
                                 .gap_2()
-                                .child(Button::new("pr-open").primary().icon(ui::mirai_icon("external-link")).label("Open").on_click(move |_, _, cx| cx.open_url(&url_to_open)))
-                                .child(Button::new("pr-copy").outline().icon(ui::mirai_icon("copy")).label("Copy link").on_click(move |_, _, cx| cx.write_to_clipboard(ClipboardItem::new_string(url_to_copy.clone())))),
+                                .child(dialog_button("pr-open", "Open").outline().icon(ui::mirai_icon("external-link")).on_click(move |_, _, cx| cx.open_url(&url_to_open)))
+                                .child(dialog_button("pr-copy", "Copy link").outline().icon(ui::mirai_icon("copy")).on_click(move |_, _, cx| cx.write_to_clipboard(ClipboardItem::new_string(url_to_copy.clone())))),
                         )
                         .into_any_element(),
                 )
@@ -155,19 +156,20 @@ impl PrView {
 
 impl Render for PrView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.theme().clone();
+        let palette = ::theme::palette(cx);
         let writing = self.writing;
         let ai_button = Button::new("pr-write-ai")
+            .h(CONTROL_HEIGHT)
             .ghost()
-            .icon(ui::mirai_icon("sparkle"))
+            .icon(ui::mirai_icon("pencil"))
             .label(if writing { "Writing\u{2026}" } else { "Write with AI" })
             .disabled(writing)
             .on_click(cx.listener(|this, _, window, cx| this.write_with_ai(window, cx)));
         let body_header = h_flex()
             .gap_2()
             .items_center()
-            .child(div().flex_1().min_w_0().truncate().text_xs().font_weight(FontWeight::SEMIBOLD).text_color(theme.muted_foreground).child("Description"))
-            .children(writing.then(|| ui::spinner(theme.primary)))
+            .child(div().flex_1().min_w_0().truncate().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text_muted).child("Description"))
+            .children(writing.then(|| ui::spinner(palette.text_muted)))
             .child(ai_button);
         let draft_row = h_flex()
             .gap_2()
@@ -177,9 +179,9 @@ impl Render for PrView {
                 this.draft = *on;
                 cx.notify();
             })))
-            .child(div().text_sm().child("Open as draft"));
-        let base_field = self.render_field("Base branch", Input::new(&self.base), cx);
-        let title_field = self.render_field("Title", Input::new(&self.title), cx);
+            .child(div().text_size(ui::kit::tokens::text_ui(cx)).text_color(palette.text).child("Open as draft"));
+        let base_field = self.render_field("Base branch", Input::new(&self.base).h(CONTROL_HEIGHT), cx);
+        let title_field = self.render_field("Title", Input::new(&self.title).h(CONTROL_HEIGHT), cx);
         v_flex()
             .size_full()
             .p_4()
@@ -204,7 +206,7 @@ impl Render for PrFooter {
         };
         let view = self.view.clone();
         h_flex().size_full().px_4().gap_2().items_center().justify_end().child(
-            Button::new("pr-create")
+            dialog_button("pr-create", "")
                 .primary()
                 .label(if creating { "Creating\u{2026}" } else { "Create pull request" })
                 .disabled(creating || created)

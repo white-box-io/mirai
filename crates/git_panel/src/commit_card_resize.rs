@@ -2,7 +2,6 @@
 
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
-use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::*;
 
 use crate::GitPanel;
@@ -67,8 +66,8 @@ impl GitPanel {
 
     /// The 5px strip on the card's top edge that starts a drag.
     pub(crate) fn render_card_handle(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
-        let hover = theme.primary.opacity(0.25);
+        let palette = theme::palette(cx);
+        let hover = palette.hover;
         div()
             .id("git-commit-card-handle")
             .h(px(5.))
@@ -78,7 +77,7 @@ impl GitPanel {
             .flex()
             .flex_col()
             .justify_center()
-            .child(div().h(px(1.)).w_full().bg(theme.sidebar_border))
+            .child(div().h(px(1.)).w_full().bg(palette.line))
             .hover(move |style| style.bg(hover))
             .on_mouse_down(MouseButton::Left, cx.listener(|_, _, _, cx| {
                 DRAGGING.store(true, Ordering::Relaxed);

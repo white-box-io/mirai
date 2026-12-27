@@ -4,14 +4,15 @@
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::checkbox::Checkbox;
-use gpui_kit::component::{ActiveTheme as _, Disableable as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use office::Connection;
 use std::path::PathBuf;
 use std::rc::Rc;
 
-use crate::drawer::Drawer;
+use crate::dialogs::dialog_button;
+use crate::drawer::{Drawer, loading_note, state_note};
 use crate::keymap::DeployChanges;
 use crate::server_files::{UploadObserved, UploadObserver};
 use crate::{MiraiWindow, NoticeExt as _};
@@ -184,15 +185,15 @@ impl DeployView {
     }
 
     fn render_row(&mut self, index: usize, cx: &mut Context<Self>) -> AnyElement {
-        let theme = cx.theme().clone();
+        let palette = ::theme::palette(cx);
         let row = &self.rows[index];
         let path = row.path.clone();
         let editable = matches!(self.phase, Phase::Ready);
         let (status, status_color) = match (&row.result, row.is_new) {
-            (Some((true, _)), _) => ("uploaded".to_string(), theme.success),
-            (Some((false, note)), _) => (note.clone(), theme.danger),
-            (None, true) => ("new".to_string(), theme.success),
-            (None, false) => ("modified".to_string(), theme.warning),
+            (Some((true, _)), _) => ("uploaded".to_string(), palette.green),
+            (Some((false, note)), _) => (note.clone(), palette.red),
+            (None, true) => ("new".to_string(), palette.green),
+            (None, false) => ("modified".to_string(), palette.amber),
         };
         h_flex()
             .id(("deploy-row", index))
@@ -201,13 +202,13 @@ impl DeployView {
             .h(px(34.))
             .items_center()
             .border_b_1()
-            .border_color(theme.border)
+            .border_color(palette.line)
             .child(Checkbox::new(("deploy-check", index)).checked(row.selected).disabled(!editable).on_click(cx.listener(move |this, _, _, cx| this.toggle(index, cx))))
-            .child(div().flex_1().min_w_0().truncate().text_sm().child(row.relative.clone()))
+            .child(div().flex_1().min_w_0().truncate().text_size(ui::kit::tokens::text_ui(cx)).text_color(palette.text).child(row.relative.clone()))
             .child(div().max_w(px(160.)).truncate().flex_none().text_xs().text_color(status_color).child(status))
-            .child(div().w(px(64.)).flex_none().text_right().text_xs().text_color(theme.muted_foreground).child(format_size(row.size)))
+            .child(div().w(px(64.)).flex_none().text_right().text_xs().font_family(::theme::CODE_FONT).text_color(palette.text_muted).child(format_size(row.size)))
             .when(!row.is_new, |line| {
-                line.child(Button::new(("deploy-compare", index)).ghost().label("Compare").on_click(cx.listener(move |this, _, window, cx| this.compare(path.clone(), window, cx))))
+                line.child(Button::new(("deploy-compare", index)).ghost().h(px(26.)).label("Compare").on_click(cx.listener(move |this, _, window, cx| this.compare(path.clone(), window, cx))))
             })
             .into_any_element()
     }
@@ -215,20 +216,22 @@ impl DeployView {
 
 impl Render for DeployView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.theme().clone();
+        let palette = ::theme::palette(cx);
         let all_selected = !self.rows.is_empty() && self.rows.iter().all(|row| row.selected);
         let some_selected = self.rows.iter().any(|row| row.selected);
         let editable = matches!(self.phase, Phase::Ready);
         let total_size: u64 = self.rows.iter().filter(|row| row.selected).map(|row| row.size).sum();
         let mut body = v_flex().w_full();
         if let Some(line) = self.status_line() {
-            body = body.child(div().px_4().py_2().text_sm().text_color(theme.muted_foreground).child(line));
+            body = body.child(if matches!(self.phase, Phase::Scanning) { loading_note(line, cx) } else { div().px_4().py_2().text_size(ui::kit::tokens::text_ui(cx)).text_color(palette.text_muted).child(line) });
         }
         if let Phase::Failed(message) = &self.phase {
-            body = body.child(div().px_4().py_2().text_sm().text_color(theme.danger).child(message.clone()));
+            let retry = dialog_button("deploy-retry", "Retry").outline().on_click(cx.listener(|this, _, _, cx| this.scan(cx)));
+            body = body.child(state_note("warning", message.clone(), Some(retry.into_any_element()), cx));
         }
         if matches!(self.phase, Phase::Ready) && self.rows.is_empty() {
-            body = body.child(div().px_4().py_3().text_sm().text_color(theme.muted_foreground).child("Nothing to deploy: the server matches your local files."));
+            let rescan = dialog_button("deploy-empty-rescan", "Rescan").outline().on_click(cx.listener(|this, _, _, cx| this.scan(cx)));
+            body = body.child(state_note("check-circle", "Nothing to deploy: the server matches your local files.", Some(rescan.into_any_element()), cx));
         }
         if !self.rows.is_empty() {
             let header = h_flex()
@@ -237,9 +240,9 @@ impl Render for DeployView {
                 .h(px(34.))
                 .items_center()
                 .border_b_1()
-                .border_color(theme.border)
+                .border_color(palette.line)
                 .child(Checkbox::new("deploy-check-all").checked(all_selected).indeterminate(!all_selected && some_selected).disabled(!editable).on_click(cx.listener(|this, _, _, cx| this.toggle_all(cx))))
-                .child(div().flex_1().text_xs().text_color(theme.muted_foreground).child(format!("{} changed file(s), {} selected", self.rows.len(), format_size(total_size))));
+                .child(div().flex_1().text_xs().text_color(palette.text_muted).child(format!("{} changed file(s), {} selected", self.rows.len(), format_size(total_size))));
             body = body.child(header);
             for index in 0..self.rows.len() {
                 body = body.child(self.render_row(index, cx));
@@ -269,8 +272,8 @@ impl Render for DeployFooter {
             .gap_2()
             .items_center()
             .justify_end()
-            .child(Button::new("deploy-rescan").label("Rescan").outline().disabled(scanning).on_click(move |_, _, cx| rescan_view.update(cx, |view, cx| view.scan(cx))))
-            .child(Button::new(FOOTER_BUTTON_ID).label(label).primary().disabled(!can_upload).on_click(move |_, window, cx| upload_view.update(cx, |view, cx| view.start_upload(window, cx))))
+            .child(dialog_button("deploy-rescan", "Rescan").outline().disabled(scanning).on_click(move |_, _, cx| rescan_view.update(cx, |view, cx| view.scan(cx))))
+            .child(dialog_button(FOOTER_BUTTON_ID, label).primary().disabled(!can_upload).on_click(move |_, window, cx| upload_view.update(cx, |view, cx| view.start_upload(window, cx))))
     }
 }
 

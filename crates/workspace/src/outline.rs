@@ -2,14 +2,13 @@
 
 use gpui_kit::component::scroll::ScrollableElement as _;
 use editor_pane::symbols::Symbol;
-use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
-use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::component::v_flex;
 use gpui_kit::*;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::Duration;
 
-use crate::drawer::Drawer;
+use crate::drawer::{Drawer, list_row, loading_note, side_header, state_note};
 use crate::keymap::ToggleOutline;
 use crate::MiraiWindow;
 
@@ -81,34 +80,30 @@ impl OutlineView {
 
 impl Render for OutlineView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.theme().clone();
+        let palette = ::theme::palette(cx);
         let current = self.current_index();
-        let message = if self.symbols.is_empty() { Some(if self.loading { "Reading symbols…" } else { "No symbols" }) } else { None };
+        let note = self.symbols.is_empty().then(|| {
+            if self.loading {
+                return loading_note("Reading symbols…", cx);
+            }
+            state_note("code", "No symbols in this file", None, cx)
+        });
         let rows = self.symbols.iter().enumerate().map(|(index, symbol)| {
             let line = symbol.line;
-            h_flex()
-                .id(("outline-row", index))
-                .h(px(24.))
-                .w_full()
-                .flex_none()
-                .pr_2()
+            list_row(("outline-row", index), current == Some(index), cx)
+                .h(px(26.))
                 .pl(px(8. + f32::from(symbol.depth) * 10.))
-                .gap_2()
-                .items_center()
-                .cursor_pointer()
-                .text_sm()
-                .when(current == Some(index), |row| row.bg(theme.list_active).font_weight(FontWeight::SEMIBOLD))
-                .hover(|style| style.bg(theme.list_hover))
                 .child(div().flex_1().min_w_0().truncate().child(symbol.name.clone()))
-                .child(div().flex_none().text_xs().text_color(theme.muted_foreground).child(symbol.kind))
+                .child(div().flex_none().text_xs().text_color(palette.text_muted).child(symbol.kind))
                 .on_click(cx.listener(move |view, _, window, cx| (view.jump.clone())(line, window, cx)))
         });
         v_flex()
             .id("outline-list")
             .size_full()
-            .bg(theme.sidebar)
+            .px(px(6.))
+            .bg(palette.panel)
             .overflow_y_scrollbar()
-            .children(message.map(|text| div().p_3().text_xs().text_color(theme.muted_foreground).child(text)))
+            .children(note)
             .children(rows)
     }
 }
@@ -173,7 +168,8 @@ impl MiraiWindow {
         }
         let outline = self.ensure_outline(cx);
         self.sync_outline(cx);
-        let border = ui::synara::inset_border(cx);
-        Some(div().w(OUTLINE_WIDTH).flex_none().h_full().border_l_1().border_color(border).child(outline).into_any_element())
+        let border = ::theme::palette(cx).line;
+        let column = v_flex().w(OUTLINE_WIDTH).flex_none().h_full().border_l_1().border_color(border).bg(::theme::palette(cx).panel);
+        Some(column.child(side_header("Outline", cx)).child(div().flex_1().min_h_0().child(outline)).into_any_element())
     }
 }

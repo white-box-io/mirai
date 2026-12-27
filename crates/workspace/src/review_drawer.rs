@@ -10,12 +10,15 @@ use gpui_kit::component::kbd::Kbd;
 use gpui_kit::component::input::{Textarea, TextareaState};
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, h_flex, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use hub::{HubCall, HubHandle};
 use office::hunks::{self, Hunk, Rejection};
 
 use crate::MiraiWindow;
-use crate::drawer::Drawer;
+use crate::dialogs::dialog_button;
+use crate::drawer::{Drawer, card, loading_note, meta_text, state_note};
+use crate::settings_kit::{CONTROL_HEIGHT, segment, segment_track};
 
 const MAX_LINES_SHOWN: usize = 10;
 const NOTE_ROWS: usize = 2;
@@ -291,40 +294,41 @@ impl ReviewView {
 
     fn render_lines(&self, lines: &[String], prefix: &'static str, color: Hsla, cx: &App) -> Div {
         let theme = cx.theme();
-        let mut block = v_flex().w_full().bg(color.opacity(0.1)).font_family(theme.mono_font_family.clone()).text_xs();
+        let palette = ::theme::palette(cx);
+        let fill = if prefix == "+" { palette.added_fill } else { palette.removed_fill };
+        let mut block = v_flex().w_full().bg(fill).font_family(theme.mono_font_family.clone()).text_xs();
         for line in lines.iter().take(MAX_LINES_SHOWN) {
             block = block.child(h_flex().px_2().gap_2().child(div().flex_none().text_color(color).child(prefix)).child(div().flex_1().min_w_0().truncate().child(line.clone())));
         }
         if lines.len() > MAX_LINES_SHOWN {
-            block = block.child(div().px_2().text_color(theme.muted_foreground).child(format!("{} more lines", lines.len() - MAX_LINES_SHOWN)));
+            block = block.child(div().px_2().text_color(palette.text_muted).child(format!("{} more lines", lines.len() - MAX_LINES_SHOWN)));
         }
         block
     }
 
     fn render_hunk(&self, row: usize, file_index: usize, hunk_index: usize, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
+        let palette = ::theme::palette(cx);
         let file = &self.files[file_index];
         let hunk = &file.hunks[hunk_index];
         let accepted = file.is_accepted(hunk);
         let selected = row == self.cursor;
-        let note_button = Button::new(("review-note", row)).ghost().icon(ui::mirai_icon("message")).tooltip("Add a note for the agent (n)").on_click(cx.listener(move |this, _, window, cx| this.start_block_note(file_index, hunk_index, window, cx)));
+        let note_button = Button::new(("review-note", row)).ghost().h(CONTROL_HEIGHT).icon(ui::mirai_icon("message")).tooltip("Add a note for the agent (n)").on_click(cx.listener(move |this, _, window, cx| this.start_block_note(file_index, hunk_index, window, cx)));
         let actions = if accepted {
-            h_flex().gap_1().items_center().child(note_button).child(div().text_xs().text_color(theme.success).child("Accepted")).into_any_element()
+            h_flex().gap_1().items_center().child(note_button).child(div().text_xs().text_color(palette.green).child("Accepted")).into_any_element()
         } else {
             h_flex()
                 .gap_1()
                 .child(note_button)
-                .child(Button::new(("review-accept", row)).outline().label("Accept").on_click(cx.listener(move |this, _, _, cx| this.accept_at(file_index, hunk_index, cx))))
-                .child(Button::new(("review-reject", row)).outline().icon(ui::mirai_icon("undo")).label("Reject").on_click(cx.listener(move |this, _, _, cx| this.reject_at(file_index, hunk_index, cx))))
+                .child(Button::new(("review-accept", row)).outline().h(CONTROL_HEIGHT).label("Accept").on_click(cx.listener(move |this, _, _, cx| this.accept_at(file_index, hunk_index, cx))))
+                .child(Button::new(("review-reject", row)).outline().h(CONTROL_HEIGHT).icon(ui::mirai_icon("undo")).label("Reject").on_click(cx.listener(move |this, _, _, cx| this.reject_at(file_index, hunk_index, cx))))
                 .into_any_element()
         };
-        v_flex()
+        card(cx)
             .id(("review-hunk", row))
             .mx_3()
             .my_1()
-            .rounded(theme.radius)
-            .border_1()
-            .border_color(if selected { theme.primary } else { theme.border })
+            .overflow_hidden()
+            .when(selected, |hunk_card| hunk_card.border_color(palette.accent))
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.cursor = row;
                 cx.notify();
@@ -335,16 +339,16 @@ impl ReviewView {
                     .py_1()
                     .gap_2()
                     .items_center()
-                    .child(div().flex_1().min_w_0().truncate().text_xs().text_color(theme.muted_foreground).child(format!("line {}", hunk.line_label())))
+                    .child(div().flex_1().min_w_0().truncate().text_xs().text_color(palette.text_muted).child(format!("line {}", hunk.line_label())))
                     .child(actions),
             )
-            .children((!hunk.old_lines.is_empty()).then(|| self.render_lines(&hunk.old_lines, "-", theme.danger, cx)))
-            .children((!hunk.new_lines.is_empty()).then(|| self.render_lines(&hunk.new_lines, "+", theme.success, cx)))
+            .children((!hunk.old_lines.is_empty()).then(|| self.render_lines(&hunk.old_lines, "-", palette.red, cx)))
+            .children((!hunk.new_lines.is_empty()).then(|| self.render_lines(&hunk.new_lines, "+", palette.green, cx)))
             .children(self.render_block_notes(row, file_index, hunk_index, cx))
     }
 
     fn render_file_header(&self, file_index: usize, cx: &App) -> impl IntoElement + use<> {
-        let theme = cx.theme();
+        let palette = ::theme::palette(cx);
         let file = &self.files[file_index];
         let (added, removed) = file.changed_counts();
         h_flex()
@@ -353,17 +357,16 @@ impl ReviewView {
             .pb_1()
             .gap_2()
             .items_center()
-            .child(div().flex_1().min_w_0().truncate().text_sm().font_weight(FontWeight::SEMIBOLD).child(file.shown_path.clone()))
-            .child(div().text_xs().text_color(theme.success).child(format!("+{added}")))
-            .child(div().text_xs().text_color(theme.danger).child(format!("-{removed}")))
+            .child(div().flex_1().min_w_0().truncate().text_size(ui::kit::tokens::text_ui(cx)).font_weight(FontWeight::MEDIUM).text_color(palette.text).child(file.shown_path.clone()))
+            .child(meta_text(format!("+{added}"), cx).text_color(palette.green))
+            .child(meta_text(format!("-{removed}"), cx).text_color(palette.red))
     }
 
     fn render_scope_bar(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
-        let scope_button = |id: &'static str, label: &'static str, scope: Scope, active: bool, cx: &mut Context<Self>| {
-            let button = Button::new(id).label(label);
-            let button = if active { button.primary() } else { button.outline() };
-            button.on_click(cx.listener(move |this, _, window, cx| this.set_scope(scope, window, cx)))
+        let palette = ::theme::palette(cx);
+        let current = self.scope;
+        let scope_choice = |id: &'static str, label: &'static str, scope: Scope, cx: &mut Context<Self>| {
+            segment(id, current == scope, cx).child(label).on_click(cx.listener(move |this, _, window, cx| this.set_scope(scope, window, cx)))
         };
         h_flex()
             .flex_none()
@@ -372,30 +375,34 @@ impl ReviewView {
             .gap_2()
             .items_center()
             .border_b_1()
-            .border_color(theme.border)
-            .child(scope_button("review-scope-last", "Last turn", Scope::LastTurn, self.scope == Scope::LastTurn, cx))
-            .child(scope_button("review-scope-thread", "Whole thread", Scope::WholeThread, self.scope == Scope::WholeThread, cx))
-            .child(scope_button("review-scope-git", "Uncommitted", Scope::Uncommitted, self.scope == Scope::Uncommitted, cx))
+            .border_color(palette.line)
+            .child(
+                segment_track(cx)
+                    .child(scope_choice("review-scope-last", "Last turn", Scope::LastTurn, cx))
+                    .child(scope_choice("review-scope-thread", "Whole thread", Scope::WholeThread, cx))
+                    .child(scope_choice("review-scope-git", "Uncommitted", Scope::Uncommitted, cx)),
+            )
             .child(div().flex_1())
-            .child(div().text_xs().text_color(theme.muted_foreground).child(format!("{} to review", self.pending_count())))
+            .child(meta_text(format!("{} to review", self.pending_count()), cx))
     }
 
-    fn render_empty(&self, cx: &App) -> AnyElement {
-        let theme = cx.theme();
-        let text = if self.loading {
-            "Loading\u{2026}".to_string()
-        } else if self.without_checkpoint > 0 && self.files.is_empty() {
+    fn render_empty(&self, cx: &mut Context<Self>) -> AnyElement {
+        if self.loading {
+            return loading_note("Loading\u{2026}", cx).size_full().into_any_element();
+        }
+        let text = if self.without_checkpoint > 0 {
             format!("No checkpoint to compare against for {} file(s). Review needs a git project with checkpoints on.", self.without_checkpoint)
         } else {
             "Nothing changed in this range.".to_string()
         };
-        div().size_full().flex().items_center().justify_center().p_4().text_sm().text_color(theme.muted_foreground).child(text).into_any_element()
+        let reload = dialog_button("review-reload", "Reload").outline().on_click(cx.listener(|this, _, window, cx| this.reload(window, cx)));
+        state_note("check-circle", text, Some(reload.into_any_element()), cx).size_full().into_any_element()
     }
 }
 
 impl Render for ReviewView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.theme().clone();
+        let palette = ::theme::palette(cx);
         let mut list = v_flex().id("review-scroll").size_full().pb_2().overflow_y_scroll().track_scroll(&self.scroll);
         let mut row = 0;
         for file_index in 0..self.files.len() {
@@ -409,7 +416,7 @@ impl Render for ReviewView {
         let hints = h_flex()
             .gap_3()
             .text_xs()
-            .text_color(theme.muted_foreground)
+            .text_color(palette.text_muted)
             .child(h_flex().gap_1().child(key_hint("j")).child(key_hint("k")).child("move"))
             .child(h_flex().gap_1().child(key_hint("a")).child("accept"))
             .child(h_flex().gap_1().child(key_hint("r")).child("reject"))
@@ -421,7 +428,7 @@ impl Render for ReviewView {
             .on_key_down(cx.listener(Self::on_key_down))
             .child(self.render_scope_bar(cx))
             .child(div().flex_1().min_h_0().child(body))
-            .child(v_flex().flex_none().p_3().gap_2().border_t_1().border_color(theme.border).child(hints).child(Textarea::new(&self.note)))
+            .child(v_flex().flex_none().p_3().gap_2().border_t_1().border_color(palette.line).child(hints).child(Textarea::new(&self.note)))
     }
 }
 
@@ -432,7 +439,7 @@ struct ReviewFooter {
 
 impl Render for ReviewFooter {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.theme().clone();
+        let palette = ::theme::palette(cx);
         let (rejected, pending, noted) = {
             let view = self.view.read(cx);
             (view.rejections.len(), view.pending_count(), view.notes.len())
@@ -448,10 +455,10 @@ impl Render for ReviewFooter {
             .px_4()
             .gap_2()
             .items_center()
-            .child(div().flex_1().min_w_0().truncate().text_sm().text_color(theme.muted_foreground).child(summary))
-            .child(Button::new("review-accept-all").outline().label("Accept all").disabled(pending == 0).on_click(move |_, _, cx| accept_view.update(cx, |view, cx| view.accept_all(cx))))
-            .child(Button::new("review-reject-all").outline().label("Reject all").disabled(pending == 0).on_click(move |_, _, cx| reject_view.update(cx, |view, cx| view.reject_all(cx))))
-            .child(Button::new("review-send").primary().label("Send feedback").disabled(rejected == 0 && noted == 0).on_click(move |_, window, cx| send_view.update(cx, |view, cx| view.send_feedback(window, cx))))
+            .child(div().flex_1().min_w_0().truncate().text_size(ui::kit::tokens::text_ui(cx)).text_color(palette.text_muted).child(summary))
+            .child(dialog_button("review-accept-all", "Accept all").outline().disabled(pending == 0).on_click(move |_, _, cx| accept_view.update(cx, |view, cx| view.accept_all(cx))))
+            .child(dialog_button("review-reject-all", "Reject all").danger().disabled(pending == 0).on_click(move |_, _, cx| reject_view.update(cx, |view, cx| view.reject_all(cx))))
+            .child(dialog_button("review-send", "Send feedback").primary().disabled(rejected == 0 && noted == 0).on_click(move |_, window, cx| send_view.update(cx, |view, cx| view.send_feedback(window, cx))))
     }
 }
 

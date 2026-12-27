@@ -4,6 +4,8 @@
 
 mod data;
 mod lanes;
+mod paint;
+mod side_panes;
 
 use std::ops::Range;
 use std::path::{Path, PathBuf};
@@ -11,26 +13,21 @@ use std::path::{Path, PathBuf};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::scroll::ScrollableElement as _;
-use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use ui::kit::shell::icon_button::small_icon_button;
 
 use crate::GitPanelEvent;
-use crate::changes_view::{line_counts_label, split_path};
-use data::{CommitDetail, GraphData, RefKind, RefLabel};
-use lanes::{GraphRow, Segment};
+use crate::panel_pieces::{CONTROL_HEIGHT, loading_note, meta_text, state_note};
+use data::{CommitDetail, GraphData};
+use lanes::GraphRow;
+use paint::{avatar, graph_cell, lane_color, ref_chip};
 
 /// The made-up hash of the uncommitted work row.
 const WIP: &str = "__wip__";
 const ROW_HEIGHT: Pixels = px(28.);
-const LANE_WIDTH: f32 = 14.;
-const GRAPH_PADDING: f32 = 6.;
-/// Lanes past this are cut off so a busy repository leaves room for the text.
-const MAX_LANES: usize = 12;
-const DOT_RADIUS: f32 = 4.;
-const LINE_WIDTH: f32 = 1.6;
-const LEFT_WIDTH: Pixels = px(230.);
-const RIGHT_WIDTH: Pixels = px(340.);
+const TOOLBAR_HEIGHT: Pixels = px(38.);
 
 pub struct GitGraph {
     root: Option<PathBuf>,
@@ -176,6 +173,13 @@ impl GitGraph {
             .collect();
     }
 
+    fn clear_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.search.update(cx, |input, cx| input.set_value("", window, cx));
+        self.query.clear();
+        self.filter();
+        cx.notify();
+    }
+
     fn entry_hash(&self, entry: Option<usize>) -> Option<&str> {
         match entry {
             None => Some(WIP),
@@ -235,138 +239,21 @@ fn short_hash(hash: &str) -> String {
     hash.chars().take(7).collect()
 }
 
-fn lane_color(index: usize) -> Hsla {
-    const HUES: [f32; 8] = [0.58, 0.38, 0.08, 0.78, 0.0, 0.5, 0.14, 0.9];
-    hsla(HUES[index % HUES.len()], 0.62, 0.56, 1.)
-}
-
-/// A steady colour per author, from their email.
-fn person_color(email: &str) -> Hsla {
-    let hash = email.bytes().fold(2_166_136_261u32, |hash, byte| (hash ^ byte as u32).wrapping_mul(16_777_619));
-    hsla((hash % 360) as f32 / 360., 0.45, 0.48, 1.)
-}
-
-fn avatar(name: &str, email: &str, size: Pixels) -> Div {
-    div()
-        .flex_none()
-        .size(size)
-        .rounded_full()
-        .bg(person_color(email))
-        .flex()
-        .items_center()
-        .justify_center()
-        .text_size(size * 0.45)
-        .font_weight(FontWeight::SEMIBOLD)
-        .text_color(gpui_kit::white())
-        .child(data::initials(name))
-}
-
-fn lane_x(left: Pixels, lane: usize) -> Pixels {
-    left + px(GRAPH_PADDING + LANE_WIDTH * lane as f32 + LANE_WIDTH / 2.)
-}
-
-fn graph_width(lanes: usize) -> Pixels {
-    px(GRAPH_PADDING * 2. + LANE_WIDTH * lanes.clamp(1, MAX_LANES) as f32)
-}
-
-fn paint_line(window: &mut Window, from: Point<Pixels>, to: Point<Pixels>, color: Hsla) {
-    let mut builder = PathBuilder::stroke(px(LINE_WIDTH));
-    builder.move_to(from);
-    if from.x == to.x {
-        builder.line_to(to);
-    } else {
-        let middle = (from.y + to.y) / 2.;
-        builder.cubic_bezier_to(to, point(from.x, middle), point(to.x, middle));
-    }
-    if let Ok(path) = builder.build() {
-        window.paint_path(path, color);
-    }
-}
-
-fn circle_points(center: Point<Pixels>, radius: f32) -> Vec<Point<Pixels>> {
-    const STEPS: usize = 20;
-    (0..STEPS)
-        .map(|step| {
-            let angle = std::f32::consts::TAU * step as f32 / STEPS as f32;
-            point(center.x + px(radius * angle.cos()), center.y + px(radius * angle.sin()))
-        })
-        .collect()
-}
-
-/// One row's slice of the graph: lines in, through and out, then the dot on top.
-fn graph_cell(row: GraphRow, lanes: usize, hollow: bool, background: Hsla) -> impl IntoElement {
-    canvas(
-        |_, _, _| {},
-        move |bounds, _, window, _| {
-            let left = bounds.left();
-            let (top, bottom) = (bounds.top(), bounds.bottom());
-            let middle = bounds.center().y;
-            let visible = |lane: usize| lane < MAX_LANES;
-            for segment in &row.segments {
-                match *segment {
-                    Segment::Through { lane, color } if visible(lane) => paint_line(window, point(lane_x(left, lane), top), point(lane_x(left, lane), bottom), lane_color(color)),
-                    Segment::In { from, color } if visible(from) => paint_line(window, point(lane_x(left, from), top), point(lane_x(left, row.lane.min(MAX_LANES - 1)), middle), lane_color(color)),
-                    Segment::Out { to, color } if visible(to) => paint_line(window, point(lane_x(left, row.lane.min(MAX_LANES - 1)), middle), point(lane_x(left, to), bottom), lane_color(color)),
-                    _ => {}
-                }
-            }
-            let center = point(lane_x(left, row.lane.min(MAX_LANES - 1)), middle);
-            let color = lane_color(row.color);
-            let mut dot = PathBuilder::fill();
-            dot.add_polygon(&circle_points(center, DOT_RADIUS + 1.), true);
-            if let Ok(path) = dot.build() {
-                window.paint_path(path, background);
-            }
-            let mut ring = if hollow { PathBuilder::stroke(px(1.5)) } else { PathBuilder::fill() };
-            ring.add_polygon(&circle_points(center, DOT_RADIUS), true);
-            if let Ok(path) = ring.build() {
-                window.paint_path(path, color);
-            }
-        },
-    )
-    .flex_none()
-    .w(graph_width(lanes))
-    .h_full()
-}
-
-fn ref_chip(label: &RefLabel, lane: Hsla, cx: &App) -> impl IntoElement + use<> {
-    let theme = cx.theme();
-    let (fill, text) = match label.kind {
-        RefKind::Head => (lane, theme.background),
-        RefKind::Local => (lane.opacity(0.18), lane),
-        RefKind::Remote => (theme.muted_foreground.opacity(0.14), theme.muted_foreground),
-        RefKind::Tag => (hsla(0.12, 0.7, 0.5, 0.18), hsla(0.12, 0.75, 0.5, 1.)),
-    };
-    h_flex()
-        .flex_none()
-        .max_w(px(160.))
-        .h(px(18.))
-        .px_1p5()
-        .gap_1()
-        .items_center()
-        .rounded(ui::kit::tokens::radius_md())
-        .bg(fill)
-        .text_color(text)
-        .text_xs()
-        .when(matches!(label.kind, RefKind::Head | RefKind::Local), |chip| chip.child(ui::mirai_icon("branch").size(px(11.)).text_color(text)))
-        .child(div().truncate().child(label.name.clone()))
-}
-
 impl GitGraph {
     fn render_rows(&self, range: Range<usize>, cx: &mut Context<Self>) -> Vec<AnyElement> {
         range.filter_map(|position| self.shown.get(position).map(|entry| self.render_row(position, *entry, cx))).collect()
     }
 
     fn render_row(&self, position: usize, entry: usize, cx: &mut Context<Self>) -> AnyElement {
-        let theme = cx.theme().clone();
+        let palette = theme::palette(cx);
         let searching = !self.query.is_empty();
         let now = data::now_seconds();
         let graph_row = self.rows.get(entry).cloned();
-        let lane = graph_row.as_ref().map_or(theme.primary, |row| lane_color(row.color));
+        let lane = graph_row.as_ref().map_or(palette.accent, |row| lane_color(row.color));
         let commit = self.entries[entry].and_then(|index| self.data.as_ref().and_then(|data| data.commits.get(index)));
         let hash = self.entry_hash(self.entries[entry]).unwrap_or_default().to_string();
         let selected = self.selected.as_deref() == Some(hash.as_str());
-        let row_bg = if selected { theme.primary.opacity(0.16) } else { theme.background };
+        let row_bg = if selected { palette.active } else { palette.panel };
         let row = h_flex()
             .id(("git-graph-row", position))
             .h(ROW_HEIGHT)
@@ -376,248 +263,92 @@ impl GitGraph {
             .items_center()
             .cursor_pointer()
             .text_sm()
+            .rounded(ui::kit::tokens::radius_md())
             .bg(row_bg)
-            .when(!selected, |row| row.hover(|style| style.bg(theme.foreground.opacity(0.05))))
+            .when(selected, |row| row.font_weight(FontWeight::MEDIUM))
+            .when(!selected, |row| row.hover(move |style| style.bg(palette.hover)))
             .when_some(graph_row.filter(|_| !searching), |row, graph_row| row.child(graph_cell(graph_row, self.width, commit.is_none(), row_bg)))
             .when(searching, |row| row.pl_3())
             .on_click(cx.listener(move |this, _, _, cx| this.select(hash.clone(), cx)));
         let Some(commit) = commit else {
             let changed = self.data.as_ref().map_or(0, |data| data.changed);
             return row
-                .child(div().flex_none().font_family(theme::CODE_FONT).text_color(theme.muted_foreground).child("// WIP"))
-                .child(div().flex_1().min_w_0().truncate().text_color(theme.muted_foreground).child(format!("{changed} uncommitted file{}", if changed == 1 { "" } else { "s" })))
+                .child(div().flex_none().font_family(theme::CODE_FONT).text_color(palette.text_muted).child("// WIP"))
+                .child(div().flex_1().min_w_0().truncate().text_color(palette.text_muted).child(format!("{changed} uncommitted file{}", if changed == 1 { "" } else { "s" })))
                 .into_any_element();
         };
         let chips: Vec<AnyElement> = commit.refs.iter().take(3).map(|label| ref_chip(label, lane, cx).into_any_element()).collect();
         let more = commit.refs.len().saturating_sub(3);
         row.children(chips)
-            .when(more > 0, |row| row.child(div().flex_none().text_xs().text_color(theme.muted_foreground).child(format!("+{more}"))))
-            .child(div().flex_1().min_w_0().truncate().text_color(theme.foreground).child(commit.summary.clone()))
+            .when(more > 0, |row| row.child(meta_text(format!("+{more}"), cx)))
+            .child(div().flex_1().min_w_0().truncate().text_color(palette.text).child(commit.summary.clone()))
             .child(avatar(&commit.author, &commit.email, px(18.)))
-            .child(div().flex_none().w(px(110.)).truncate().text_xs().text_color(theme.muted_foreground).child(commit.author.clone()))
-            .child(div().flex_none().w(px(36.)).text_xs().text_right().text_color(theme.muted_foreground).child(data::short_age(now - commit.time)))
-            .child(div().flex_none().w(px(58.)).text_xs().font_family(theme::CODE_FONT).text_color(theme.muted_foreground).child(short_hash(&commit.hash)))
+            .child(div().flex_none().w(px(110.)).truncate().text_xs().text_color(palette.text_muted).child(commit.author.clone()))
+            .child(div().flex_none().w(px(36.)).text_xs().text_right().text_color(palette.text_muted).child(data::short_age(now - commit.time)))
+            .child(meta_text(short_hash(&commit.hash), cx).w(px(58.)))
             .into_any_element()
     }
 
     fn render_toolbar(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
+        let palette = theme::palette(cx);
         let count = self.data.as_ref().map_or(0, |data| data.commits.len());
         h_flex()
             .flex_none()
-            .h(theme::sizes::PANEL_HEADER_HEIGHT)
+            .h(TOOLBAR_HEIGHT)
             .pl_2()
+            .pr(px(6.))
             .gap_2()
             .items_center()
             .border_b_1()
-            .border_color(theme.border)
-            .child(div().w(px(280.)).child(Input::new(&self.search).small().cleanable(true).prefix(ui::mirai_icon("search").size(px(14.)))))
-            .child(div().flex_1().min_w_0().truncate().text_xs().text_color(theme.muted_foreground).child(if self.query.is_empty() {
+            .border_color(palette.line)
+            .child(div().w(px(280.)).child(Input::new(&self.search).h(CONTROL_HEIGHT).cleanable(true).prefix(ui::mirai_icon("search").size(px(14.)))))
+            .child(div().flex_1().min_w_0().truncate().text_xs().text_color(palette.text_muted).child(if self.query.is_empty() {
                 format!("{count} commits")
             } else {
                 format!("{} of {count} commits", self.shown.iter().filter(|entry| self.entries[**entry].is_some()).count())
             }))
-            .when(self.loading, |bar| bar.child(ui::spinner(theme.muted_foreground)))
-            .child(
-                Button::new("git-graph-refresh")
-                    .ghost()
-                    .with_size(theme::sizes::PANEL_HEADER_HEIGHT)
-                    .icon(ui::mirai_icon("refresh"))
-                    .tooltip("Read the repository again")
-                    .on_click(cx.listener(|this, _, _, cx| this.refresh(cx))),
-            )
+            .when(self.loading, |bar| bar.child(ui::spinner(palette.text_muted)))
+            .child(small_icon_button("git-graph-refresh", "refresh", cx).tooltip("Read the repository again").on_click(cx.listener(|this, _, _, cx| this.refresh(cx))))
     }
 
-    fn render_refs(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
-        let mut list = v_flex().id("git-graph-refs").flex_1().min_h_0().overflow_y_scroll().pb_2();
-        if let Some(data) = &self.data {
-            let groups: [(&str, &[RefKind]); 3] = [("Branches", &[RefKind::Head, RefKind::Local]), ("Remotes", &[RefKind::Remote]), ("Tags", &[RefKind::Tag])];
-            for (title, kinds) in groups {
-                let entries: Vec<_> = data.refs.iter().filter(|entry| kinds.contains(&entry.kind)).collect();
-                if entries.is_empty() {
-                    continue;
-                }
-                list = list.child(section_title(title, entries.len(), cx));
-                for (index, entry) in entries.into_iter().enumerate() {
-                    let hash = entry.hash.clone();
-                    let current = entry.kind == RefKind::Head;
-                    let selected = self.selected.as_deref() == Some(entry.hash.as_str());
-                    list = list.child(
-                        h_flex()
-                            .id(SharedString::from(format!("git-ref-{title}-{index}")))
-                            .h(px(26.))
-                            .px_3()
-                            .gap_2()
-                            .items_center()
-                            .cursor_pointer()
-                            .text_sm()
-                            .when(selected, |row| row.bg(theme.primary.opacity(0.12)))
-                            .hover(|style| style.bg(theme.foreground.opacity(0.05)))
-                            .child(ui::mirai_icon(if entry.kind == RefKind::Tag { "commit" } else { "branch" }).size(px(14.)).text_color(if current { theme.primary } else { theme.muted_foreground }))
-                            .child(div().flex_1().min_w_0().truncate().when(current, |name| name.font_weight(FontWeight::SEMIBOLD)).text_color(theme.foreground).child(entry.name.clone()))
-                            .when(entry.ahead > 0, |row| row.child(div().flex_none().text_xs().text_color(theme.muted_foreground).child(format!("\u{2191}{}", entry.ahead))))
-                            .when(entry.behind > 0, |row| row.child(div().flex_none().text_xs().text_color(theme.muted_foreground).child(format!("\u{2193}{}", entry.behind))))
-                            .when(entry.gone, |row| row.child(div().flex_none().text_xs().text_color(theme.muted_foreground).child("gone")))
-                            .on_click(cx.listener(move |this, _, _, cx| this.jump_to(hash.clone(), cx))),
-                    );
-                }
-            }
-            if !data.stashes.is_empty() {
-                list = list.child(section_title("Stashes", data.stashes.len(), cx));
-                for (index, stash) in data.stashes.iter().enumerate() {
-                    list = list.child(
-                        h_flex()
-                            .id(("git-stash", index))
-                            .h(px(26.))
-                            .px_3()
-                            .gap_2()
-                            .items_center()
-                            .text_sm()
-                            .child(div().flex_none().text_xs().font_family(theme::CODE_FONT).text_color(theme.muted_foreground).child(stash.name.clone()))
-                            .child(div().flex_1().min_w_0().truncate().text_color(theme.foreground).child(stash.summary.clone())),
-                    );
-                }
-            }
+    fn render_list(&self, cx: &mut Context<Self>) -> AnyElement {
+        if self.shown.is_empty() {
+            return if self.query.is_empty() {
+                let refresh = Button::new("git-graph-empty-refresh").outline().h(CONTROL_HEIGHT).label("Refresh").on_click(cx.listener(|this, _, _, cx| this.refresh(cx)));
+                state_note("commit", "No commits yet", Some(refresh.into_any_element()), cx).into_any_element()
+            } else {
+                let clear = Button::new("git-graph-clear-search").outline().h(CONTROL_HEIGHT).label("Clear search").on_click(cx.listener(|this, _, window, cx| this.clear_search(window, cx)));
+                state_note("search", "No commits match this search", Some(clear.into_any_element()), cx).into_any_element()
+            };
         }
-        v_flex().flex_none().w(LEFT_WIDTH).h_full().border_r_1().border_color(theme.border).bg(theme.sidebar).child(list)
+        let list = uniform_list("git-graph-rows", self.shown.len(), cx.processor(|this, range: Range<usize>, _, cx| this.render_rows(range, cx))).track_scroll(&self.scroll).size_full();
+        div().relative().size_full().px(px(6.)).child(list).vertical_scrollbar(&self.scroll).into_any_element()
     }
-
-    fn render_detail(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
-        let pane = v_flex().flex_none().w(RIGHT_WIDTH).h_full().border_l_1().border_color(theme.border).bg(theme.sidebar);
-        let hint = |text: String| v_flex().flex_1().items_center().justify_center().p_4().child(div().text_xs().text_color(theme.muted_foreground).text_center().child(text));
-        if self.selected.as_deref() == Some(WIP) {
-            let changed = self.data.as_ref().map_or(0, |data| data.changed);
-            return pane.child(hint(format!("{changed} uncommitted file{}. Open Source control to stage and commit.", if changed == 1 { "" } else { "s" }))).into_any_element();
-        }
-        if self.detail_loading {
-            return pane.child(v_flex().flex_1().items_center().justify_center().child(ui::spinner(theme.muted_foreground))).into_any_element();
-        }
-        let Some(detail) = self.detail.clone() else {
-            return pane.child(hint("Pick a commit to see its details and files.".to_string())).into_any_element();
-        };
-        let (summary, body) = match detail.message.split_once('\n') {
-            Some((summary, body)) => (summary.trim().to_string(), body.trim().to_string()),
-            None => (detail.message.clone(), String::new()),
-        };
-        let now = data::now_seconds();
-        let files: Vec<AnyElement> = detail
-            .files
-            .iter()
-            .enumerate()
-            .map(|(index, (path, counts))| {
-                let (name, folder) = split_path(path);
-                let (hash, path) = (detail.hash.clone(), path.clone());
-                h_flex()
-                    .id(("git-graph-file", index))
-                    .h(theme::sizes::ROW_HEIGHT)
-                    .px_3()
-                    .gap_2()
-                    .items_center()
-                    .cursor_pointer()
-                    .hover(|style| style.bg(theme.foreground.opacity(0.05)))
-                    .child(ui::mirai_icon("diff").small().text_color(theme.info))
-                    .child(div().flex_none().max_w_3_5().truncate().text_sm().text_color(theme.foreground).child(name.to_string()))
-                    .child(div().flex_1().min_w_0().truncate().text_xs().text_color(theme.muted_foreground).child(folder.to_string()))
-                    .child(line_counts_label(*counts, cx))
-                    .on_click(cx.listener(move |this, _, _, cx| this.show_diff(hash.clone(), path.clone(), cx)))
-                    .into_any_element()
-            })
-            .collect();
-        let meta = |label: &'static str, value: String, code: bool| {
-            h_flex()
-                .gap_2()
-                .text_xs()
-                .child(div().flex_none().w(px(64.)).text_color(theme.muted_foreground).child(label))
-                .child(div().flex_1().min_w_0().truncate().text_color(theme.foreground).when(code, |value| value.font_family(theme::CODE_FONT)).child(value))
-        };
-        let parents = detail.parents.iter().map(|parent| short_hash(parent)).collect::<Vec<_>>().join("  ");
-        let file_count = detail.files.len();
-        let enter_id = ElementId::Name(format!("git-graph-detail-in-{}", detail.hash).into());
-        pane.child(ui::motion::pane_enter(
-            v_flex()
-                .id("git-graph-detail")
-                .flex_1()
-                .min_h_0()
-                .overflow_y_scroll()
-                .child(
-                    v_flex()
-                        .p_3()
-                        .gap_2()
-                        .border_b_1()
-                        .border_color(theme.border)
-                        .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).text_color(theme.foreground).child(summary))
-                        .when(!body.is_empty(), |card| card.child(v_flex().text_xs().text_color(theme.muted_foreground).children(body.lines().map(|line| div().min_h(px(14.)).child(line.to_string())))))
-                        .child(
-                            h_flex()
-                                .gap_2()
-                                .items_center()
-                                .child(avatar(&detail.author, &detail.email, px(26.)))
-                                .child(v_flex().min_w_0().child(div().text_sm().truncate().text_color(theme.foreground).child(detail.author.clone())).child(div().text_xs().truncate().text_color(theme.muted_foreground).child(detail.email.clone()))),
-                        )
-                        .child(meta("Date", data::long_age(now - detail.time), false))
-                        .child(meta("Commit", short_hash(&detail.hash), true))
-                        .when(!parents.is_empty(), |card| card.child(meta(if detail.parents.len() > 1 { "Parents" } else { "Parent" }, parents, true)))
-                        .when(detail.committer != detail.author, |card| card.child(meta("Committer", detail.committer.clone(), false))),
-                )
-                .child(div().px_3().pt_2().pb_1().text_xs().text_color(theme.muted_foreground).child(format!("{file_count} changed file{}", if file_count == 1 { "" } else { "s" })))
-                .children(files),
-            enter_id,
-        ))
-        .into_any_element()
-    }
-}
-
-fn section_title(title: &'static str, count: usize, cx: &App) -> impl IntoElement + use<> {
-    let muted = cx.theme().muted_foreground;
-    h_flex()
-        .h(px(26.))
-        .mt_1()
-        .px_3()
-        .gap_1p5()
-        .items_center()
-        .text_xs()
-        .font_weight(FontWeight::MEDIUM)
-        .text_color(muted)
-        .child(title.to_uppercase())
-        .child(div().text_color(muted.opacity(0.7)).child(count.to_string()))
 }
 
 impl Render for GitGraph {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.theme().clone();
         if !self.loaded && !self.loading {
             self.refresh(cx);
         }
-        let root = h_flex().size_full().bg(theme.background);
+        let root = h_flex().size_full().bg(theme::palette(cx).panel);
         if self.root.is_none() {
-            return root.child(v_flex().size_full().items_center().justify_center().child(ui::muted_row("Open a project folder to see its git history.", cx))).into_any_element();
+            return root.child(state_note("folder", "Open a project folder to see its git history.", None, cx)).into_any_element();
         }
         if !self.loaded {
-            return root.items_center().justify_center().child(ui::spinner(theme.muted_foreground)).into_any_element();
+            return root.child(loading_note("Reading the history…", cx)).into_any_element();
         }
         if self.data.is_none() {
-            return root
-                .child(
-                    v_flex()
-                        .size_full()
-                        .items_center()
-                        .justify_center()
-                        .gap_2()
-                        .child(ui::mirai_icon("branch").size_8().text_color(theme.muted_foreground))
-                        .child(div().text_sm().child("Not a git repository"))
-                        .child(div().text_xs().text_color(theme.muted_foreground).child("Initialise git from Source control to start a history.")),
-                )
-                .into_any_element();
+            let retry = Button::new("git-graph-retry").outline().h(CONTROL_HEIGHT).label("Read again").on_click(cx.listener(|this, _, _, cx| this.refresh(cx)));
+            let line = "Not a git repository. Initialise git from Source control to start a history.";
+            return root.child(state_note("branch", line, Some(retry.into_any_element()), cx)).into_any_element();
         }
-        let list = uniform_list("git-graph-rows", self.shown.len(), cx.processor(|this, range: Range<usize>, _, cx| this.render_rows(range, cx))).track_scroll(&self.scroll).size_full();
         let middle = v_flex()
             .flex_1()
             .min_w_0()
             .h_full()
             .child(self.render_toolbar(cx))
-            .child(div().relative().flex_1().min_h_0().child(list).vertical_scrollbar(&self.scroll));
+            .child(div().flex_1().min_h_0().child(self.render_list(cx)));
         root.child(self.render_refs(cx)).child(middle).child(self.render_detail(cx)).into_any_element()
     }
 }

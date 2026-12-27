@@ -1,8 +1,11 @@
 //! The diff modal: two texts side by side, one shared scroll, a change map strip and next/previous change keys.
 //! Used for "Diff with Server", git and thread diffs, and comparing two local files.
 
+mod strip;
+mod toolbar;
+
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{ActiveTheme as _, Sizable as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{Sizable as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use office::diff_hunks::group_hunks;
@@ -14,7 +17,8 @@ use theme::CODE_FONT;
 use crate::MiraiWindow;
 use crate::diff_hunk_actions::{HunkAction, LocalRepo};
 use git_panel::hunk_patch::build_hunk_patch;
-use crate::drawer::Drawer;
+use crate::dialogs::{body_text, dialog_button, quiet_button};
+use crate::drawer::{Drawer, loading_note, state_note};
 use crate::change_map::{self, StripMark};
 use crate::diff_items::{CONTEXT_LINES, DiffItem, diff_items, item_kind, unified_items};
 use crate::diff_rows::{ROW_HEIGHT, render_row, render_unified_line};
@@ -23,7 +27,6 @@ actions!(diff_view, [NextChange, PreviousChange]);
 
 const KEY_CONTEXT: &str = "DiffView";
 const STRIP_WIDTH: Pixels = px(12.);
-const MIN_MARK_HEIGHT: Pixels = px(2.);
 
 pub(crate) fn bind_keys(cx: &mut App) {
     cx.bind_keys(default_bindings());
@@ -66,9 +69,9 @@ impl Render for DiffFooter {
             .px_4()
             .gap_2()
             .items_center()
-            .child(div().flex_1().min_w_0().truncate().text_xs().text_color(cx.theme().muted_foreground).child("Server copy is backed up before upload."))
-            .child(Button::new("diff-download").label("Download server copy").ghost().on_click(move |_, window, cx| download_diff.update(cx, |diff, cx| diff.download_server_copy(window, cx))))
-            .child(Button::new("diff-upload").label("Upload local").primary().on_click(move |_, window, cx| upload_diff.update(cx, |diff, cx| diff.upload_local(window, cx))))
+            .child(div().flex_1().min_w_0().truncate().text_xs().text_color(::theme::palette(cx).text_muted).child("Server copy is backed up before upload."))
+            .child(dialog_button("diff-download", "Download server copy").ghost().on_click(move |_, window, cx| download_diff.update(cx, |diff, cx| diff.download_server_copy(window, cx))))
+            .child(dialog_button("diff-upload", "Upload local").primary().on_click(move |_, window, cx| upload_diff.update(cx, |diff, cx| diff.upload_local(window, cx))))
     }
 }
 
@@ -155,13 +158,13 @@ impl DiffView {
             let view = view.clone();
             dialog
                 .title("Revert this change?")
-                .child(div().text_sm().text_color(cx.theme().muted_foreground).child("The change is removed from your working file. This cannot be undone."))
+                .child(body_text("The change is removed from your working file. This cannot be undone.", cx))
                 .footer(
                     h_flex()
                         .gap_2()
                         .justify_end()
-                        .child(Button::new("cancel-revert-hunk").label("Cancel").on_click(|_, window, cx| window.close_dialog(cx)))
-                        .child(Button::new("confirm-revert-hunk").danger().label("Revert").on_click(move |_, window, cx| {
+                        .child(quiet_button("cancel-revert-hunk", "Cancel").on_click(|_, window, cx| window.close_dialog(cx)))
+                        .child(dialog_button("confirm-revert-hunk", "Revert change").danger().on_click(move |_, window, cx| {
                             window.close_dialog(cx);
                             view.update(cx, |this, cx| this.apply_hunk(hunk_index, HunkAction::Revert, cx));
                         })),
@@ -205,8 +208,8 @@ impl DiffView {
     }
 
     fn render_hunk_header(&self, text: &str, hunk_index: usize, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme();
-        let row = h_flex().h(ROW_HEIGHT).w_full().px_2().gap_2().items_center().bg(theme.muted).text_color(theme.muted_foreground).child(div().flex_1().min_w_0().truncate().child(text.to_string()));
+        let palette = ::theme::palette(cx);
+        let row = h_flex().h(ROW_HEIGHT).w_full().px_2().gap_2().items_center().bg(palette.raised).text_color(palette.text_muted).child(div().flex_1().min_w_0().truncate().child(text.to_string()));
         if self.local_repo.is_none() || self.whole_file {
             return row;
         }
@@ -269,21 +272,6 @@ impl DiffView {
         self.marks = change_map::strip_marks(&kinds);
         self.hunk_starts = change_map::hunk_starts(&kinds);
         self.last_jump = None;
-    }
-
-    fn render_match_banner(&self, line_count: usize, cx: &App) -> impl IntoElement + use<> {
-        let theme = cx.theme();
-        h_flex()
-            .gap_2()
-            .items_center()
-            .p_2()
-            .mb_2()
-            .border_1()
-            .border_color(theme.success)
-            .bg(theme.success.opacity(0.1))
-            .child(ui::mirai_icon("check").text_color(theme.success))
-            .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).child(if self.server_actions { "Matches the server" } else { "No differences" }))
-            .child(div().flex_1().min_w_0().truncate().text_xs().text_color(theme.muted_foreground).child(format!("{} \u{b7} {line_count} lines", self.shown_path)))
     }
 
     pub(crate) fn set_state(&mut self, state: DiffState, cx: &mut Context<Self>) {
@@ -370,35 +358,6 @@ impl DiffView {
         format!("{current} / {}", self.hunk_starts.len())
     }
 
-    fn render_toolbar(&self, added: usize, removed: usize, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme();
-        h_flex()
-            .gap_3()
-            .items_center()
-            .pb_2()
-            .child(div().text_sm().text_color(theme.success).child(format!("+{added}")))
-            .child(div().text_sm().text_color(theme.danger).child(format!("\u{2212}{removed}")))
-            .child(div().text_sm().text_color(theme.muted_foreground).child(self.change_position_label()))
-            .child(Button::new("diff-previous").icon(ui::mirai_icon("chevron-up")).ghost().tooltip("Previous change (Shift+Alt+F5)").on_click(cx.listener(|this, _, _, cx| this.jump_to_change(false, cx))))
-            .child(Button::new("diff-next").icon(ui::mirai_icon("chevron-down")).ghost().tooltip("Next change (Alt+F5)").on_click(cx.listener(|this, _, _, cx| this.jump_to_change(true, cx))))
-            .child(div().flex_1())
-            .child(Button::new("diff-unified").label(if self.unified { "Split" } else { "Unified" }).ghost().on_click(cx.listener(|this, _, _, cx| this.toggle_unified(cx))))
-            .child(Button::new("diff-whole-file").label(if self.whole_file { "Changes only" } else { "Whole file" }).ghost().on_click(cx.listener(|this, _, _, cx| this.toggle_whole_file(cx))))
-    }
-
-    fn render_headings(&self, cx: &App) -> impl IntoElement + use<> {
-        let theme = cx.theme();
-        h_flex()
-            .h(ROW_HEIGHT)
-            .border_b_1()
-            .border_color(theme.border)
-            .text_xs()
-            .text_color(theme.muted_foreground)
-            .child(div().flex_1().min_w_0().px_2().child(if self.server_actions { "Server" } else { "Before" }))
-            .child(div().flex_1().min_w_0().px_2().border_l_1().border_color(theme.border).child(if self.server_actions { "Local" } else { "After" }))
-            .child(div().w(STRIP_WIDTH).flex_none())
-    }
-
     fn render_items(&self, range: Range<usize>, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let mut elements = Vec::new();
         for item in range.filter_map(|index| self.items.get(index)) {
@@ -412,63 +371,13 @@ impl DiffView {
         elements
     }
 
-    /// Thin strip beside the list: a mark per run of changed rows, a box for what the list shows now.
-    fn render_change_map(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme();
-        let track = theme.muted.opacity(0.3);
-        let viewport_color = theme.foreground.opacity(0.2);
-        let (added, modified, removed) = (theme.success, theme.warning, theme.danger);
-        let marks = self.marks.clone();
-        let content_height = self.content_height();
-        let scroll = self.list_scroll.clone();
-        let view = cx.entity();
-        let strip = canvas(
-            |_, _, _| {},
-            move |bounds, _, window, cx| {
-                view.update(cx, |this, _| this.strip_bounds = bounds);
-                window.paint_quad(fill(bounds, track));
-                let strip_height = bounds.size.height;
-                for mark in &marks {
-                    let color = match mark.kind {
-                        RowKind::Added => added,
-                        RowKind::Removed => removed,
-                        _ => modified,
-                    };
-                    let mark_size = size(bounds.size.width, (strip_height * mark.height).max(MIN_MARK_HEIGHT));
-                    window.paint_quad(fill(Bounds::new(point(bounds.left(), bounds.top() + strip_height * mark.top), mark_size), color));
-                }
-                let base_handle = scroll.0.borrow().base_handle.clone();
-                let (box_top, box_height) = change_map::viewport_box(-f32::from(base_handle.offset().y), f32::from(base_handle.bounds().size.height), content_height);
-                let box_size = size(bounds.size.width, strip_height * box_height);
-                window.paint_quad(fill(Bounds::new(point(bounds.left(), bounds.top() + strip_height * box_top), box_size), viewport_color));
-                listen_for_strip_drag(view, window);
-            },
-        )
-        .absolute()
-        .size_full();
-        div()
-            .relative()
-            .w(STRIP_WIDTH)
-            .h_full()
-            .flex_none()
-            .cursor_pointer()
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(|this, event: &MouseDownEvent, _, cx| {
-                    this.dragging_strip = true;
-                    this.scroll_to_strip_y(event.position.y, cx);
-                }),
-            )
-            .child(strip)
-    }
-
     fn render_ready(&self, added: usize, removed: usize, count: usize, cx: &mut Context<Self>) -> AnyElement {
         let list = uniform_list("diff-rows", self.items.len(), cx.processor(move |this, range, _, cx| this.render_items(range, cx)))
             .track_scroll(&self.list_scroll)
         .flex_1()
         .min_w_0()
         .h_full();
-        let diff_area = h_flex().flex_1().min_h_0().border_1().border_color(cx.theme().border).font_family(CODE_FONT).text_size(px(theme::CODE_FONT_SIZE)).child(list).child(self.render_change_map(cx));
+        let diff_area = h_flex().flex_1().min_h_0().border_1().border_color(::theme::palette(cx).line).rounded(ui::kit::tokens::radius_lg()).overflow_hidden().font_family(CODE_FONT).text_size(px(theme::CODE_FONT_SIZE)).child(list).child(self.render_change_map(cx));
         v_flex()
             .size_full()
             .child(self.render_toolbar(added, removed, cx))
@@ -482,8 +391,13 @@ impl DiffView {
 impl Render for DiffView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let body = match &self.state {
-            DiffState::Loading => centered(h_flex().gap_2().items_center().child(ui::spinner(cx.theme().primary)).child("Downloading the server copy..."), cx),
-            DiffState::Failed(message) => centered(div().child(format!("Could not compare: {message}")), cx),
+            DiffState::Loading => loading_note("Downloading the server copy\u{2026}", cx).size_full().into_any_element(),
+            DiffState::Failed(message) => {
+                let close = dialog_button("diff-failed-close", "Close").outline().on_click(cx.listener(|this, _, _, cx| {
+                    let _ = this.mirai.update(cx, |mirai, cx| mirai.close_drawer(cx));
+                }));
+                state_note("warning", format!("Could not compare: {message}"), Some(close.into_any_element()), cx).size_full().into_any_element()
+            }
             DiffState::Ready { rows, added, removed } => {
                 let (added, removed, count) = (*added, *removed, rows.len());
                 self.render_ready(added, removed, count, cx)
@@ -500,24 +414,3 @@ impl Render for DiffView {
     }
 }
 
-fn listen_for_strip_drag(view: Entity<DiffView>, window: &mut Window) {
-    window.on_mouse_event({
-        let view = view.clone();
-        move |event: &MouseMoveEvent, phase, _, cx| {
-            if phase.bubble() && event.dragging() {
-                view.update(cx, |this, cx| {
-                    if this.dragging_strip {
-                        this.scroll_to_strip_y(event.position.y, cx);
-                    }
-                });
-            }
-        }
-    });
-    window.on_mouse_event(move |_: &MouseUpEvent, _, _, cx| {
-        view.update(cx, |this, _| this.dragging_strip = false);
-    });
-}
-
-fn centered(content: impl IntoElement, cx: &App) -> AnyElement {
-    div().size_full().flex().items_center().justify_center().text_sm().text_color(cx.theme().muted_foreground).child(content).into_any_element()
-}

@@ -2,11 +2,84 @@
 //! Generic shell: callers pass a title, a subtitle and views for the body, footer and header extras.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
+use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use ui::kit::shell::icon_button::{icon_button, small_icon_button};
+use ui::kit::tokens;
 
 use crate::MiraiWindow;
+use crate::settings_kit::CONTROL_HEIGHT;
+
+const SIDE_HEADER_HEIGHT: Pixels = px(38.);
+const LIST_ROW_HEIGHT: Pixels = px(28.);
+
+/// The header row of a side view: its name, then the caller's 16 px icon buttons as more children.
+pub(crate) fn side_header(title: impl Into<SharedString>, cx: &App) -> Div {
+    let palette = ::theme::palette(cx);
+    h_flex()
+        .h(SIDE_HEADER_HEIGHT)
+        .flex_none()
+        .pl(px(14.))
+        .pr(px(6.))
+        .gap(px(2.))
+        .items_center()
+        .child(div().flex_1().min_w_0().truncate().text_size(tokens::text_ui(cx)).font_weight(FontWeight::MEDIUM).text_color(palette.text).child(title.into()))
+}
+
+/// The empty and error states: an icon, one line and, when there is something to do, its button.
+pub(crate) fn state_note(icon: &'static str, line: impl Into<SharedString>, action: Option<AnyElement>, cx: &App) -> Div {
+    let palette = ::theme::palette(cx);
+    note_column()
+        .child(ui::mirai_icon(icon).text_color(palette.text_muted))
+        .child(div().text_center().text_size(tokens::text_ui(cx)).text_color(palette.text_soft).child(line.into()))
+        .children(action)
+}
+
+pub(crate) fn loading_note(line: impl Into<SharedString>, cx: &App) -> Div {
+    let palette = ::theme::palette(cx);
+    note_column()
+        .child(ui::spinner(palette.text_muted))
+        .child(div().text_center().text_size(tokens::text_ui(cx)).text_color(palette.text_muted).child(line.into()))
+}
+
+fn note_column() -> Div {
+    v_flex().w_full().flex_1().items_center().justify_center().gap(px(8.)).px(px(24.)).py(px(24.))
+}
+
+/// A 12 px muted label above a group of rows.
+pub(crate) fn group_label(text: impl Into<SharedString>, cx: &App) -> Div {
+    h_flex().h(LIST_ROW_HEIGHT).flex_none().px(px(8.)).gap(px(6.)).items_center().text_size(tokens::text_ui_sm(cx)).text_color(::theme::palette(cx).text_muted).child(text.into())
+}
+
+/// A count or other metadata: plain mono, muted.
+pub(crate) fn meta_text(text: impl Into<SharedString>, cx: &App) -> Div {
+    div().flex_none().font_family(::theme::CODE_FONT).text_size(tokens::text_ui_sm(cx)).text_color(::theme::palette(cx).text_muted).child(text.into())
+}
+
+/// A clickable list row: hover fill, or the selected fill with ink and weight. Trees set their own height.
+pub(crate) fn list_row(id: impl Into<ElementId>, selected: bool, cx: &App) -> Stateful<Div> {
+    let palette = ::theme::palette(cx);
+    h_flex()
+        .id(id)
+        .h(LIST_ROW_HEIGHT)
+        .w_full()
+        .flex_none()
+        .px(px(8.))
+        .gap(px(8.))
+        .items_center()
+        .rounded(tokens::radius_md())
+        .cursor_pointer()
+        .text_size(tokens::text_ui(cx))
+        .when(selected, |row| row.bg(palette.active).text_color(palette.text).font_weight(FontWeight::MEDIUM))
+        .when(!selected, |row| row.text_color(palette.text_soft).hover(move |style| style.bg(palette.hover)))
+}
+
+/// A raised block with a hairline, for drawers and full pages.
+pub(crate) fn card(cx: &App) -> Div {
+    let palette = ::theme::palette(cx);
+    v_flex().rounded(tokens::radius_2xl()).border_1().border_color(palette.line).bg(palette.raised)
+}
 
 actions!(drawer, [CloseDrawer]);
 
@@ -113,8 +186,8 @@ impl MiraiWindow {
     /// The overlay for the open drawer, or None when closed.
     pub(crate) fn render_drawer(&self, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let drawer = self.drawer.as_ref()?;
-        let theme = cx.theme().clone();
-        let hairline = ui::synara::inset_border(cx);
+        let palette = ::theme::palette(cx);
+        let hairline = palette.line;
         let panel = v_flex()
             .id("drawer-panel")
             .key_context(KEY_CONTEXT)
@@ -126,7 +199,7 @@ impl MiraiWindow {
             .right_0()
             .bottom_0()
             .w(drawer.panel_width(window))
-            .bg(theme.background)
+            .bg(palette.panel)
             .border_l_1()
             .border_color(hairline)
             .shadow_lg()
@@ -149,7 +222,7 @@ impl MiraiWindow {
     }
 
     fn render_drawer_header(&self, drawer: &Drawer, hairline: Hsla, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let muted = cx.theme().muted_foreground;
+        let palette = ::theme::palette(cx);
         let expand_tooltip = if drawer.expanded { "Restore width" } else { "Full width" };
         h_flex()
             .h(HEADER_HEIGHT)
@@ -160,18 +233,18 @@ impl MiraiWindow {
             .border_b_1()
             .border_color(hairline)
             .when(!self.drawer_stack.is_empty(), |header| {
-                header.child(Button::new("drawer-back").ghost().label("\u{2039} Back").on_click(cx.listener(|this, _, _, cx| this.close_drawer(cx))))
+                header.child(Button::new("drawer-back").ghost().h(CONTROL_HEIGHT).label("\u{2039} Back").on_click(cx.listener(|this, _, _, cx| this.close_drawer(cx))))
             })
             .child(
                 v_flex()
                     .flex_1()
                     .min_w_0()
-                    .child(div().truncate().text_size(ui::kit::scale::TypeStyle::Title.size(cx)).font_weight(FontWeight::SEMIBOLD).child(drawer.title.clone()))
-                    .child(div().truncate().text_size(ui::kit::scale::TypeStyle::Small.size(cx)).text_color(muted).child(drawer.subtitle.clone())),
+                    .child(div().truncate().text_size(tokens::text_ui_lg(cx)).font_weight(FontWeight::MEDIUM).text_color(palette.text).child(drawer.title.clone()))
+                    .child(div().truncate().text_size(tokens::text_ui_sm(cx)).text_color(palette.text_muted).child(drawer.subtitle.clone())),
             )
             .children(drawer.header_extras.clone())
-            .child(Button::new("drawer-expand").ghost().icon(ui::mirai_icon("expand").text_color(muted)).tooltip(expand_tooltip).on_click(cx.listener(|this, _, _, cx| this.toggle_drawer_expanded(cx))))
-            .child(Button::new("drawer-close").ghost().icon(ui::mirai_icon("close").text_color(muted)).tooltip("Close (Esc)").on_click(cx.listener(|this, _, _, cx| this.close_drawer(cx))))
+            .child(icon_button("drawer-expand", "expand", drawer.expanded, cx).tooltip(expand_tooltip).on_click(cx.listener(|this, _, _, cx| this.toggle_drawer_expanded(cx))))
+            .child(small_icon_button("drawer-close", "close", cx).tooltip("Close (Esc)").on_click(cx.listener(|this, _, _, cx| this.close_drawer(cx))))
     }
 
     fn render_resize_handle(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
