@@ -3,10 +3,11 @@
 
 use agent::login_launch::{LOGIN_METHODS, LoginMethod};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
 use gpui_kit::*;
 
 use crate::MiraiWindow;
+use crate::settings_kit::{CONTROL_HEIGHT, segment};
 use ui::kit::accounts::mono;
 
 /// The npm install command for providers that ship on npm; any recent version logs in the same way.
@@ -22,7 +23,7 @@ pub(crate) fn method_picker(view: &Entity<MiraiWindow>, chosen: LoginMethod, cx:
     let theme = cx.theme();
     let mut buttons = h_flex().flex_wrap().gap(px(6.));
     for method in LOGIN_METHODS {
-        buttons = buttons.child(method_button(view, method, method == chosen));
+        buttons = buttons.child(method_button(view, method, method == chosen, cx));
     }
     v_flex()
         .gap(px(6.))
@@ -32,11 +33,10 @@ pub(crate) fn method_picker(view: &Entity<MiraiWindow>, chosen: LoginMethod, cx:
         .child(mono(chosen.hint(), theme.muted_foreground, cx))
 }
 
-fn method_button(view: &Entity<MiraiWindow>, method: LoginMethod, chosen: bool) -> Button {
+fn method_button(view: &Entity<MiraiWindow>, method: LoginMethod, chosen: bool, cx: &App) -> Stateful<Div> {
     let view = view.clone();
-    let button = Button::new(SharedString::from(format!("login-method-{method:?}"))).small().label(method.label());
-    let button = if chosen { button.primary() } else { button.outline() };
-    button.on_click(move |_, _, cx| {
+    let choice = segment(SharedString::from(format!("login-method-{method:?}")), chosen, cx).h(CONTROL_HEIGHT).child(method.label());
+    choice.on_click(move |_, _, cx| {
         agent::sounds::play(agent::sounds::Sound::Select);
         view.update(cx, |this, cx| {
             this.accounts_ui.login_method = method;
@@ -49,8 +49,8 @@ pub(crate) fn install_row(provider: &str, cx: &App) -> Option<Div> {
     let command = install_command(provider)?;
     let theme = cx.theme();
     let copy = Button::new(SharedString::from(format!("copy-install-{provider}")))
-        .small()
         .outline()
+        .h(CONTROL_HEIGHT)
         .label("Copy")
         .on_click(move |_, _, cx| cx.write_to_clipboard(ClipboardItem::new_string(command.to_string())));
     Some(

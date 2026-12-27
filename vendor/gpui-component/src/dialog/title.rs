@@ -39,7 +39,8 @@ impl Styled for DialogTitle {
 impl RenderOnce for DialogTitle {
     fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
         self.base
-            .text_base()
+            // Mirai patch: the v2 dialog title.
+            .text_size(gpui::px(18.))
             .font_semibold()
             .line_height(relative(1.25))
             .refine_style(&self.style)

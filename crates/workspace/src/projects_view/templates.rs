@@ -16,6 +16,7 @@ use office::{Connector, ProjectLink};
 use ui::kit::settings::{LineTone, settings_card, settings_line, settings_list_row, settings_row};
 
 use super::{ProjectRow, page_section};
+use crate::settings_kit::CONTROL_HEIGHT;
 use crate::{MiraiWindow, NoticeExt as _};
 
 type PickFn = Rc<dyn Fn(String, &mut Window, &mut App)>;
@@ -125,11 +126,11 @@ impl MiraiWindow {
         for (index, template) in templates.iter().enumerate() {
             let (apply_id, edit_template, delete_id) = (template.id.clone(), template.clone(), template.id.clone());
             let folder = row.folder.clone();
-            let apply = Button::new(("template-apply", index)).primary().label("Apply").on_click(cx.listener(move |this, _, window, cx| this.open_apply_template(folder.clone(), apply_id.clone(), window, cx)));
+            let apply = Button::new(("template-apply", index)).outline().h(CONTROL_HEIGHT).label("Apply").on_click(cx.listener(move |this, _, window, cx| this.open_apply_template(folder.clone(), apply_id.clone(), window, cx)));
             let edit_label = if template.builtin { "Copy & edit" } else { "Edit" };
-            let edit = Button::new(("template-edit", index)).outline().label(edit_label).on_click(cx.listener(move |this, _, window, cx| this.open_template_editor(edit_template.clone(), window, cx)));
+            let edit = Button::new(("template-edit", index)).outline().h(CONTROL_HEIGHT).label(edit_label).on_click(cx.listener(move |this, _, window, cx| this.open_template_editor(edit_template.clone(), window, cx)));
             let delete = (!template.builtin).then(|| {
-                Button::new(("template-delete", index)).ghost().label("Delete").on_click(cx.listener(move |this, _, _, cx| {
+                Button::new(("template-delete", index)).ghost().h(CONTROL_HEIGHT).text_color(cx.theme().danger).label("Delete").on_click(cx.listener(move |this, _, _, cx| {
                     if let Err(error) = project_templates::delete_user(&delete_id) {
                         this.hub.read_notice(format!("Could not delete the template: {error:#}"));
                     }
@@ -141,8 +142,8 @@ impl MiraiWindow {
             rows.push(settings_list_row(None, title, lines, h_flex().gap_2().child(apply).child(edit).children(delete), cx).into_any_element());
         }
         let save_folder = row.folder.clone();
-        let save_current = Button::new("template-save-current").outline().label("Save this project").on_click(cx.listener(move |this, _, window, cx| this.open_save_current_as_template(save_folder.clone(), window, cx)));
-        let new_template = Button::new("template-new").ghost().label("New").icon(ui::mirai_icon("plus")).on_click(cx.listener(|this, _, window, cx| this.open_template_editor(ProjectTemplate::default(), window, cx)));
+        let save_current = Button::new("template-save-current").outline().h(CONTROL_HEIGHT).label("Save this project").on_click(cx.listener(move |this, _, window, cx| this.open_save_current_as_template(save_folder.clone(), window, cx)));
+        let new_template = Button::new("template-new").ghost().h(CONTROL_HEIGHT).label("New").icon(ui::mirai_icon("plus")).on_click(cx.listener(|this, _, window, cx| this.open_template_editor(ProjectTemplate::default(), window, cx)));
         let actions = h_flex().gap_2().child(new_template).child(save_current).into_any_element();
         page_section("Templates", "A saved setup you apply to a project in one go: MCP servers, rules, server, database and editor settings.", Some(actions), settings_card(rows, cx), cx)
     }

@@ -430,7 +430,8 @@ impl Render for Notification {
             .border_1()
             .border_color(cx.theme().border)
             .bg(cx.theme().tokens.popover)
-            .rounded(px(0.))
+            // Mirai patch: toasts take the floating radius of the v2 design.
+            .rounded(cx.theme().radius_lg)
             .shadow(toast_shadow(1.))
             .py_3p5()
             .px_4()

@@ -14,9 +14,8 @@ pub const SETTINGS_CONTENT_WIDTH: Pixels = px(672.);
 pub const SETTINGS_CONTENT_WIDTH_WIDE: Pixels = px(896.);
 /// Tailwind `text-xl`.
 const PAGE_TITLE_SIZE: Pixels = px(24.);
-const SECTION_HEADER_SIZE: Pixels = px(11.);
-/// Cards across Settings: small corners, like Accounts.
-const CARD_RADIUS: Pixels = px(0.);
+/// Side padding of every row inside a card.
+const ROW_PADDING_X: Pixels = px(16.);
 /// Row height of the page pattern.
 const ROW_MIN_HEIGHT: Pixels = px(52.);
 /// Header row of a list card.
@@ -129,17 +128,8 @@ pub mod search {
 
 /// The card frame alone, for callers that lay out their own rows.
 pub fn settings_card_frame(cx: &App) -> Div {
-    let (surface, edge) = card_colors(cx);
-    v_flex().w_full().overflow_hidden().bg(surface).border_1().border_color(edge).rounded(CARD_RADIUS)
-}
-
-/// The card's fill and edge colours.
-fn card_colors(cx: &App) -> (Hsla, Hsla) {
-    let theme = cx.theme();
-    let dark = theme.mode.is_dark();
-    let surface = if dark { theme.background.blend(theme.foreground.opacity(0.035)) } else { theme.background.blend(theme.foreground.opacity(0.025)) };
-    let edge = if dark { theme.foreground.opacity(0.12) } else { theme.border };
-    (surface, edge)
+    let palette = theme::palette(cx);
+    v_flex().w_full().overflow_hidden().bg(palette.raised).border_1().border_color(palette.line).rounded(super::accounts::card_radius())
 }
 
 /// "Theme. Colours for dark and light.": the lead in grey, the sentence in ink, wrapping as one line of text.
@@ -168,14 +158,14 @@ pub fn mono_hint(text: impl Into<SharedString>, cx: &App) -> Div {
     div().font_family(theme.mono_font_family.clone()).text_size(text_ui_sm(cx)).text_color(foreground_secondary(cx)).child(text.into())
 }
 
-/// The rows of one section, a hairline under each. No frame: the modal's content area is the surface.
+/// The rows of one section in a rounded card, a hairline between them.
 pub fn settings_card(rows: Vec<AnyElement>, cx: &App) -> Div {
     let divider = border(cx);
     if search::active() {
         // Each matching row draws its own line.
         return v_flex().w_full().children(rows);
     }
-    v_flex().w_full().children(rows.into_iter().map(|row| div().w_full().border_b_1().border_color(divider).child(row)))
+    settings_card_frame(cx).children(rows.into_iter().enumerate().map(|(position, row)| div().w_full().px(ROW_PADDING_X).when(position > 0, |line| line.border_t_1().border_color(divider)).child(row)))
 }
 
 fn row_title(title: impl Into<SharedString>, cx: &App) -> Div {
@@ -224,7 +214,7 @@ pub fn settings_row_with(meta: RowMeta, title: impl Into<SharedString>, descript
         .w_full()
         .flex_wrap()
         .min_h(ROW_MIN_HEIGHT)
-        .py(px(14.))
+        .py(px(12.))
         .gap_x(space(2.5))
         .gap_y(space(2.))
         .items_center()
@@ -289,7 +279,6 @@ pub fn settings_list_row(leading: Option<AnyElement>, title: impl Into<SharedStr
         .w_full()
         .flex_wrap()
         .min_h(ROW_MIN_HEIGHT)
-        .px(space(3.))
         .py(space(2.))
         .gap_x(space(2.5))
         .gap_y(space(2.))
@@ -311,7 +300,7 @@ pub fn settings_empty_state(title: impl Into<SharedString>, hint: impl Into<Shar
         .border_1()
         .border_dashed()
         .border_color(border(cx))
-        .rounded(CARD_RADIUS)
+        .rounded(super::accounts::card_radius())
         .child(div().text_size(text_ui(cx)).font_weight(FontWeight::MEDIUM).text_color(foreground(cx)).child(title.into()))
         .when(!hint.is_empty(), |block| block.child(div().text_size(text_ui(cx)).text_color(foreground_secondary(cx)).child(hint)))
 }
@@ -330,18 +319,13 @@ pub fn settings_section_shell(title: impl Into<SharedString>, description: impl 
     }
     let _ = description;
     let heading = div().flex_1().min_w(TEXT_BLOCK_MIN_WIDTH).child(section_header(title, cx));
-    v_flex().w_full().gap(px(6.)).child(h_flex().w_full().flex_wrap().items_center().gap_x(space(2.)).gap_y(space(1.)).child(heading).children(action.map(|action| div().flex_none().child(action)))).child(content)
+    v_flex().w_full().gap(px(8.)).child(h_flex().w_full().flex_wrap().items_center().gap_x(space(2.)).gap_y(space(1.)).child(heading).children(action.map(|action| div().flex_none().child(action)))).child(content)
 }
 
-/// Mono uppercase 11 px muted label above a group of rows.
+/// Sentence-case label above a card.
 fn section_header(title: impl Into<SharedString>, cx: &App) -> Div {
     let title: SharedString = title.into();
-    div()
-        .pt(space(2.))
-        .font_family(cx.theme().mono_font_family.clone())
-        .text_size(SECTION_HEADER_SIZE)
-        .text_color(cx.theme().muted_foreground)
-        .child(title.to_uppercase())
+    div().pt(space(2.)).text_size(text_ui(cx)).font_weight(FontWeight::MEDIUM).text_color(theme::palette(cx).text_soft).child(title)
 }
 
 /// A labelled group: label, one-line muted description, then the card.
@@ -354,11 +338,11 @@ pub fn settings_section_with_action(title: impl Into<SharedString>, description:
     settings_section_shell(title, description, Some(action.into_any_element()), card, cx)
 }
 
-/// The 36 px header row of a list card: small uppercase muted column names. Put it first in `settings_card` rows.
+/// The 36 px header row of a list card: small muted column names. Put it first in `settings_card` rows.
 pub fn list_header(columns: &[&str], cx: &App) -> AnyElement {
-    let mut header = h_flex().w_full().h(LIST_HEADER_HEIGHT).px(space(3.)).gap(space(2.5)).items_center();
+    let mut header = h_flex().w_full().h(LIST_HEADER_HEIGHT).gap(space(2.5)).items_center();
     for (position, name) in columns.iter().enumerate() {
-        let cell = div().text_size(crate::kit::scale::TypeStyle::Caption.size(cx)).font_weight(FontWeight::MEDIUM).text_color(foreground_secondary(cx)).child(name.to_uppercase());
+        let cell = div().text_size(crate::kit::scale::TypeStyle::Caption.size(cx)).font_weight(FontWeight::MEDIUM).text_color(foreground_secondary(cx)).child(name.to_string());
         header = header.child(if position == 0 { cell.flex_1().min_w_0() } else { cell.flex_none() });
     }
     header.into_any_element()
@@ -389,7 +373,7 @@ pub fn used_by_chips(names: &[String], cx: &App) -> Div {
 pub fn settings_page_header(title: impl Into<SharedString>, description: impl Into<SharedString>, action: impl IntoElement, cx: &App) -> Div {
     let _ = description;
     let title: SharedString = title.into();
-    let title_line = div().text_size(PAGE_TITLE_SIZE).line_height(PAGE_TITLE_SIZE * 1.18).font_weight(FontWeight::MEDIUM).text_color(foreground(cx)).child(title);
+    let title_line = div().text_size(PAGE_TITLE_SIZE).line_height(PAGE_TITLE_SIZE * 1.18).font_weight(FontWeight::SEMIBOLD).text_color(foreground(cx)).child(title);
     if search::active() {
         let _ = action;
         return v_flex().w_full().child(title_line);

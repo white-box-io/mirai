@@ -5,7 +5,7 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::switch::Switch;
-use gpui_kit::component::{WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::*;
 use office::ProjectLink;
 use office::checks::{CheckCommand, CheckTrigger};
@@ -13,6 +13,7 @@ use ui::kit::settings::{LineTone, settings_card, settings_line, settings_list_ro
 
 use super::templates::{field, tick_row};
 use super::{ProjectRow, group_box, page_row, page_section};
+use crate::settings_kit::CONTROL_HEIGHT;
 use crate::{MiraiWindow, NoticeExt as _, short_folder_name};
 
 fn trigger_text(check: &CheckCommand) -> String {
@@ -62,9 +63,9 @@ impl MiraiWindow {
                 let enabled = *on;
                 this.save_project_checks(&toggle_link, |link| link.checks[index].enabled = enabled, cx);
             }));
-            let edit = Button::new(("check-edit", index)).outline().label("Edit")
+            let edit = Button::new(("check-edit", index)).outline().h(CONTROL_HEIGHT).label("Edit")
                 .on_click(cx.listener(move |this, _, window, cx| this.open_check_editor(edit_link.clone(), Some(index), window, cx)));
-            let delete = Button::new(("check-delete", index)).ghost().label("Delete").on_click(cx.listener(move |this, _, _, cx| {
+            let delete = Button::new(("check-delete", index)).ghost().h(CONTROL_HEIGHT).text_color(cx.theme().danger).label("Delete").on_click(cx.listener(move |this, _, _, cx| {
                 this.save_project_checks(&delete_link, |link| { link.checks.remove(index); }, cx);
             }));
             let title = if check.enabled { check.name.clone() } else { format!("{} · off", check.name) };
@@ -74,7 +75,7 @@ impl MiraiWindow {
 
         let preset_view = cx.entity();
         let preset_link = link.clone();
-        let preset_picker = Button::new("check-add-preset").outline().label("Add preset").dropdown_caret(true).dropdown_menu(move |menu, _, _| {
+        let preset_picker = Button::new("check-add-preset").outline().h(CONTROL_HEIGHT).label("Add preset").dropdown_caret(true).dropdown_menu(move |menu, _, _| {
             let missing: Vec<CheckCommand> = office::checks::presets().into_iter().filter(|preset| !preset_link.checks.iter().any(|check| check.name == preset.name)).collect();
             let mut menu = menu;
             if missing.is_empty() {
@@ -90,7 +91,7 @@ impl MiraiWindow {
             ui::picker_menu(menu)
         });
         let new_link = link.clone();
-        let new_check = Button::new("check-new").ghost().label("New").icon(ui::mirai_icon("plus")).on_click(cx.listener(move |this, _, window, cx| this.open_check_editor(new_link.clone(), None, window, cx)));
+        let new_check = Button::new("check-new").ghost().h(CONTROL_HEIGHT).label("New").icon(ui::mirai_icon("plus")).on_click(cx.listener(move |this, _, window, cx| this.open_check_editor(new_link.clone(), None, window, cx)));
         let actions = h_flex().gap_2().child(new_check).child(preset_picker).into_any_element();
         let (title, intro) = if using_defaults {
             ("Default checks", "This project has no checks of its own, so these run. Change anything here to save them to the project. A check is skipped when its tool (php, node) is not installed. ")

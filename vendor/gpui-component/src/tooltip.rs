@@ -125,8 +125,9 @@ impl Render for Tooltip {
                 .shadow_md()
                 .rounded(cx.theme().radius)
                 .justify_between()
-                .py_0p5()
-                .px_2()
+                // Mirai patch: the v2 tooltip padding.
+                .py_1()
+                .px_2p5()
                 .text_sm()
                 .gap_3()
                 .refine_style(&self.style)

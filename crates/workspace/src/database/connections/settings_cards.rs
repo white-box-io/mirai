@@ -2,6 +2,7 @@
 
 use ui::kit::accounts::figure_card;
 use crate::database::prelude::*;
+use crate::settings_kit::CONTROL_HEIGHT;
 use crate::settings_cards::{CardFacts, card_grid, item_card, test_state};
 use crate::settings_list::plural_projects;
 
@@ -66,16 +67,16 @@ impl MiraiWindow {
         let actions = h_flex()
             .gap_1()
             .items_center()
-            .child(Button::new(("mysql-edit", position)).outline().label("Edit").on_click(cx.listener(move |this, _, window, cx| {
+            .child(Button::new(("mysql-edit", position)).outline().h(CONTROL_HEIGHT).label("Edit").on_click(cx.listener(move |this, _, window, cx| {
                 this.mysql.fill(&edit, window, cx);
                 cx.notify();
             })))
-            .child(Button::new(("mysql-test-saved", position)).outline().label("Test").on_click(cx.listener(move |this, _, _, cx| this.test_saved_database(test.clone(), cx))))
-            .child(Button::new(("mysql-assign", position)).outline().icon(ui::mirai_icon("link")).label("Assign…").on_click(cx.listener(move |this, _, window, cx| this.assign_database(assign.clone(), window, cx))))
+            .child(Button::new(("mysql-test-saved", position)).outline().h(CONTROL_HEIGHT).label("Test").on_click(cx.listener(move |this, _, _, cx| this.test_saved_database(test.clone(), cx))))
+            .child(Button::new(("mysql-assign", position)).outline().h(CONTROL_HEIGHT).icon(ui::mirai_icon("link")).label("Assign…").on_click(cx.listener(move |this, _, window, cx| this.assign_database(assign.clone(), window, cx))))
             .child(
                 Button::new(("mysql-remove", position))
                     .ghost()
-                    .small()
+                    .with_size(CONTROL_HEIGHT)
                     .icon(ui::mirai_icon("trash"))
                     .tooltip("Remove this database")
                     .on_click(cx.listener(move |this, _, window, cx| this.confirm_delete_database(delete.clone(), used_count, window, cx))),

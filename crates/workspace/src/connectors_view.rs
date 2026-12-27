@@ -6,13 +6,14 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::sheet::Sheet;
-use gpui_kit::component::{ActiveTheme as _, Disableable as _, Selectable as _, Sizable as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use office::{Connection, Connector};
 use ui::kit::settings::{settings_card, settings_row, settings_section};
 
 use crate::MiraiWindow;
+use crate::settings_kit::{CONTROL_HEIGHT, segment, segment_track};
 use crate::settings_list::{self, AssignPick, plural_projects, remember_test, same_folder};
 
 const SHEET_WIDTH: Pixels = px(520.);
@@ -147,11 +148,11 @@ fn capabilities(protocol: &str) -> Vec<(&'static str, bool)> {
     ]
 }
 
-fn choice_buttons(id: &'static str, choices: &'static [(&'static str, &'static str)], current: &str, view: &Entity<MiraiWindow>, set: fn(&mut ConnectorForm, &'static str)) -> Div {
-    let mut row = h_flex().gap_1();
+fn choice_buttons(id: &'static str, choices: &'static [(&'static str, &'static str)], current: &str, view: &Entity<MiraiWindow>, set: fn(&mut ConnectorForm, &'static str), cx: &App) -> Div {
+    let mut row = segment_track(cx);
     for (index, (value, label)) in choices.iter().enumerate() {
         let view = view.clone();
-        row = row.child(Button::new((id, index)).ghost().label(*label).selected(*value == current).on_click(move |_, _, cx| {
+        row = row.child(segment((id, index), *value == current, cx).child(*label).on_click(move |_, _, cx| {
             view.update(cx, |this, cx| {
                 set(&mut this.connector_form, value);
                 cx.notify();
@@ -181,11 +182,11 @@ fn fill_connector_sheet(sheet: Sheet, view: &Entity<MiraiWindow>, cx: &App) -> S
     let editing = form.editing.clone();
     let title = editing.as_ref().map(|_| form.name.read(cx).value().to_string()).filter(|name| !name.is_empty()).unwrap_or_else(|| "New server".into());
     let used_by: Vec<String> = editing.as_ref().map(|id| office::connection::links().into_iter().filter(|link| &link.connector_id == id).map(|link| link.name).collect()).unwrap_or_default();
-    let field = |label: &str, description: &str, input: &Entity<InputState>, width: f32| settings_row(label.to_string(), description.to_string(), div().w(px(width)).child(Input::new(input)), cx).into_any_element();
+    let field = |label: &str, description: &str, input: &Entity<InputState>, width: f32| settings_row(label.to_string(), description.to_string(), div().w(px(width)).child(Input::new(input).h(CONTROL_HEIGHT)), cx).into_any_element();
     let connection = settings_card(
         vec![
             field("Name", "", &form.name, 240.),
-            settings_row("Protocol", "", choice_buttons("connector-protocol", PROTOCOLS, &form.protocol, view, |form, value| form.protocol = value.into()), cx).into_any_element(),
+            settings_row("Protocol", "", choice_buttons("connector-protocol", PROTOCOLS, &form.protocol, view, |form, value| form.protocol = value.into(), cx), cx).into_any_element(),
             field("Host", "", &form.host, 240.),
             field("Port", "", &form.port, 90.),
             field("User", "", &form.user, 240.),
@@ -194,7 +195,7 @@ fn fill_connector_sheet(sheet: Sheet, view: &Entity<MiraiWindow>, cx: &App) -> S
     );
     let mut login_rows: Vec<AnyElement> = Vec::new();
     if form.protocol != "ftp" {
-        login_rows.push(settings_row("Login with", "", choice_buttons("connector-auth", LOGINS, &form.auth, view, |form, value| form.auth = value.into()), cx).into_any_element());
+        login_rows.push(settings_row("Login with", "", choice_buttons("connector-auth", LOGINS, &form.auth, view, |form, value| form.auth = value.into(), cx), cx).into_any_element());
     }
     login_rows.push(if form.uses_password() {
         field("Password", if form.password_saved { "Saved. Type a new one to replace it." } else { "Saved encrypted on this PC." }, &form.password, 240.)
@@ -204,12 +205,12 @@ fn fill_connector_sheet(sheet: Sheet, view: &Entity<MiraiWindow>, cx: &App) -> S
     let works: Vec<AnyElement> = capabilities(&form.protocol)
         .into_iter()
         .map(|(label, ok)| {
-            let answer = div().text_sm().font_weight(FontWeight::MEDIUM).text_color(if ok { theme.success } else { theme.muted_foreground }).child(if ok { "Yes" } else { "SSH only" });
+            let answer = div().text_sm().font_weight(FontWeight::MEDIUM).text_color(if ok { theme.foreground } else { theme.muted_foreground }).child(if ok { "Yes" } else { "SSH only" });
             settings_row(label, "", answer, cx).into_any_element()
         })
         .collect();
     let result = form.result.clone().map(|(ok, text)| {
-        let color = if ok { theme.success } else { theme.danger };
+        let color = if ok { theme.muted_foreground } else { theme.danger };
         div().px_3().py_2().rounded(theme.radius).bg(color.opacity(0.1)).text_sm().text_color(color).child(text)
     });
     let protocol_label = PROTOCOLS.iter().find(|(value, _)| *value == form.protocol).map(|(_, label)| *label).unwrap_or("SSH");
@@ -228,10 +229,10 @@ fn fill_connector_sheet(sheet: Sheet, view: &Entity<MiraiWindow>, cx: &App) -> S
         .w_full()
         .gap_2()
         .when(editing.is_some(), |footer| {
-            footer.child(Button::new("connector-delete").outline().text_color(theme.danger).label("Delete").on_click(move |_, window, cx| delete_view.update(cx, |this, cx| this.delete_connector(window, cx))))
+            footer.child(Button::new("connector-delete").outline().h(CONTROL_HEIGHT).text_color(theme.danger).label("Delete").on_click(move |_, window, cx| delete_view.update(cx, |this, cx| this.delete_connector(window, cx))))
         })
         .child(div().flex_1())
-        .child(Button::new("connector-test").outline().label("Test connection").disabled(busy).on_click(move |_, _, cx| test_view.update(cx, |this, cx| this.test_connector(cx))))
-        .child(Button::new("connector-save").primary().label("Save").on_click(move |_, window, cx| save_view.update(cx, |this, cx| this.save_connector(window, cx))));
+        .child(Button::new("connector-test").outline().h(CONTROL_HEIGHT).label("Test connection").disabled(busy).on_click(move |_, _, cx| test_view.update(cx, |this, cx| this.test_connector(cx))))
+        .child(Button::new("connector-save").primary().h(CONTROL_HEIGHT).label("Save").on_click(move |_, window, cx| save_view.update(cx, |this, cx| this.save_connector(window, cx))));
     sheet.title(title).size(SHEET_WIDTH).child(body).footer(footer)
 }

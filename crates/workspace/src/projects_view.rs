@@ -21,6 +21,7 @@ use hub::{HubCall, ProjectCall};
 use office::{Connection, Connector, ProjectLink};
 use serde_json::Value;
 
+use crate::settings_kit::{CONTROL_HEIGHT, empty_list};
 use crate::settings_view::SettingsTab;
 use crate::{MiraiWindow, NoticeExt as _, short_folder_name};
 
@@ -171,7 +172,7 @@ pub(crate) fn page_row(label: &str, description: &str, control: impl IntoElement
         .flex_wrap()
         .gap_x(space(2.5))
         .gap_y(space(2.))
-        .px(space(3.))
+        .px(space(4.))
         .py(space(2.))
         .min_h(px(52.))
         .items_center()

@@ -6,6 +6,7 @@ use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
 use super::*;
+use crate::settings_kit::CONTROL_HEIGHT;
 
 const TAIL_LINES: usize = 300;
 const TAIL_BYTES: u64 = 256 * 1024;
@@ -65,7 +66,7 @@ fn log_block(id: &'static str, text: String, cx: &App) -> AnyElement {
         .w_full()
         .max_h(px(320.))
         .overflow_y_scrollbar()
-        .p_3()
+        .py_3()
         .font_family(theme.mono_font_family.clone())
         .text_xs()
         .text_color(theme.foreground)
@@ -90,9 +91,9 @@ impl MiraiWindow {
             .gap_2()
             .items_center()
             .flex_wrap()
-            .child(Button::new("logs-refresh").outline().label("Refresh").disabled(loading).on_click(cx.listener(|this, _, _, cx| this.reload_logs(cx))))
-            .child(Button::new("logs-open-folder").outline().label("Open log folder").on_click(|_, _, _| open_log_folder()))
-            .child(Button::new("logs-copy").outline().label("Copy last 300 lines").on_click(|_, _, cx| cx.write_to_clipboard(ClipboardItem::new_string(copyable_text()))));
+            .child(Button::new("logs-refresh").outline().h(CONTROL_HEIGHT).label(if loading { "Reading…" } else { "Refresh" }).disabled(loading).on_click(cx.listener(|this, _, _, cx| this.reload_logs(cx))))
+            .child(Button::new("logs-open-folder").outline().h(CONTROL_HEIGHT).label("Open log folder").on_click(|_, _, _| open_log_folder()))
+            .child(Button::new("logs-copy").outline().h(CONTROL_HEIGHT).label("Copy last 300 lines").on_click(|_, _, cx| cx.write_to_clipboard(ClipboardItem::new_string(copyable_text()))));
         v_flex()
             .gap_4()
             .child(settings_page_header("Logs", "What Mirai wrote lately. Useful when something goes wrong.", div(), cx))

@@ -1,4 +1,5 @@
 use super::*;
+use crate::settings_kit::{CONTROL_HEIGHT, empty_list};
 use ui::kit::accounts::{card, figure_card, mono, spread_row};
 
 impl MiraiWindow {
@@ -19,7 +20,7 @@ impl MiraiWindow {
                 cx,
             ),
             setting_row("Update mode", "Choose how Mirai checks for updates.", crate::settings_modal::dropdown_control("update.mode", &["auto", "notify", "off"], mode_text), cx),
-            setting_row("Check now", "Look for an update immediately.", Button::new("updates-check-now").outline().label("Check now").on_click(|_, _, _| updater::check_now()), cx),
+            setting_row("Check now", "Look for an update immediately.", Button::new("updates-check-now").outline().h(CONTROL_HEIGHT).label("Check now").on_click(|_, _, _| updater::check_now()), cx),
             setting_row("Status", &description, div().text_color(cx.theme().muted_foreground).child(" "), cx),
         ];
         v_flex().gap_4().child(settings_page_header("Updates", "Mirai app updates.", div(), cx)).child(settings_section("Updates", "", settings_card(rows, cx), cx))
@@ -42,7 +43,7 @@ impl MiraiWindow {
             let count_text = if projects == 1 { "1 project".to_string() } else { format!("{projects} projects") };
             let detail = if is_shown { format!("{count_text} · shown") } else { count_text };
             let show_button = (!is_shown).then(|| {
-                Button::new(SharedString::from(format!("show-{name}"))).outline().label("Show").on_click(cx.listener(move |this, _, _, _| {
+                Button::new(SharedString::from(format!("show-{name}"))).outline().h(CONTROL_HEIGHT).label("Show").on_click(cx.listener(move |this, _, _, _| {
                     this.hub.send(HubCall::Project(ProjectCall::Workspace { action: "show".into(), name: show_name.clone(), new_name: String::new(), folder: String::new() }))
                 }))
             });
@@ -64,7 +65,10 @@ impl MiraiWindow {
             workspace_rows.push(workspace_card.into_any_element());
         }
         let table: AnyElement = if workspace_rows.is_empty() {
-            settings_empty_state("No workspaces yet", "Work and Personal are a good start.", cx).into_any_element()
+            let name_first = Button::new("first-workspace").outline().h(CONTROL_HEIGHT).label("Name one").on_click(cx.listener(|this, _, window, cx| {
+                this.settings_inputs.new_workspace.update(cx, |input, cx| input.focus(window, cx));
+            }));
+            empty_list("layout", "No workspaces yet. Work and Personal are a good start.", Some(name_first.into_any_element()), cx).into_any_element()
         } else {
             ui::kit::accounts::card_grid(workspace_rows).into_any_element()
         };
@@ -75,8 +79,8 @@ impl MiraiWindow {
             .gap_3()
             .child(figure_card(workspaces.len().to_string(), "workspaces", None, format!("{shown} is shown"), cx))
             .child(figure_card(total_projects.to_string(), "projects", None, "across all workspaces".into(), cx));
-        let create = h_flex().flex_wrap().gap_2().items_center().child(div().w(px(200.)).child(Input::new(&self.settings_inputs.new_workspace))).child(
-            Button::new("create-workspace").primary().label("New workspace").icon(ui::mirai_icon("plus")).on_click(cx.listener(|this, _, window, cx| {
+        let create = h_flex().flex_wrap().gap_2().items_center().child(div().w(px(200.)).child(Input::new(&self.settings_inputs.new_workspace).h(CONTROL_HEIGHT))).child(
+            Button::new("create-workspace").primary().h(CONTROL_HEIGHT).label("New workspace").icon(ui::mirai_icon("plus")).on_click(cx.listener(|this, _, window, cx| {
                 let name = this.settings_inputs.new_workspace.read(cx).value().trim().to_string();
                 if name.is_empty() {
                     return;
@@ -129,7 +133,7 @@ impl MiraiWindow {
             cx.notify();
         }));
         let blur_slider = div().w(px(160.)).min_w(px(100.)).child(Slider::new(&self.settings_inputs.backdrop_blur));
-        let restore_defaults = Button::new("restore-look-defaults").outline().disabled(!self.look_differs_from_defaults()).label("Restore defaults")
+        let restore_defaults = Button::new("restore-look-defaults").outline().h(CONTROL_HEIGHT).disabled(!self.look_differs_from_defaults()).label("Restore defaults")
             .on_click(cx.listener(|this, _, window, cx| this.restore_look_defaults(window, cx)));
         let animation_picker = working_animation_picker(cx).into_any_element();
         let appearance_rows = vec![
@@ -166,13 +170,13 @@ impl MiraiWindow {
         let port_field = h_flex()
             .gap_2()
             .items_center()
-            .child(div().w(px(110.)).child(Input::new(&self.settings_inputs.mcp_port)))
-            .child(Button::new("save-mcp-port").outline().label("Save").on_click(cx.listener(|this, _, _, cx| this.save_mcp_port(cx))));
+            .child(div().w(px(110.)).child(Input::new(&self.settings_inputs.mcp_port).h(CONTROL_HEIGHT)))
+            .child(Button::new("save-mcp-port").outline().h(CONTROL_HEIGHT).label("Save").on_click(cx.listener(|this, _, _, cx| this.save_mcp_port(cx))));
         let mysql_field = h_flex()
             .gap_2()
             .items_center()
-            .child(div().w(px(240.)).min_w(px(120.)).child(Input::new(&self.settings_inputs.local_mysql)))
-            .child(Button::new("save-local-mysql").outline().label("Save").on_click(cx.listener(|this, _, _, cx| this.save_local_mysql(cx))));
+            .child(div().w(px(240.)).min_w(px(120.)).child(Input::new(&self.settings_inputs.local_mysql).h(CONTROL_HEIGHT)))
+            .child(Button::new("save-local-mysql").outline().h(CONTROL_HEIGHT).label("Save").on_click(cx.listener(|this, _, _, cx| this.save_local_mysql(cx))));
         let computer_rows = vec![
             setting_row("mirai-mcp port", "Empty = 10130. Mirai must restart; agents and .mcp.json files that name the old port need the new one.", port_field, cx),
             setting_row("Local mysql.exe", "Loads pulled tables into local MySQL. Empty = the default location.", mysql_field, cx),
@@ -183,9 +187,9 @@ impl MiraiWindow {
             .child(settings_page_header("This computer", "Per-computer paths and developer tools.", div(), cx))
             .child(settings_section("This computer", "Paths and ports that differ between machines.", settings_card(computer_rows, cx), cx))
             .child(settings_section("Developer", "For testing Mirai itself.", settings_card(developer_rows, cx), cx))
-            .when(!ui::kit::settings::search::active(), |page| page.child(card(cx).overflow_hidden().child(muted_row(format!("Mirai keeps its files in {}", paths::mirai_dir().display()), cx)).child(muted_row(
+            .when(!ui::kit::settings::search::active(), |page| page.child(card(cx).overflow_hidden().px(px(16.)).py(px(12.)).gap(px(4.)).child(muted_row(format!("Mirai keeps its files in {}", paths::mirai_dir().display()), cx).px_0()).child(muted_row(
                 format!("mirai-mcp: http://127.0.0.1:{}/mcp", paths::mcp_port()),
                 cx,
-            ))))
+            ).px_0())))
     }
 }

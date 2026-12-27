@@ -10,16 +10,58 @@ pub(crate) const FIELD_LABEL_WIDTH: Pixels = px(168.);
 /// Height of one form field row (inputs and selects are 32 tall inside it).
 const FIELD_ROW_MIN_HEIGHT: Pixels = px(44.);
 
-/// A heading above a list: the name, then a faint count or note.
-pub(crate) fn group_header(title: &str, detail: &str, cx: &App) -> Div {
-    let theme = cx.theme();
+/// Height of every button, select, stepper, segmented control and text field on a settings page.
+pub(crate) const CONTROL_HEIGHT: Pixels = px(28.);
+
+/// The frame of a segmented control; put `segment`s in it.
+pub(crate) fn segment_track(cx: &App) -> Div {
+    let palette = ::theme::palette(cx);
     h_flex()
-        .h(px(24.))
-        .gap_2()
+        .flex_none()
+        .h(CONTROL_HEIGHT)
+        .p(px(2.))
+        .gap(px(2.))
         .items_center()
-        .px_0p5()
-        .child(div().text_size(ui::synara::ui_lg_size(cx)).font_weight(FontWeight::MEDIUM).child(title.to_string()))
-        .when(!detail.is_empty(), |row| row.child(div().text_size(ui::synara::ui_xs_size(cx)).text_color(theme.muted_foreground).child(detail.to_string())))
+        .bg(palette.field)
+        .border_1()
+        .border_color(palette.line)
+        .rounded(ui::kit::tokens::radius_md())
+}
+
+/// One choice of a segmented control: a background step and ink when chosen. Add the label and `on_click`.
+pub(crate) fn segment(id: impl Into<ElementId>, chosen: bool, cx: &App) -> Stateful<Div> {
+    let palette = ::theme::palette(cx);
+    h_flex()
+        .id(id)
+        .h_full()
+        .px(px(10.))
+        .gap(px(6.))
+        .items_center()
+        .justify_center()
+        .rounded(ui::kit::tokens::corner(5.))
+        .text_size(ui::kit::tokens::text_ui(cx))
+        .cursor_pointer()
+        .when(chosen, |tile| tile.bg(palette.active).text_color(palette.text).font_weight(FontWeight::MEDIUM))
+        .when(!chosen, |tile| tile.text_color(palette.text_muted).hover(move |style| style.bg(palette.hover)))
+}
+
+/// An empty list: an icon, one line and the button that fills it.
+pub(crate) fn empty_list(icon_name: &'static str, line: impl Into<SharedString>, action: Option<AnyElement>, cx: &App) -> Div {
+    let palette = ::theme::palette(cx);
+    v_flex()
+        .w_full()
+        .px(px(16.))
+        .py(px(28.))
+        .gap(px(8.))
+        .items_center()
+        .text_center()
+        .border_1()
+        .border_dashed()
+        .border_color(palette.line_strong)
+        .rounded(ui::kit::accounts::card_radius())
+        .child(ui::mirai_icon(icon_name).text_color(palette.text_muted))
+        .child(div().text_size(ui::kit::tokens::text_ui(cx)).text_color(palette.text_soft).child(line.into()))
+        .children(action)
 }
 
 /// The box that holds list rows: a faint lift off the page, a soft border, rows inset by 4 px.

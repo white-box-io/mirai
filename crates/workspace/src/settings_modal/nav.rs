@@ -1,16 +1,16 @@
 use super::*;
-use ui::kit::sidebar::{SidebarRowSize, square_sidebar_row};
-use ui::kit::tokens::{ICON_12, ICON_16, border, text_ui, text_ui_xs};
+use ui::kit::sidebar::{SidebarRowSize, sidebar_row};
+use ui::kit::tokens::{ICON_16, border, text_ui, text_ui_xs};
 
 pub(super) const NAV_WIDTH: f32 = 248.;
-const SEARCH_HINT: &str = "ctrl ,";
+const SEARCH_HINT: &str = "Ctrl ,";
 
 impl MiraiWindow {
     pub(super) fn render_settings_nav(&mut self, tab: SettingsTab, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let theme = cx.theme().clone();
         let query = self.settings_inputs.search.read(cx).value().trim().to_lowercase();
         let hint = div().font_family(theme.mono_font_family.clone()).text_size(text_ui_xs(cx)).text_color(theme.muted_foreground).child(SEARCH_HINT);
-        let search = div().flex_none().p_3().child(Input::new(&self.settings_inputs.search).cleanable(true).prefix(Icon::new(ui::mirai_icon("search")).size(ICON_12)).suffix(hint));
+        let search = div().flex_none().p_3().child(Input::new(&self.settings_inputs.search).cleanable(true).prefix(Icon::new(ui::mirai_icon("search")).size(ICON_16).text_color(theme.muted_foreground)).suffix(hint));
         let mut list = v_flex().id("settings-nav-list").flex_1().min_h_0().overflow_y_scrollbar().px_2().pb_2();
         let mut matched_any = false;
         for (group, entries) in NAV {
@@ -36,19 +36,18 @@ impl MiraiWindow {
             .h_full()
             .border_r_1()
             .border_color(border(cx))
-            .bg(theme.sidebar)
+            .bg(theme::palette(cx).recess)
             .child(search)
             .child(list)
             .child(div().flex_none().px_4().py_2().text_size(text_ui_xs(cx)).text_color(theme.muted_foreground).child(format!("Mirai {version}")))
     }
 
     fn render_nav_group_label(&self, group: &'static str, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
-        div().px_2().py_1().font_family(theme.mono_font_family.clone()).text_size(text_ui_xs(cx)).text_color(theme.muted_foreground).child(group.to_uppercase())
+        div().px_2().py_1().text_size(text_ui_xs(cx)).text_color(cx.theme().muted_foreground).child(group)
     }
 
     fn render_nav_row(&self, active: bool, page: SettingsTab, label: &'static str, icon: &'static str, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        square_sidebar_row(format!("settings-tab-{label}"), SidebarRowSize::Default, active, window, cx)
+        sidebar_row(format!("settings-tab-{label}"), SidebarRowSize::Default, active, window, cx)
             .child(Icon::new(ui::mirai_icon(icon)).size(ICON_16).flex_none())
             .child(div().min_w_0().truncate().child(label))
             .on_click(cx.listener(move |this, _, _, cx| {

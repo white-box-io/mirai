@@ -1,11 +1,12 @@
 use super::*;
+use crate::settings_kit::{CONTROL_HEIGHT, segment, segment_track};
 
 /// Dropdown of the themes for one mode. Picking one saves it and repaints at once.
 pub(super) fn theme_picker(dark: bool, preferences: &agent::store::Preferences, cx: &App) -> impl IntoElement {
     let saved = if dark { preferences.dark_theme_name.clone() } else { preferences.light_theme_name.clone() };
     let current = if saved.is_empty() { (if dark { theme::DARK_THEME } else { theme::LIGHT_THEME }).to_string() } else { saved };
     let names = theme::theme_names(dark, cx);
-    Button::new(if dark { "dark-theme-name" } else { "light-theme-name" }).outline().label(current).dropdown_caret(true).dropdown_menu(move |menu, _, cx| {
+    Button::new(if dark { "dark-theme-name" } else { "light-theme-name" }).outline().h(CONTROL_HEIGHT).label(current).dropdown_caret(true).dropdown_menu(move |menu, _, cx| {
         let was_dark = theme::is_dark(cx);
         let mut menu = ui::picker_menu(menu)
             .on_highlight(move |name, _, cx| preview_theme(dark, &name, cx))
@@ -22,7 +23,7 @@ pub(super) fn icon_theme_picker(preferences: &agent::store::Preferences) -> impl
     let saved = preferences.icon_theme_name.clone();
     let current = if saved.is_empty() { PLAIN_ICONS.to_string() } else { saved };
     let names = cached_icon_theme_names();
-    Button::new("icon-theme-name").outline().label(current).dropdown_caret(true).dropdown_menu(move |menu, _, _| {
+    Button::new("icon-theme-name").outline().h(CONTROL_HEIGHT).label(current).dropdown_caret(true).dropdown_menu(move |menu, _, _| {
         let mut menu = ui::picker_menu(menu);
         for name in names.clone() {
             menu = menu.item(PopupMenuItem::new(name.clone()).on_click(move |_, _, cx| choose_icon_theme(&name, cx)));
@@ -76,26 +77,12 @@ pub(super) fn working_animation_picker(cx: &App) -> impl IntoElement {
     let chosen = agent::store::working_animation();
     let options = [(WorkingAnimation::Drive, "Drive", "working-animation-drive"), (WorkingAnimation::Bloom, "Bloom", "working-animation-bloom")];
     let tiles = options.into_iter().map(|(animation, label, id)| {
-        let theme = cx.theme();
-        let hover_fill = ui::kit::tokens::row_hover(cx);
-        h_flex()
-            .id(id)
-            .h(px(28.))
-            .px_2p5()
-            .gap_2()
-            .items_center()
-            .rounded(ui::kit::tokens::button_radius())
-            .border_1()
-            .border_color(ui::kit::tokens::border(cx))
-            .text_size(text_ui(cx))
-            .cursor_pointer()
-            .when(animation == chosen, |tile| tile.bg(ui::kit::tokens::secondary_fill(cx)).text_color(theme.foreground))
-            .when(animation != chosen, |tile| tile.text_color(theme.muted_foreground).hover(move |style| style.bg(hover_fill)))
-            .child(div().w(px(16.)).flex().justify_center().child(ui::working_loader(animation, theme.primary)))
+        segment(id, animation == chosen, cx)
+            .child(div().w(px(16.)).flex().justify_center().child(ui::working_loader(animation, cx.theme().primary)))
             .child(label)
             .on_click(move |_, _, cx| choose_working_animation(animation, cx))
     });
-    h_flex().gap_2().items_center().children(tiles)
+    segment_track(cx).children(tiles)
 }
 
 pub(super) fn choose_working_animation(animation: WorkingAnimation, cx: &mut App) {

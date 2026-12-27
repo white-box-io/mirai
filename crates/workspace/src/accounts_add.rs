@@ -10,6 +10,7 @@ use gpui_kit::*;
 use crate::MiraiWindow;
 use ui::kit::accounts::{mono, spread_row, two_tone};
 use crate::accounts_view::provider_label;
+use crate::settings_kit::CONTROL_HEIGHT;
 
 const TILES_PER_ROW: usize = 3;
 const DRAWER_WIDTH: f32 = 560.;
@@ -48,7 +49,7 @@ impl MiraiWindow {
                         .py(px(18.))
                         .gap(px(6.))
                         .child(div().text_sm().font_weight(FontWeight::MEDIUM).child("Email"))
-                        .child(Input::new(&email))
+                        .child(Input::new(&email).h(CONTROL_HEIGHT))
                         .child(crate::accounts_sign_in_methods::method_picker(&view, method, cx))
                         .children(install)
                         .child(div().text_xs().text_color(cx.theme().muted_foreground).child("Mirai picks up the new account by itself.")),
@@ -60,8 +61,8 @@ impl MiraiWindow {
                     .w_full()
                     .px(px(8.))
                     .child(div().flex_1())
-                    .child(Button::new("add-account-cancel").outline().label("Cancel").on_click(|_, window, cx| window.close_sheet(cx)))
-                    .child(Button::new("add-account-sign-in").primary().label("Sign in").icon(ui::mirai_icon("chevron-right")).on_click(move |_, window, cx| {
+                    .child(Button::new("add-account-cancel").outline().h(CONTROL_HEIGHT).label("Cancel").on_click(|_, window, cx| window.close_sheet(cx)))
+                    .child(Button::new("add-account-sign-in").primary().h(CONTROL_HEIGHT).label("Sign in").icon(ui::mirai_icon("chevron-right")).on_click(move |_, window, cx| {
                         let typed = email.read(cx).value().trim().to_string();
                         if !typed.contains('@') {
                             window.push_notification("Type the account's email first.", cx);
@@ -85,7 +86,7 @@ fn header_band(cx: &App) -> Div {
         .h(px(BAND_HEIGHT))
         .overflow_hidden()
         .border_t_1()
-        .border_color(theme.border)
+        .border_color(::theme::palette(cx).line)
         .child(chat_transcript::empty_chat_backdrop::band_backdrop(DRAWER_WIDTH, cx))
         .child(
             v_flex()
@@ -101,16 +102,16 @@ fn header_band(cx: &App) -> Div {
 }
 
 fn provider_grid(view: &Entity<MiraiWindow>, chosen: Option<&'static str>, cx: &App) -> Div {
-    let theme = cx.theme();
-    let mut grid = v_flex().w_full().border_t_1().border_b_1().border_color(theme.border);
+    let line = ::theme::palette(cx).line;
+    let mut grid = v_flex().w_full().border_t_1().border_b_1().border_color(line);
     for (row_number, providers) in agent::accounts::ADDABLE_PROVIDERS.chunks(TILES_PER_ROW).enumerate() {
-        let mut row = h_flex().w_full().items_stretch().when(row_number > 0, |row| row.border_t_1().border_color(theme.border));
+        let mut row = h_flex().w_full().items_stretch().when(row_number > 0, |row| row.border_t_1().border_color(line));
         for slot in 0..TILES_PER_ROW {
             let tile = match providers.get(slot) {
                 Some(provider) => provider_tile(view, provider, chosen == Some(*provider), cx).into_any_element(),
                 None => div().flex_1().into_any_element(),
             };
-            row = row.child(div().flex_1().min_w_0().when(slot > 0, |cell| cell.border_l_1().border_color(theme.border)).child(tile));
+            row = row.child(div().flex_1().min_w_0().when(slot > 0, |cell| cell.border_l_1().border_color(line)).child(tile));
         }
         grid = grid.child(row);
     }

@@ -1,11 +1,15 @@
 use super::*;
-use ui::kit::tokens::{border, dialog_shadow, foreground, is_dark, space, text_ui_xs};
+use ui::kit::menu::dialog_edge_shadow;
+use ui::kit::tokens::{border, corner, foreground, is_dark, space, text_ui_sm};
 
 const MODAL_MAX_WIDTH: f32 = 1200.;
 const MODAL_MAX_HEIGHT: f32 = 800.;
 const MODAL_MARGIN: f32 = 24.;
 const FOOTER_HEIGHT: f32 = 48.;
-const CLOSE_BUTTON_INSET: f32 = 8.;
+const CLOSE_BUTTON_INSET: f32 = 12.;
+const MODAL_RADIUS: f32 = 14.;
+/// The calm reading column every page sits in.
+const PAGE_MAX_WIDTH: f32 = 820.;
 const SCRIM_OPACITY_DARK: f32 = 0.5;
 const SCRIM_OPACITY_LIGHT: f32 = 0.28;
 
@@ -46,11 +50,10 @@ impl MiraiWindow {
             .w(px(width))
             .h(px(height))
             .overflow_hidden()
-            .border_1()
-            .border_color(border(cx))
-            .bg(cx.theme().background)
+            .rounded(corner(MODAL_RADIUS))
+            .bg(theme::palette(cx).panel)
             .text_color(foreground(cx))
-            .shadow(dialog_shadow(cx))
+            .shadow(dialog_edge_shadow(cx))
             .child(self.render_settings_nav(tab, window, cx))
             .child(content)
             .child(self.render_settings_close_button(cx));
@@ -70,21 +73,21 @@ impl MiraiWindow {
 
     fn render_settings_body(&mut self, tab: SettingsTab, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let body = self.render_settings_content(tab, window, cx);
-        div().id("settings-body").flex_1().min_h_0().w_full().overflow_y_scrollbar().child(v_flex().w_full().px(px(28.)).py(px(36.)).gap(space(4.)).child(body))
+        div().id("settings-body").flex_1().min_h_0().w_full().overflow_y_scrollbar().child(v_flex().w_full().items_center().px(px(32.)).py(px(36.)).child(v_flex().w_full().max_w(px(PAGE_MAX_WIDTH)).gap(space(4.)).child(body)))
     }
 
     fn render_settings_footer(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
+        let muted = cx.theme().muted_foreground;
         h_flex()
             .flex_none()
             .h(px(FOOTER_HEIGHT))
             .w_full()
-            .px(px(28.))
+            .px(px(32.))
             .items_center()
             .justify_between()
             .border_t_1()
             .border_color(border(cx))
-            .child(div().font_family(theme.mono_font_family.clone()).text_size(text_ui_xs(cx)).text_color(theme.muted_foreground).child("saved automatically"))
+            .child(div().text_size(text_ui_sm(cx)).text_color(muted).child("Saved automatically"))
             .child(Button::new("open-settings-json").outline().label("Open settings.json").on_click(cx.listener(|this, _, window, cx| this.open_settings_json(window, cx))))
     }
 }

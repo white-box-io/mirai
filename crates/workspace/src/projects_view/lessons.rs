@@ -4,13 +4,14 @@
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::switch::Switch;
-use gpui_kit::component::{WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::*;
 use ui::kit::settings::{LineTone, settings_card, settings_line, settings_list_row};
 
 use super::templates::field;
 use super::{ProjectRow, group_box, page_row, page_section};
 use crate::MiraiWindow;
+use crate::settings_kit::{CONTROL_HEIGHT, empty_list};
 
 fn lesson_detail(lesson: &context::lessons::Lesson) -> String {
     let saved = agent::thread::time_label(lesson.created).unwrap_or_default();
@@ -40,14 +41,14 @@ impl MiraiWindow {
         let mut rows: Vec<AnyElement> = Vec::new();
         for (index, lesson) in context::lessons::ranked(&lessons).into_iter().enumerate() {
             let (pin_root, pin_id, pinned) = (root.clone(), lesson.id.clone(), lesson.pinned);
-            let pin = Button::new(("lesson-pin", index)).outline().label(if pinned { "Unpin" } else { "Pin" }).icon(ui::mirai_icon("pin")).on_click(cx.listener(move |_, _, _, cx| {
+            let pin = Button::new(("lesson-pin", index)).outline().h(CONTROL_HEIGHT).label(if pinned { "Unpin" } else { "Pin" }).icon(ui::mirai_icon("pin")).on_click(cx.listener(move |_, _, _, cx| {
                 context::lessons::set_pinned(&pin_root, &pin_id, !pinned);
                 cx.notify();
             }));
             let (edit_root, edit_lesson) = (root.clone(), lesson.clone());
-            let edit = Button::new(("lesson-edit", index)).outline().label("Edit").on_click(cx.listener(move |this, _, window, cx| this.open_lesson_editor(edit_root.clone(), Some(edit_lesson.clone()), window, cx)));
+            let edit = Button::new(("lesson-edit", index)).outline().h(CONTROL_HEIGHT).label("Edit").on_click(cx.listener(move |this, _, window, cx| this.open_lesson_editor(edit_root.clone(), Some(edit_lesson.clone()), window, cx)));
             let (delete_root, delete_id) = (root.clone(), lesson.id.clone());
-            let delete = Button::new(("lesson-delete", index)).ghost().label("Delete").on_click(cx.listener(move |_, _, _, cx| {
+            let delete = Button::new(("lesson-delete", index)).ghost().h(CONTROL_HEIGHT).text_color(cx.theme().danger).label("Delete").on_click(cx.listener(move |_, _, _, cx| {
                 context::lessons::delete(&delete_root, &delete_id);
                 cx.notify();
             }));
@@ -55,12 +56,16 @@ impl MiraiWindow {
             let lines = vec![settings_line(lesson_detail(lesson), LineTone::Muted, cx)];
             rows.push(settings_list_row(None, title, lines, h_flex().gap_2().items_center().child(pin).child(edit).child(delete), cx).into_any_element());
         }
-        if rows.is_empty() {
-            rows.push(ui::muted_row("No lessons yet. They are saved when a failed check gets fixed, or by an agent.", cx).py_3().into_any_element());
-        }
+        let list_box = if rows.is_empty() {
+            let first_root = root.clone();
+            let write_one = Button::new("lesson-first").outline().h(CONTROL_HEIGHT).label("Write one").on_click(cx.listener(move |this, _, window, cx| this.open_lesson_editor(first_root.clone(), None, window, cx)));
+            empty_list("pin", "No lessons yet. They are saved when a failed check gets fixed.", Some(write_one.into_any_element()), cx)
+        } else {
+            settings_card(rows, cx)
+        };
         let add_root = root.clone();
-        let add = Button::new("lesson-new").ghost().label("New").icon(ui::mirai_icon("plus")).on_click(cx.listener(move |this, _, window, cx| this.open_lesson_editor(add_root.clone(), None, window, cx)));
-        let list = page_section("Lessons", "One line each. Edit them so they stay short and true.", Some(add.into_any_element()), settings_card(rows, cx), cx);
+        let add = Button::new("lesson-new").ghost().h(CONTROL_HEIGHT).label("New").icon(ui::mirai_icon("plus")).on_click(cx.listener(move |this, _, window, cx| this.open_lesson_editor(add_root.clone(), None, window, cx)));
+        let list = page_section("Lessons", "One line each. Edit them so they stay short and true.", Some(add.into_any_element()), list_box, cx);
         v_flex().gap_5().child(page_section("Lessons in new threads", "", None, switch_card, cx)).child(list)
     }
 

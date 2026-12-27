@@ -11,9 +11,10 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use hub::HubCall;
 use serde_json::Value;
-use ui::kit::settings::{settings_card, settings_empty_state, settings_page_header, settings_section};
+use ui::kit::settings::{settings_card, settings_page_header, settings_section};
 use ui::kit::tokens::{space, text_ui_sm};
 
+use crate::settings_kit::{CONTROL_HEIGHT, empty_list};
 use crate::settings_modal::keyed_row;
 use crate::settings_view::{mirai_tool, setting_row};
 use crate::MiraiWindow;
@@ -105,7 +106,7 @@ impl MiraiWindow {
             agent::store::save_preferences(&preferences);
             cx.notify();
         }));
-        let restore = Button::new("restore-editor-defaults").outline().disabled(!self.look_differs_from_defaults()).label("Restore defaults")
+        let restore = Button::new("restore-editor-defaults").outline().h(CONTROL_HEIGHT).disabled(!self.look_differs_from_defaults()).label("Restore defaults")
             .on_click(cx.listener(|this, _, window, cx| this.restore_look_defaults(window, cx)));
         let mut behaviour_rows = vec![
             keyed_row("editor.wordWrap", "Word wrap", "Long lines wrap at the edge of the editor.", wrap_switch, cx),
@@ -166,16 +167,16 @@ impl MiraiWindow {
             .gap_2()
             .flex_wrap()
             .items_center()
-            .child(Button::new("sound-volume-down").outline().label("-").on_click(cx.listener(|_, _, _, cx| {
+            .child(Button::new("sound-volume-down").outline().with_size(CONTROL_HEIGHT).icon(ui::mirai_icon("minus")).tooltip("Quieter").on_click(cx.listener(|_, _, _, cx| {
                 agent::sounds::set_volume(agent::sounds::volume().saturating_sub(10));
                 cx.notify();
             })))
             .child(div().w(px(40.)).flex().justify_center().child(format!("{volume}%")))
-            .child(Button::new("sound-volume-up").outline().label("+").on_click(cx.listener(|_, _, _, cx| {
+            .child(Button::new("sound-volume-up").outline().with_size(CONTROL_HEIGHT).icon(ui::mirai_icon("plus")).tooltip("Louder").on_click(cx.listener(|_, _, _, cx| {
                 agent::sounds::set_volume(agent::sounds::volume().saturating_add(10));
                 cx.notify();
             })))
-            .child(Button::new("sound-test").outline().label("Test").on_click(|_, _, _| agent::sounds::test()));
+            .child(Button::new("sound-test").outline().h(CONTROL_HEIGHT).label("Test").on_click(|_, _, _| agent::sounds::test()));
         let alert_rows = vec![
             setting_row("Windows notifications", "Work done, failed, limit hit.", notifications_switch, cx),
             setting_row("Voice replies", "Say aloud when a worker finishes (Windows voice).", speak_switch, cx),
@@ -198,12 +199,12 @@ impl MiraiWindow {
         let problems = crate::keymap::keybinding_problems();
         let file_buttons = h_flex()
             .gap_2()
-            .child(Button::new("open-keybindings-file").outline().label("Edit keybindings.json").on_click(cx.listener(|this, _, window, cx| this.on_open_keybindings_file(&crate::keymap::OpenKeybindingsFile, window, cx))))
-            .child(Button::new("reload-keybindings").outline().label("Reload").on_click(cx.listener(|this, _, window, cx| this.on_reload_keybindings(&crate::keymap::ReloadKeybindings, window, cx))));
+            .child(Button::new("open-keybindings-file").outline().h(CONTROL_HEIGHT).label("Edit keybindings.json").on_click(cx.listener(|this, _, window, cx| this.on_open_keybindings_file(&crate::keymap::OpenKeybindingsFile, window, cx))))
+            .child(Button::new("reload-keybindings").outline().h(CONTROL_HEIGHT).label("Reload").on_click(cx.listener(|this, _, window, cx| this.on_reload_keybindings(&crate::keymap::ReloadKeybindings, window, cx))));
         let mut page = v_flex()
             .gap_4()
             .child(settings_page_header("Keyboard shortcuts", "Every command and the key that runs it. Change keys in keybindings.json, in VS Code's format.", file_buttons, cx))
-            .child(div().w(px(260.)).max_w_full().child(Input::new(&self.settings_inputs.keyboard_search).cleanable(true).prefix(ui::mirai_icon("search").small().text_color(cx.theme().muted_foreground))));
+            .child(div().w(px(260.)).max_w_full().child(Input::new(&self.settings_inputs.keyboard_search).h(CONTROL_HEIGHT).cleanable(true).prefix(ui::mirai_icon("search").small().text_color(cx.theme().muted_foreground))));
         if !problems.is_empty() {
             let rows: Vec<AnyElement> = problems.iter().map(|problem| setting_row(problem, "", div(), cx)).collect();
             page = page.child(settings_section("Entries Mirai skipped", "Fix these in keybindings.json, then press Reload.", settings_card(rows, cx), cx));
@@ -239,7 +240,11 @@ impl MiraiWindow {
             page = page.child(settings_section(group, "", settings_card(rows, cx), cx));
         }
         if !shown_any {
-            page = page.child(settings_empty_state("No shortcut matches", "Try a different word or key.", cx));
+            let clear = Button::new("keyboard-search-clear").outline().h(CONTROL_HEIGHT).label("Clear search").on_click(cx.listener(|this, _, window, cx| {
+                this.settings_inputs.keyboard_search.update(cx, |input, cx| input.set_value("", window, cx));
+                cx.notify();
+            }));
+            page = page.child(empty_list("search", "No shortcut matches.", Some(clear.into_any_element()), cx));
         }
         page
     }
@@ -254,7 +259,7 @@ impl MiraiWindow {
             .collect();
         let view = cx.entity();
         let picker_choices = choices.clone();
-        let default_picker = Button::new("default-agent-picker").outline().label(default_name).dropdown_caret(true).dropdown_menu(move |menu, _, _| {
+        let default_picker = Button::new("default-agent-picker").outline().h(CONTROL_HEIGHT).label(default_name).dropdown_caret(true).dropdown_menu(move |menu, _, _| {
             let mut menu = ui::picker_menu(menu);
             for (agent_id, name, is_default) in picker_choices.clone() {
                 let view = view.clone();
@@ -288,11 +293,11 @@ impl MiraiWindow {
                 continue;
             }
             seen.push(provider.clone());
-            let value = div().text_size(text_ui_sm(cx)).font_family(cx.theme().mono_font_family.clone()).text_color(cx.theme().muted_foreground).child(model);
+            let value = div().max_w(px(240.)).truncate().text_size(text_ui_sm(cx)).font_family(cx.theme().mono_font_family.clone()).text_color(cx.theme().muted_foreground).child(model);
             provider_rows.push(setting_row(crate::accounts_view::provider_label(&provider), "Model a new thread starts on.", value, cx));
         }
         if provider_rows.is_empty() {
-            provider_rows.push(div().p(space(3.)).text_size(text_ui_sm(cx)).text_color(cx.theme().muted_foreground).child("Providers pick their model in the thread.").into_any_element());
+            provider_rows.push(div().py(space(3.)).text_size(text_ui_sm(cx)).text_color(cx.theme().muted_foreground).child("Providers pick their model in the thread.").into_any_element());
         }
         v_flex()
             .gap_4()
@@ -318,8 +323,8 @@ impl MiraiWindow {
             1 => "1 line of global rules.".to_string(),
             count => format!("{count} lines of global rules."),
         };
-        let rules_button = Button::new("open-rules-drawer").outline().label("Edit rules").on_click(cx.listener(|this, _, window, cx| crate::rules_view::open_rules_drawer(this, window, cx)));
-        let prompts_button = Button::new("open-prompts-drawer").outline().label("Edit prompts").on_click(cx.listener(|this, _, window, cx| this.open_prompts_drawer(window, cx)));
+        let rules_button = Button::new("open-rules-drawer").outline().h(CONTROL_HEIGHT).label("Edit rules").on_click(cx.listener(|this, _, window, cx| crate::rules_view::open_rules_drawer(this, window, cx)));
+        let prompts_button = Button::new("open-prompts-drawer").outline().h(CONTROL_HEIGHT).label("Edit prompts").on_click(cx.listener(|this, _, window, cx| this.open_prompts_drawer(window, cx)));
         let prompt_count = crate::saved_prompts::load_prompts(&crate::saved_prompts::global_file()).len();
         let figures = h_flex()
             .w_full()
@@ -354,8 +359,8 @@ impl MiraiWindow {
         let buttons = h_flex()
             .gap_2()
             .flex_wrap()
-            .child(Button::new("export-settings").outline().label("Export…").icon(ui::mirai_icon("arrow-up")).on_click(cx.listener(|this, _, _, cx| this.export_settings(cx))))
-            .child(Button::new("import-settings").outline().label("Import…").icon(ui::mirai_icon("arrow-down")).on_click(cx.listener(|this, _, window, cx| this.import_settings(window, cx))));
+            .child(Button::new("export-settings").outline().h(CONTROL_HEIGHT).label("Export…").icon(ui::mirai_icon("arrow-up")).on_click(cx.listener(|this, _, _, cx| this.export_settings(cx))))
+            .child(Button::new("import-settings").outline().h(CONTROL_HEIGHT).label("Import…").icon(ui::mirai_icon("arrow-down")).on_click(cx.listener(|this, _, window, cx| this.import_settings(window, cx))));
         let rows = vec![setting_row(
             "Share settings",
             "One JSON file with MCP servers, servers, worker rules, brain notes and look. Secrets, SSH key paths and password-like values are left out.",
@@ -366,6 +371,7 @@ impl MiraiWindow {
         let editor_buttons = h_flex().gap_2().flex_wrap().children(editors.iter().enumerate().map(|(index, source)| {
             Button::new(("import-editor", index))
                 .outline()
+                .h(CONTROL_HEIGHT)
                 .label(format!("From {}", source.name))
                 .icon(ui::mirai_icon("arrow-down"))
                 .on_click(cx.listener(move |this, _, window, cx| this.import_from_editor(index, window, cx)))
@@ -398,9 +404,9 @@ impl MiraiWindow {
             (Some(status), false) if status.healthy() => format!("Working · {}", status.base_url),
             (Some(status), false) => format!("Not reachable ({:?} with key) · {}", status.with_key, status.base_url),
         };
-        let test_button = Button::new("kaggle-refresh").outline().label(if failed { "Retry" } else { "Test" }).icon(ui::mirai_icon("refresh")).on_click(cx.listener(|this, _, _, _| this.hub.send(HubCall::KaggleRefresh)));
-        let paste_control = h_flex().gap_2().items_center().child(div().w(px(220.)).min_w(px(120.)).child(Input::new(&self.settings_inputs.kaggle_paste))).child(
-            Button::new("kaggle-switch").primary().label("Switch").on_click(cx.listener(|this, _, window, cx| {
+        let test_button = Button::new("kaggle-refresh").outline().h(CONTROL_HEIGHT).label(if failed { "Retry" } else { "Test" }).icon(ui::mirai_icon("refresh")).on_click(cx.listener(|this, _, _, _| this.hub.send(HubCall::KaggleRefresh)));
+        let paste_control = h_flex().gap_2().items_center().child(div().w(px(220.)).min_w(px(120.)).child(Input::new(&self.settings_inputs.kaggle_paste).h(CONTROL_HEIGHT))).child(
+            Button::new("kaggle-switch").outline().h(CONTROL_HEIGHT).label("Switch").on_click(cx.listener(|this, _, window, cx| {
                 let pasted = this.settings_inputs.kaggle_paste.read(cx).value().to_string();
                 this.settings_inputs.kaggle_paste.update(cx, |input, cx| input.set_value("", window, cx));
                 let hub = this.hub.clone();

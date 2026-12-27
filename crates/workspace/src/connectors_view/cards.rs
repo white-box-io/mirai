@@ -4,10 +4,11 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{Sizable as _, v_flex};
 use gpui_kit::*;
 use office::Connector;
-use ui::kit::settings::{settings_card, settings_empty_state, settings_page_header, settings_row, settings_section};
+use ui::kit::settings::{settings_card, settings_page_header, settings_row, settings_section};
 
 use super::{login_summary, project_names_where, test_key};
 use crate::MiraiWindow;
+use crate::settings_kit::{CONTROL_HEIGHT, empty_list};
 use ui::kit::accounts::figure_card;
 use crate::settings_cards::{CardFacts, card_grid, item_card, test_state};
 use crate::settings_list::{Health, health_of, plural_projects, used_by_text};
@@ -45,13 +46,14 @@ impl MiraiWindow {
             })
             .collect();
         let list: AnyElement = if cards.is_empty() {
-            settings_empty_state("No servers yet", "Add one, or import from ~/.ssh/config below.", cx).into_any_element()
+            let add_first = Button::new("connector-first").outline().h(CONTROL_HEIGHT).label("Add server").on_click(cx.listener(|this, _, window, cx| this.open_connector_sheet(Connector::default(), window, cx)));
+            empty_list("server", "No servers yet. Add one, or import from ~/.ssh/config below.", Some(add_first.into_any_element()), cx).into_any_element()
         } else {
             card_grid(cards).into_any_element()
         };
-        let add_server = Button::new("connector-new").primary().label("Add server").icon(ui::mirai_icon("plus")).on_click(cx.listener(|this, _, window, cx| this.open_connector_sheet(Connector::default(), window, cx)));
-        let import_ssh = Button::new("import-ssh-config").outline().label("Import").on_click(cx.listener(|this, _, _, cx| this.import_ssh_config(cx)));
-        let import_sftp = Button::new("import-vscode-sftp").outline().label("Import").on_click(cx.listener(|this, _, _, cx| this.import_vscode_sftp(cx)));
+        let add_server = Button::new("connector-new").primary().h(CONTROL_HEIGHT).label("Add server").icon(ui::mirai_icon("plus")).on_click(cx.listener(|this, _, window, cx| this.open_connector_sheet(Connector::default(), window, cx)));
+        let import_ssh = Button::new("import-ssh-config").outline().h(CONTROL_HEIGHT).label("Import").on_click(cx.listener(|this, _, _, cx| this.import_ssh_config(cx)));
+        let import_sftp = Button::new("import-vscode-sftp").outline().h(CONTROL_HEIGHT).label("Import").on_click(cx.listener(|this, _, _, cx| this.import_vscode_sftp(cx)));
         let quick_add = settings_card(
             vec![
                 settings_row("Import from ~/.ssh/config", "Adds each Host as an SSH server. Servers you already have are skipped.", import_ssh, cx).into_any_element(),
@@ -71,12 +73,12 @@ impl MiraiWindow {
         let (edit, assign, delete, menu_connector) = (connector.clone(), connector.clone(), connector.clone(), connector.clone());
         let used_count = used.len();
         let actions = h_flex_actions()
-            .child(Button::new(("server-edit", index)).outline().label("Edit").on_click(cx.listener(move |this, _, window, cx| this.open_connector_sheet(edit.clone(), window, cx))))
-            .child(Button::new(("server-assign", index)).outline().icon(ui::mirai_icon("link")).label("Assign…").on_click(cx.listener(move |this, _, window, cx| this.assign_server(assign.clone(), window, cx))))
+            .child(Button::new(("server-edit", index)).outline().h(CONTROL_HEIGHT).label("Edit").on_click(cx.listener(move |this, _, window, cx| this.open_connector_sheet(edit.clone(), window, cx))))
+            .child(Button::new(("server-assign", index)).outline().h(CONTROL_HEIGHT).icon(ui::mirai_icon("link")).label("Assign…").on_click(cx.listener(move |this, _, window, cx| this.assign_server(assign.clone(), window, cx))))
             .child(
                 Button::new(("server-remove", index))
                     .ghost()
-                    .small()
+                    .with_size(CONTROL_HEIGHT)
                     .icon(ui::mirai_icon("trash"))
                     .tooltip("Remove this server")
                     .on_click(cx.listener(move |this, _, window, cx| this.confirm_delete_server(delete.clone(), used_count, window, cx))),

@@ -3,7 +3,7 @@
 use crate::catalog::Piece;
 use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
 use gpui_kit::*;
-use ui::kit::accounts::{CARD_RADIUS, mono};
+use ui::kit::accounts::{card_radius, mono};
 
 pub const TILE_WIDTH: f32 = 384.;
 pub const TILE_GAP: f32 = 16.;
@@ -46,7 +46,7 @@ pub fn tile(piece: &Piece, preview: AnyElement, cx: &App) -> Div {
         .flex_none()
         .border_1()
         .border_color(theme.border)
-        .rounded(CARD_RADIUS)
+        .rounded(card_radius())
         .overflow_hidden()
         .bg(theme.background)
         .child(tile_header(piece, cx))

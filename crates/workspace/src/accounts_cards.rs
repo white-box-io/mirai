@@ -11,8 +11,9 @@ use serde_json::Value;
 
 use crate::MiraiWindow;
 use crate::accounts_list::is_free;
-use ui::kit::accounts::{card, count_word, meter_color, mono, spread_row, thin_meter, two_tone};
+use ui::kit::accounts::{card, count_word, meter_color, mono, spread_row, thin_meter};
 use crate::accounts_view::{AccountRow, account_accent, provider_label};
+use crate::settings_kit::CONTROL_HEIGHT;
 
 const CARD_MIN_WIDTH: f32 = 340.;
 /// Cards shown per provider before "Show all"; dozens of cards with switches slow every frame.
@@ -50,7 +51,6 @@ fn state_word(row: &AccountRow) -> &'static str {
 fn state_color(row: &AccountRow, cx: &App) -> Hsla {
     let theme = cx.theme();
     match state_word(row) {
-        "ready" | "working" | "starting" => theme.success,
         "at limit" => theme.warning,
         "signed out" | "down" => theme.danger,
         _ => theme.muted_foreground,
@@ -73,7 +73,15 @@ impl MiraiWindow {
         let heading = spread_row()
             .flex_wrap()
             .items_end()
-            .child(v_flex().gap(px(10.)).child(ui::brand_icon(provider, px(26.), &theme)).child(two_tone(&format!("{}.", provider_label(provider)), &summary, px(24.), cx)))
+            .child(
+                h_flex()
+                    .min_w_0()
+                    .gap_2()
+                    .items_center()
+                    .child(ui::brand_icon(provider, px(18.), &theme))
+                    .child(div().text_sm().font_weight(FontWeight::MEDIUM).truncate().child(provider_label(provider).to_string()))
+                    .child(div().text_xs().text_color(theme.muted_foreground).child(summary)),
+            )
             .child(div().flex_1())
             .children(stats.map(|line| mono(line, theme.muted_foreground, cx)));
         v_flex().w_full().gap(px(18.)).child(heading).child(ui::kit::accounts::card_grid(cards)).children(toggle.map(|button| h_flex().child(button)))
@@ -82,7 +90,7 @@ impl MiraiWindow {
     fn render_show_all_button(&self, provider: &str, expanded: bool, total: usize, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let provider = provider.to_string();
         let label = if expanded { "Show fewer".to_string() } else { format!("Show all {total}") };
-        Button::new(SharedString::from(format!("account-show-all-{provider}"))).ghost().icon(ui::mirai_icon(if expanded { "chevron-up" } else { "chevron-down" })).label(label).on_click(cx.listener(move |this, _, _, cx| {
+        Button::new(SharedString::from(format!("account-show-all-{provider}"))).ghost().h(CONTROL_HEIGHT).icon(ui::mirai_icon(if expanded { "chevron-up" } else { "chevron-down" })).label(label).on_click(cx.listener(move |this, _, _, cx| {
             if !this.accounts_ui.expanded_providers.remove(&provider) {
                 this.accounts_ui.expanded_providers.insert(provider.clone());
             }
@@ -104,7 +112,7 @@ impl MiraiWindow {
                     .child(div().truncate().text_size(ui::kit::scale::TypeStyle::Title.size(cx)).font_weight(FontWeight::MEDIUM).when_some(accent, |name, color| name.text_color(color)).child(title))
                     .when(!identity.is_empty(), |column| column.child(mono(identity, theme.muted_foreground, cx).truncate())),
             )
-            .when(row.is_default, |line| line.child(mono("default", theme.primary, cx)))
+            .when(row.is_default, |line| line.child(mono("default", theme.muted_foreground, cx)))
             .child(mono(state_word(row), state_color(row, cx), cx));
         let age_label = row.quota_age_label();
         let quota = row.quota_meters().into_iter().next().map(|meter| {
@@ -170,9 +178,9 @@ impl MiraiWindow {
         let retry_id = row.id.clone();
         let stopped = row.state == "down" && !hidden;
         let right = if stopped && !row.needs_sign_in() {
-            Button::new(SharedString::from(format!("account-retry-{}", row.id))).outline().label("Retry").on_click(cx.listener(move |this, _, _, _| this.hub.send(HubCall::RestartAgent { agent_id: retry_id.clone() }))).into_any_element()
+            Button::new(SharedString::from(format!("account-retry-{}", row.id))).outline().h(CONTROL_HEIGHT).label("Retry").on_click(cx.listener(move |this, _, _, _| this.hub.send(HubCall::RestartAgent { agent_id: retry_id.clone() }))).into_any_element()
         } else if row.needs_sign_in() {
-            Button::new(SharedString::from(format!("account-signin-{}", row.id))).outline().label("Log in again").on_click(cx.listener(move |this, _, _, cx| this.open_account_login(&sign_in_id, cx))).into_any_element()
+            Button::new(SharedString::from(format!("account-signin-{}", row.id))).outline().h(CONTROL_HEIGHT).label("Log in again").on_click(cx.listener(move |this, _, _, cx| this.open_account_login(&sign_in_id, cx))).into_any_element()
         } else {
             mono(format!("{} turns today", row.turns_today), theme.muted_foreground.opacity(0.8), cx).into_any_element()
         };

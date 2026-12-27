@@ -8,12 +8,13 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::switch::Switch;
-use gpui_kit::component::{Disableable as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Disableable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use ui::kit::settings::{LineTone, settings_card, settings_page_header, settings_section, status_text};
 use voice::{DownloadState, Item, Kind, VoiceConfig};
 
+use crate::settings_kit::CONTROL_HEIGHT;
 use crate::settings_view::setting_row;
 use crate::MiraiWindow;
 
@@ -55,7 +56,7 @@ impl MiraiWindow {
             edit_config(|config| config.use_eleven = on);
             cx.notify();
         }));
-        let test_button = Button::new("voice-test").outline().label("Test").disabled(!config.enabled).on_click(|_, _, _| voice::speak_in_background("Voice is working. This is how replies will sound."));
+        let test_button = Button::new("voice-test").outline().h(CONTROL_HEIGHT).label("Test").disabled(!config.enabled).on_click(|_, _, _| voice::speak_in_background("Voice is working. This is how replies will sound."));
         let speak_error = voice::last_error();
         let top_rows = vec![
             setting_row("Voice", "Speaker buttons on replies and a mic in the message box. Off until you turn it on.", enabled_switch, cx),
@@ -97,7 +98,7 @@ impl MiraiWindow {
         }
         if installed && item.kind != Kind::Engine {
             let label = if selected { "Default" } else { "Use" };
-            controls = controls.child(Button::new(format!("voice-use-{}", item.id)).outline().label(label).disabled(selected).on_click(cx.listener(move |_, _, _, cx| {
+            controls = controls.child(Button::new(format!("voice-use-{}", item.id)).outline().h(CONTROL_HEIGHT).label(label).disabled(selected).on_click(cx.listener(move |_, _, _, cx| {
                 edit_config(|config| match item.kind {
                     Kind::PiperVoice => config.piper_voice = item.id.to_string(),
                     _ => config.whisper_model = item.id.to_string(),
@@ -106,7 +107,7 @@ impl MiraiWindow {
             })));
         }
         controls = if installed {
-            controls.child(Button::new(format!("voice-delete-{}", item.id)).outline().label("Delete").on_click(cx.listener(move |_, _, _, cx| {
+            controls.child(Button::new(format!("voice-delete-{}", item.id)).outline().h(CONTROL_HEIGHT).text_color(cx.theme().danger).label("Delete").on_click(cx.listener(move |_, _, _, cx| {
                 voice::delete(item);
                 edit_config(|config| {
                     if config.piper_voice == item.id {
@@ -119,7 +120,7 @@ impl MiraiWindow {
                 cx.notify();
             })))
         } else {
-            controls.child(Button::new(format!("voice-download-{}", item.id)).primary().label("Download").on_click(cx.listener(move |this, _, _, cx| {
+            controls.child(Button::new(format!("voice-download-{}", item.id)).outline().h(CONTROL_HEIGHT).label("Download").on_click(cx.listener(move |this, _, _, cx| {
                 voice::start_download(item.id);
                 this.watch_downloads(cx);
                 cx.notify();
@@ -147,8 +148,8 @@ impl MiraiWindow {
         let key_field = h_flex()
             .gap_2()
             .items_center()
-            .child(div().w(px(260.)).child(Input::new(key_input)))
-            .child(Button::new("voice-key-save").primary().label("Save").on_click(cx.listener({
+            .child(div().w(px(260.)).child(Input::new(key_input).h(CONTROL_HEIGHT)))
+            .child(Button::new("voice-key-save").outline().h(CONTROL_HEIGHT).label("Save").on_click(cx.listener({
                 let key_input = key_input.clone();
                 move |_, _, window, cx| {
                     let key = key_input.read(cx).value().trim().to_string();
@@ -158,7 +159,7 @@ impl MiraiWindow {
                 }
             })))
             .when(key_saved, |row| {
-                row.child(Button::new("voice-key-clear").outline().label("Remove").on_click(cx.listener(|_, _, _, cx| {
+                row.child(Button::new("voice-key-clear").outline().h(CONTROL_HEIGHT).text_color(cx.theme().danger).label("Remove").on_click(cx.listener(|_, _, _, cx| {
                     edit_config(|config| config.eleven_key.clear());
                     cx.notify();
                 })))
@@ -167,7 +168,7 @@ impl MiraiWindow {
         let view = cx.entity();
         let chosen = config.eleven_voice_id.clone();
         let picker_label = if config.eleven_voice_name.is_empty() { "Pick a voice".to_string() } else { config.eleven_voice_name.clone() };
-        let picker = Button::new("voice-eleven-picker").outline().label(picker_label).disabled(voices.is_empty()).dropdown_menu(move |menu, _, _| {
+        let picker = Button::new("voice-eleven-picker").outline().h(CONTROL_HEIGHT).label(picker_label).disabled(voices.is_empty()).dropdown_menu(move |menu, _, _| {
             voices.iter().fold(menu, |menu, voice_option| {
                 let (id, name, view) = (voice_option.id.clone(), voice_option.name.clone(), view.clone());
                 menu.item(PopupMenuItem::new(voice_option.name.clone()).checked(voice_option.id == chosen).on_click(move |_, _, cx| {
@@ -179,7 +180,7 @@ impl MiraiWindow {
                 }))
             })
         });
-        let load_voices = Button::new("voice-eleven-load").outline().label("Load voices").disabled(!key_saved).on_click(cx.listener(|this, _, _, cx| {
+        let load_voices = Button::new("voice-eleven-load").outline().h(CONTROL_HEIGHT).label("Load voices").disabled(!key_saved).on_click(cx.listener(|this, _, _, cx| {
             voice::fetch_eleven_voices_in_background();
             this.watch_voice_list(cx);
         }));

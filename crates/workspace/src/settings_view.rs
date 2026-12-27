@@ -13,8 +13,7 @@ use gpui_kit::*;
 use agent::store::WorkingAnimation;
 use hub::{HubCall, ProjectCall};
 use serde_json::Value;
-use ui::kit::settings::{settings_card, settings_empty_state, settings_page_header, settings_row, settings_section};
-use ui::kit::tokens::text_ui;
+use ui::kit::settings::{settings_card, settings_page_header, settings_row, settings_section};
 
 use crate::{MiraiWindow, muted_row};
 

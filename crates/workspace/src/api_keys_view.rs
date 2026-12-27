@@ -11,6 +11,7 @@ use gpui_kit::*;
 use serde_json::Value;
 use std::collections::HashMap;
 
+use crate::settings_kit::CONTROL_HEIGHT;
 use crate::settings_view::mirai_tool;
 
 use crate::{MiraiWindow, settings_kit};
@@ -266,6 +267,7 @@ impl MiraiWindow {
 /// One tile per service: name and what is free, the picked one outlined in the accent.
 fn service_tile(choice: &'static ServiceChoice, selected: bool, view: &Entity<MiraiWindow>, cx: &App) -> impl IntoElement {
     let theme = cx.theme();
+    let palette = ::theme::palette(cx);
     let view = view.clone();
     v_flex()
         .id(SharedString::from(format!("api-service-{}", choice.id)))
@@ -273,11 +275,11 @@ fn service_tile(choice: &'static ServiceChoice, selected: bool, view: &Entity<Mi
         .min_w_0()
         .px_3()
         .py_2p5()
-        .rounded(theme.radius_lg)
+        .rounded(ui::kit::tokens::radius_md())
         .border_1()
         .cursor_pointer()
-        .when(selected, |tile| tile.border_color(theme.primary).bg(theme.primary.opacity(0.10)))
-        .when(!selected, |tile| tile.border_color(theme.border).hover(|style| style.bg(theme.list_hover)))
+        .when(selected, |tile| tile.border_color(palette.line_strong).bg(palette.active))
+        .when(!selected, |tile| tile.border_color(palette.line).hover(move |style| style.bg(palette.hover)))
         .gap_1p5()
         .child(h_flex().gap_2().items_center().child(if choice.id == CUSTOM { ui::mirai_icon("key").small().text_color(theme.muted_foreground).into_any_element() } else { ui::brand_icon(choice.id, px(16.), theme) }).child(div().text_sm().font_weight(FontWeight::MEDIUM).child(choice.name)))
         .child(div().text_xs().text_color(theme.muted_foreground).truncate().child(choice.note))
@@ -310,7 +312,7 @@ fn fill_add_key_sheet(sheet: Sheet, view: &Entity<MiraiWindow>, cx: &App) -> She
         row
     };
     let key_link = choice.key_page.map(|url| {
-        Button::new("api-key-get").ghost().icon(ui::mirai_icon("external-link")).label(format!("Get a {} key", choice.name)).on_click(move |_, _, cx| cx.open_url(url))
+        Button::new("api-key-get").ghost().h(CONTROL_HEIGHT).icon(ui::mirai_icon("external-link")).label(format!("Get a {} key", choice.name)).on_click(move |_, _, cx| cx.open_url(url))
     });
     let cloudflare_note = (service == "cloudflare").then(|| {
         div().text_xs().text_color(theme.muted_foreground).child("Give the token Workers AI: Read and Account Analytics: Read, so Mirai can show neurons left.")
@@ -318,7 +320,7 @@ fn fill_add_key_sheet(sheet: Sheet, view: &Entity<MiraiWindow>, cx: &App) -> She
     let results = (!page.add_results.is_empty()).then(|| {
         let mut box_ = v_flex().gap_1().px_3().py_2().rounded(theme.radius).bg(theme.secondary);
         for (saved, line) in &page.add_results {
-            let color = if *saved { theme.success } else { theme.danger };
+            let color = if *saved { theme.muted_foreground } else { theme.danger };
             box_ = box_.child(h_flex().gap_2().items_center().text_sm().child((if *saved { ui::mirai_icon("check") } else { ui::mirai_icon("x-circle") }).xsmall().text_color(color)).child(div().min_w_0().truncate().child(line.clone())));
         }
         box_
@@ -328,11 +330,11 @@ fn fill_add_key_sheet(sheet: Sheet, view: &Entity<MiraiWindow>, cx: &App) -> She
         .pb_4()
         .child(labelled("Service", "", v_flex().gap_2().child(tiles(0..3)).child(tiles(3..5)), cx))
         .when(service == CUSTOM, |body| {
-            body.child(labelled("Name", "short, lower case", Input::new(&page.name_input), cx)).child(labelled("Base URL", "OpenAI-style, ends in /v1", Input::new(&page.url_input), cx))
+            body.child(labelled("Name", "short, lower case", Input::new(&page.name_input).h(CONTROL_HEIGHT), cx)).child(labelled("Base URL", "OpenAI-style, ends in /v1", Input::new(&page.url_input).h(CONTROL_HEIGHT), cx))
         })
-        .when(service == "cloudflare", |body| body.child(labelled("Account ID", "Dashboard → Workers AI", Input::new(&page.account_input), cx)))
-        .child(labelled("Account", "the email you signed up with, so you can tell keys apart", Input::new(&page.email_input), cx))
-        .child(labelled("Keys", "one or many; each is checked with a one-token chat", Input::new(&page.keys_input), cx))
+        .when(service == "cloudflare", |body| body.child(labelled("Account ID", "Dashboard → Workers AI", Input::new(&page.account_input).h(CONTROL_HEIGHT), cx)))
+        .child(labelled("Account", "the email you signed up with, so you can tell keys apart", Input::new(&page.email_input).h(CONTROL_HEIGHT), cx))
+        .child(labelled("Keys", "one or many; each is checked with a one-token chat", Input::new(&page.keys_input).h(CONTROL_HEIGHT), cx))
         .child(h_flex().gap_2().items_center().children(key_link).child(div().flex_1()))
         .children(cloudflare_note)
         .children(results);
@@ -342,8 +344,8 @@ fn fill_add_key_sheet(sheet: Sheet, view: &Entity<MiraiWindow>, cx: &App) -> She
         .w_full()
         .gap_2()
         .child(div().flex_1())
-        .child(Button::new("api-key-cancel").outline().label("Cancel").on_click(|_, window, cx| window.close_sheet(cx)))
-        .child(Button::new("api-key-save").primary().label(if adding { "Checking…" } else { "Check and save" }).disabled(adding).on_click(move |_, window, cx| save_view.update(cx, |this, cx| this.add_api_keys(window, cx))));
+        .child(Button::new("api-key-cancel").outline().h(CONTROL_HEIGHT).label("Cancel").on_click(|_, window, cx| window.close_sheet(cx)))
+        .child(Button::new("api-key-save").primary().h(CONTROL_HEIGHT).label(if adding { "Checking…" } else { "Check and save" }).disabled(adding).on_click(move |_, window, cx| save_view.update(cx, |this, cx| this.add_api_keys(window, cx))));
     sheet.title("Add API key").size(SHEET_WIDTH).child(body).footer(footer)
 }
 

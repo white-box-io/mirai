@@ -10,8 +10,10 @@ use hub::HubCall;
 
 use crate::MiraiWindow;
 use crate::accounts_cards::provider_stats;
-use ui::kit::accounts::{figure_card, meter_color, mono, spread_row, two_tone};
+use ui::kit::accounts::{figure_card, meter_color, mono};
+use ui::kit::settings::settings_page_header;
 use crate::accounts_view::{AccountRow, provider_label};
+use crate::settings_kit::CONTROL_HEIGHT;
 
 /// "Running and warm, the default for new threads."
 fn status_sentence(row: &AccountRow, keeps_warm: bool) -> String {
@@ -46,7 +48,7 @@ impl MiraiWindow {
 
     fn render_detail_path(&self, row: &AccountRow, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let theme = cx.theme().clone();
-        let back = Button::new("account-back").outline().icon(ui::mirai_icon("chevron-left")).label("Accounts").on_click(cx.listener(|this, _, _, cx| {
+        let back = Button::new("account-back").outline().h(CONTROL_HEIGHT).icon(ui::mirai_icon("chevron-left")).label("Accounts").on_click(cx.listener(|this, _, _, cx| {
             this.accounts_ui.selected = None;
             cx.notify();
         }));
@@ -69,27 +71,27 @@ impl MiraiWindow {
             .gap_2()
             .when(!row.hidden, |actions| {
                 actions
-                    .child(Button::new("account-restart").outline().icon(ui::mirai_icon("refresh")).label("Restart").on_click(cx.listener(move |this, _, _, _| this.hub.send(HubCall::RestartAgent { agent_id: restart_id.clone() }))))
-                    .child(Button::new("account-run").outline().icon(ui::mirai_icon(if running { "square" } else { "play" })).label(if running { "Stop" } else { "Start" }).on_click(cx.listener(move |this, _, _, cx| {
+                    .child(Button::new("account-restart").outline().h(CONTROL_HEIGHT).icon(ui::mirai_icon("refresh")).label("Restart").on_click(cx.listener(move |this, _, _, _| this.hub.send(HubCall::RestartAgent { agent_id: restart_id.clone() }))))
+                    .child(Button::new("account-run").outline().h(CONTROL_HEIGHT).icon(ui::mirai_icon(if running { "square" } else { "play" })).label(if running { "Stop" } else { "Start" }).on_click(cx.listener(move |this, _, _, cx| {
                         this.toggle_account_running(run_id.clone(), running);
                         cx.notify();
                     })))
             });
-        spread_row()
-            .flex_wrap()
-            .items_end()
-            .gap_6()
+        let about = h_flex()
+            .w_full()
+            .gap_3()
+            .items_start()
+            .child(ui::brand_icon(&row.provider, px(24.), &theme))
             .child(
                 v_flex()
                     .flex_1()
-                    .min_w(px(300.))
-                    .gap(px(12.))
-                    .child(ui::brand_icon(&row.provider, px(30.), &theme))
-                    .child(div().max_w(px(640.)).child(two_tone(&format!("{title}."), &status_sentence(row, keeps_warm), px(30.), cx)))
-                    .child(mono(facts.join(" · "), theme.muted_foreground, cx))
+                    .min_w_0()
+                    .gap_1()
+                    .child(div().text_sm().child(status_sentence(row, keeps_warm)))
+                    .child(mono(facts.join(" · "), theme.muted_foreground, cx).truncate())
                     .when_some(row.limited.then(|| row.limit_message.clone()).flatten(), |column, reason| column.child(div().text_sm().text_color(theme.warning).child(reason))),
-            )
-            .child(actions)
+            );
+        v_flex().w_full().gap_3().child(settings_page_header(title, "", actions, cx)).child(about)
     }
 
     fn render_detail_figures(&mut self, row: &AccountRow, cx: &mut Context<Self>) -> Div {

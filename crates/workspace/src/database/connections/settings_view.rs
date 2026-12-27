@@ -1,18 +1,23 @@
 use crate::database::prelude::*;
+use crate::settings_kit::{CONTROL_HEIGHT, empty_list};
 
 impl MiraiWindow {
     /// Settings → MySQL.
     pub(crate) fn render_mysql_connections(&mut self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let view = cx.entity();
         let connections = office::mysql::load();
-        let new_button = Button::new("mysql-new").primary().label("Add database").icon(ui::mirai_icon("plus")).on_click(cx.listener(|this, _, window, cx| {
+        let new_button = Button::new("mysql-new").primary().h(CONTROL_HEIGHT).label("Add database").icon(ui::mirai_icon("plus")).on_click(cx.listener(|this, _, window, cx| {
             this.mysql.fill(&MysqlConnection::default(), window, cx);
             cx.notify();
         }));
         let links = office::connection::links();
         let figures = super::settings_cards::database_figures(&connections, &links, cx);
         let table: AnyElement = if connections.is_empty() {
-            ui::kit::settings::settings_empty_state("No databases yet", "Add a local one and a remote (read-only) one.", cx).into_any_element()
+            let add_first = Button::new("mysql-first").outline().h(CONTROL_HEIGHT).label("Add database").on_click(cx.listener(|this, _, window, cx| {
+                this.mysql.fill(&MysqlConnection::default(), window, cx);
+                cx.notify();
+            }));
+            empty_list("database", "No databases yet. Add a local one and a remote (read-only) one.", Some(add_first.into_any_element()), cx).into_any_element()
         } else {
             self.render_database_cards(&connections, &links, cx).into_any_element()
         };
@@ -22,12 +27,12 @@ impl MiraiWindow {
         let is_ssh = inputs.method == MysqlMethod::SshExec;
         let is_pipe = inputs.method == MysqlMethod::Pipe;
         let ssl_shown = if inputs.ssl_mode.is_empty() { "Off".to_string() } else { inputs.ssl_mode.clone() };
+        let form_title = if inputs.editing.is_some() { "Edit connection" } else { "New connection" };
         let form = ui::kit::settings::settings_card_frame(cx)
             .gap_1()
             .px_4()
             .py_3()
-            .child(settings_kit::group_header(if inputs.editing.is_some() { "Edit connection" } else { "New connection" }, "", cx))
-            .child(settings_kit::field("Name", "", Input::new(&inputs.name), cx))
+            .child(settings_kit::field("Name", "", Input::new(&inputs.name).h(CONTROL_HEIGHT), cx))
             .child(settings_kit::field(
                 "Kind",
                 "Remote is read-only",
@@ -62,10 +67,10 @@ impl MiraiWindow {
                     cx,
                 ))
             })
-            .when(!is_ssh && !is_pipe, |form| form.child(settings_kit::field("Host", "", Input::new(&inputs.host), cx)).child(settings_kit::field("Port", "", Input::new(&inputs.port), cx)))
-            .when(is_pipe, |form| form.child(settings_kit::field("Pipe name", "", Input::new(&inputs.socket), cx)))
-            .child(settings_kit::field("User", "", Input::new(&inputs.user), cx))
-            .child(settings_kit::field("Password", if inputs.password_saved { "Saved. Type to replace." } else { "" }, Input::new(&inputs.password), cx))
+            .when(!is_ssh && !is_pipe, |form| form.child(settings_kit::field("Host", "", Input::new(&inputs.host).h(CONTROL_HEIGHT), cx)).child(settings_kit::field("Port", "", Input::new(&inputs.port).h(CONTROL_HEIGHT), cx)))
+            .when(is_pipe, |form| form.child(settings_kit::field("Pipe name", "", Input::new(&inputs.socket).h(CONTROL_HEIGHT), cx)))
+            .child(settings_kit::field("User", "", Input::new(&inputs.user).h(CONTROL_HEIGHT), cx))
+            .child(settings_kit::field("Password", if inputs.password_saved { "Saved. Type to replace." } else { "" }, Input::new(&inputs.password).h(CONTROL_HEIGHT), cx))
             .when(!is_ssh, |form| {
                 form.child(settings_kit::field(
                     "SSL",
@@ -79,16 +84,16 @@ impl MiraiWindow {
                     )),
                     cx,
                 ))
-                .when(!inputs.ssl_mode.is_empty(), |form| form.child(settings_kit::field("CA file", "", Input::new(&inputs.ssl_ca), cx)))
+                .when(!inputs.ssl_mode.is_empty(), |form| form.child(settings_kit::field("CA file", "", Input::new(&inputs.ssl_ca).h(CONTROL_HEIGHT), cx)))
             })
-            .child(settings_kit::field("Default database", "", Input::new(&inputs.default_database), cx))
+            .child(settings_kit::field("Default database", "", Input::new(&inputs.default_database).h(CONTROL_HEIGHT), cx))
             .child(
                 h_flex()
                     .pt_2()
                     .gap_2()
-                    .child(Button::new("mysql-test").outline().label(if inputs.busy { "Testing…" } else { "Test" }).disabled(inputs.busy).on_click(cx.listener(|this, _, window, cx| this.test_mysql(window, cx))))
+                    .child(Button::new("mysql-test").outline().h(CONTROL_HEIGHT).label(if inputs.busy { "Testing…" } else { "Test" }).disabled(inputs.busy).on_click(cx.listener(|this, _, window, cx| this.test_mysql(window, cx))))
                     .when(inputs.editing.is_some(), |row| {
-                        row.child(Button::new("mysql-delete").ghost().label("Delete").icon(ui::mirai_icon("trash")).on_click(cx.listener(|this, _, window, cx| {
+                        row.child(Button::new("mysql-delete").ghost().h(CONTROL_HEIGHT).text_color(cx.theme().danger).label("Delete").icon(ui::mirai_icon("trash")).on_click(cx.listener(|this, _, window, cx| {
                             let Some(id) = this.mysql.editing.clone() else { return };
                             let remaining: Vec<MysqlConnection> = office::mysql::load().into_iter().filter(|connection| connection.id != id).collect();
                             this.mysql.output = match office::mysql::save(&remaining) {
@@ -103,7 +108,7 @@ impl MiraiWindow {
                         })))
                     })
                     .child(div().flex_1())
-                    .child(Button::new("mysql-save").primary().label("Save").on_click(cx.listener(|this, _, window, cx| {
+                    .child(Button::new("mysql-save").outline().h(CONTROL_HEIGHT).label("Save").on_click(cx.listener(|this, _, window, cx| {
                         this.mysql.output = match this.mysql.save(window, cx) {
                             Ok(connection) => format!("Saved {}.", connection.name),
                             Err(error) => format!("Could not save: {error}"),
@@ -117,7 +122,7 @@ impl MiraiWindow {
             .child(ui::kit::settings::settings_page_header("Databases", "MySQL databases Mirai and workers can query. Remote is always read-only; local can run anything.", new_button, cx))
             .child(figures)
             .child(ui::kit::settings::settings_section("Your databases", "", table, cx))
-            .child(form)
+            .child(ui::kit::settings::settings_section(form_title, "", form, cx))
     }
 
     pub(crate) fn test_mysql(&mut self, window: &mut Window, cx: &mut Context<Self>) {

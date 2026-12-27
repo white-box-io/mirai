@@ -1,5 +1,6 @@
 //! Language servers in the window: switches in Settings → Look, the running list in Settings → Language servers.
 
+use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::switch::Switch;
 use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
 use gpui_kit::*;
@@ -7,7 +8,9 @@ use lsp_client::ServerInfo;
 use std::time::Duration;
 
 use crate::MiraiWindow;
-use ui::kit::accounts::{card, figure_card, mono, spread_row, titled_section};
+use crate::settings_kit::{CONTROL_HEIGHT, empty_list};
+use ui::kit::accounts::{card, figure_card, mono, spread_row};
+use ui::kit::settings::settings_section;
 
 const BYTES_PER_MB: u64 = 1_048_576;
 
@@ -83,7 +86,8 @@ impl MiraiWindow {
             .collect();
         let running_cards: Vec<AnyElement> = servers.iter().map(|server| running_server_card(server, cx)).collect();
         let running: AnyElement = if running_cards.is_empty() {
-            mono("None running. A server starts when you open a matching file.", cx.theme().muted_foreground, cx).into_any_element()
+            let close = Button::new("lsp-open-file").outline().h(CONTROL_HEIGHT).label("Close settings").on_click(cx.listener(|this, _, _, cx| this.close_settings_modal(cx)));
+            empty_list("code", "None running. A server starts when you open a matching file.", Some(close.into_any_element()), cx).into_any_element()
         } else {
             card_grid(running_cards)
         };
@@ -91,15 +95,15 @@ impl MiraiWindow {
             .w_full()
             .gap(px(24.))
             .child(figures)
-            .child(titled_section("Servers.", "A server starts when you open a matching file.", card_grid(group_cards), cx))
-            .child(titled_section("Running now.", "Started by the files you have open.", running, cx))
+            .child(settings_section("Servers", "", card_grid(group_cards), cx))
+            .child(settings_section("Running now", "", running, cx))
     }
 
     fn render_language_group_card(&self, group: &'static str, command: Option<String>, enabled: bool, running: bool, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme().clone();
         let (state, state_color) = match (enabled, running) {
             (false, _) => ("off", theme.muted_foreground),
-            (true, true) => ("running", theme.success),
+            (true, true) => ("running", theme.muted_foreground),
             (true, false) => ("stopped", theme.muted_foreground),
         };
         let top = spread_row()
@@ -142,7 +146,7 @@ fn running_server_card(server: &ServerInfo, cx: &App) -> AnyElement {
     let top = spread_row()
         .items_start()
         .child(v_flex().flex_1().min_w_0().gap(px(3.)).child(div().truncate().text_size(ui::kit::scale::TypeStyle::Title.size(cx)).font_weight(FontWeight::MEDIUM).child(server.name.clone())).child(mono(root_label(server), theme.muted_foreground, cx).truncate()))
-        .child(mono("running", theme.success, cx));
+        .child(mono("running", theme.muted_foreground, cx));
     let footer = mono(server_detail(server, ram_mb), theme.muted_foreground, cx);
     language_card(cx).child(top).child(key_value_line("pid", server.process_id.to_string(), cx)).child(div().flex_1()).child(footer).into_any_element()
 }

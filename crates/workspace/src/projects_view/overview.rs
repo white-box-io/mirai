@@ -10,6 +10,7 @@ use hub::{HubCall, ProjectCall};
 use office::ProjectLink;
 
 use super::{ProjectRow, group_box};
+use crate::settings_kit::{CONTROL_HEIGHT, segment, segment_track};
 use crate::settings_view::SettingsTab;
 use crate::{MiraiWindow, short_folder_name};
 
@@ -96,8 +97,8 @@ impl MiraiWindow {
     }
 
     /// The page: no project list column; the header's dropdown switches projects.
-    pub(super) fn render_projects_layout(&mut self, _rows: &[ProjectRow], _chosen: Option<&ProjectRow>, detail: Div, _cx: &mut Context<Self>) -> Div {
-        v_flex().w_full().child(detail)
+    pub(super) fn render_projects_layout(&mut self, _rows: &[ProjectRow], _chosen: Option<&ProjectRow>, detail: Div, cx: &mut Context<Self>) -> Div {
+        v_flex().w_full().gap_5().child(ui::kit::settings::settings_page_header("Projects", "", div(), cx)).child(detail)
     }
 
     /// The project name as a dropdown: search, projects grouped by workspace with "server · db" on the right, Add project.
@@ -119,7 +120,7 @@ impl MiraiWindow {
         let trigger = h_flex()
             .gap_1p5()
             .items_center()
-            .child(div().text_size(ui::kit::scale::TypeStyle::Display.size(cx)).font_weight(FontWeight::SEMIBOLD).text_color(theme.foreground).truncate().child(chosen.name.clone()))
+            .child(div().text_size(ui::kit::scale::TypeStyle::Title.size(cx)).font_weight(FontWeight::SEMIBOLD).text_color(theme.foreground).truncate().child(chosen.name.clone()))
             .child(ui::mirai_icon("chevron-down").text_color(theme.muted_foreground));
         Button::new("project-switcher").ghost().child(trigger).dropdown_menu(move |menu, _, _| {
             let mut menu = menu;
@@ -187,46 +188,35 @@ impl MiraiWindow {
                     .flex_none()
                     .gap_1()
                     .items_center()
-                    .child(Button::new("project-open-folder").outline().label("Open folder").on_click(move |_, _, cx| cx.open_with_system(std::path::Path::new(&open_folder))))
+                    .child(Button::new("project-open-folder").outline().h(CONTROL_HEIGHT).label("Open folder").on_click(move |_, _, cx| cx.open_with_system(std::path::Path::new(&open_folder))))
                     .child(self.render_project_more_menu(row, cx)),
             )
     }
 
     pub(super) fn render_project_tabs(&self, cx: &mut Context<Self>) -> Div {
-        let theme = cx.theme().clone();
         let current = self.project_filters.tab;
-        h_flex().w_full().gap_x_1().border_b_1().border_color(theme.border).children(TABS.iter().map(|(tab, label)| {
+        let mut track = segment_track(cx);
+        for (tab, label) in TABS.iter() {
             let tab = *tab;
-            let active = tab == current;
-            div()
-                .id(SharedString::from(format!("project-tab-{label}")))
-                .px_3()
-                .py_2()
-                .flex_none()
-                .text_sm()
-                .cursor_pointer()
-                .border_b_2()
-                .border_color(if active { theme.primary } else { gpui_kit::transparent_black() })
-                .text_color(if active { theme.foreground } else { theme.muted_foreground })
-                .hover(|style| style.text_color(theme.foreground))
-                .child(*label)
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.project_filters.tab = tab;
-                    cx.notify();
-                }))
-        }))
+            let choice = segment(SharedString::from(format!("project-tab-{label}")), tab == current, cx).child(*label);
+            track = track.child(choice.on_click(cx.listener(move |this, _, _, cx| {
+                this.project_filters.tab = tab;
+                cx.notify();
+            })));
+        }
+        h_flex().w_full().overflow_hidden().child(track)
     }
 
     fn render_overview_line(&self, line: OverviewLine, first: bool, on_click: impl Fn(&mut Self, &mut Window, &mut Context<Self>) + 'static, cx: &mut Context<Self>) -> Stateful<Div> {
         use ui::kit::tokens::{border, foreground, foreground_secondary, space, text_ui};
         let theme = cx.theme().clone();
-        let (scope, scope_color) = if line.this_project { ("This project", theme.primary) } else { ("Default", foreground_secondary(cx)) };
+        let (scope, scope_color) = if line.this_project { ("This project", foreground(cx)) } else { ("Default", foreground_secondary(cx)) };
         h_flex()
             .id(line.id)
             .w_full()
             .gap(space(3.))
-            .px(space(3.))
-            .h(px(44.))
+            .px(space(4.))
+            .h(px(52.))
             .items_center()
             .cursor_pointer()
             .hover(|style| style.bg(theme.foreground.opacity(0.03)))
@@ -314,7 +304,7 @@ impl MiraiWindow {
         };
         let current = model_link.default_model.as_ref().map(|id| known_models.iter().find(|(known, _)| known == id).map(|(_, name)| name.clone()).unwrap_or_else(|| id.clone())).unwrap_or_else(|| "Account default".into());
         let view = cx.entity();
-        let picker = Button::new("project-model").outline().label(current).dropdown_caret(true).dropdown_menu(move |menu, _, _| {
+        let picker = Button::new("project-model").outline().h(CONTROL_HEIGHT).label(current).dropdown_caret(true).dropdown_menu(move |menu, _, _| {
             let mut menu = menu.item(PopupMenuItem::new("Account default").checked(model_link.default_model.is_none()).on_click({
                 let (view, changed) = (view.clone(), ProjectLink { default_model: None, ..model_link.clone() });
                 move |_, _, cx| view.update(cx, |this, cx| this.save_project_link(changed.clone(), cx))
@@ -328,7 +318,7 @@ impl MiraiWindow {
             }
             ui::picker_menu(menu)
         });
-        let account = Button::new("project-accounts").ghost().label("Accounts…").on_click(cx.listener(|this, _, _, cx| this.open_settings(SettingsTab::Accounts, cx)));
+        let account = Button::new("project-accounts").ghost().h(CONTROL_HEIGHT).label("Accounts…").on_click(cx.listener(|this, _, _, cx| this.open_settings(SettingsTab::Accounts, cx)));
         let rows = group_box(cx)
             .child(super::page_row("Account", "New threads use your default account.", h_flex().gap_2().items_center().child(super::value_text(self.agent_with_model(None), cx)).child(account), true, cx))
             .child(super::page_row("Model", "For new threads in this project.", picker, false, cx));

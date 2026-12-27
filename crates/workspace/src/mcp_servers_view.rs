@@ -5,14 +5,15 @@
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputState, Textarea, TextareaState};
 use gpui_kit::component::sheet::Sheet;
-use gpui_kit::component::{ActiveTheme as _, Selectable as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use paths::mirai_servers::{self, MiraiServer};
 use serde_json::{Map, Value, json};
-use ui::kit::settings::{settings_card, settings_empty_state, settings_page_header, settings_row, settings_section};
+use ui::kit::settings::{settings_card, settings_page_header, settings_row, settings_section};
 
 use crate::MiraiWindow;
+use crate::settings_kit::{CONTROL_HEIGHT, empty_list, segment, segment_track};
 use ui::kit::accounts::figure_card;
 use crate::mcp_config;
 use crate::mcp_servers_cards::card_grid;
@@ -178,12 +179,13 @@ impl MiraiWindow {
             added_cards.push(self.render_added_server_card(server, used, cx));
         }
         let added: AnyElement = if added_cards.is_empty() {
-            settings_empty_state("No servers yet", "Add one with Add server.", cx).into_any_element()
+            let add_first = Button::new("mcp-first").outline().h(CONTROL_HEIGHT).label("Add server").on_click(cx.listener(|this, _, window, cx| this.open_mcp_sheet(None, window, cx)));
+            empty_list("plug", "No servers of your own yet.", Some(add_first.into_any_element()), cx).into_any_element()
         } else {
             card_grid(added_cards).into_any_element()
         };
-        let add_button = Button::new("mcp-add").primary().label("Add server").icon(ui::mirai_icon("plus")).on_click(cx.listener(|this, _, window, cx| this.open_mcp_sheet(None, window, cx)));
-        let open_file = Button::new("open-mcp-file").outline().label("Open mcp.json").icon(ui::mirai_icon("file-text")).on_click(cx.listener(|this, _, window, cx| {
+        let add_button = Button::new("mcp-add").primary().h(CONTROL_HEIGHT).label("Add server").icon(ui::mirai_icon("plus")).on_click(cx.listener(|this, _, window, cx| this.open_mcp_sheet(None, window, cx)));
+        let open_file = Button::new("open-mcp-file").outline().h(CONTROL_HEIGHT).label("Open mcp.json").icon(ui::mirai_icon("file-text")).on_click(cx.listener(|this, _, window, cx| {
             agent::mcp_router::ensure_config_file();
             this.open_file(paths::mcp_file(), window, cx);
         }));
@@ -273,10 +275,10 @@ impl MiraiWindow {
 
 fn type_buttons(form: &Entity<McpForm>, cx: &App) -> Div {
     let is_url = form.read(cx).is_url;
-    let mut row = h_flex().gap_1();
+    let mut row = segment_track(cx);
     for (index, (label, url)) in [("Command", false), ("URL", true)].into_iter().enumerate() {
         let form = form.clone();
-        row = row.child(Button::new(("mcp-type", index)).ghost().label(label).selected(is_url == url).on_click(move |_, window, cx| {
+        row = row.child(segment(("mcp-type", index), is_url == url, cx).child(label).on_click(move |_, window, cx| {
             form.update(cx, |form, _| form.is_url = url);
             window.refresh();
         }));
@@ -286,10 +288,10 @@ fn type_buttons(form: &Entity<McpForm>, cx: &App) -> Div {
 
 fn scope_buttons(form: &Entity<McpForm>, cx: &App) -> Div {
     let global = form.read(cx).global;
-    let mut row = h_flex().gap_1();
+    let mut row = segment_track(cx);
     for (index, (label, is_global)) in [("Global", true), ("Projects", false)].into_iter().enumerate() {
         let form = form.clone();
-        row = row.child(Button::new(("mcp-scope", index)).ghost().label(label).selected(global == is_global).on_click(move |_, window, cx| {
+        row = row.child(segment(("mcp-scope", index), global == is_global, cx).child(label).on_click(move |_, window, cx| {
             form.update(cx, |form, _| form.global = is_global);
             window.refresh();
         }));
@@ -301,7 +303,7 @@ fn fill_mcp_sheet(sheet: Sheet, form_entity: &Entity<McpForm>, view: &Entity<Mir
     let theme = cx.theme();
     let form = form_entity.read(cx);
     let title = if form.editing.is_some() { "Edit server" } else { "Add server" };
-    let field = |label: &str, description: &str, input: &Entity<InputState>| settings_row(label.to_string(), description.to_string(), div().w(px(260.)).child(Input::new(input)), cx).into_any_element();
+    let field = |label: &str, description: &str, input: &Entity<InputState>| settings_row(label.to_string(), description.to_string(), div().w(px(260.)).child(Input::new(input).h(CONTROL_HEIGHT)), cx).into_any_element();
     let mut rows = vec![field("Name", "", &form.name), settings_row("Type", "", type_buttons(form_entity, cx), cx).into_any_element()];
     if form.is_url {
         rows.push(field("URL", "", &form.url));
@@ -312,7 +314,6 @@ fn fill_mcp_sheet(sheet: Sheet, form_entity: &Entity<McpForm>, view: &Entity<Mir
     rows.push(
         v_flex()
             .w_full()
-            .px_3()
             .py_2()
             .gap_1p5()
             .child(div().text_sm().font_weight(FontWeight::MEDIUM).child(if form.is_url { "Headers" } else { "Environment variables" }))
@@ -328,8 +329,8 @@ fn fill_mcp_sheet(sheet: Sheet, form_entity: &Entity<McpForm>, view: &Entity<Mir
         .w_full()
         .gap_2()
         .child(div().flex_1())
-        .child(Button::new("mcp-sheet-cancel").outline().label("Cancel").on_click(|_, window, cx| window.close_sheet(cx)))
-        .child(Button::new("mcp-sheet-save").primary().label("Save").on_click(move |_, window, cx| {
+        .child(Button::new("mcp-sheet-cancel").outline().h(CONTROL_HEIGHT).label("Cancel").on_click(|_, window, cx| window.close_sheet(cx)))
+        .child(Button::new("mcp-sheet-save").primary().h(CONTROL_HEIGHT).label("Save").on_click(move |_, window, cx| {
             let outcome = save_form.read(cx).spec(cx).and_then(|(name, spec)| mcp_config::write_server(save_form.read(cx).editing.as_deref(), &name, spec).map_err(|error| format!("{error:#}")));
             match outcome {
                 Ok(()) => {

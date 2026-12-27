@@ -6,11 +6,10 @@ use gpui_kit::component::input::InputState;
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::switch::Switch;
 use serde_json::Value;
-use ui::kit::tokens::{border, button_radius, foreground, row_hover, secondary_fill, text_ui};
+use ui::kit::tokens::{foreground, text_ui};
 
 use super::change::set_setting;
-
-const CONTROL_HEIGHT: f32 = 28.;
+use crate::settings_kit::{CONTROL_HEIGHT, segment, segment_track};
 const STEPPER_VALUE_WIDTH: f32 = 48.;
 const MAX_SEGMENTS: usize = 3;
 const TEXT_FIELD_WIDTH: f32 = 220.;
@@ -31,7 +30,7 @@ pub(super) fn stepper_control(key: &'static str, value: f64, range: agent::user_
     let step_button = |label: &'static str, icon: &'static str, target: f64| {
         Button::new(element_id(label, key))
             .outline()
-            .with_size(px(CONTROL_HEIGHT))
+            .with_size(CONTROL_HEIGHT)
             .icon(ui::mirai_icon(icon))
             .tooltip(label)
             .disabled(target < range.min || target > range.max)
@@ -53,30 +52,16 @@ fn round_step(value: f64) -> f64 {
 
 /// A row of tiles, one chosen. Fits up to three options; more go in a dropdown.
 pub(super) fn segmented_control(key: &'static str, options: &'static [&'static str], current: &str, cx: &App) -> impl IntoElement {
-    let theme = cx.theme();
-    let hover_fill = row_hover(cx);
     let tiles = options.iter().map(|&option| {
-        let chosen = option == current;
-        h_flex()
-            .id(element_id(&format!("segment-{option}"), key))
-            .h(px(CONTROL_HEIGHT))
-            .px_2p5()
-            .items_center()
-            .rounded(button_radius())
-            .border_1()
-            .border_color(border(cx))
-            .text_size(text_ui(cx))
-            .cursor_pointer()
-            .when(chosen, |tile| tile.bg(secondary_fill(cx)).text_color(theme.foreground))
-            .when(!chosen, |tile| tile.text_color(theme.muted_foreground).hover(move |style| style.bg(hover_fill)))
+        segment(element_id(&format!("segment-{option}"), key), option == current, cx)
             .child(option_label(option))
             .on_click(move |_, _, cx| set_setting(key, Value::String(option.to_string()), cx))
     });
-    h_flex().gap_1().items_center().children(tiles)
+    segment_track(cx).children(tiles)
 }
 
 pub(crate) fn dropdown_control(key: &'static str, options: &'static [&'static str], current: &str) -> impl IntoElement {
-    Button::new(element_id("dropdown", key)).outline().label(option_label(current)).dropdown_caret(true).dropdown_menu(move |menu, _, _| {
+    Button::new(element_id("dropdown", key)).outline().h(CONTROL_HEIGHT).label(option_label(current)).dropdown_caret(true).dropdown_menu(move |menu, _, _| {
         let mut menu = ui::picker_menu(menu);
         for &option in options {
             menu = menu.item(PopupMenuItem::new(option_label(option)).on_click(move |_, _, cx| set_setting(key, Value::String(option.to_string()), cx)));
@@ -95,7 +80,7 @@ pub(super) fn choice_control(key: &'static str, options: &'static [&'static str]
 }
 
 pub(super) fn text_control(input: &Entity<InputState>) -> impl IntoElement {
-    div().w(px(TEXT_FIELD_WIDTH)).max_w_full().child(Input::new(input))
+    div().w(px(TEXT_FIELD_WIDTH)).max_w_full().child(Input::new(input).h(CONTROL_HEIGHT))
 }
 
 /// The words a stored option value is shown with.

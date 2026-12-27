@@ -8,6 +8,7 @@ use gpui_kit::*;
 use paths::mirai_servers::{self, MiraiServer};
 
 use crate::MiraiWindow;
+use crate::settings_kit::CONTROL_HEIGHT;
 use ui::kit::accounts::{card, mono, spread_row};
 use crate::mcp_servers_view::{group_row, grouped, mirai_tools_on, server_target, tool_chip};
 use crate::settings_list::used_by_text;
@@ -37,7 +38,7 @@ fn mcp_json_entry(server: &MiraiServer) -> String {
 fn copy_entry_button(server: &'static MiraiServer) -> Button {
     Button::new(SharedString::from(format!("mcp-copy-{}", server.name)))
         .ghost()
-        .small()
+        .with_size(CONTROL_HEIGHT)
         .icon(ui::mirai_icon("copy"))
         .tooltip("Copy for .mcp.json")
         .on_click(move |_, _, cx| cx.write_to_clipboard(ClipboardItem::new_string(mcp_json_entry(server))))
@@ -54,10 +55,10 @@ impl MiraiWindow {
         let open = self.expanded_mcp_servers.contains(name);
         let tools = mirai_tools_on(server);
         let who = if server.admin_only { "your threads only" } else { "all projects" };
-        let tools_button = Button::new(SharedString::from(format!("mcp-tools-{name}"))).outline().label(if open { "Hide tools" } else { "Show tools" }).on_click(cx.listener(move |this, _, _, cx| this.toggle_mcp_row(name, cx)));
+        let tools_button = Button::new(SharedString::from(format!("mcp-tools-{name}"))).outline().h(CONTROL_HEIGHT).label(if open { "Hide tools" } else { "Show tools" }).on_click(cx.listener(move |this, _, _, cx| this.toggle_mcp_row(name, cx)));
         let footer = spread_row().child(mono(server.detail, theme.muted_foreground, cx).truncate()).child(div().flex_1()).child(tools_button);
         let mut body = server_card(cx)
-            .child(h_flex().w_full().items_start().gap_2().child(div().flex_1().min_w_0().child(title_block(name.to_string(), format!("built in · {who}"), "running", theme.success, cx))).child(copy_entry_button(server)))
+            .child(h_flex().w_full().items_start().gap_2().child(div().flex_1().min_w_0().child(title_block(name.to_string(), format!("built in · {who}"), "running", theme.muted_foreground, cx))).child(copy_entry_button(server)))
             .child(key_value_line("tools", tools.len().to_string(), cx))
             .child(key_value_line("url", mirai_servers::url(server, None), cx))
             .child(div().flex_1())
@@ -85,7 +86,7 @@ impl MiraiWindow {
         let (state, state_color, note) = match (server.disabled, is_stdio, running) {
             (true, _, _) => ("off", theme.muted_foreground, "turned off"),
             (false, false, _) => ("remote", theme.muted_foreground, "reached over HTTP"),
-            (false, true, Some(true)) => ("running", theme.success, "shared by every agent"),
+            (false, true, Some(true)) => ("running", theme.muted_foreground, "shared by every agent"),
             (false, true, Some(false)) => ("idle", theme.muted_foreground, "starts on first use"),
             (false, true, None) => ("starting", theme.muted_foreground, "starting"),
         };
@@ -124,7 +125,7 @@ impl MiraiWindow {
         }));
         let (tools_name, edit_server, remove_name, restart_name) = (name.clone(), server.clone(), name.clone(), name.clone());
         let restart = is_stdio.then(|| {
-            Button::new(SharedString::from(format!("mcp-restart-{name}"))).outline().label("Restart").on_click(cx.listener(move |this, _, _, cx| {
+            Button::new(SharedString::from(format!("mcp-restart-{name}"))).outline().h(CONTROL_HEIGHT).label("Restart").on_click(cx.listener(move |this, _, _, cx| {
                 let message = match agent::mcp_router::restart(&restart_name) {
                     Ok(()) => format!("{restart_name} restarted: the next call starts it fresh"),
                     Err(error) => format!("could not restart {restart_name}: {error}"),
@@ -134,16 +135,17 @@ impl MiraiWindow {
             }))
         });
         spread_row()
+            .flex_wrap()
             .child(mono(note.to_string(), theme.muted_foreground, cx).truncate())
             .child(div().flex_1())
             .child(switch)
-            .child(Button::new(SharedString::from(format!("mcp-tools-{name}"))).outline().label(if open { "Hide tools" } else { "Tools" }).on_click(cx.listener(move |this, _, _, cx| this.toggle_mcp_row(&tools_name, cx))))
+            .child(Button::new(SharedString::from(format!("mcp-tools-{name}"))).outline().h(CONTROL_HEIGHT).label(if open { "Hide tools" } else { "Tools" }).on_click(cx.listener(move |this, _, _, cx| this.toggle_mcp_row(&tools_name, cx))))
             .children(restart)
-            .child(Button::new(SharedString::from(format!("mcp-edit-{name}"))).outline().label("Edit").on_click(cx.listener(move |this, _, window, cx| this.open_mcp_sheet(Some(edit_server.clone()), window, cx))))
+            .child(Button::new(SharedString::from(format!("mcp-edit-{name}"))).outline().h(CONTROL_HEIGHT).label("Edit").on_click(cx.listener(move |this, _, window, cx| this.open_mcp_sheet(Some(edit_server.clone()), window, cx))))
             .child(
                 Button::new(SharedString::from(format!("mcp-remove-{name}")))
                     .ghost()
-                    .small()
+                    .with_size(CONTROL_HEIGHT)
                     .icon(ui::mirai_icon("trash"))
                     .tooltip("Remove this server")
                     .on_click(cx.listener(move |this, _, window, cx| this.confirm_remove_mcp(remove_name.clone(), window, cx))),
@@ -171,7 +173,7 @@ impl MiraiWindow {
             }
             None if is_stdio => panel.child(
                 h_flex().gap_3().items_center().child(div().flex_1().child(mono("Mirai has not seen this server's tools yet.", theme.muted_foreground, cx))).child(
-                    Button::new(SharedString::from(format!("mcp-list-{name}"))).outline().icon(ui::mirai_icon("refresh")).label("Start and list tools").on_click(cx.listener(move |this, _, _, cx| {
+                    Button::new(SharedString::from(format!("mcp-list-{name}"))).outline().h(CONTROL_HEIGHT).icon(ui::mirai_icon("refresh")).label("Start and list tools").on_click(cx.listener(move |this, _, _, cx| {
                         this.list_mcp_tools(name.clone(), cx);
                     })),
                 ),

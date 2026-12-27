@@ -18,6 +18,7 @@ use crate::{
     button::{Button, ButtonVariant, ButtonVariants as _},
     dialog::{DialogContent, DialogDispatchAnchor, DialogTitle},
     scroll::ScrollableElement as _,
+    styled::{popover_ring, popover_shadow},
     v_flex,
 };
 
@@ -342,23 +343,10 @@ pub(crate) fn overlay_color(overlay: bool, cx: &App) -> Hsla {
     cx.theme().overlay
 }
 
-fn dialog_shadow(delta: f32) -> Vec<BoxShadow> {
-    vec![
-        BoxShadow {
-            color: hsla(0., 0., 0., 0.1 * delta),
-            offset: point(px(0.), px(20.)),
-            blur_radius: px(25.),
-            spread_radius: px(-5.),
-            inset: false,
-        },
-        BoxShadow {
-            color: hsla(0., 0., 0., 0.1 * delta),
-            offset: point(px(0.), px(8.)),
-            blur_radius: px(10.),
-            spread_radius: px(-6.),
-            inset: false,
-        },
-    ]
+/// Mirai patch: dialogs share the ring, top light and deep shadow of the v2 menus.
+fn dialog_shadow(delta: f32, cx: &App) -> Vec<BoxShadow> {
+    let ring = popover_ring(cx);
+    popover_shadow(ring.opacity(delta), delta)
 }
 
 impl Dialog {
@@ -694,7 +682,8 @@ impl RenderOnce for Dialog {
         let base_size = window.text_style().font_size;
         let rem_size = window.rem_size();
 
-        let mut paddings = Edges::all(px(16.));
+        // Mirai patch: the v2 dialog padding.
+        let mut paddings = Edges::all(px(24.));
         if let Some(pl) = self.style.padding.left {
             paddings.left = pl.to_pixels(base_size, rem_size);
         }
@@ -780,8 +769,6 @@ impl RenderOnce for Dialog {
                                         .test_support()
                                         .debug_selector(move || format!("dialog-{layer_ix}"))
                                         .bg(cx.theme().tokens.background)
-                                        .border_1()
-                                        .border_color(cx.theme().border)
                                         .rounded(cx.theme().radius_lg)
                                         .min_h_24()
                                         .pt(paddings.top)
@@ -894,7 +881,7 @@ impl RenderOnce for Dialog {
                                         // Base paints its popup in a deferred pass; the
                                         // surface must apply opacity itself.
                                         .opacity(visibility)
-                                        .shadow(dialog_shadow(visibility))
+                                        .shadow(dialog_shadow(visibility, cx))
                                         .text_selection_scope(selection_scope)
                                         .map(|surface| {
                                             if entrance == DialogEntrance::FadeSlide {

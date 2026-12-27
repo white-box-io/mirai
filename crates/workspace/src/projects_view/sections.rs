@@ -16,7 +16,7 @@ impl MiraiWindow {
         let effective = link.pull_on_open.unwrap_or_else(|| !preferences.pull_on_open_off);
         let (switch_link, reset_link) = (link.clone(), link.clone());
         let use_global = link.pull_on_open.is_some().then(|| {
-            Button::new("project-pull-on-open-global").ghost().label("Use global").on_click(cx.listener(move |this, _, _, cx| {
+            Button::new("project-pull-on-open-global").ghost().h(CONTROL_HEIGHT).label("Use global").on_click(cx.listener(move |this, _, _, cx| {
                 let changed = ProjectLink { pull_on_open: None, ..this.project_filters.typed_link(&reset_link, cx) };
                 this.save_project_link(changed, cx);
             }))
@@ -46,6 +46,7 @@ impl MiraiWindow {
         let connection_view = view.clone();
         let connection_picker = Button::new("project-mysql-connection")
             .outline()
+            .h(CONTROL_HEIGHT)
             .label(connection_name.clone().unwrap_or_else(|| "None".into()))
             .dropdown_caret(true)
             .dropdown_menu(move |menu, _, _| {
@@ -80,6 +81,7 @@ impl MiraiWindow {
             let database_link = link.clone();
             let database_picker = Button::new("project-mysql-database")
                 .outline()
+                .h(CONTROL_HEIGHT)
                 .label(if link.database.is_empty() { "Choose…".to_string() } else { link.database.clone() })
                 .dropdown_caret(true)
                 .dropdown_menu(move |menu, _, _| {
@@ -101,7 +103,8 @@ impl MiraiWindow {
         let data = self.project_filters.data.as_ref().expect("page data loaded");
         let mut servers = group_box(cx);
         if data.library.is_empty() {
-            servers = servers.child(page_row("No servers yet", "Add them in Settings → MCP servers.", div(), true, cx));
+            let add = Button::new("project-mcp-first").outline().h(CONTROL_HEIGHT).label("Open MCP servers").on_click(cx.listener(|this, _, _, cx| this.open_settings(SettingsTab::McpServers, cx)));
+            servers = empty_list("plug", "No servers yet.", Some(add.into_any_element()), cx);
         }
         for (index, name) in data.library.iter().enumerate() {
             let folder = row.folder.clone();
@@ -144,6 +147,7 @@ impl MiraiWindow {
         let use_defaults = (!data.on_defaults).then(|| {
             Button::new("project-mcp-defaults")
                 .outline()
+                .h(CONTROL_HEIGHT)
                 .label("Use defaults")
                 .on_click(cx.listener(move |this, _, _, cx| {
                     if let Err(error) = agent::project_mcp::clear_assigned(&defaults_folder) {
@@ -164,7 +168,7 @@ impl MiraiWindow {
         let lines: Vec<&str> = rules.lines().map(str::trim).filter(|line| !line.is_empty()).collect();
         let (label, description) = if lines.is_empty() { ("No project rules".to_string(), "Only the global rules go to sessions here.".to_string()) } else { (format!("{} lines", lines.len()), lines[0].to_string()) };
         let folder = row.folder.clone();
-        let edit = Button::new("project-rules-edit").outline().label("Edit").on_click(cx.listener(move |this, _, window, cx| this.edit_project_rules(folder.clone(), window, cx)));
+        let edit = Button::new("project-rules-edit").outline().h(CONTROL_HEIGHT).label("Edit").on_click(cx.listener(move |this, _, window, cx| this.edit_project_rules(folder.clone(), window, cx)));
         let rows = group_box(cx).child(page_row(&label, &description, edit, true, cx));
         page_section("Worker rules", "Added after the global rules in each new session. Edit opens the project's memory.", None, rows, cx)
     }

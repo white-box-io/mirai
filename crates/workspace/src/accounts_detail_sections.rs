@@ -6,11 +6,11 @@ use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, h_flex};
 use gpui_kit::*;
 use hub::HubCall;
-use ui::kit::settings::{settings_card, settings_row};
+use ui::kit::settings::{settings_card, settings_row, settings_section};
 
 use crate::MiraiWindow;
-use ui::kit::accounts::{CARD_RADIUS, titled_section};
 use crate::accounts_view::AccountRow;
+use crate::settings_kit::CONTROL_HEIGHT;
 
 const ACCENTS: [(&str, &str); 8] = [("Ember", "#E8722F"), ("Amber", "#D9A441"), ("Leaf", "#4CAF6A"), ("Teal", "#2BB5A6"), ("Sky", "#3B82F6"), ("Violet", "#7C5CE0"), ("Rose", "#D9549C"), ("Red", "#E5484D")];
 
@@ -32,7 +32,7 @@ fn accent_chip(color: Option<Hsla>, cx: &App) -> Div {
 }
 
 fn section_card(rows: Vec<AnyElement>, cx: &App) -> Div {
-    settings_card(rows, cx).rounded(CARD_RADIUS)
+    settings_card(rows, cx)
 }
 
 impl MiraiWindow {
@@ -52,7 +52,7 @@ impl MiraiWindow {
             settings_row("Colour", "Tints its name in lists.", self.render_accent_menu(&row.id, cx), cx).into_any_element(),
             settings_row("Default account", if is_default { "New threads start here." } else { "New threads start here unless you pick another." }, default_switch, cx).into_any_element(),
         ];
-        titled_section("Identity.", "How it shows in Mirai.", section_card(rows, cx), cx)
+        settings_section("Identity", "How it shows in Mirai.", section_card(rows, cx), cx)
     }
 
     fn render_accent_menu(&self, agent_id: &str, cx: &mut Context<Self>) -> impl IntoElement + use<> {
@@ -61,7 +61,7 @@ impl MiraiWindow {
         let chip = accent_chip(current.as_deref().map(color_of), cx);
         let view = cx.entity();
         let agent_id = agent_id.to_string();
-        let menu = Button::new("account-accent").outline().label(label).dropdown_caret(true).dropdown_menu(move |menu, _, _| {
+        let menu = Button::new("account-accent").outline().h(CONTROL_HEIGHT).label(label).dropdown_caret(true).dropdown_menu(move |menu, _, _| {
             let mut menu = ui::picker_menu(menu);
             let choices: Vec<(&'static str, Option<&'static str>)> = std::iter::once(("None", None)).chain(ACCENTS.iter().map(|(name, hex)| (*name, Some(*hex)))).collect();
             for (name, hex) in choices {
@@ -101,7 +101,7 @@ impl MiraiWindow {
             settings_row("On", "Off keeps it out of every picker and task.", on_switch, cx).into_any_element(),
             settings_row("Keep warm", "Stays started so tasks begin at once; uses more memory.", warm_switch, cx).into_any_element(),
         ];
-        titled_section("Running.", "When it wakes and sleeps.", section_card(rows, cx), cx)
+        settings_section("Running", "When it wakes and sleeps.", section_card(rows, cx), cx)
     }
 
     pub(crate) fn render_sign_in_section(&self, row: &AccountRow, cx: &mut Context<Self>) -> impl IntoElement + use<> {
@@ -110,7 +110,7 @@ impl MiraiWindow {
         let has_login = agent::accounts::has_login(&row.id);
         let control = if has_login {
             let login_id = row.id.clone();
-            Button::new("account-login").outline().label("Log in again").on_click(cx.listener(move |this, _, _, cx| this.open_account_login(&login_id, cx))).into_any_element()
+            Button::new("account-login").outline().h(CONTROL_HEIGHT).label("Log in again").on_click(cx.listener(move |this, _, _, cx| this.open_account_login(&login_id, cx))).into_any_element()
         } else {
             div().into_any_element()
         };
@@ -119,21 +119,21 @@ impl MiraiWindow {
             let view = cx.entity();
             rows.push(crate::accounts_sign_in_methods::method_picker(&view, self.accounts_ui.login_method, cx).into_any_element());
         }
-        titled_section("Sign-in.", "The login behind it.", section_card(rows, cx), cx)
+        settings_section("Sign-in", "The login behind it.", section_card(rows, cx), cx)
     }
 
     pub(crate) fn render_remove_section(&self, row: &AccountRow, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let hidden = row.hidden;
         let (hide_id, remove_id) = (row.id.clone(), row.id.clone());
-        let hide = Button::new("account-hide").outline().label(if hidden { "Show" } else { "Hide" }).on_click(cx.listener(move |this, _, _, cx| {
+        let hide = Button::new("account-hide").outline().h(CONTROL_HEIGHT).label(if hidden { "Show" } else { "Hide" }).on_click(cx.listener(move |this, _, _, cx| {
             this.set_account_hidden(&hide_id, !hidden);
             cx.notify();
         }));
-        let remove = Button::new("account-remove").outline().danger().label("Remove").on_click(cx.listener(move |this, _, window, cx| this.confirm_remove_account(&remove_id, window, cx)));
+        let remove = Button::new("account-remove").outline().h(CONTROL_HEIGHT).text_color(cx.theme().danger).label("Remove").on_click(cx.listener(move |this, _, window, cx| this.confirm_remove_account(&remove_id, window, cx)));
         let rows = vec![
             settings_row(if hidden { "Show" } else { "Hide" }, if hidden { "Show it to use it again." } else { "Hidden accounts never start." }, hide, cx).into_any_element(),
             settings_row("Remove account", "Takes it out of Mirai.", remove, cx).into_any_element(),
         ];
-        titled_section("Remove.", "Your login files stay on disk.", section_card(rows, cx), cx)
+        settings_section("Remove", "Your login files stay on disk.", section_card(rows, cx), cx)
     }
 }

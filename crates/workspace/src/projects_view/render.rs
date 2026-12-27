@@ -6,8 +6,8 @@ fn details_line(label: &'static str, value: String, control: impl IntoElement, f
     h_flex()
         .w_full()
         .gap(space(3.))
-        .px(space(3.))
-        .h(px(44.))
+        .px(space(4.))
+        .h(px(52.))
         .items_center()
         .when(!first, |row| row.border_t_1().border_color(border(cx)))
         .child(div().w(px(170.)).flex_none().text_size(text_ui(cx)).text_color(foreground(cx)).child(label))
@@ -26,7 +26,10 @@ impl MiraiWindow {
             .or_else(|| rows.iter().find(|row| row.selected && !row.archived).map(|row| row.folder.clone()))
             .or_else(|| rows.iter().find(|row| !row.archived).map(|row| row.folder.clone()));
         let Some(chosen_folder) = chosen_folder else {
-            let empty = v_flex().child(ui::muted_row("No projects yet. Add a folder or create a new one.", cx).py_4());
+            let new_project = Button::new("project-first").primary().h(CONTROL_HEIGHT).label("New project").on_click(cx.listener(|this, _, window, cx| this.open_new_project(window, cx)));
+            let add_folder = Button::new("project-first-folder").outline().h(CONTROL_HEIGHT).label("Add existing folder").on_click(cx.listener(|this, _, _, cx| this.pick_project_folder(cx)));
+            let buttons = h_flex().flex_wrap().justify_center().gap_2().child(new_project).child(add_folder).into_any_element();
+            let empty = v_flex().child(empty_list("folder", "No projects yet.", Some(buttons), cx));
             return self.render_projects_layout(&rows, None, empty, cx);
         };
         let Some(row) = rows.iter().find(|row| row.folder == chosen_folder) else {
@@ -60,8 +63,8 @@ impl MiraiWindow {
         let select_folder = row.folder.clone();
         let selected = row.selected;
         let (rename_folder, rename_name) = (row.folder.clone(), row.name.clone());
-        let rename = Button::new("project-rename").ghost().icon(ui::mirai_icon("pencil")).label("Rename").on_click(cx.listener(move |this, _, window, cx| this.open_rename_project(rename_folder.clone(), rename_name.clone(), window, cx)));
-        let open = Button::new("project-details-open").ghost().icon(ui::mirai_icon("folder")).label("Open").on_click(move |_, _, cx| cx.open_with_system(std::path::Path::new(&open_folder)));
+        let rename = Button::new("project-rename").ghost().h(CONTROL_HEIGHT).icon(ui::mirai_icon("pencil")).label("Rename").on_click(cx.listener(move |this, _, window, cx| this.open_rename_project(rename_folder.clone(), rename_name.clone(), window, cx)));
+        let open = Button::new("project-details-open").ghost().h(CONTROL_HEIGHT).icon(ui::mirai_icon("folder")).label("Open").on_click(move |_, _, cx| cx.open_with_system(std::path::Path::new(&open_folder)));
         let default_switch = Switch::new("project-default").checked(selected).on_click(cx.listener(move |this, on: &bool, _, _| {
             agent::sounds::play(agent::sounds::Sound::Toggle);
             if *on {
@@ -88,6 +91,7 @@ impl MiraiWindow {
         let unlink_folder = folder.clone();
         let server_picker = Button::new("project-server")
             .outline()
+            .h(CONTROL_HEIGHT)
             .label(connector.as_ref().map(|connector| connector.name.clone()).unwrap_or_else(|| "Choose a server".into()))
             .dropdown_caret(true)
             .dropdown_menu(move |menu, _, _| {
@@ -112,7 +116,7 @@ impl MiraiWindow {
             });
         let import_folder = folder.clone();
         let import = data.has_vscode_config.then(|| {
-            Button::new("project-server-import").ghost().label("Import from .vscode").on_click(cx.listener(move |this, _, _, cx| this.import_project_server(import_folder.clone(), cx))).into_any_element()
+            Button::new("project-server-import").ghost().h(CONTROL_HEIGHT).label("Import from .vscode").on_click(cx.listener(move |this, _, _, cx| this.import_project_server(import_folder.clone(), cx))).into_any_element()
         });
         let description = "Where this project lives on the server. Pull, compare and upload use it.";
         let Some(connector) = connector else {
@@ -120,22 +124,22 @@ impl MiraiWindow {
             return page_section("Remote server", description, import, rows, cx);
         };
         let (status, status_color) = match &self.project_filters.server_test {
-            Some((ok, text)) => (text.clone(), if *ok { theme.success } else { theme.danger }),
+            Some((ok, text)) => (text.clone(), if *ok { theme.muted_foreground } else { theme.danger }),
             None => (format!("{} · {}@{}", crate::connectors_view::login_summary(&connector), connector.user, connector.host), theme.muted_foreground),
         };
         let test_link = link.clone();
-        let test = Button::new("project-server-test").ghost().label("Test").on_click(cx.listener(move |this, _, _, cx| this.test_project_server(test_link.clone(), cx)));
+        let test = Button::new("project-server-test").ghost().h(CONTROL_HEIGHT).label("Test").on_click(cx.listener(move |this, _, _, cx| this.test_project_server(test_link.clone(), cx)));
         let filters = &self.project_filters;
         let typed = filters.typed_link(&link, cx);
         let changed = typed.remote_root != link.remote_root || typed.backup_root != link.backup_root || typed.ignore != link.ignore;
         let save = changed.then(|| {
             let saved_link = link.clone();
-            Button::new("project-server-save").primary().label("Save").on_click(cx.listener(move |this, _, _, cx| {
+            Button::new("project-server-save").primary().h(CONTROL_HEIGHT).label("Save").on_click(cx.listener(move |this, _, _, cx| {
                 let typed = this.project_filters.typed_link(&saved_link, cx);
                 this.save_project_link(typed, cx);
             }))
         });
-        let input = |input: &Entity<InputState>| div().w(px(300.)).child(Input::new(input));
+        let input = |input: &Entity<InputState>| div().w(px(300.)).max_w_full().child(Input::new(input).h(CONTROL_HEIGHT));
         let (backup_link, lock_link) = (link.clone(), link.clone());
         let preferences = agent::store::load_preferences();
         let upload_control = self.upload_on_save_control(&preferences, cx);
@@ -143,7 +147,7 @@ impl MiraiWindow {
             .gap_4()
             .px_4()
             .py_2()
-            .min_h(px(56.))
+            .min_h(px(52.))
             .items_center()
             .child(v_flex().flex_1().min_w_0().gap_0p5().child(div().text_sm().child("Server")).child(div().text_xs().text_color(status_color).truncate().child(status)))
             .child(h_flex().flex_none().gap_2().items_center().child(test).child(server_picker));

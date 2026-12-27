@@ -1,10 +1,13 @@
 //! The Accounts pages' look: two-tone headings (grey lead, ink sentence), small mono labels,
-//! plain bordered cards, thin quota bars. Used by Mirai's settings screens and the gallery.
+//! rounded cards, thin quota bars. Used by Mirai's settings screens and the gallery.
 
 use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
 use gpui_kit::*;
 
-pub const CARD_RADIUS: Pixels = px(0.);
+/// Corner of every card on Settings and account pages.
+pub fn card_radius() -> Pixels {
+    crate::kit::tokens::corner(10.)
+}
 
 /// "Accounts. The AI logins Mirai runs your work on." with the lead in grey; wraps like one sentence.
 pub fn two_tone(lead: &str, rest: &str, size: Pixels, cx: &App) -> Div {
@@ -25,19 +28,16 @@ pub fn mono(text: impl Into<SharedString>, color: Hsla, cx: &App) -> Div {
     div().font_family(theme.mono_font_family.clone()).text_size(crate::synara::ui_xs_size(cx)).text_color(color).child(text.into())
 }
 
-/// A white card with a thin border and small corners.
+/// A raised card with a thin edge.
 pub fn card(cx: &App) -> Div {
-    let theme = cx.theme();
-    let dark = theme.mode.is_dark();
-    let surface = if dark { theme.background.blend(theme.foreground.opacity(0.035)) } else { theme.background.blend(theme.foreground.opacity(0.025)) };
-    let edge = if dark { theme.foreground.opacity(0.12) } else { theme.border };
-    v_flex().border_1().border_color(edge).rounded(CARD_RADIUS).bg(surface)
+    let palette = theme::palette(cx);
+    v_flex().border_1().border_color(palette.line).rounded(card_radius()).bg(palette.raised)
 }
 
 /// A 3 px bar, filled to `used` (0..1).
 pub fn thin_meter(used: f32, color: Hsla, cx: &App) -> Div {
     let theme = cx.theme();
-    div().h(px(3.)).w_full().bg(theme.foreground.opacity(0.07)).child(div().h_full().bg(color).w(relative(used.clamp(0.0, 1.0))))
+    div().h(px(3.)).w_full().rounded_full().bg(theme.foreground.opacity(0.07)).child(div().h_full().rounded_full().bg(color).w(relative(used.clamp(0.0, 1.0))))
 }
 
 /// The colour of a quota bar: ink until it gets tight, then warning, then danger.

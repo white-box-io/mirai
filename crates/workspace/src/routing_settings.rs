@@ -10,6 +10,7 @@ use ui::kit::settings::{settings_card, settings_section};
 
 use crate::MiraiWindow;
 use crate::accounts_view::provider_label;
+use crate::settings_kit::CONTROL_HEIGHT;
 use crate::settings_view::setting_row;
 
 impl MiraiWindow {
@@ -24,7 +25,7 @@ impl MiraiWindow {
         let current_id = agent::routing_prefs::strong_account();
         let current_name = choices.iter().find(|(id, _)| *id == current_id).map(|(_, name)| name.clone()).unwrap_or_else(|| "None".to_string());
         let view = cx.entity();
-        Button::new("routing-strong-picker").outline().label(current_name).dropdown_caret(true).dropdown_menu(move |menu, _, _| {
+        Button::new("routing-strong-picker").outline().h(CONTROL_HEIGHT).label(current_name).dropdown_caret(true).dropdown_menu(move |menu, _, _| {
             let mut menu = ui::picker_menu(menu);
             let mut options = vec![(String::new(), "None".to_string())];
             options.extend(choices.clone());
@@ -42,7 +43,7 @@ impl MiraiWindow {
 
     fn render_cost_order_row(&self, position: usize, count: usize, provider: &str, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let (up_provider, down_provider) = (provider.to_string(), provider.to_string());
-        let move_button = |id: &'static str, icon: &'static str, label: &'static str, disabled: bool| Button::new((id, position)).ghost().xsmall().icon(ui::mirai_icon(icon)).tooltip(label).disabled(disabled);
+        let move_button = |id: &'static str, icon: &'static str, label: &'static str, disabled: bool| Button::new((id, position)).ghost().with_size(CONTROL_HEIGHT).icon(ui::mirai_icon(icon)).tooltip(label).disabled(disabled);
         h_flex()
             .gap_1()
             .child(move_button("routing-order-up", "arrow-up", "Cheaper", position == 0).on_click(cx.listener(move |_, _, _, cx| {
