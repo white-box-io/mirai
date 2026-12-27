@@ -4,3 +4,7 @@
 jobs = 8
 # Reuse compiled crates across clean builds and projects.
 rustc-wrapper = "sccache"
+
+[env]
+# Windows sometimes reserves sccache's own port (4226), and then every build fails.
+SCCACHE_SERVER_PORT = "14226"
