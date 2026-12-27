@@ -28,10 +28,10 @@ fn title(team: &Team, parts: Vec<Part<'_>>, cx: &App) -> Div {
     let mut row = h_flex().flex_wrap().justify_center().items_baseline().gap(px(4.)).text_size(ui::kit::scale::TypeStyle::Body.size(cx));
     for part in parts {
         row = row.child(match part {
-            Part::Name(name) => div().font_weight(FontWeight::SEMIBOLD).text_color(member_colors(hue_of(team, name), cx).name).child(name.to_string()),
+            Part::Name(name) => div().font_weight(FontWeight::MEDIUM).text_color(member_colors(hue_of(team, name), cx).name).child(name.to_string()),
             Part::Word(word) => div().text_color(theme.muted_foreground).child(word.to_string()),
             Part::File(file) => div().font_family(theme.mono_font_family.clone()).text_color(theme.foreground).child(file.to_string()),
-            Part::Strong(text) => div().font_weight(FontWeight::SEMIBOLD).text_color(theme.foreground).child(text),
+            Part::Strong(text) => div().font_weight(FontWeight::MEDIUM).text_color(theme.foreground).child(text),
         });
     }
     row

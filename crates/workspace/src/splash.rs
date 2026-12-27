@@ -1,7 +1,7 @@
 //! The start screen: Mirai's logo, version and what is loading, over the window for its first moment.
 //! It goes once the agents list is read and a short minimum time has passed, so it never just flashes.
 
-use gpui_kit::component::{ActiveTheme as _, v_flex};
+use gpui_kit::component::v_flex;
 use gpui_kit::*;
 use std::time::{Duration, Instant};
 
@@ -53,7 +53,7 @@ impl MiraiWindow {
             self.splash.done = true;
             return None;
         }
-        let theme = cx.theme();
+        let palette = ::theme::palette(cx);
         Some(
             v_flex()
                 .id("splash")
@@ -62,11 +62,11 @@ impl MiraiWindow {
                 .items_center()
                 .justify_center()
                 .gap_3()
-                .bg(theme.background)
+                .bg(palette.panel)
                 .occlude()
                 .child(crate::mirai_mark::mirai_mark(px(72.), cx))
-                .children(crate::status_bar::app_version().map(|version| div().text_xs().text_color(theme.muted_foreground).child(format!("v{version}"))))
-                .child(div().mt_4().text_sm().text_color(theme.muted_foreground).child(status.unwrap_or_else(|| "Starting…".into())))
+                .children(crate::status_bar::app_version().map(|version| div().text_xs().text_color(palette.text_muted).child(format!("v{version}"))))
+                .child(div().mt_4().text_sm().text_color(palette.text_muted).child(status.unwrap_or_else(|| "Starting…".into())))
                 .into_any_element(),
         )
     }

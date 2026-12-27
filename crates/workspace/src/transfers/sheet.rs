@@ -119,7 +119,7 @@ pub(super) fn render_item_row(view: &Entity<MiraiWindow>, transfer: &Transfer, i
                     h_flex()
                         .gap_2()
                         .items_baseline()
-                        .child(div().min_w_0().text_sm().font_weight(FontWeight::SEMIBOLD).truncate().child(item.name.clone()))
+                        .child(div().min_w_0().text_sm().font_weight(FontWeight::MEDIUM).truncate().child(item.name.clone()))
                         .children(item.size.map(|size| div().flex_none().text_xs().text_color(theme.muted_foreground).child(format_size(size)))),
                 )
                 .child(div().text_xs().text_color(theme.muted_foreground).truncate().child(truncate_middle(&item.relative, PATH_CHARS)))
@@ -131,8 +131,7 @@ pub(super) fn render_item_row(view: &Entity<MiraiWindow>, transfer: &Transfer, i
 }
 
 pub(super) fn render_group_header(label: &str, cx: &App) -> AnyElement {
-    let theme = cx.theme();
-    div().px_3().pt_3().pb_1().text_xs().font_weight(FontWeight::SEMIBOLD).text_color(theme.muted_foreground).truncate().child(label.to_string()).into_any_element()
+    div().px_3().pt_3().pb_1().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(::theme::palette(cx).text_muted).truncate().child(label.to_string()).into_any_element()
 }
 
 pub(super) fn render_transfer_header(view: &Entity<MiraiWindow>, transfer: &Transfer, cx: &App) -> AnyElement {
@@ -176,9 +175,10 @@ pub(super) fn render_blocked_callout(view: &Entity<MiraiWindow>, transfers: &[Tr
             .m_3()
             .p_3()
             .gap_2()
+            .rounded(ui::kit::tokens::radius_xl())
             .border_1()
-            .border_color(theme.warning)
-            .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).text_color(theme.warning).child("Blocked: the live copy changed since your last pull"))
+            .border_color(::theme::palette(cx).line)
+            .child(div().text_sm().font_weight(FontWeight::MEDIUM).text_color(theme.warning).child("Blocked: the live copy changed since your last pull"))
             .children(rows)
             .into_any_element(),
     )
@@ -246,7 +246,7 @@ pub(super) fn fill_sheet(sheet: Sheet, view: &Entity<MiraiWindow>, cx: &App) -> 
     let transfers = &view.read(cx).transfers;
     let header = render_sheet_header(view, transfers, cx);
     if transfers.list.is_empty() {
-        let empty = ui::muted_row("No transfers yet. Uploads and downloads show up here.", cx).py_4();
+        let empty = crate::drawer::state_note("upload", "No transfers yet. Uploads and downloads show up here.", None, cx);
         return sheet.title("Transfers").size(SHEET_WIDTH).child(v_flex().child(header).child(empty));
     }
     let (children, first_active) = render_list(view, transfers, cx);

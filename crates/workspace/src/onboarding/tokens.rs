@@ -10,9 +10,9 @@ pub(super) const HEADER_HEIGHT: f32 = 44.;
 /// Side padding of every screen section (`px-8`).
 pub(super) const SECTION_PADDING_X: f32 = 32.;
 
-/// The "live" accent: connected agents, ready dots (`#317CFF`).
-pub(super) fn live_color() -> Hsla {
-    rgb(0x317CFF).into()
+/// The "live" accent: connected agents, ready dots.
+pub(super) fn live_color(cx: &App) -> Hsla {
+    ::theme::palette(cx).accent
 }
 
 /// Hairlines and column guides (`border-foreground/8`).

@@ -4,8 +4,9 @@
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputState, Textarea, TextareaState};
-use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Disableable as _, h_flex, v_flex};
 use gpui_kit::*;
+use ui::kit::shell::icon_button::small_icon_button;
 
 use crate::MiraiWindow;
 use crate::drawer::Drawer;
@@ -141,10 +142,10 @@ impl PromptsView {
             h_flex()
                 .gap_0p5()
                 .flex_none()
-                .child(Button::new(("prompt-up", row_key)).ghost().with_size(ui::ICON_BUTTON).icon(ui::mirai_icon("chevron-up")).tooltip("Move up").on_click(cx.listener(move |this, _, _, cx| this.move_item(scope, &up_id, -1, cx))))
-                .child(Button::new(("prompt-down", row_key)).ghost().with_size(ui::ICON_BUTTON).icon(ui::mirai_icon("chevron-down")).tooltip("Move down").on_click(cx.listener(move |this, _, _, cx| this.move_item(scope, &down_id, 1, cx))))
-                .child(Button::new(("prompt-edit", row_key)).ghost().with_size(ui::ICON_BUTTON).icon(ui::mirai_icon("pencil")).tooltip("Edit").on_click(cx.listener(move |this, _, window, cx| this.start_edit(scope, Some(&edit_prompt), window, cx))))
-                .child(Button::new(("prompt-delete", row_key)).ghost().with_size(ui::ICON_BUTTON).icon(ui::mirai_icon("trash")).tooltip("Delete").on_click(cx.listener(move |this, _, _, cx| {
+                .child(small_icon_button(("prompt-up", row_key), "chevron-up", cx).tooltip("Move up").on_click(cx.listener(move |this, _, _, cx| this.move_item(scope, &up_id, -1, cx))))
+                .child(small_icon_button(("prompt-down", row_key), "chevron-down", cx).tooltip("Move down").on_click(cx.listener(move |this, _, _, cx| this.move_item(scope, &down_id, 1, cx))))
+                .child(small_icon_button(("prompt-edit", row_key), "pencil", cx).tooltip("Edit").on_click(cx.listener(move |this, _, window, cx| this.start_edit(scope, Some(&edit_prompt), window, cx))))
+                .child(small_icon_button(("prompt-delete", row_key), "trash", cx).tooltip("Delete").on_click(cx.listener(move |this, _, _, cx| {
                     this.confirm_delete = Some((scope, delete_id.clone()));
                     cx.notify();
                 })))
@@ -176,8 +177,8 @@ impl PromptsView {
         let mut group = v_flex().gap_2().child(
             h_flex()
                 .items_center()
-                .child(div().flex_1().text_sm().font_weight(FontWeight::SEMIBOLD).child(heading))
-                .child(Button::new(button_id).ghost().with_size(ui::ICON_BUTTON).icon(ui::mirai_icon("plus")).label("New prompt").disabled(no_project).on_click(cx.listener(move |this, _, window, cx| this.start_edit(scope, None, window, cx)))),
+                .child(div().flex_1().text_size(ui::kit::tokens::text_ui(cx)).font_weight(FontWeight::MEDIUM).child(heading))
+                .child(Button::new(button_id).ghost().h(CONTROL_HEIGHT).icon(ui::mirai_icon("plus")).label("New prompt").disabled(no_project).on_click(cx.listener(move |this, _, window, cx| this.start_edit(scope, None, window, cx)))),
         );
         if no_project {
             return group.child(div().text_xs().text_color(muted).child("Open a project to keep prompts for it."));

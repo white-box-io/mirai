@@ -10,6 +10,7 @@ use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::text::TextView;
 use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::*;
+use ui::kit::shell::icon_button::small_icon_button;
 use ui::kit::tokens;
 
 use crate::todo_view::{TodoView, due_color, due_label, priority_glyph, priority_items, status_glyph, status_items};
@@ -153,12 +154,12 @@ impl TodoView {
             .gap_2()
             .items_center()
             .border_b_1()
-            .border_color(ui::synara::inset_border(cx))
-            .child(Button::new("todo-detail-close").ghost().with_size(ui::ICON_BUTTON).icon(ui::mirai_icon(if narrow { "chevron-left" } else { "close" }).size(tokens::ICON_16)).tooltip(if narrow { "Back to the list" } else { "Close" }).on_click(cx.listener(|this, _, _, cx| this.close_detail(cx))))
+            .border_color(::theme::palette(cx).line)
+            .child(small_icon_button("todo-detail-close", if narrow { "chevron-left" } else { "close" }, cx).tooltip(if narrow { "Back to the list" } else { "Close" }).on_click(cx.listener(|this, _, _, cx| this.close_detail(cx))))
             .child(div().text_size(tokens::text_ui_sm(cx)).text_color(cx.theme().muted_foreground).child(display_id))
             .child(div().flex_1())
             .child(h_flex().flex_none().gap_1().child(send).child(self.render_agent_choice(cx)))
-            .child(Button::new("todo-detail-delete").ghost().with_size(ui::ICON_BUTTON).icon(ui::mirai_icon("trash").size(tokens::ICON_16)).tooltip("Delete").on_click(cx.listener(move |this, _, _, cx| this.delete_todo(id, cx))))
+            .child(small_icon_button("todo-detail-delete", "trash", cx).tooltip("Delete").on_click(cx.listener(move |this, _, _, cx| this.delete_todo(id, cx))))
     }
 
     fn render_detail_properties(&self, id: u64, cx: &mut Context<Self>) -> Option<AnyElement> {
@@ -259,7 +260,7 @@ impl TodoView {
             .id("todo-detail")
             .size_full()
             .min_w_0()
-            .bg(cx.theme().background)
+            .bg(::theme::palette(cx).panel)
             .child(self.render_detail_header(id, display_id, narrow, cx))
             .child(div().id("todo-detail-body").flex_1().min_h_0().overflow_y_scrollbar().child(body))
             .into_any_element()

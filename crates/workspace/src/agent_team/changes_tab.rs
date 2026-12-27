@@ -59,7 +59,7 @@ impl MiraiWindow {
                 .gap(px(8.))
                 .items_center()
                 .child(avatar(&group.name, group.hue, px(24.), cx))
-                .child(div().text_size(ui::kit::scale::TypeStyle::Body.size(cx)).font_weight(FontWeight::SEMIBOLD).text_color(member_colors(group.hue, cx).name).child(group.name.clone()))
+                .child(div().text_size(ui::kit::scale::TypeStyle::Body.size(cx)).font_weight(FontWeight::MEDIUM).text_color(member_colors(group.hue, cx).name).child(group.name.clone()))
                 .child(div().font_family(theme.mono_font_family.clone()).text_size(ui::kit::scale::TypeStyle::Caption.size(cx)).text_color(tones.faint).child(if count == 1 { "1 file".to_string() } else { format!("{count} files") }))
                 .child(div().flex_1())
                 .child(plus_minus(added, removed, cx));

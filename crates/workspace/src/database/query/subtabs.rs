@@ -4,7 +4,7 @@ const CELL_WIDTH: Pixels = px(160.);
 
 fn table_row(cells: Vec<String>, header: bool, cx: &App) -> Div {
     let theme = cx.theme();
-    let row = h_flex().h(px(GRID_ROW_HEIGHT)).items_center().border_b_1().border_color(theme.border).when(header, |row| row.bg(theme.secondary).font_weight(FontWeight::SEMIBOLD));
+    let row = h_flex().h(px(GRID_ROW_HEIGHT)).items_center().border_b_1().border_color(theme.border).when(header, |row| row.bg(theme.secondary).font_weight(FontWeight::MEDIUM));
     cells.into_iter().fold(row, |row, cell| row.child(div().w(CELL_WIDTH).flex_none().px_2().truncate().child(cell)))
 }
 

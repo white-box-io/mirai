@@ -70,5 +70,5 @@ impl MiraiWindow {
 }
 
 pub(crate) fn card_note(text: &str, cx: &App) -> Div {
-    div().p_2().text_xs().text_color(cx.theme().muted_foreground).child(text.to_string())
+    div().p_2().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(::theme::palette(cx).text_muted).child(text.to_string())
 }

@@ -47,7 +47,7 @@ impl MiraiWindow {
                     .child("Thread")
                     .on_click(cx.listener(|this, _, _, cx| this.leave_team_room(cx))),
             )
-            .child(div().min_w(px(40.)).truncate().text_size(ui::kit::scale::TypeStyle::Title.size(cx)).font_weight(FontWeight::SEMIBOLD).child("Team room"))
+            .child(div().min_w(px(40.)).truncate().text_size(ui::kit::scale::TypeStyle::Title.size(cx)).font_weight(FontWeight::MEDIUM).child("Team room"))
             .child(segmented("team-room-tabs", &segments, active, on_select, cx))
             .child(div().flex_1())
             .when(team.paused, |row| row.child(div().flex_none().font_family(theme.mono_font_family.clone()).text_size(ui::kit::scale::TypeStyle::Caption.size(cx)).text_color(theme.warning).child("paused")))

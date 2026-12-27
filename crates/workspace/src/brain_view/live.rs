@@ -73,7 +73,7 @@ impl BrainView {
                 .border_color(theme.border)
                 .bg(theme.sidebar)
                 .child(div().text_xs().text_color(theme.muted_foreground).child(label))
-                .child(div().text_2xl().font_weight(FontWeight::SEMIBOLD).text_color(accent).child(value))
+                .child(div().text_2xl().font_weight(FontWeight::MEDIUM).text_color(accent).child(value))
                 .child(div().text_xs().truncate().text_color(theme.muted_foreground).child(note))
         };
         h_flex()

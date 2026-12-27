@@ -78,7 +78,7 @@ impl MiraiWindow {
         let header = h_flex()
             .gap(px(8.))
             .items_baseline()
-            .child(div().text_size(ui::kit::scale::TypeStyle::Body.size(cx)).font_weight(FontWeight::SEMIBOLD).text_color(colors.name).child(post.from.clone()))
+            .child(div().text_size(ui::kit::scale::TypeStyle::Body.size(cx)).font_weight(FontWeight::MEDIUM).text_color(colors.name).child(post.from.clone()))
             .child(div().font_family(mono).text_size(ui::kit::scale::TypeStyle::Caption.size(cx)).text_color(tones.faint).child(meta))
             .child(div().flex_1())
             .children(reply);

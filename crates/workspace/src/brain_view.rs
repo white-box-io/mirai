@@ -6,10 +6,12 @@
 
 mod atlas;
 mod graph;
+mod header;
 mod layout;
 mod live;
 mod network;
 mod palette;
+mod side_panel;
 
 use std::cell::Cell;
 use std::path::{Path, PathBuf};
@@ -21,6 +23,9 @@ use gpui_kit::component::{ActiveTheme as _, Selectable as _, Sizable as _, h_fle
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use project_brain::map::{LiveEvent, MapFile, MapLink};
+
+use crate::drawer::{loading_note, state_note};
+use crate::settings_kit::CONTROL_HEIGHT;
 
 /// How often the tab reads the brain while it is shown.
 const POLL: Duration = Duration::from_secs(3);
@@ -351,264 +356,25 @@ impl BrainView {
         .size_full()
     }
 
-    fn render_header(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
-        let mut modes = h_flex().flex_none().gap_0p5().items_center();
-        for (id, label, target) in [("brain-mode-atlas", "Atlas", Mode::Atlas), ("brain-mode-live", "Live", Mode::Live), ("brain-mode-graph", "Graph", Mode::Graph)] {
-            modes = modes.child(Button::new(id).ghost().small().label(label).selected(self.mode == target).on_click(cx.listener(move |this, _, _, cx| this.set_mode(target, cx))));
-        }
-        let place = if self.mode == Mode::Live { div().flex_1().into_any_element() } else { self.render_crumbs(cx).into_any_element() };
-        let (mut lines, mut reads, mut rereads, mut edits) = (0u64, 0u32, 0u32, 0u32);
-        for file in &self.files {
-            lines += file.lines as u64;
-            reads += file.reads;
-            rereads += file.rereads;
-            edits += file.edits;
-        }
-        let stats = format!("{} \u{b7} {} lines \u{b7} today {} reads, {} re-reads, {} edits", plural(self.files.len(), "file"), thousands(lines), reads, rereads, edits);
-        h_flex()
-            .flex_none()
-            .h(theme::sizes::PANEL_HEADER_HEIGHT)
-            .pl_3()
-            .gap_3()
-            .items_center()
-            .border_b_1()
-            .border_color(theme.border)
-            .child(ui::mirai_icon("brain").size(px(14.)).text_color(theme.primary))
-            .child(modes)
-            .child(div().flex_none().w(px(1.)).h(px(16.)).bg(theme.border))
-            .child(place)
-            .child(div().flex_none().truncate().text_xs().text_color(theme.muted_foreground).child(stats))
-            .when(self.loading, |bar| bar.child(ui::spinner(theme.muted_foreground)))
-            .when(self.mode != Mode::Live, |bar| {
-                bar.child(
-                    Button::new("brain-side-toggle")
-                        .ghost()
-                        .with_size(theme::sizes::PANEL_HEADER_HEIGHT)
-                        .icon(ui::mirai_icon(if self.side_open { "layout-right-on" } else { "layout-right" }))
-                        .tooltip(if self.side_open { "Hide the side panel" } else { "Show the side panel" })
-                        .on_click(cx.listener(|this, _, _, cx| this.toggle_side(cx))),
-                )
-            })
-            .child(
-                Button::new("brain-refresh")
-                    .ghost()
-                    .with_size(theme::sizes::PANEL_HEADER_HEIGHT)
-                    .icon(ui::mirai_icon("refresh"))
-                    .tooltip("Read the brain again")
-                    .on_click(cx.listener(|this, _, _, cx| this.refresh(cx))),
-            )
-    }
-
-    fn render_crumbs(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
-        let mut crumbs = h_flex().flex_1().min_w_0().gap_0p5().items_center().overflow_hidden();
-        let project_name = self.project.as_ref().and_then(|project| project.file_name()).map_or("Project".to_string(), |name| name.to_string_lossy().into_owned());
-        crumbs = crumbs.child(crumb("brain-crumb-top".into(), project_name, String::new(), self.folder.is_empty(), cx));
-        let mut prefix = String::new();
-        let parts: Vec<&str> = self.folder.trim_end_matches('/').split('/').filter(|part| !part.is_empty()).collect();
-        for (index, part) in parts.iter().enumerate() {
-            prefix.push_str(part);
-            prefix.push('/');
-            let last = index + 1 == parts.len();
-            crumbs = crumbs.child(div().flex_none().text_xs().text_color(theme.muted_foreground).child("/")).child(crumb(("brain-crumb", index).into(), part.to_string(), prefix.clone(), last, cx));
-        }
-        crumbs
-    }
-
-    fn render_side(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
-        let now = now_millis();
-        let mut side = v_flex().id("brain-side").flex_1().min_h_0().overflow_y_scroll().pb_3();
-        side = match self.selected.as_ref().and_then(|path| self.files.iter().find(|file| &file.path == path)) {
-            Some(file) => side.child(self.render_selected(file, now, cx)),
-            None => side.child(self.render_busiest(now, cx)),
-        };
-        side = side.child(section_title("Live", self.live.len().min(SIDE_LIVE_ROWS), cx));
-        if self.live.is_empty() {
-            side = side.child(div().px_3().py_1().text_xs().text_color(theme.muted_foreground).child("Agents' reads and edits show here as they happen."));
-        }
-        for (index, event) in self.live.iter().take(SIDE_LIVE_ROWS).enumerate() {
-            let path = event.path.clone();
-            let name = path.rsplit('/').next().unwrap_or(&path).to_string();
-            let kind = kind_label(&event.kind);
-            let kind_color = match event.kind.as_str() {
-                "edit" => theme.primary,
-                "reread" => theme.warning,
-                _ => theme.muted_foreground,
-            };
-            side = side.child(
-                h_flex()
-                    .id(("brain-live", index))
-                    .h(px(24.))
-                    .px_3()
-                    .gap_2()
-                    .items_center()
-                    .cursor_pointer()
-                    .text_xs()
-                    .hover(|style| style.bg(theme.foreground.opacity(0.05)))
-                    .child(div().flex_none().w(px(36.)).font_family(theme::CODE_FONT).text_color(theme.muted_foreground).child(clock(event.time)))
-                    .child(div().flex_none().w(px(52.)).text_color(kind_color).child(kind))
-                    .child(div().flex_1().min_w_0().truncate().text_color(theme.foreground).child(name))
-                    .child(div().flex_none().max_w(px(90.)).truncate().text_color(theme.muted_foreground).child(event.agent.clone()))
-                    .on_click(cx.listener(move |this, _, _, cx| this.reveal(path.clone(), cx))),
-            );
-        }
-        v_flex().flex_none().w(RIGHT_WIDTH).h_full().border_l_1().border_color(theme.border).bg(theme.sidebar).child(side)
-    }
-
-    fn render_selected(&self, file: &MapFile, now: i64, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
-        let name = file.path.rsplit('/').next().unwrap_or(&file.path).to_string();
-        let folder = layout::folder_of(&file.path);
-        let meta = |label: &'static str, value: String| {
-            h_flex().gap_2().text_xs().child(div().flex_none().w(px(70.)).text_color(theme.muted_foreground).child(label)).child(div().flex_1().min_w_0().truncate().text_color(theme.foreground).child(value))
-        };
-        let today = if file.reads + file.rereads + file.edits == 0 {
-            "No agent actions".to_string()
-        } else {
-            format!("{} reads, {} re-reads, {} edits", file.reads, file.rereads, file.edits)
-        };
-        let last = if file.last_time > 0 { format!("{} by {}", age(now - file.last_time), if file.last_agent.is_empty() { "an agent" } else { &file.last_agent }) } else { "Not today".to_string() };
-        let card = self.card.clone();
-        v_flex()
-            .p_3()
-            .gap_2()
-            .border_b_1()
-            .border_color(theme.border)
-            .child(
-                h_flex()
-                    .gap_2()
-                    .items_center()
-                    .child(div().flex_none().size(px(9.)).rounded(ui::kit::tokens::radius_xs()).bg(palette::kind_color(&file.lang)))
-                    .child(div().flex_1().min_w_0().truncate().text_sm().font_weight(FontWeight::SEMIBOLD).text_color(theme.foreground).child(name))
-                    .child(Button::new("brain-clear").ghost().small().icon(ui::mirai_icon("close")).tooltip("Back to the busiest files").on_click(cx.listener(|this, _, _, cx| this.clear_selection(cx)))),
-            )
-            .when(!folder.is_empty(), |card| card.child(div().text_xs().truncate().text_color(theme.muted_foreground).child(folder)))
-            .when(!file.purpose.is_empty(), |card| card.child(div().text_xs().text_color(theme.foreground).child(file.purpose.clone())))
-            .child(meta("Size", format!("{} lines \u{b7} {}", thousands(file.lines as u64), palette::kind_label(&file.lang))))
-            .child(meta("Today", today))
-            .child(meta("Last", last))
-            .child(h_flex().gap_2().child(Button::new("brain-open-file").outline().small().icon(ui::mirai_icon("file")).label("Open file").on_click(cx.listener(|this, _, _, cx| this.open_selected(cx)))))
-            .child(match card {
-                Some(text) => v_flex()
-                    .mt_1()
-                    .p_2()
-                    .rounded(ui::kit::tokens::radius_md())
-                    .bg(theme.background)
-                    .border_1()
-                    .border_color(theme.border)
-                    .text_xs()
-                    .font_family(theme::CODE_FONT)
-                    .text_color(theme.foreground)
-                    .children(text.lines().map(|line| div().min_h(px(14.)).child(line.to_string())))
-                    .into_any_element(),
-                None => div().text_xs().text_color(theme.muted_foreground).child("Reading its card\u{2026}").into_any_element(),
-            })
-    }
-
-    fn render_busiest(&self, now: i64, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
-        let mut busy: Vec<&MapFile> = self.files.iter().filter(|file| file.path.starts_with(&self.folder) && file.reads + file.rereads + file.edits > 0).collect();
-        busy.sort_by(|a, b| (b.reads + b.rereads + b.edits * 2).cmp(&(a.reads + a.rereads + a.edits * 2)).then(b.last_time.cmp(&a.last_time)));
-        busy.truncate(12);
-        let mut list = v_flex().pb_2().border_b_1().border_color(theme.border).child(section_title("Busiest today", busy.len(), cx));
-        if busy.is_empty() {
-            list = list.child(div().px_3().py_1().text_xs().text_color(theme.muted_foreground).child("No agent has touched files here today. Pick a box to see what the brain knows about it."));
-        }
-        for (index, file) in busy.into_iter().enumerate() {
-            let path = file.path.clone();
-            let name = path.rsplit('/').next().unwrap_or(&path).to_string();
-            let counts = format!("{} reads{} \u{b7} {} edits", file.reads + file.rereads, if file.rereads > 0 { format!(" ({} again)", file.rereads) } else { String::new() }, file.edits);
-            list = list.child(
-                h_flex()
-                    .id(("brain-busy", index))
-                    .h(px(26.))
-                    .px_3()
-                    .gap_2()
-                    .items_center()
-                    .cursor_pointer()
-                    .text_xs()
-                    .hover(|style| style.bg(theme.foreground.opacity(0.05)))
-                    .child(div().flex_none().size(px(7.)).rounded(ui::kit::tokens::radius_xs()).bg(palette::kind_color(&file.lang)))
-                    .child(div().flex_1().min_w_0().truncate().text_color(theme.foreground).child(name))
-                    .child(div().flex_none().text_color(theme.muted_foreground).child(counts))
-                    .child(div().flex_none().w(px(52.)).text_right().text_color(theme.muted_foreground).child(if file.last_time > 0 { age(now - file.last_time) } else { String::new() }))
-                    .on_click(cx.listener(move |this, _, _, cx| this.reveal(path.clone(), cx))),
-            );
-        }
-        list
-    }
-}
-
-fn crumb(id: ElementId, label: String, prefix: String, current: bool, cx: &mut Context<BrainView>) -> impl IntoElement + use<> {
-    let theme = cx.theme().clone();
-    div()
-        .id(id)
-        .flex_none()
-        .max_w(px(180.))
-        .truncate()
-        .px_1()
-        .rounded(ui::kit::tokens::radius_md())
-        .text_xs()
-        .when(current, |crumb| crumb.font_weight(FontWeight::SEMIBOLD).text_color(theme.foreground))
-        .when(!current, |crumb| crumb.text_color(theme.muted_foreground).cursor_pointer().hover(|style| style.bg(theme.foreground.opacity(0.06))))
-        .child(label)
-        .when(!current, |crumb| crumb.on_click(cx.listener(move |this, _, _, cx| this.open_folder(prefix.clone(), cx))))
-}
-
-fn section_title(title: &'static str, count: usize, cx: &App) -> impl IntoElement + use<> {
-    let muted = cx.theme().muted_foreground;
-    h_flex()
-        .h(px(26.))
-        .mt_1()
-        .px_3()
-        .gap_1p5()
-        .items_center()
-        .text_xs()
-        .font_weight(FontWeight::MEDIUM)
-        .text_color(muted)
-        .child(title.to_uppercase())
-        .child(div().text_color(muted.opacity(0.7)).child(count.to_string()))
 }
 
 impl Render for BrainView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.theme().clone();
         self.drawn_at = Some(Instant::now());
         if !self.loaded && !self.loading {
             self.refresh(cx);
         }
-        let root = h_flex().size_full().bg(theme.background);
+        let root = h_flex().size_full().bg(::theme::palette(cx).panel);
         if self.root.is_none() {
-            return root.child(v_flex().size_full().items_center().justify_center().child(ui::muted_row("Open a project folder to see its brain.", cx))).into_any_element();
+            return root.child(v_flex().size_full().child(state_note("brain", "Open a project folder to see its brain.", None, cx))).into_any_element();
         }
         if !self.loaded {
-            return root
-                .child(
-                    v_flex()
-                        .size_full()
-                        .items_center()
-                        .justify_center()
-                        .gap_2()
-                        .child(ui::spinner(theme.muted_foreground))
-                        .child(div().text_xs().text_color(theme.muted_foreground).child("Mapping the project. The first time takes a few seconds.")),
-                )
-                .into_any_element();
+            return root.child(v_flex().size_full().child(loading_note("Mapping the project. The first time takes a few seconds.", cx))).into_any_element();
         }
         if let (Some(error), true) = (self.error.clone(), self.files.is_empty()) {
-            return root
-                .child(
-                    v_flex()
-                        .size_full()
-                        .items_center()
-                        .justify_center()
-                        .gap_2()
-                        .child(ui::mirai_icon("brain").size_8().text_color(theme.muted_foreground))
-                        .child(div().text_sm().child("The project brain could not be read"))
-                        .child(div().max_w(px(420.)).text_xs().text_center().text_color(theme.muted_foreground).child(error)),
-                )
-                .into_any_element();
+            let retry = Button::new("brain-retry").outline().h(CONTROL_HEIGHT).label("Retry").on_click(cx.listener(|this, _, _, cx| this.refresh(cx)));
+            let line = format!("The project brain could not be read. {error}");
+            return root.child(v_flex().size_full().child(state_note("brain", line, Some(retry.into_any_element()), cx))).into_any_element();
         }
         let header = self.render_header(cx).into_any_element();
         let middle = v_flex().flex_1().min_w_0().h_full().child(header);

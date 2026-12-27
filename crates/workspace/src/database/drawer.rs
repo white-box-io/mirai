@@ -5,6 +5,8 @@ mod copy_row;
 mod row;
 
 use crate::database::prelude::*;
+use crate::drawer::{side_header, state_note};
+use ui::kit::shell::icon_button::small_icon_button;
 
 const DRAWER_WIDTH: Pixels = px(320.);
 
@@ -30,29 +32,24 @@ impl MiraiWindow {
             DrawerContent::RowDetails(index) => self.render_row_drawer(index, cx),
             DrawerContent::Columns => self.render_columns_drawer(cx),
             DrawerContent::Pulls => self.render_jobs_panel(cx).into_any_element(),
-            DrawerContent::None => div().p_3().text_xs().text_color(cx.theme().muted_foreground).child(drawer_hint(content)).into_any_element(),
+            DrawerContent::None => state_note("info", drawer_hint(content), None, cx).into_any_element(),
         }
     }
 
     pub(crate) fn db_render_drawer(&mut self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
+        let line = ::theme::palette(cx).line;
         let content = self.mysql.page.drawer;
         v_flex()
             .w(DRAWER_WIDTH)
             .flex_none()
             .h_full()
             .border_l_1()
-            .border_color(theme.border)
+            .border_color(line)
             .child(
-                h_flex()
-                    .h(px(36.))
-                    .px_3()
-                    .flex_none()
-                    .items_center()
+                side_header(drawer_title(content), cx)
                     .border_b_1()
-                    .border_color(theme.border)
-                    .child(div().flex_1().text_sm().font_weight(FontWeight::MEDIUM).child(drawer_title(content)))
-                    .child(Button::new("db-drawer-close").ghost().with_size(ui::ICON_BUTTON).icon(ui::mirai_icon("close")).tooltip("Close drawer").on_click(cx.listener(|this, _, _, cx| this.db_toggle_drawer(cx)))),
+                    .border_color(line)
+                    .child(small_icon_button("db-drawer-close", "close", cx).tooltip("Close drawer").on_click(cx.listener(|this, _, _, cx| this.db_toggle_drawer(cx)))),
             )
             .child(div().flex_1().min_h_0().child(self.render_drawer_body(content, cx)))
     }

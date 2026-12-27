@@ -143,7 +143,7 @@ impl MiraiWindow {
             .gap_2()
             .flex_wrap()
             .items_center()
-            .child(div().flex_1().min_w_0().text_base().font_weight(FontWeight::SEMIBOLD).child("Usage"))
+            .child(div().flex_1().min_w_0().text_size(ui::kit::tokens::text_ui_lg(cx)).font_weight(FontWeight::MEDIUM).child("Usage"))
             .child(periods)
             .child(metric_toggle)
             .child(
@@ -157,7 +157,11 @@ impl MiraiWindow {
             );
 
         let body = match (&state.report, &state.error) {
-            (None, Some(error)) => self.render_usage_failure(crate::api_keys_usage::failure_line(error), cx).into_any_element(),
+            (None, Some(error)) => {
+                let line = crate::api_keys_usage::failure_line(error);
+                let retry = Button::new("usage-retry").outline().h(crate::settings_kit::CONTROL_HEIGHT).label("Retry").on_click(cx.listener(|this, _, _, cx| this.refresh_usage(cx)));
+                crate::drawer::state_note("warning", line, Some(retry.into_any_element()), cx).into_any_element()
+            }
             (Some(report), Some(error)) => {
                 let note = match state.last_read_at {
                     Some(read_at) => crate::api_keys_usage::stale_line(read_at, agent::quota::now_seconds()),
@@ -165,7 +169,7 @@ impl MiraiWindow {
                 };
                 v_flex().gap_5().child(self.render_usage_failure(note, cx)).child(self.render_usage_report(report.clone(), cx)).into_any_element()
             }
-            (None, None) => ui::muted_row("Reading Claude Code, Codex and OpenCode logs… (the first time takes a few seconds)", cx).into_any_element(),
+            (None, None) => crate::drawer::loading_note("Reading Claude Code, Codex and OpenCode logs… (the first time takes a few seconds)", cx).into_any_element(),
             (Some(report), None) => self.render_usage_report(report.clone(), cx).into_any_element(),
         };
         let width_probe = canvas(
@@ -208,7 +212,7 @@ impl MiraiWindow {
 
         let summary = v_flex()
             .gap_1()
-            .child(div().text_3xl().font_weight(FontWeight::SEMIBOLD).child(format_value(total_value)))
+            .child(div().text_3xl().font_weight(FontWeight::MEDIUM).child(format_value(total_value)))
             .child(div().text_xs().text_color(theme.muted_foreground).child(if show_cost {
                 format!("{} tokens · API estimate", format_tokens(report.totals.tokens()))
             } else {

@@ -111,7 +111,7 @@ impl MiraiWindow {
             .when(switchable, |toggle| toggle.on_click(cx.listener(move |this, _, window, cx| this.onboarding_do(Action::ToggleAgent(index), window, cx))));
 
         let (label, dot) = match row.state {
-            AgentState::Connected => ("Connected", live_color()),
+            AgentState::Connected => ("Connected", live_color(cx)),
             AgentState::NeedsSignIn => ("Needs sign-in", theme.warning),
             AgentState::NotInstalled => ("Not installed", theme.muted_foreground.opacity(0.4)),
             AgentState::Disabled => ("Disabled", theme.muted_foreground.opacity(0.4)),
@@ -168,7 +168,7 @@ impl MiraiWindow {
                         .gap(px(2.))
                         .items_center()
                         .text_size(ui::synara::ui_sm_size(cx))
-                        .text_color(live_color())
+                        .text_color(live_color(cx))
                         .cursor_pointer()
                         .hover(|link| link.opacity(0.75))
                         .child("Set up")

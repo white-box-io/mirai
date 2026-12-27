@@ -6,7 +6,7 @@ use gpui_kit::component::scroll::ScrollableElement as _;
 use agent::brain;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Textarea, TextareaState};
-use gpui_kit::component::{ActiveTheme as _, Disableable as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use hub::{HubCall, HubHandle, ProjectCall};
@@ -103,8 +103,7 @@ impl RulesView {
 
 impl Render for RulesView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.theme();
-        let muted = theme.muted_foreground;
+        let muted = ::theme::palette(cx).text_muted;
         let dirty = self.is_dirty(cx);
         let project_missing = self.tab == RulesTab::Project && self.folder.is_empty();
         let note = match self.tab {
@@ -120,9 +119,9 @@ impl Render for RulesView {
                 .min_h_0()
                 .overflow_y_scrollbar()
                 .p_3()
-                .rounded_md()
-                .bg(theme.muted)
-                .text_sm()
+                .rounded(ui::kit::tokens::radius_lg())
+                .bg(::theme::palette(cx).recess)
+                .text_size(ui::kit::tokens::text_ui(cx))
                 .children(brain::MIRAI_RULES.lines().map(|line| div().min_h(px(8.)).child(line.to_string())))
         } else {
             div().id("rules-editor").flex_1().min_h_0().overflow_y_scrollbar().child(Textarea::new(self.editor()))

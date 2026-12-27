@@ -72,7 +72,7 @@ impl MiraiWindow {
             .w_full()
             .items_baseline()
             .gap(px(8.))
-            .child(div().text_size(ui::kit::scale::TypeStyle::Display.size(cx)).font_weight(FontWeight::SEMIBOLD).child(done.to_string()))
+            .child(div().text_size(ui::kit::scale::TypeStyle::Display.size(cx)).font_weight(FontWeight::MEDIUM).child(done.to_string()))
             .child(div().text_size(ui::kit::scale::TypeStyle::Title.size(cx)).text_color(theme.muted_foreground).child(format!("of {total} done")))
             .child(div().flex_1())
             .child(div().font_family(mono.clone()).text_size(ui::kit::scale::TypeStyle::Caption.size(cx)).text_color(tones.faint).child(format!("updated {updated}")));
@@ -111,7 +111,7 @@ impl MiraiWindow {
             .gap(px(8.))
             .items_center()
             .child(avatar(&plan.name, plan.hue, px(24.), cx))
-            .child(div().text_size(ui::kit::scale::TypeStyle::Body.size(cx)).font_weight(FontWeight::SEMIBOLD).text_color(member_colors(plan.hue, cx).name).child(plan.name.clone()))
+            .child(div().text_size(ui::kit::scale::TypeStyle::Body.size(cx)).font_weight(FontWeight::MEDIUM).text_color(member_colors(plan.hue, cx).name).child(plan.name.clone()))
             .child(div().font_family(mono.clone()).text_size(ui::kit::scale::TypeStyle::Caption.size(cx)).text_color(tones.faint).child(plan.model.clone()))
             .child(div().flex_1())
             .child(div().font_family(mono.clone()).text_size(ui::kit::scale::TypeStyle::Caption.size(cx)).text_color(theme.muted_foreground).child(if plan.steps.is_empty() { "no plan yet".to_string() } else { format!("{finished} of {}", plan.steps.len()) }));
@@ -139,7 +139,7 @@ impl MiraiWindow {
                             .min_w_0()
                             .text_size(ui::kit::scale::TypeStyle::Title.size(cx))
                             .when(*state == StepState::Done, |text| text.text_color(theme.muted_foreground))
-                            .when(*state == StepState::Working, |text| text.font_weight(FontWeight::SEMIBOLD))
+                            .when(*state == StepState::Working, |text| text.font_weight(FontWeight::MEDIUM))
                             .child(step.clone()),
                     )
                     .when(*state == StepState::Working, |row| row.child(div().font_family(mono.clone()).text_size(ui::kit::scale::TypeStyle::Caption.size(cx)).text_color(tones.accent).child("working")))

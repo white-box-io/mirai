@@ -232,7 +232,7 @@ impl Render for NewTeamPage {
             .pt(px(16.))
             .pb(px(20.))
             .gap(px(10.))
-            .child(div().text_size(ui::kit::scale::TypeStyle::Heading.size(cx)).font_weight(FontWeight::SEMIBOLD).child("New team"))
+            .child(div().text_size(ui::kit::scale::TypeStyle::Heading.size(cx)).font_weight(FontWeight::MEDIUM).child("New team"))
             .child(h_flex().w_full().items_baseline().child(section_label("Start from", cx)).child(div().flex_1()).child(div().font_family(mono.clone()).text_size(ui::kit::scale::TypeStyle::Caption.size(cx)).text_color(tones.faint).child("or build below")))
             .child(cards)
             .child(section_label("Leader", cx))

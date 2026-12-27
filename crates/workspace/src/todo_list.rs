@@ -8,9 +8,10 @@ use gpui_kit::component::menu::DropdownMenu as _;
 use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use ui::kit::settings::settings_empty_state;
 use ui::kit::tokens;
 
+use crate::drawer::state_note;
+use crate::settings_kit::CONTROL_HEIGHT;
 use crate::sidebar::relative_time;
 use crate::todo_view::{TodoView, due_color, due_label, label_chip, priority_glyph, priority_items, status_glyph, status_items};
 
@@ -67,10 +68,10 @@ impl TodoView {
 
     fn render_empty(&self, cx: &mut Context<Self>) -> AnyElement {
         if self.store.todos.is_empty() {
-            return div().py_10().child(settings_empty_state("No issues yet", "Type a title above and press Enter, or press C. Agents can add issues too.", cx)).into_any_element();
+            return state_note("checklist", "No issues yet. Type a title above and press Enter, or press C. Agents can add issues too.", None, cx).into_any_element();
         }
-        let clear = Button::new("todo-clear-filters").outline().label("Clear filters").on_click(cx.listener(|this, _, window, cx| this.clear_filters(window, cx)));
-        v_flex().py_10().gap_3().items_center().child(settings_empty_state("No matching issues", "Nothing fits the filter or search.", cx)).child(clear).into_any_element()
+        let clear = Button::new("todo-clear-filters").outline().h(CONTROL_HEIGHT).label("Clear filters").on_click(cx.listener(|this, _, window, cx| this.clear_filters(window, cx)));
+        state_note("search", "No matching issues. Nothing fits the filter or search.", Some(clear.into_any_element()), cx).into_any_element()
     }
 
     pub(crate) fn render_list(&mut self, compact: bool, cx: &mut Context<Self>) -> AnyElement {
@@ -158,7 +159,8 @@ impl TodoView {
             .group_hover(group.clone(), |style| style.visible())
             .child(Button::new(("todo-row-done", id as usize)).ghost().with_size(px(24.)).icon(ui::mirai_icon("check").size(tokens::ICON_14)).tooltip("Mark done").on_click(cx.listener(move |this, _, _, cx| this.toggle_done(id, cx))))
             .child(Button::new(("todo-row-delete", id as usize)).ghost().with_size(px(24.)).icon(ui::mirai_icon("trash").size(tokens::ICON_14)).tooltip("Delete").on_click(cx.listener(move |this, _, _, cx| this.delete_todo(id, cx))));
-        let hover_fill = tokens::row_hover(cx);
+        let palette = ::theme::palette(cx);
+        let hover_fill = palette.hover;
         h_flex()
             .group(group)
             .h(ROW_HEIGHT)
@@ -167,10 +169,10 @@ impl TodoView {
             .gap_1()
             .items_center()
             .border_b_1()
-            .border_color(ui::synara::inset_border(cx).opacity(0.5))
-            .when(is_open, |row| row.bg(tokens::sidebar_selected(cx)))
-            .when(is_selected && !is_open, |row| row.bg(theme.primary.opacity(0.1)))
-            .when(is_cursor, |row| row.border_l_2().border_color(theme.primary))
+            .border_color(palette.line)
+            .when(is_cursor, |row| row.bg(palette.hover))
+            .when(is_selected, |row| row.bg(palette.accent.opacity(0.1)))
+            .when(is_open, |row| row.bg(palette.active))
             .hover(move |style| style.bg(hover_fill))
             .child(status_picker)
             .child(priority_picker)

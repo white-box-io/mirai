@@ -173,7 +173,7 @@ const PREVIEW_ROW_HEIGHT: f32 = 26.;
 const PREVIEW_MAX_HEIGHT: f32 = 440.;
 
 fn preview_cell(text: String, header: bool) -> Div {
-    div().w(GRID_COLUMN_WIDTH).flex_none().px_2().truncate().when(header, |cell| cell.font_weight(FontWeight::SEMIBOLD)).child(text)
+    div().w(GRID_COLUMN_WIDTH).flex_none().px_2().truncate().when(header, |cell| cell.font_weight(FontWeight::MEDIUM)).child(text)
 }
 
 fn preview_row(grid: &Grid, position: usize, stripe: Hsla) -> Option<AnyElement> {

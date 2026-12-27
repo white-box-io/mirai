@@ -34,7 +34,7 @@ impl MiraiWindow {
         let waiting = self.mysql.grid.is_none() && self.mysql.tool_busy;
         v_flex()
             .gap_3()
-            .when(waiting, |column| column.child(h_flex().gap_2().items_center().text_xs().text_color(cx.theme().muted_foreground).child(ui::spinner(cx.theme().muted_foreground)).child("Loading rows…")))
+            .when(waiting, |column| column.child(crate::drawer::loading_note("Loading rows…", cx)))
             .when(self.mysql.grid.is_some(), |column| column.child(self.render_result(cx)))
     }
 }

@@ -92,7 +92,7 @@ impl MiraiWindow {
                 v_flex()
                     .flex_1()
                     .min_w_0()
-                    .child(div().text_size(ui::kit::scale::TypeStyle::Body.size(cx)).font_weight(FontWeight::SEMIBOLD).child(format!("{} asks you", toast.from)))
+                    .child(div().text_size(ui::kit::scale::TypeStyle::Body.size(cx)).font_weight(FontWeight::MEDIUM).child(format!("{} asks you", toast.from)))
                     .child(div().text_size(ui::kit::scale::TypeStyle::Body.size(cx)).text_color(theme.muted_foreground).line_clamp(2).child(toast.text.clone())),
             );
         let buttons = h_flex()

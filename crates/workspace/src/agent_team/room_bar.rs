@@ -28,7 +28,7 @@ impl MiraiWindow {
                         v_flex()
                             .flex_1()
                             .min_w_0()
-                            .child(div().text_size(ui::kit::scale::TypeStyle::Body.size(cx)).font_weight(FontWeight::SEMIBOLD).child("Team room"))
+                            .child(div().text_size(ui::kit::scale::TypeStyle::Body.size(cx)).font_weight(FontWeight::MEDIUM).child("Team room"))
                             .child(div().truncate().font_family(theme.mono_font_family.clone()).text_size(ui::kit::scale::TypeStyle::Caption.size(cx)).text_color(theme.muted_foreground).child(summary_line(summary))),
                     )
                     .child(Button::new("team-join").primary().label(join_label).on_click(cx.listener(move |this, _, _, cx| this.join_team_room(leader_thread_id.clone(), cx)))),

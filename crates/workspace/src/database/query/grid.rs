@@ -28,7 +28,7 @@ impl MiraiWindow {
         let mut header = h_flex().w(width).h(px(28.)).items_center().bg(theme.secondary).border_b_1().border_color(theme.border).child(div().w(GRID_INDEX_WIDTH).flex_none().px_2().child(all_box));
         header = header.child(column_spacer(columns.start));
         for name in result.visible_names().into_iter().skip(columns.start).take(columns.len()) {
-            header = header.child(div().w(GRID_COLUMN_WIDTH).flex_none().px_2().truncate().font_weight(FontWeight::SEMIBOLD).child(name));
+            header = header.child(div().w(GRID_COLUMN_WIDTH).flex_none().px_2().truncate().font_weight(FontWeight::MEDIUM).child(name));
         }
         header
     }

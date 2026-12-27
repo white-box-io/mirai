@@ -1,13 +1,14 @@
 use super::*;
+use crate::drawer::{list_row, meta_text};
+use ui::kit::shell::icon_button::small_icon_button;
 
 impl ServerBrowser {
     pub(super) fn render_toolbar(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme();
         h_flex()
             .gap_1()
             .items_center()
             .text_xs()
-            .text_color(theme.muted_foreground)
+            .text_color(::theme::palette(cx).text_muted)
             .child(div().flex_1().min_w_0().truncate().child(self.index_status()))
             .child(
                 Button::new("server-code-only")
@@ -20,7 +21,7 @@ impl ServerBrowser {
                         cx.notify();
                     })),
             )
-            .child(Button::new("server-refresh").ghost().with_size(ui::ICON_BUTTON).icon(ui::mirai_icon("refresh")).tooltip("Refresh folders and the index").on_click(cx.listener(|this, _, _, cx| this.refresh(cx))))
+            .child(small_icon_button("server-refresh", "refresh", cx).tooltip("Refresh folders and the index").on_click(cx.listener(|this, _, _, cx| this.refresh(cx))))
     }
 
     /// A folder opens or closes (from search: shows it in the tree); a file downloads and opens.
@@ -65,7 +66,7 @@ impl ServerBrowser {
     }
 
     pub(super) fn render_rows(&self, range: Range<usize>, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let theme = cx.theme().clone();
+        let muted = ::theme::palette(cx).text_muted;
         range
             .filter_map(|index| {
                 let row = self.rows.get(index)?;
@@ -82,34 +83,23 @@ impl ServerBrowser {
                     _ => ui::mirai_icon("file"),
                 };
                 Some(
-                    h_flex()
-                        .id(("server-row", index))
-                        .h(theme::sizes::ROW_HEIGHT)
+                    list_row(("server-row", index), self.highlighted == Some(index), cx)
                         .pl(px(4. + INDENT * row.depth as f32))
                         .pr_1()
                         .gap_1()
-                        .items_center()
-                        .rounded(theme.radius)
-                        .cursor_pointer()
-                        .text_sm()
-                        .hover(|style| style.bg(theme.list_hover))
-                        .child(div().w(px(14.)).flex_none().when_some(chevron, |slot, chevron| slot.child(Icon::new(chevron).xsmall().text_color(theme.muted_foreground))))
-                        .child(Icon::new(icon).small().text_color(theme.muted_foreground))
+                        .child(div().w(px(14.)).flex_none().when_some(chevron, |slot, chevron| slot.child(Icon::new(chevron).xsmall().text_color(muted))))
+                        .child(Icon::new(icon).small().text_color(muted))
                         .child(div().flex_1().min_w_0().truncate().child(row.name.clone()))
-                        .when(row.loading, |line| line.child(div().text_xs().text_color(theme.muted_foreground).child("loading…")))
-                        .when(row.exists_locally, |line| line.child(div().text_xs().text_color(theme.muted_foreground).child("local")))
+                        .when(row.loading, |line| line.child(meta_text("loading…", cx)))
+                        .when(row.exists_locally, |line| line.child(meta_text("local", cx)))
                         .child(
-                            Button::new(("server-download", index))
-                                .ghost()
-                                .with_size(ui::ICON_BUTTON)
-                                .icon(ui::mirai_icon("download"))
+                            small_icon_button(("server-download", index), "download", cx)
                                 .tooltip(if is_folder { "Download this folder" } else { "Download and open" })
                                 .on_click(cx.listener(move |_, _, _, cx| {
                                     cx.stop_propagation();
                                     cx.emit(if is_folder { ServerBrowserEvent::DownloadFolder(download_local.clone()) } else { ServerBrowserEvent::DownloadFile(download_local.clone()) });
                                 })),
                         )
-                        .when(self.highlighted == Some(index), |line| line.bg(theme.list_active))
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.highlighted = Some(index);
                             this.activate_row(index, window, cx);

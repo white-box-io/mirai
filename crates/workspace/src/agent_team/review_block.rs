@@ -20,8 +20,8 @@ impl MiraiWindow {
             .gap(px(8.))
             .items_center()
             .child(icon("shield", 14., tones.warn))
-            .child(div().text_size(ui::kit::scale::TypeStyle::Title.size(cx)).font_weight(FontWeight::SEMIBOLD).child(file.to_string()))
-            .child(div().text_size(ui::kit::scale::TypeStyle::Small.size(cx)).font_weight(FontWeight::SEMIBOLD).text_color(tones.warn).child("changes asked"))
+            .child(div().text_size(ui::kit::scale::TypeStyle::Title.size(cx)).font_weight(FontWeight::MEDIUM).child(file.to_string()))
+            .child(div().text_size(ui::kit::scale::TypeStyle::Small.size(cx)).font_weight(FontWeight::MEDIUM).text_color(tones.warn).child("changes asked"))
             .child(div().flex_1())
             .child(div().font_family(mono.clone()).text_size(ui::kit::scale::TypeStyle::Caption.size(cx)).text_color(tones.faint).child(finding_counts(findings)));
         let rows: Vec<AnyElement> = findings

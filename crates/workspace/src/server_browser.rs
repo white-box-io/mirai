@@ -5,7 +5,7 @@
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
-use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{Icon, Sizable as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use office::Connection;
@@ -16,7 +16,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::SystemTime;
 
+use crate::drawer::{loading_note, state_note};
 use crate::fuzzy::fuzzy_match;
+use crate::settings_kit::CONTROL_HEIGHT;
 use crate::{MiraiWindow, NoticeExt as _};
 
 const SHEET_WIDTH: Pixels = px(420.);
@@ -343,10 +345,20 @@ fn group_by_folder(results: &[String]) -> Vec<(&str, Vec<&String>)> {
 
 impl Render for ServerBrowser {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.theme().clone();
+        let palette = ::theme::palette(cx);
         let message = self.empty_message();
-        let is_error = self.connect_error.is_some();
         let count = self.rows.len();
+        let body = match message.filter(|_| count == 0) {
+            Some(message) => self.render_message(message, cx),
+            None => div()
+                .relative()
+                .flex_1()
+                .min_h_0()
+                .child(uniform_list("server-rows", count, cx.processor(|this, range, _, cx| this.render_rows(range, cx))).track_scroll(&self.scroll).size_full())
+                .vertical_scrollbar(&self.scroll)
+                .into_any_element(),
+        };
+        let error_line = self.connect_error.clone().filter(|_| count > 0);
         v_flex()
             .size_full()
             .gap_2()
@@ -355,7 +367,7 @@ impl Render for ServerBrowser {
                 div()
                     .id("server-address")
                     .text_xs()
-                    .text_color(theme.muted_foreground)
+                    .text_color(palette.text_muted)
                     .truncate()
                     .child(self.address())
                     .tooltip({
@@ -365,15 +377,26 @@ impl Render for ServerBrowser {
             )
             .child(Input::new(&self.search))
             .child(self.render_toolbar(cx))
-            .when_some(message, |column, message| column.child(div().p_2().text_sm().text_color(if is_error { theme.danger } else { theme.muted_foreground }).child(message)))
-            .child(
-                div()
-                    .relative()
-                    .flex_1()
-                    .min_h_0()
-                    .child(uniform_list("server-rows", count, cx.processor(|this, range, _, cx| this.render_rows(range, cx))).track_scroll(&self.scroll).size_full())
-                    .vertical_scrollbar(&self.scroll),
-            )
+            .when_some(error_line, |column, line| column.child(div().p_2().text_sm().text_color(palette.red).child(line)))
+            .child(body)
+    }
+}
+
+impl ServerBrowser {
+    fn render_message(&self, message: String, cx: &mut Context<Self>) -> AnyElement {
+        if self.connect_error.is_some() {
+            let retry = Button::new("server-retry").outline().h(CONTROL_HEIGHT).label("Retry").on_click(cx.listener(|this, _, _, cx| {
+                this.connect_error = None;
+                this.loading.insert(String::new());
+                this.connect(cx);
+                cx.notify();
+            }));
+            return state_note("warning", message, Some(retry.into_any_element()), cx).into_any_element();
+        }
+        if self.loading.contains("") {
+            return loading_note(message, cx).into_any_element();
+        }
+        state_note("folder", message, None, cx).into_any_element()
     }
 }
 

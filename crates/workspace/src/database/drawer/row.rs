@@ -118,7 +118,7 @@ impl MiraiWindow {
             .items_center()
             .border_b_1()
             .border_color(theme.border)
-            .child(v_flex().flex_1().min_w_0().child(div().text_xs().font_weight(FontWeight::SEMIBOLD).child(title.0)).child(div().text_xs().text_color(theme.muted_foreground).truncate().child(title.1)))
+            .child(v_flex().flex_1().min_w_0().child(div().text_xs().font_weight(FontWeight::MEDIUM).child(title.0)).child(div().text_xs().text_color(theme.muted_foreground).truncate().child(title.1)))
             .child(Button::new("db-row-prev").ghost().with_size(ui::ICON_BUTTON).icon(ui::mirai_icon("arrow-up")).tooltip("Previous row").on_click(cx.listener(move |this, _, _, cx| this.step_row(index, false, cx))))
             .child(Button::new("db-row-next").ghost().with_size(ui::ICON_BUTTON).icon(ui::mirai_icon("arrow-down")).tooltip("Next row").on_click(cx.listener(move |this, _, _, cx| this.step_row(index, true, cx))))
     }
@@ -149,14 +149,13 @@ impl MiraiWindow {
             .px_3()
             .py_1()
             .gap_1()
-            .child(h_flex().gap_2().items_baseline().child(div().text_xs().font_weight(FontWeight::SEMIBOLD).child(field.name.clone())).child(div().text_xs().text_color(theme.muted_foreground).child(field.column_type.clone())))
+            .child(h_flex().gap_2().items_baseline().child(div().text_xs().font_weight(FontWeight::MEDIUM).child(field.name.clone())).child(div().text_xs().text_color(theme.muted_foreground).child(field.column_type.clone())))
             .child(h_flex().gap_1().items_center().child(value_box).child(copy_button))
     }
 
     fn render_row_field_list(&self, fields: Vec<RowField>, cx: &mut Context<Self>) -> AnyElement {
-        let muted = cx.theme().muted_foreground;
         if fields.is_empty() {
-            return div().p_3().text_xs().text_color(muted).child("No column matches.").into_any_element();
+            return crate::drawer::state_note("search", "No column matches.", None, cx).into_any_element();
         }
         let rows = fields.iter().map(|field| Self::render_row_field(field, cx)).collect::<Vec<_>>();
         v_flex().id("db-row-fields").size_full().overflow_y_scrollbar().children(rows).into_any_element()

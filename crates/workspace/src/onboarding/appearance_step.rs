@@ -72,7 +72,7 @@ impl MiraiWindow {
             .child(swatch)
             .child(div().text_size(ui::synara::ui_lg_size(cx)).text_color(theme.foreground).child(label))
             .on_click(cx.listener(move |this, _, window, cx| this.onboarding_do(Action::ChooseAppearance(appearance), window, cx)));
-        let ring = if selected { live_color() } else { gpui_kit::transparent_black() };
+        let ring = if selected { live_color(cx) } else { gpui_kit::transparent_black() };
         v_flex().rounded(ui::kit::tokens::radius_2xl()).border_2().border_color(ring).child(card).into_any_element()
     }
 

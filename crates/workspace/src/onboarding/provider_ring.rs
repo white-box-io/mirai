@@ -115,7 +115,7 @@ pub(super) fn render_ring(ring: Ring, is_live: &dyn Fn(&str) -> bool, window: &W
 
     let theme = cx.theme();
     let painted_nodes = nodes.clone();
-    let (foreground, live) = (theme.foreground, live_color());
+    let (foreground, live) = (theme.foreground, live_color(cx));
     let strokes = canvas(
         |_, _, _| {},
         move |bounds, _, window, _| paint_scene(bounds, scale, elapsed_ms, &painted_nodes, foreground, live, window),

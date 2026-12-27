@@ -2,9 +2,9 @@
 
 use std::path::Path;
 
-use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{ActiveTheme as _, Sizable as _, StyledExt as _, h_flex};
+use gpui_kit::component::h_flex;
 use gpui_kit::*;
+use ui::kit::shell::icon_button::small_icon_button;
 
 use crate::open_external::open_in_default_program;
 
@@ -24,30 +24,24 @@ pub fn format_file_size(bytes: u64) -> String {
 }
 
 pub fn render_toolbar(path: &Path, subtitle: Option<String>, controls: Vec<AnyElement>, cx: &App) -> AnyElement {
-    let theme = cx.theme();
+    let palette = theme::palette(cx);
     let name = path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_else(|| "File".to_string());
     let external_path = path.to_path_buf();
     h_flex()
         .w_full()
         .flex_none()
         .h(px(36.))
-        .px_3()
+        .pl(px(14.))
+        .pr(px(6.))
         .gap_2()
         .items_center()
         .border_b_1()
-        .border_color(theme.border)
-        .bg(theme.background)
-        .child(div().text_xs().font_semibold().text_color(theme.foreground).truncate().child(name))
-        .children(subtitle.map(|text| div().text_xs().text_color(theme.muted_foreground).truncate().child(text)))
+        .border_color(palette.line)
+        .bg(palette.panel)
+        .child(div().text_xs().font_weight(FontWeight::MEDIUM).text_color(palette.text).truncate().child(name))
+        .children(subtitle.map(|text| div().text_xs().text_color(palette.text_muted).truncate().child(text)))
         .child(div().flex_1())
         .children(controls)
-        .child(
-            Button::new("media-open-external")
-                .ghost()
-                .small()
-                .icon(ui::mirai_icon("external-link").size(ui::kit::tokens::ICON_14))
-                .tooltip("Open in default app")
-                .on_click(move |_, _, _| open_in_default_program(&external_path)),
-        )
+        .child(small_icon_button("media-open-external", "external-link", cx).tooltip("Open in default app").on_click(move |_, _, _| open_in_default_program(&external_path)))
         .into_any_element()
 }

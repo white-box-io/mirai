@@ -54,7 +54,7 @@ impl MiraiWindow {
                             .gap_2()
                             .items_center()
                             .child(avatar(&request.post.from, hue_of(request.team, &request.post.from), px(20.), cx))
-                            .child(div().text_size(ui::kit::scale::TypeStyle::Body.size(cx)).font_weight(FontWeight::SEMIBOLD).child(format!("{} wants to add {}", request.post.from, request.name))),
+                            .child(div().text_size(ui::kit::scale::TypeStyle::Body.size(cx)).font_weight(FontWeight::MEDIUM).child(format!("{} wants to add {}", request.post.from, request.name))),
                     )
                     .child(div().text_size(ui::kit::scale::TypeStyle::Body.size(cx)).text_color(theme.muted_foreground).line_clamp(3).child(detail))
                     .child(footer),

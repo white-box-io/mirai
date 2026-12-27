@@ -4,9 +4,8 @@
 use gpui_kit::component::scroll::ScrollableElement as _;
 use agent::brain;
 use agent::project_memory::estimate_tokens;
-use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::sheet::Sheet;
-use gpui_kit::component::{ActiveTheme as _, Sizable as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -60,18 +59,19 @@ fn rules_row(which: Rules, index: usize, name: &str, note: &str, tokens: usize, 
                 .child(div().text_xs().text_color(theme.muted_foreground).truncate().child(note.to_string())),
         )
         .child(div().flex_none().text_xs().text_color(theme.muted_foreground).when(empty, |text| text.opacity(0.7)).child(if empty { "empty".to_string() } else { format!("{} tok", tokens_label(tokens)) }))
-        .child(Button::new(("memory-edit", index)).ghost().with_size(ui::ICON_BUTTON).icon(ui::mirai_icon("pencil")).tooltip("Edit").on_click(move |_, window, cx| {
+        .child(ui::kit::shell::icon_button::small_icon_button(("memory-edit", index), "pencil", cx).tooltip("Edit").on_click(move |_, window, cx| {
             view.update(cx, |this, cx| this.edit_rules(which, folder.clone(), window, cx))
         }))
 }
 
 fn fill_sheet(sheet: Sheet, folder: &str, global_tokens: usize, project_tokens: usize, view: &Entity<MiraiWindow>, cx: &App) -> Sheet {
     let theme = cx.theme();
+    let palette = ::theme::palette(cx);
     let rows = v_flex()
-        .rounded(theme.radius_lg)
+        .rounded(ui::kit::tokens::radius_xl())
         .border_1()
-        .border_color(theme.border)
-        .bg(theme.list_hover)
+        .border_color(palette.line)
+        .bg(palette.raised)
         .overflow_hidden()
         .child(rules_row(Rules::Global, 0, "Global rules", "Every thread, every project", global_tokens, folder, view, cx))
         .child(rules_row(Rules::Project, 1, "Project rules", "Every thread in this project", project_tokens, folder, view, cx));

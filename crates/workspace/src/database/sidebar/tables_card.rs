@@ -1,6 +1,7 @@
-use super::card::card_note;
 use crate::database::prelude::*;
 use crate::database::table_menu::table_menu;
+use crate::drawer::{list_row, loading_note, meta_text, state_note};
+use crate::settings_kit::CONTROL_HEIGHT;
 
 const TABLE_LIST_MAX_HEIGHT: Pixels = px(360.);
 
@@ -29,15 +30,14 @@ impl MiraiWindow {
         let (loading, has_connection) = (side.loading_tables, side.connection.is_some());
         let mut list = v_flex().id("db-tables-list").max_h(TABLE_LIST_MAX_HEIGHT).overflow_y_scrollbar().p_1();
         if loading {
-            list = list.child(h_flex().p_2().gap_2().items_center().text_xs().text_color(theme.muted_foreground).child(ui::spinner(theme.muted_foreground)).child("Loading tables…"));
+            list = list.child(loading_note("Loading tables…", cx));
         } else if !has_connection {
-            list = list.child(card_note("Pick a connection and a database.", cx));
+            list = list.child(state_note("database", "Pick a connection and a database.", None, cx));
         } else if total == 0 {
-            list = list.child(card_note("No tables in this database.", cx)).child(
-                div().px_2().pb_2().child(Button::new("db-tables-retry").outline().icon(ui::mirai_icon("refresh")).label("Retry").on_click(cx.listener(|this, _, _, cx| this.load_tables(false, cx)))),
-            );
+            let retry = Button::new("db-tables-retry").outline().h(CONTROL_HEIGHT).icon(ui::mirai_icon("refresh")).label("Retry").on_click(cx.listener(|this, _, _, cx| this.load_tables(false, cx)));
+            list = list.child(state_note("database", "No tables in this database.", Some(retry.into_any_element()), cx));
         } else if names.is_empty() {
-            list = list.child(card_note("No table matches.", cx));
+            list = list.child(state_note("search", "No table matches.", None, cx));
         }
         for name in &names {
             list = list.child(self.render_table_row(name, cx));
@@ -50,27 +50,17 @@ impl MiraiWindow {
 
     /// One table line, shared by the Tables and Pinned cards.
     pub(crate) fn render_table_row(&self, name: &str, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme().clone();
+        let muted = ::theme::palette(cx).text_muted;
         let view = cx.entity();
         let selected = self.mysql.table.as_deref() == Some(name);
         let pinned = self.is_pinned(name);
         let count = self.mysql.main.table_rows.get(name).map(|raw| row_count_label(raw)).unwrap_or_default();
         let templates = self.mysql.page.templates.clone();
         let (click_name, menu_name) = (name.to_string(), name.to_string());
-        h_flex()
-            .id(SharedString::from(format!("db-table-{name}")))
-            .h(theme::sizes::ROW_HEIGHT)
-            .px_2()
-            .gap_2()
-            .items_center()
-            .rounded(theme.radius)
-            .text_sm()
-            .cursor_pointer()
-            .when(selected, |row| row.bg(theme.list_active))
-            .when(!selected, |row| row.hover(|style| style.bg(theme.list_hover)))
-            .child(ui::mirai_icon("layout").small().text_color(theme.muted_foreground))
+        list_row(SharedString::from(format!("db-table-{name}")), selected, cx)
+            .child(ui::mirai_icon("layout").text_color(muted))
             .child(div().flex_1().min_w_0().truncate().child(name.to_string()))
-            .child(div().text_xs().text_color(theme.muted_foreground).child(count))
+            .child(meta_text(count, cx))
             .on_click(cx.listener(move |this, _, window, cx| this.open_table_tab(click_name.clone(), window, cx)))
             .context_menu(move |menu, _, _| table_menu(menu, &view, &menu_name, pinned, &templates))
     }

@@ -183,7 +183,7 @@ impl BrainView {
                     .items_center()
                     .min_w_0()
                     .child(ui::mirai_icon("folder").size(px(12.)).flex_none().text_color(accent))
-                    .child(div().flex_none().max_w(px((w * 0.55).max(40.))).truncate().text_xs().font_weight(FontWeight::SEMIBOLD).text_color(theme.foreground).child(child.name.clone()))
+                    .child(div().flex_none().max_w(px((w * 0.55).max(40.))).truncate().text_xs().font_weight(FontWeight::MEDIUM).text_color(theme.foreground).child(child.name.clone()))
                     .child(div().flex_1().min_w_0().truncate().text_xs().text_color(theme.muted_foreground).child(detail))
                     .when(activity > 0, |row| row.child(activity_badge(activity, true, &theme))),
             )
@@ -250,7 +250,7 @@ impl BrainView {
                                 .items_center()
                                 .min_w_0()
                                 .when(folder && w >= 70., |row| row.child(ui::mirai_icon("folder").size(px(12.)).flex_none().text_color(theme.muted_foreground)))
-                                .child(div().min_w_0().truncate().text_xs().when(folder, |name| name.font_weight(FontWeight::SEMIBOLD)).text_color(theme.foreground).child(child.name.clone())),
+                                .child(div().min_w_0().truncate().text_xs().when(folder, |name| name.font_weight(FontWeight::MEDIUM)).text_color(theme.foreground).child(child.name.clone())),
                         )
                         .when(show_detail, |stack| stack.child(div().min_w_0().truncate().text_xs().text_color(theme.muted_foreground).child(detail)))
                         .when_some(purpose, |stack, purpose| stack.child(div().min_w_0().text_xs().line_clamp(2).text_color(theme.foreground.opacity(0.75)).child(purpose))),

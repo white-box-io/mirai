@@ -48,7 +48,7 @@ impl MiraiWindow {
                 .gap(px(6.))
                 .items_baseline()
                 .pb(px(8.))
-                .child(div().text_size(ui::kit::scale::TypeStyle::Body.size(cx)).font_weight(FontWeight::SEMIBOLD).text_color(heading_color(kind, cx)).child(kind.heading()))
+                .child(div().text_size(ui::kit::scale::TypeStyle::Body.size(cx)).font_weight(FontWeight::MEDIUM).text_color(heading_color(kind, cx)).child(kind.heading()))
                 .child(div().font_family(mono.clone()).text_size(ui::kit::scale::TypeStyle::Caption.size(cx)).text_color(tones.faint).child(notes.len().to_string()));
             let mut rows = v_flex().w_full().border_t_1().border_color(tones.line);
             for note in notes {
@@ -57,7 +57,7 @@ impl MiraiWindow {
             column = column.child(v_flex().w_full().child(heading).child(rows));
         }
         if live.is_empty() {
-            column = column.child(div().text_size(ui::kit::scale::TypeStyle::Body.size(cx)).text_color(theme.muted_foreground).child("No notes yet. Add a decision, a fact or a to-do below; members add theirs as they work."));
+            column = column.child(crate::drawer::state_note("file-text", "No notes yet. Add a decision, a fact or a to-do below; members add theirs as they work.", None, cx));
         }
         div().id("team-notes").size_full().overflow_y_scrollbar().child(column)
     }

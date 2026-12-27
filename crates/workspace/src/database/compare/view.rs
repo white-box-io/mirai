@@ -138,7 +138,7 @@ impl MiraiWindow {
         if compare.running {
             let (done, total, name) = compare.progress.lock().map(|slot| slot.clone()).unwrap_or_default();
             let text = format!("Comparing {} of {total}  {name}", (done + 1).min(total.max(1)));
-            return list.child(h_flex().gap_2().p_3().items_center().text_xs().text_color(cx.theme().muted_foreground).child(ui::spinner(cx.theme().muted_foreground)).child(text));
+            return list.child(crate::drawer::loading_note(text, cx));
         }
         if !compare.rows.is_empty() {
             let shown: Vec<&CompareRow> = compare.rows.iter().filter(|row| row.matches(compare.filter) && named(&row.database)).collect();
@@ -152,7 +152,7 @@ impl MiraiWindow {
         }
         let candidates: Vec<&String> = compare.databases.iter().filter(|name| Some(name.as_str()) != compare.reference.as_deref() && named(name)).collect();
         if compare.loading_databases {
-            return list.child(settings_kit::empty_state("Loading local databases…", cx));
+            return list.child(crate::drawer::loading_note("Loading local databases…", cx));
         }
         if candidates.is_empty() {
             return list.child(settings_kit::empty_state("No local databases here yet. Pull one, or import a .sql file.", cx));

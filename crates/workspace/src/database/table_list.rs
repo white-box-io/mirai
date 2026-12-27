@@ -25,11 +25,11 @@ impl MiraiWindow {
             })));
         let mut list = v_flex().id("db-tables").w_full().max_h(px(480.)).overflow_y_scrollbar().p_1();
         if self.mysql.main.loading_tables {
-            list = list.child(h_flex().p_2().gap_2().items_center().text_xs().text_color(theme.muted_foreground).child(ui::spinner(theme.muted_foreground)).child("Loading tables…"));
+            list = list.child(crate::drawer::loading_note("Loading tables…", cx));
         } else if tables.is_empty() {
-            list = list.child(div().p_2().text_xs().text_color(theme.muted_foreground).child("No tables. Pick a database."));
+            list = list.child(crate::drawer::state_note("database", "No tables. Pick a database.", None, cx));
         } else if shown.is_empty() {
-            list = list.child(div().p_2().text_xs().text_color(theme.muted_foreground).child("No table matches."));
+            list = list.child(crate::drawer::state_note("search", "No table matches.", None, cx));
         }
         for table in shown {
             let selected = if checkable { self.mysql.picked.contains(table) } else { self.mysql.table.as_deref() == Some(table.as_str()) };

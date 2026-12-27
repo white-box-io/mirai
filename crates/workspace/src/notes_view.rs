@@ -9,9 +9,11 @@ use gpui_kit::component::text::TextView;
 use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use ui::kit::settings::settings_empty_state;
+use ui::kit::shell::icon_button::small_icon_button;
 use ui::kit::tokens;
 
+use crate::drawer::{list_row, meta_text, state_note};
+use crate::settings_kit::CONTROL_HEIGHT;
 use crate::sidebar::relative_time;
 use crate::todo_view::TodoView;
 
@@ -104,40 +106,32 @@ impl TodoView {
     }
 
     fn render_note_list(&self, full_width: bool, cx: &mut Context<Self>) -> AnyElement {
-        let theme = cx.theme().clone();
+        let palette = ::theme::palette(cx);
         let selected_id = self.note.as_ref().map(|note| note.id);
         let notes: Vec<(u64, String, bool, u64)> = self.store.ordered_notes(&self.filter.query).into_iter().map(|note| (note.id, note.title.clone(), note.pinned, note.updated)).collect();
         let rows = notes.into_iter().map(|(id, title, pinned, updated)| {
             let shown_title = if title.trim().is_empty() { "Untitled".to_string() } else { title };
-            let hover_fill = tokens::row_hover(cx);
-            h_flex()
-                .id(("todo-note-row", id as usize))
-                .h(px(34.))
-                .px_3()
-                .gap_2()
-                .items_center()
-                .cursor_pointer()
-                .when(selected_id == Some(id), |row| row.bg(tokens::sidebar_selected(cx)))
-                .hover(move |style| style.bg(hover_fill))
+            list_row(("todo-note-row", id as usize), selected_id == Some(id), cx)
                 .on_click(cx.listener(move |this, _, window, cx| this.open_note(id, window, cx)))
-                .children(pinned.then(|| ui::mirai_icon("pin").size(tokens::ICON_12).text_color(theme.primary)))
-                .child(div().flex_1().min_w_0().truncate().text_size(tokens::text_ui(cx)).child(shown_title))
-                .child(div().flex_none().text_size(tokens::text_ui_sm(cx)).text_color(theme.muted_foreground).child(relative_time(now_seconds().saturating_sub(updated))))
+                .children(pinned.then(|| ui::mirai_icon("pin").text_color(palette.text_muted)))
+                .child(div().flex_1().min_w_0().truncate().child(shown_title))
+                .child(meta_text(relative_time(now_seconds().saturating_sub(updated)), cx))
         });
         let empty = self.store.notes.is_empty();
-        let list = v_flex().w_full().children(rows);
+        let list = v_flex().w_full().px(px(6.)).py(px(4.)).children(rows);
         v_flex()
             .flex_none()
             .when(full_width, |column| column.w_full())
             .when(!full_width, |column| column.w(LIST_WIDTH).border_r_1().border_color(ui::synara::inset_border(cx)))
             .h_full()
-            .child(div().id("todo-note-list").flex_1().min_h_0().overflow_y_scrollbar().child(list).when(empty, |scroll| scroll.child(div().py_8().child(settings_empty_state("No notes yet", "Press C or New to write one.", cx)))))
+            .child(div().id("todo-note-list").flex_1().min_h_0().overflow_y_scrollbar().child(list).when(empty, |scroll| scroll.child(state_note("file-text", "No notes yet. Press C or New to write one.", None, cx))))
             .into_any_element()
     }
 
     fn render_note_editor(&self, narrow: bool, cx: &mut Context<Self>) -> AnyElement {
         let Some(note_inputs) = self.note.as_ref() else {
-            return div().flex_1().min_w_0().child(div().py_10().child(settings_empty_state("No note open", "Pick a note on the left, or create a new one.", cx))).into_any_element();
+            let create = Button::new("todo-note-create").outline().h(CONTROL_HEIGHT).label("New note").on_click(cx.listener(|this, _, window, cx| this.new_note(window, cx)));
+            return v_flex().flex_1().min_w_0().h_full().child(state_note("file-text", "No note open. Pick a note on the left, or create a new one.", Some(create.into_any_element()), cx)).into_any_element();
         };
         let Some(note) = self.store.note(note_inputs.id).cloned() else { return div().into_any_element() };
         let id = note.id;
@@ -155,14 +149,14 @@ impl TodoView {
             .items_center()
             .border_b_1()
             .border_color(ui::synara::inset_border(cx))
-            .children(narrow.then(|| Button::new("todo-note-back").ghost().with_size(ui::ICON_BUTTON).icon(ui::mirai_icon("chevron-left").size(tokens::ICON_16)).tooltip("Back to notes").on_click(cx.listener(|this, _, _, cx| {
+            .children(narrow.then(|| small_icon_button("todo-note-back", "chevron-left", cx).tooltip("Back to notes").on_click(cx.listener(|this, _, _, cx| {
                 this.note = None;
                 cx.notify();
             }))))
             .child(div().flex_1().min_w_0().child(Input::new(&note_inputs.title).appearance(false).text_size(tokens::TEXT_LG)))
             .child(Button::new("todo-note-preview").ghost().label(if note_inputs.preview { "Edit" } else { "Preview" }).on_click(cx.listener(|this, _, _, cx| this.toggle_note_preview(cx))))
             .child(Button::new("todo-note-pin").ghost().with_size(ui::ICON_BUTTON).icon(ui::mirai_icon("pin").size(tokens::ICON_16).text_color(if note.pinned { cx.theme().primary } else { cx.theme().muted_foreground })).tooltip(if note.pinned { "Unpin" } else { "Pin" }).on_click(cx.listener(move |this, _, _, cx| this.toggle_pin(id, cx))))
-            .child(Button::new("todo-note-delete").ghost().with_size(ui::ICON_BUTTON).icon(ui::mirai_icon("trash").size(tokens::ICON_16)).tooltip("Delete note").on_click(cx.listener(move |this, _, _, cx| this.delete_note(id, cx))));
+            .child(small_icon_button("todo-note-delete", "trash", cx).tooltip("Delete note").on_click(cx.listener(move |this, _, _, cx| this.delete_note(id, cx))));
         v_flex().flex_1().min_w_0().h_full().child(header).child(div().id("todo-note-body").flex_1().min_h_0().overflow_y_scrollbar().child(div().p_4().child(editor))).into_any_element()
     }
 
