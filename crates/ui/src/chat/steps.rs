@@ -37,6 +37,22 @@ impl StepState {
     }
 }
 
+/// The change an edit step made, found by the path in its input or title.
+pub fn change_for_tool<'a>(changes: &'a [FileChange], details: &ToolDetails, title: &str) -> Option<&'a FileChange> {
+    let named = details.input.trim().replace('\\', "/");
+    let title = title.replace('\\', "/");
+    changes.iter().find(|change| {
+        let path = change.path.replace('\\', "/");
+        !path.is_empty() && ((!named.is_empty() && (path.ends_with(&named) || named.ends_with(&path) || named.contains(&path))) || title.contains(&path) || title.ends_with(path.rsplit('/').next().unwrap_or(&path)))
+    })
+}
+
+/// A folder shortened to its last two parts: "…/src/thread".
+pub fn short_folder(folder: &str) -> String {
+    let parts: Vec<&str> = folder.split(['/', '\\']).filter(|part| !part.is_empty()).collect();
+    if parts.len() <= 2 { parts.join("/") } else { format!("…/{}", parts[parts.len() - 2..].join("/")) }
+}
+
 /// The steps stacked on the rail: a 1 px line behind the markers, from the first to the last.
 pub fn step_rail(steps: Vec<AnyElement>, cx: &App) -> Div {
     let line = theme::palette(cx).line_strong;
@@ -100,7 +116,9 @@ pub fn step_line(id: impl Into<ElementId>, line: StepLine, open: bool, on_click:
         .when_some(on_click, |words, on_click| words.cursor_pointer().hover(move |style| style.bg(hover)).on_click(move |event, window, cx| on_click(event, window, cx)))
         .child(div().flex_none().text_color(palette.text_muted).child(line.verb))
         .child({
-            let object = div().min_w_0().truncate().text_color(palette.text).font_weight(FontWeight::MEDIUM).child(line.object.clone());
+            // A file's name stays whole; its folder gives way first.
+            let has_detail = line.detail.is_some();
+            let object = div().min_w_0().truncate().when(has_detail, |object| object.flex_none().max_w(relative(0.6))).text_color(palette.text).font_weight(FontWeight::MEDIUM).child(line.object.clone());
             match line.on_object {
                 Some(on_object) => object
                     .id(SharedString::from(format!("step-object-{}", line.object)))
@@ -215,8 +233,13 @@ pub fn step_body(kind: &str, folder: &str, details: &ToolDetails, change: Option
     if details.is_empty() {
         return None;
     }
+    // An edit with no diff to show: its output is only the file's path again, which the line already says.
+    if matches!(kind, "edit" | "delete" | "move") && !failed && details.output.trim().lines().count() <= 1 {
+        return None;
+    }
     if kind == "execute" && !details.input.trim().is_empty() {
-        return Some(terminal_well(folder, &details.input, &details.output, failed, cx).into_any_element());
+        let command = super::tool_row::clean_command(&details.input);
+        return Some(terminal_well(folder, &command, &details.output, failed, cx).into_any_element());
     }
     Some(io_well(details, cx).into_any_element())
 }

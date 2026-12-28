@@ -97,9 +97,25 @@ pub fn summary(items: &[ChatItem], steps: &[usize], tool_count: usize, running: 
         ChatItem::Thought(text) | ChatItem::Agent(text) | ChatItem::Note(text) => text.lines().find(|line| !line.trim().is_empty()).map(str::to_string),
         _ => None,
     });
-    match latest {
-        Some(latest) => format!("Working · {latest}"),
-        None => format!("Working · {counts}"),
+    // The newest step, said short: a file's name, not its whole path.
+    match latest.map(|latest| short_latest(&latest)) {
+        Some(latest) if !latest.is_empty() => format!("Working · {latest}"),
+        _ => format!("Working · {counts}"),
+    }
+}
+
+fn short_latest(title: &str) -> String {
+    let title = title.trim();
+    if let Some((tool, _)) = ui::chat::mcp_tool_name(title) {
+        return tool;
+    }
+    let cleaned = ui::chat::clean_command(title);
+    match cleaned.split_once(' ') {
+        Some((verb, rest)) if !rest.contains(' ') && (rest.contains('/') || rest.contains('\\')) => {
+            format!("{verb} {}", rest.rsplit(['/', '\\']).next().unwrap_or(rest))
+        }
+        None if cleaned.contains('/') || cleaned.contains('\\') => cleaned.rsplit(['/', '\\']).next().unwrap_or(&cleaned).to_string(),
+        _ => cleaned,
     }
 }
 

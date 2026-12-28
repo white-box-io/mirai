@@ -51,13 +51,20 @@ fn verb(kind: &str, title: &str) -> String {
         "search" => "Searched",
         "fetch" => "Fetched",
         "think" => "Thought",
+        _ if ui::chat::mcp_tool_name(title).is_some() => "Used",
         _ => title.split_whitespace().next().unwrap_or("Used"),
     };
     word.to_string()
 }
 
 /// What the step acted on: the one-line input, else the title without its first word.
-fn target(title: &str, details: &ToolDetails) -> String {
+fn target(kind: &str, title: &str, details: &ToolDetails) -> String {
+    if let Some((tool, server)) = ui::chat::mcp_tool_name(title) {
+        return format!("{tool} · {server}");
+    }
+    if kind == "execute" && !details.input.trim().is_empty() {
+        return ui::chat::clean_command(details.input.lines().next().unwrap_or_default());
+    }
     let input = details.input.trim();
     if !input.is_empty() && !input.contains('\n') && input.len() < 200 {
         return input.to_string();
@@ -92,7 +99,7 @@ pub fn step_of(item: &ChatItem, index: usize, changes: &[FileChange]) -> Option<
         ChatItem::Tool { id, title, kind, status, details } => {
             let edits = matches!(kind.as_str(), "edit" | "delete" | "move");
             let change = edits.then(|| change_for_tool(changes, details, title).cloned()).flatten();
-            StepData::Tool { id: id.clone(), kind: kind.clone(), verb: verb(kind, title), target: target(title, details), status: status.clone(), details: details.clone(), change }
+            StepData::Tool { id: id.clone(), kind: kind.clone(), verb: verb(kind, title), target: target(kind, title, details), status: status.clone(), details: details.clone(), change }
         }
         ChatItem::Thought(text) => StepData::Thought(text.clone()),
         ChatItem::Agent(text) => StepData::Text(index, text.clone()),
@@ -231,7 +238,7 @@ fn tool_line(line_id: String, verb: &str, target: &str, status: &str, details: &
         state,
         verb: verb.to_string().into(),
         object: name.into(),
-        detail: folder.map(SharedString::from),
+        detail: folder.map(|folder| SharedString::from(ui::chat::steps::short_folder(&folder))),
         meta,
         tag: (state == StepState::Failed).then(|| SharedString::from("Failed")),
         on_object,
@@ -249,7 +256,7 @@ mod tests {
         assert_eq!(verb("execute", "Run cargo"), "Ran");
         assert_eq!(verb("other", "Task strip"), "Task");
         let details = ToolDetails { input: "crates/mmwm/src/cache.rs".into(), output: String::new() };
-        assert_eq!(target("Read file", &details), "crates/mmwm/src/cache.rs");
+        assert_eq!(target("read", "Read file", &details), "crates/mmwm/src/cache.rs");
         assert_eq!(split_path("crates\\mmwm\\src\\cache.rs"), ("cache.rs".to_string(), Some("crates/mmwm/src".to_string())));
         assert_eq!(split_path("cargo test -p mmwm"), ("cargo test -p mmwm".to_string(), None));
     }

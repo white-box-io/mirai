@@ -63,6 +63,41 @@ pub fn done_tool_parts(title: &str, kind: &str) -> (String, String) {
     (verb, object.to_string())
 }
 
+/// A command without the shell's own path in front: `"C:\...\pwsh.exe" -NoProfile -Command "git status"` reads `git status`.
+pub fn clean_command(command: &str) -> String {
+    let mut rest = command.trim();
+    // The program itself, quoted or not, when it is a full path to a shell.
+    let (program, after) = if let Some(stripped) = rest.strip_prefix('"') {
+        match stripped.split_once('"') { Some((program, after)) => (program, after), None => return rest.to_string() }
+    } else {
+        rest.split_once(' ').unwrap_or((rest, ""))
+    };
+    let name = program.rsplit(['\\', '/']).next().unwrap_or(program).to_ascii_lowercase();
+    if !matches!(name.as_str(), "pwsh.exe" | "pwsh" | "powershell.exe" | "powershell" | "cmd.exe" | "cmd" | "bash" | "bash.exe" | "sh") {
+        return rest.to_string();
+    }
+    rest = after.trim();
+    loop {
+        let lower = rest.to_ascii_lowercase();
+        let flag = ["-noprofile", "-nologo", "-noninteractive", "-command", "-c", "/c", "/d", "/s", "-lc"].into_iter().find(|flag| lower.starts_with(flag) && lower[flag.len()..].starts_with(' '));
+        match flag { Some(flag) => rest = rest[flag.len()..].trim_start(), None => break }
+    }
+    let rest = rest.strip_prefix('"').and_then(|inner| inner.strip_suffix('"')).unwrap_or(rest);
+    if rest.is_empty() { command.trim().to_string() } else { rest.to_string() }
+}
+
+/// A tool from an MCP server, like `mirai-memory.rules_get` or `mcp__mirai-memory__rules_get`: ("rules get", "memory").
+pub fn mcp_tool_name(title: &str) -> Option<(String, String)> {
+    let title = title.trim();
+    if title.contains(' ') { return None; }
+    let (server, tool) = if let Some(rest) = title.strip_prefix("mcp__") { rest.split_once("__")? } else { title.split_once('.')? };
+    if server.is_empty() || tool.is_empty() || tool.contains('/') || tool.contains('\\') { return None; }
+    // "index.php" is a file, not a tool: a tool name has an underscore, or its server a dash.
+    if !title.starts_with("mcp__") && !tool.contains('_') && !server.contains('-') { return None; }
+    let server = server.strip_prefix("mirai-").unwrap_or(server).replace(['_', '-'], " ");
+    Some((tool.replace(['_', '-'], " "), server))
+}
+
 /// The path a file call's object ends with, to open it on a click.
 pub fn file_target<'a>(object: &'a str, kind: &str) -> Option<&'a str> {
     if !matches!(kind, "read" | "edit" | "delete" | "move") {
@@ -92,7 +127,17 @@ pub fn tool_step(id: SharedString, title: &str, kind: &str, status: &str, open_p
         _ => None,
     };
     let is_file = matches!(kind, "read" | "edit" | "delete" | "move");
-    let (object, detail) = if is_file { split_path(&object) } else { (object, None) };
+    let mcp = (!is_file).then(|| mcp_tool_name(title)).flatten();
+    let verb = if mcp.is_some() { (if state == StepState::Running { "Using" } else { "Used" }).to_string() } else { verb };
+    let (object, detail) = match mcp {
+        Some((tool, server)) => (tool, Some(server)),
+        None if is_file => {
+            let (name, folder) = split_path(&object);
+            (name, folder.map(|folder| super::steps::short_folder(&folder)))
+        }
+        None if kind == "execute" => (clean_command(&object), None),
+        None => (object, None),
+    };
     let line = StepLine {
         state,
         verb: verb.into(),
@@ -112,7 +157,16 @@ pub fn tool_row(id: SharedString, title: &str, kind: &str, status: &str, open_pa
 
 #[cfg(test)]
 mod tests {
-    use super::{file_target, live_tool_parts, split_path};
+    use super::{clean_command, file_target, live_tool_parts, mcp_tool_name, split_path};
+
+    #[::core::prelude::v1::test]
+    fn commands_and_mcp_tools_read_short() {
+        assert_eq!(clean_command("\"C:\\Apps\\pwsh.exe\" -NoProfile -Command \"git status\""), "git status");
+        assert_eq!(clean_command("cargo check"), "cargo check");
+        assert_eq!(mcp_tool_name("mirai-memory.rules_get"), Some(("rules get".to_string(), "memory".to_string())));
+        assert_eq!(mcp_tool_name("index.php"), None);
+        assert_eq!(mcp_tool_name("read the notes"), None);
+    }
 
     #[::core::prelude::v1::test]
     fn the_verb_is_not_said_twice() {

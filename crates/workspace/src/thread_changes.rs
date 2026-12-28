@@ -101,15 +101,6 @@ impl MiraiWindow {
             .label(if confirming { "Click again to revert" } else { "Revert" })
             .tooltip("Put this file back as it was before the thread (git checkpoint, else the last commit)")
             .on_click(cx.listener(move |this, _, _, cx| this.revert_file(path.clone(), thread_id.clone(), cx)));
-        let open_in_zed = Button::new(SharedString::from(format!("zed-{}", change.path))).ghost().small().label("Open in Zed").on_click({
-            let path = change.path.clone();
-            let hub = self.hub.clone();
-            move |_, _, _| {
-                if let Err(error) = zed_bridge::open_in_zed(&path) {
-                    hub.read().notice.replace(format!("could not open Zed: {error}"));
-                }
-            }
-        });
         let name = div()
             .id(SharedString::from(format!("change-path-{}", change.path)))
             .flex_1()
@@ -141,8 +132,7 @@ impl MiraiWindow {
             .child(name)
             .children(from_disk)
             .child(line_counts(change.added, change.removed, cx))
-            .child(revert)
-            .child(open_in_zed);
+            .child(revert);
         ui::chat_card(cx).child(head).child(lines).children(more)
     }
 

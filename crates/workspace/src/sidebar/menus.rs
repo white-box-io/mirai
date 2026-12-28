@@ -112,15 +112,6 @@ pub(super) fn project_menu(
     };
     let mut menu = menu
         .item(PopupMenuItem::new("New threads open here").on_click(send(|folder| ProjectCall::Select { folder })))
-        .item(PopupMenuItem::new("Open in Zed").on_click({
-            let folder = folder.to_string();
-            let hub = hub.clone();
-            move |_, _, _| {
-                if let Err(error) = zed_bridge::open_in_zed(&folder) {
-                    hub.read().notice.replace(format!("could not open Zed: {error}"));
-                }
-            }
-        }))
         .item(PopupMenuItem::new("Worker rules…").on_click({
             let view = view.clone();
             let folder = folder.to_string();

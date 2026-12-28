@@ -282,7 +282,8 @@ impl ChatList {
     fn row_content<V: ChatActions + 'static>(&self, row: usize, of: ChatListOf<V>, cx: &mut Context<V>) -> AnyElement {
         if let Some((index, item, sent_label, thread_id)) = self.plain_item_of_row(row) {
             if matches!(item, ChatItem::Tool { .. }) {
-                return self.tool_item(index, &item, &thread_id, row, of, cx);
+                let change = self.change_of(&item, &thread_id);
+                return self.tool_item(index, &item, change.as_ref(), &thread_id, row, of, cx);
             }
             let actions = message_actions(index, &item, &thread_id, &self.hub, self.reading_width, cx);
             return ui::chat_item(index, &item, sent_label, &thread_id, &self.open_path, actions, cx);
@@ -302,7 +303,7 @@ impl ChatList {
             },
             Some(Block::Steps { key, items: steps, tool_count }) => {
                 let running = (thread.state == ThreadState::Running || thread.queued_prompt.is_some()) && self.rows.is_in_last_reply(block_index);
-                self.render_step_group(&thread.items, &thread.id, *key, steps, *tool_count, running, row, of, cx).into_any_element()
+                self.render_step_group(&thread.items, &thread.changes, &thread.id, *key, steps, *tool_count, running, row, of, cx).into_any_element()
             }
             Some(Block::Notes(notes)) => notes_line(&thread.items, notes, cx).into_any_element(),
             None => div().into_any_element(),
@@ -325,7 +326,7 @@ impl ChatList {
 
     /// A folded reply: one clickable line; open, it lists the steps indented under it.
     #[allow(clippy::too_many_arguments)]
-    fn render_step_group<V: 'static>(&self, items: &[ChatItem], thread_id: &str, key: usize, steps: &[usize], tool_count: usize, running: bool, row: usize, of: ChatListOf<V>, cx: &mut Context<V>) -> impl IntoElement + use<V> {
+    fn render_step_group<V: 'static>(&self, items: &[ChatItem], changes: &[agent::changes::FileChange], thread_id: &str, key: usize, steps: &[usize], tool_count: usize, running: bool, row: usize, of: ChatListOf<V>, cx: &mut Context<V>) -> impl IntoElement + use<V> {
         let theme = cx.theme().clone();
         let open = self.open_groups.contains(&(thread_id.to_string(), key));
         
@@ -382,7 +383,11 @@ impl ChatList {
             for &index in steps {
                 if let Some(item) = items.get(index).filter(|item| !matches!(item, ChatItem::Note(_))) {
                     let chat_row = if matches!(item, ChatItem::Tool { .. }) {
-                        self.tool_item(index, item, thread_id, row, of, cx)
+                        let change = match item {
+                            ChatItem::Tool { title, kind, details, .. } if matches!(kind.as_str(), "edit" | "delete" | "move") => ui::chat::steps::change_for_tool(changes, details, title),
+                            _ => None,
+                        };
+                        self.tool_item(index, item, change, thread_id, row, of, cx)
                     } else {
                         h_flex().w_full().min_w_0().items_start().child(div().w(ui::chat::steps::STEP_MARK_WIDTH).flex_none()).child(div().flex_1().min_w_0().px(px(4.)).py(px(4.)).child(ui::chat_item(index, item, None, thread_id, &self.open_path, Vec::new(), cx))).into_any_element()
                     };
