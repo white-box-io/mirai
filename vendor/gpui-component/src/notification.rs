@@ -460,6 +460,8 @@ impl Render for Notification {
                     .when_some(content, |this, content| this.child(content)),
             )
             .when_some(action, |this, action| this.child(action))
+            // Mirai patch: lets the app lift native child windows (browser, webviews) out of the toast's way.
+            .child(gpui_base::overlay::probe().top_0().left_0())
             .child(
                 div()
                     .absolute()

@@ -58,7 +58,12 @@ impl MiraiWindow {
             .child(self.render_settings_nav(tab, window, cx))
             .child(content)
             .child(self.render_settings_close_button(cx));
-        Some(div().id("settings-overlay").absolute().inset_0().flex().items_center().justify_center().child(scrim).child(modal).into_any_element())
+        Some(div().id("settings-overlay").absolute().inset_0().flex().items_center().justify_center()
+            .child(ui::motion::fade_in(scrim, "settings-scrim-enter", ui::motion::POP_ENTER))
+            .child(ui::motion::enter(modal, "settings-modal-enter", ui::motion::PAGE_ENTER, ui::motion::Easing::EaseOutQuint, ui::motion::Start::Below(10.)))
+            // The browser page is a native window above GPUI: it steps aside while the modal covers it.
+            .child(crate::browser_overlay::overlay_probe())
+            .into_any_element())
     }
 
     fn render_settings_close_button(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {

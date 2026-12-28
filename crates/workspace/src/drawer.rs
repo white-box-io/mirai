@@ -215,8 +215,10 @@ impl MiraiWindow {
                 .inset_0()
                 .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, window, cx| this.resize_drawer(event.position.x, window, cx)))
                 .on_mouse_up(MouseButton::Left, cx.listener(|this, _, _, _| this.stop_drawer_resize()))
-                .child(scrim)
-                .child(panel)
+                .child(ui::motion::fade_in(scrim, "drawer-scrim-enter", ui::motion::POP_ENTER))
+                .child(ui::motion::slide_in_right(panel, "drawer-panel-enter", 24.))
+                // The browser page steps aside while the drawer and its scrim cover it.
+                .child(crate::browser_overlay::overlay_probe())
                 .into_any_element(),
         )
     }

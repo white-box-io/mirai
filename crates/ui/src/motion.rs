@@ -52,6 +52,22 @@ pub fn enter<E: Styled + IntoElement + 'static>(
         .into_any_element()
 }
 
+/// `element` fading in only, keeping its own position (safe for absolute scrims and overlays).
+pub fn fade_in<E: Styled + IntoElement + 'static>(element: E, id: impl Into<ElementId>, duration: Duration) -> AnyElement {
+    element
+        .with_animation(id, Animation::new(duration).with_easing(easing(Easing::EaseOutCubic)), |element, progress| element.opacity(progress.clamp(0., 1.)))
+        .into_any_element()
+}
+
+/// An absolute panel pinned with `right_0` coming in from the right edge.
+pub fn slide_in_right<E: Styled + IntoElement + 'static>(element: E, id: impl Into<ElementId>, offset: f32) -> AnyElement {
+    element
+        .with_animation(id, Animation::new(PANE_ENTER).with_easing(easing(Easing::EaseOutQuint)), move |element, progress| {
+            element.opacity(progress.clamp(0., 1.)).right(px(-offset * (1. - progress)))
+        })
+        .into_any_element()
+}
+
 /// The middle area's page coming in: a quick fade with a short rise, easing out (quint).
 pub fn page_enter<E: Styled + IntoElement + 'static>(element: E, id: impl Into<ElementId>) -> AnyElement {
     enter(element, id, PAGE_ENTER, Easing::EaseOutQuint, Start::Below(6.))

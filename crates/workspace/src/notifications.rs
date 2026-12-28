@@ -117,6 +117,8 @@ impl MiraiWindow {
         let center = &mut self.notice_center;
         center.previous_focus = previous_focus;
         center.open = true;
+        // Seeing the list counts as reading it, so the bell's count clears on open.
+        center.unread = 0;
         window.focus(&center.focus, cx);
         cx.notify();
     }
@@ -234,6 +236,8 @@ impl MiraiWindow {
                     ),
             )
             .child(list)
+            // The browser page and extension webviews step aside so the panel shows above them.
+            .child(crate::browser_overlay::overlay_probe())
     }
 
     fn render_notification_row(&self, index: usize, entry: &NoticeEntry, cx: &mut Context<Self>) -> impl IntoElement + use<> {
