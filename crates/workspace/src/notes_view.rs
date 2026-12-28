@@ -45,6 +45,7 @@ impl TodoView {
     }
 
     pub(crate) fn open_note(&mut self, id: u64, window: &mut Window, cx: &mut Context<Self>) {
+        self.flush_note_save();
         let Some(note) = self.store.note(id).cloned() else { return };
         let title = cx.new(|cx| InputState::new(window, cx).placeholder("Title").default_value(note.title.clone()));
         let body = cx.new(|cx| TextareaState::new(window, cx).auto_grow(12, 60).placeholder("Write in markdown").default_value(note.body.clone()));
@@ -77,11 +78,26 @@ impl TodoView {
                 note.body = body;
             }
         }
-        self.persist();
+        // Typing writes the file once after a short pause instead of on every key.
+        self.note_save = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(std::time::Duration::from_millis(400)).await;
+            let _ = this.update(cx, |this, _| {
+                this.note_save = None;
+                this.persist();
+            });
+        }));
         cx.notify();
     }
 
+    /// Writes a pending note edit now (before another note opens or the note goes away).
+    fn flush_note_save(&mut self) {
+        if self.note_save.take().is_some() {
+            self.persist();
+        }
+    }
+
     fn toggle_pin(&mut self, id: u64, cx: &mut Context<Self>) {
+        self.note_save = None;
         if let Some(note) = self.store.note_mut(id) {
             note.pinned = !note.pinned;
         }
@@ -90,6 +106,7 @@ impl TodoView {
     }
 
     fn delete_note(&mut self, id: u64, cx: &mut Context<Self>) {
+        self.note_save = None;
         self.store.remove_note(id);
         if self.note.as_ref().is_some_and(|note| note.id == id) {
             self.note = None;
@@ -124,14 +141,14 @@ impl TodoView {
             .when(full_width, |column| column.w_full())
             .when(!full_width, |column| column.w(LIST_WIDTH).border_r_1().border_color(palette.line))
             .h_full()
-            .child(div().id("todo-note-list").flex_1().min_h_0().overflow_y_scrollbar().child(list).when(empty, |scroll| scroll.child(state_note("file-text", "No notes yet. Press C or New to write one.", None, cx))))
+            .child(div().id("todo-note-list").flex_1().min_h_0().overflow_y_scrollbar().child(list).when(empty, |scroll| scroll.child(state_note("file-text", "No notes yet", None, cx))))
             .into_any_element()
     }
 
     fn render_note_editor(&self, narrow: bool, cx: &mut Context<Self>) -> AnyElement {
         let Some(note_inputs) = self.note.as_ref() else {
             let create = Button::new("todo-note-create").outline().h(CONTROL_HEIGHT).label("New note").on_click(cx.listener(|this, _, window, cx| this.new_note(window, cx)));
-            return v_flex().flex_1().min_w_0().h_full().child(state_note("file-text", "No note open. Pick a note on the left, or create a new one.", Some(create.into_any_element()), cx)).into_any_element();
+            return v_flex().flex_1().min_w_0().h_full().child(state_note("file-text", "No note open", Some(create.into_any_element()), cx)).into_any_element();
         };
         let Some(note) = self.store.note(note_inputs.id).cloned() else { return div().into_any_element() };
         let id = note.id;
@@ -157,7 +174,8 @@ impl TodoView {
             .child(Button::new("todo-note-preview").ghost().h(CONTROL_HEIGHT).label(if note_inputs.preview { "Edit" } else { "Preview" }).on_click(cx.listener(|this, _, _, cx| this.toggle_note_preview(cx))))
             .child(held_icon_button("todo-note-pin", "pin", note.pinned, cx).tooltip(if note.pinned { "Unpin" } else { "Pin" }).on_click(cx.listener(move |this, _, _, cx| this.toggle_pin(id, cx))))
             .child(small_icon_button("todo-note-delete", "trash", cx).tooltip("Delete note").on_click(cx.listener(move |this, _, _, cx| this.delete_note(id, cx))));
-        v_flex().flex_1().min_w_0().h_full().child(header).child(div().id("todo-note-body").flex_1().min_h_0().overflow_y_scrollbar().child(div().p_4().child(editor))).into_any_element()
+        let body = ui::motion::page_enter(div().p_4().child(editor), SharedString::from(format!("todo-note-enter-{id}")));
+        v_flex().flex_1().min_w_0().h_full().child(header).child(div().id("todo-note-body").flex_1().min_h_0().overflow_y_scrollbar().child(body)).into_any_element()
     }
 
     pub(crate) fn render_notes(&mut self, _compact: bool, narrow: bool, _window: &mut Window, cx: &mut Context<Self>) -> AnyElement {

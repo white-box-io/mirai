@@ -21,8 +21,8 @@ impl Render for TodoView {
             h_flex()
                 .flex_1()
                 .min_h_0()
-                .child(div().flex_1().min_w_0().h_full().child(main))
-                .when(detail_open, |body| body.child(self.render_detail_divider(cx)).child(div().flex_none().w(px(detail_width())).h_full().child(self.render_detail(false, cx))))
+                .child(div().flex_1().min_w_0().h_full().child(ui::motion::page_enter(div().size_full().child(main), if self.tab == Tab::Issues { "todo-issues-enter" } else { "todo-notes-enter" })))
+                .when(detail_open, |body| body.child(self.render_detail_divider(cx)).child(ui::motion::pane_enter(div().flex_none().w(px(detail_width())).h_full().child(self.render_detail(false, cx)), "todo-detail-enter")))
         };
         v_flex()
             .id("todo-page")

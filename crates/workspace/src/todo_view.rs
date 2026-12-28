@@ -63,6 +63,8 @@ pub(crate) struct TodoView {
     pub(crate) message: Option<String>,
     pub(crate) agent_choice: agent::store::TodoAgentChoice,
     resizing: bool,
+    /// A note edit waiting to be written; typing writes the file once after a short pause, not on every key.
+    pub(crate) note_save: Option<Task<()>>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -237,6 +239,7 @@ impl TodoView {
             message: None,
             agent_choice,
             resizing: false,
+            note_save: None,
             _subscriptions: subscriptions,
         }
     }
