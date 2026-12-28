@@ -17,7 +17,6 @@ use crate::drawer::card;
 use crate::settings_kit::{segment, segment_track};
 
 const PERIODS: [(u32, &str); 3] = [(7, "7d"), (14, "14d"), (30, "30d")];
-const ACCENT: u32 = 0xE8722F;
 /// Below this page width the worker table keeps only worker and total.
 const NARROW_BELOW: f32 = 560.;
 static PAGE_WIDTH: AtomicU32 = AtomicU32::new(0);
@@ -214,7 +213,7 @@ impl MiraiWindow {
 
         let summary = v_flex()
             .gap_1()
-            .child(div().text_3xl().font_weight(FontWeight::MEDIUM).child(format_value(total_value)))
+            .child(div().text_size(ui::kit::tokens::text_ui_xl(cx) * 1.5).font_weight(FontWeight::MEDIUM).child(format_value(total_value)))
             .child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text_muted).child(if show_cost {
                 format!("{} tokens · API estimate", format_tokens(report.totals.tokens()))
             } else {
@@ -227,8 +226,11 @@ impl MiraiWindow {
         for day in &report.days {
             let value = value_of(&day.totals);
             let fill_height = (value / peak) as f32 * chart_height;
-            let fill = div().w_full().h(px(if value > 0.0 { fill_height.max(2.0) } else { 0.0 })).rounded_t(px(0.)).bg(rgb(ACCENT));
-            let track = v_flex().size_full().justify_end().rounded_t(px(0.)).bg(palette.recess).child(fill);
+            let fill = div().w_full().h(px(if value > 0.0 { fill_height.max(2.0) } else { 0.0 })).rounded_t(px(3.)).bg(palette.accent);
+            let bar_id = SharedString::from(format!("usage-bar-grow-{}-{}", day.day, self.usage.days));
+            // Bars grow up from the base line when the period or the report changes.
+            let fill = fill.with_animation(bar_id, Animation::new(ui::motion::PANE_ENTER).with_easing(ui::motion::easing(ui::motion::Easing::EaseOutCubic)), move |fill, progress| fill.opacity(progress.clamp(0., 1.)));
+            let track = v_flex().size_full().justify_end().rounded_t(px(3.)).bg(palette.recess).child(fill);
             let label = format!("{} · {}", day.day, format_value(value));
             bars = bars.child(div().flex_1().min_w(px(2.)).h_full().id(SharedString::from(format!("bar-{}", day.day))).tooltip(move |window, cx| {
                 gpui_kit::component::tooltip::Tooltip::new(label.clone()).build(window, cx)
@@ -247,7 +249,7 @@ impl MiraiWindow {
         let workers = self.render_usage_workers(&report, narrow, cx);
 
         // Totals row.
-        let metric = |label: &str, value: String| v_flex().flex_1().gap_1().child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text_muted).child(label.to_string())).child(div().text_base().font_weight(FontWeight::MEDIUM).child(value));
+        let metric = |label: &str, value: String| v_flex().flex_1().gap_1().child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text_muted).child(label.to_string())).child(div().text_size(ui::kit::tokens::text_ui_lg(cx)).font_weight(FontWeight::MEDIUM).child(value));
         let totals = h_flex()
             .gap_4()
             .child(metric("Processed tokens", format_tokens(report.totals.tokens())))
