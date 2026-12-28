@@ -23,7 +23,9 @@ impl BrainView {
             rereads += file.rereads;
             edits += file.edits;
         }
-        let stats = format!("{} \u{b7} {} lines \u{b7} today {} reads, {} re-reads, {} edits", plural(self.files.len(), "file"), thousands(lines), reads, rereads, edits);
+        // Short in the bar; the full counts show on hover.
+        let stats = format!("{} \u{b7} {} edits today", plural(self.files.len(), "file"), edits);
+        let stats_detail = format!("{} lines \u{b7} today {} reads, {} re-reads, {} edits", thousands(lines), reads, rereads, edits);
         h_flex()
             .flex_none()
             .h(::theme::sizes::PANEL_HEADER_HEIGHT)
@@ -37,7 +39,7 @@ impl BrainView {
             .child(modes)
             .child(div().flex_none().w(px(1.)).h(px(14.)).bg(palette.line_strong))
             .child(place)
-            .child(div().flex_none().truncate().text_xs().text_color(palette.text_muted).child(stats))
+            .child(div().id("brain-stats").flex_none().truncate().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text_muted).child(stats).tooltip(move |window, cx| gpui_kit::component::tooltip::Tooltip::new(stats_detail.clone()).build(window, cx)))
             .when(self.loading, |bar| bar.child(ui::spinner(palette.text_muted)))
             .when(self.mode != Mode::Live, |bar| {
                 let icon = if self.side_open { "layout-right-on" } else { "layout-right" };
@@ -61,7 +63,7 @@ impl BrainView {
             prefix.push_str(part);
             prefix.push('/');
             let last = index + 1 == parts.len();
-            crumbs = crumbs.child(div().flex_none().text_xs().text_color(muted).child("/")).child(crumb(("brain-crumb", index).into(), part.to_string(), prefix.clone(), last, cx));
+            crumbs = crumbs.child(div().flex_none().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(muted).child("/")).child(crumb(("brain-crumb", index).into(), part.to_string(), prefix.clone(), last, cx));
         }
         crumbs
     }
@@ -76,7 +78,7 @@ fn crumb(id: ElementId, label: String, prefix: String, current: bool, cx: &mut C
         .truncate()
         .px_1()
         .rounded(ui::kit::tokens::radius_md())
-        .text_xs()
+        .text_size(ui::kit::tokens::text_ui_sm(cx))
         .when(current, |crumb| crumb.font_weight(FontWeight::MEDIUM).text_color(palette.text))
         .when(!current, |crumb| crumb.text_color(palette.text_muted).cursor_pointer().hover(move |style| style.bg(palette.hover)))
         .child(label)
