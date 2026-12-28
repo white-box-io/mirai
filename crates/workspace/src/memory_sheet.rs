@@ -49,16 +49,20 @@ fn rules_row(which: Rules, index: usize, name: &str, note: &str, tokens: usize, 
         .px_3p5()
         .py_2p5()
         .items_center()
-        .when(index > 0, |row| row.border_t_1().border_color(theme.border))
+        .when(index > 0, |row| row.border_t_1().border_color(::theme::palette(cx).line))
+        .hover({
+            let hover = ::theme::palette(cx).hover;
+            move |row| row.bg(hover)
+        })
         .child(
             v_flex()
                 .flex_1()
                 .min_w_0()
                 .gap_0p5()
                 .child(div().text_size(ui::kit::tokens::text_ui(cx)).font_weight(FontWeight::MEDIUM).truncate().child(name.to_string()))
-                .child(div().text_xs().text_color(theme.muted_foreground).truncate().child(note.to_string())),
+                .child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.muted_foreground).truncate().child(note.to_string())),
         )
-        .child(div().flex_none().text_xs().text_color(theme.muted_foreground).when(empty, |text| text.opacity(0.7)).child(if empty { "empty".to_string() } else { format!("{} tok", tokens_label(tokens)) }))
+        .child(div().flex_none().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.muted_foreground).when(empty, |text| text.opacity(0.7)).child(if empty { "empty".to_string() } else { format!("{} tok", tokens_label(tokens)) }))
         .child(ui::kit::shell::icon_button::small_icon_button(("memory-edit", index), "pencil", cx).tooltip("Edit").on_click(move |_, window, cx| {
             view.update(cx, |this, cx| this.edit_rules(which, folder.clone(), window, cx))
         }))
@@ -75,7 +79,7 @@ fn fill_sheet(sheet: Sheet, folder: &str, global_tokens: usize, project_tokens: 
         .overflow_hidden()
         .child(rules_row(Rules::Global, 0, "Global rules", "Every thread, every project", global_tokens, folder, view, cx))
         .child(rules_row(Rules::Project, 1, "Project rules", "Every thread in this project", project_tokens, folder, view, cx));
-    let note = div().text_xs().text_color(theme.muted_foreground).child("Both go into the first message of every session. Only threads you started can change them through Mirai's tools.");
+    let note = div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.muted_foreground).child("Sent at the start of every session.");
     sheet.title(format!("Memory · {}", short_folder_name(folder))).size(SHEET_WIDTH).child(div().id("memory-sheet-body").size_full().overflow_y_scrollbar().child(v_flex().gap_3().child(rows).child(note)))
 }
 

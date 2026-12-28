@@ -92,20 +92,24 @@ impl DocsWindow {
 
     fn render_nav(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let theme = cx.theme().clone();
+        let (hover, selected, soft) = (::theme::palette(cx).hover, ::theme::palette(cx).active, ::theme::palette(cx).text_soft);
         let mut nav = v_flex().id("docs-nav").w(NAV_WIDTH).flex_none().h_full().overflow_y_scrollbar().p_2().gap_0p5().border_r_1().border_color(theme.border);
         for (index, page) in self.pages.iter().enumerate() {
             let active = index == self.active;
             nav = nav.child(
                 div()
                     .id(("docs-page", index))
-                    .px_2()
-                    .py_1()
-                    .rounded(theme.radius)
+                    .h(px(30.))
+                    .flex()
+                    .items_center()
+                    .px_2p5()
+                    .rounded(ui::kit::tokens::radius_lg())
                     .text_size(ui::kit::tokens::text_ui(cx))
+                    .text_color(soft)
                     .cursor_pointer()
                     .truncate()
-                    .when(active, |row| row.bg(theme.accent).text_color(theme.accent_foreground))
-                    .hover(|style| style.bg(theme.accent))
+                    .when(active, |row| row.bg(selected).text_color(theme.foreground).font_weight(FontWeight::MEDIUM))
+                    .hover(move |style| style.bg(hover))
                     .child(page.title.clone())
                     .on_click(cx.listener(move |this, _, _, cx| this.show_page(index, cx))),
             );
@@ -128,7 +132,7 @@ impl DocsWindow {
                     .into_any_element()
             })
             .collect();
-        div().relative().flex_1().min_w_0().h_full().bg(cx.theme().background).child(div().id("docs-body").size_full().overflow_y_scroll().track_scroll(&self.scroll).px_8().py_6().children(sections)).vertical_scrollbar(&self.scroll)
+        div().relative().flex_1().min_w_0().h_full().bg(cx.theme().background).child(div().id("docs-body").size_full().overflow_y_scroll().track_scroll(&self.scroll).px_8().py_6().child(ui::motion::page_enter(div().w_full().children(sections), SharedString::from(format!("docs-page-enter-{}", self.active))))).vertical_scrollbar(&self.scroll)
     }
 
     fn render_toc(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
@@ -143,13 +147,13 @@ impl DocsWindow {
             .gap_1()
             .border_l_1()
             .border_color(theme.border)
-            .child(div().pb_1().text_xs().font_weight(FontWeight::MEDIUM).text_color(theme.muted_foreground).child("On this page"));
+            .child(div().pb_1().text_size(ui::kit::tokens::text_ui_sm(cx)).font_weight(FontWeight::MEDIUM).text_color(theme.muted_foreground).child("On this page"));
         for (index, section) in self.pages[self.active].sections.iter().enumerate() {
             let scroll = self.scroll.clone();
             toc = toc.child(
                 div()
                     .id(("docs-toc-item", index))
-                    .text_xs()
+                    .text_size(ui::kit::tokens::text_ui_sm(cx))
                     .cursor_pointer()
                     .truncate()
                     .when(index > 0, |item| item.pl_2())
