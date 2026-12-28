@@ -57,6 +57,9 @@ pub(super) struct GraphState {
     bounds: Rc<Cell<Bounds<Pixels>>>,
     animating: bool,
     _animation: Option<Task<()>>,
+    /// Fingerprint of the inputs the net was last built from; the net is rebuilt only when it changes,
+    /// not on every animation frame.
+    data_key: Option<u64>,
 }
 
 impl Default for GraphState {
@@ -71,6 +74,7 @@ impl Default for GraphState {
             bounds: Rc::new(Cell::new(Bounds::default())),
             animating: false,
             _animation: None,
+            data_key: None,
         }
     }
 }
@@ -252,6 +256,22 @@ impl BrainView {
         cx.notify();
     }
 
+    /// A cheap fingerprint of everything `graph_data` reads, so a frame of animation skips rebuilding it.
+    fn graph_inputs_key(&self) -> u64 {
+        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        self.folder.hash(&mut hasher);
+        (self.graph.scope == Scope::Files).hash(&mut hasher);
+        self.files.len().hash(&mut hasher);
+        for file in &self.files {
+            (file.lines, file.reads, file.rereads, file.edits, file.last_time, file.has_notes).hash(&mut hasher);
+        }
+        self.links.len().hash(&mut hasher);
+        for link in &self.links {
+            (link.weight as f64).to_bits().hash(&mut hasher);
+        }
+        hasher.finish()
+    }
+
     /// The nodes and links of the current scope, and a fingerprint of their shape.
     fn graph_data(&self) -> (Vec<NodeSeed>, Vec<Link>, u64) {
         let mut hasher = std::collections::hash_map::DefaultHasher::new();
@@ -372,10 +392,14 @@ impl BrainView {
 
     pub(super) fn render_graph(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme().clone();
-        let (seeds, links, signature) = self.graph_data();
-        if self.graph.net.set(seeds, links, signature) {
-            self.graph.hovered = None;
-            self.graph.drag = None;
+        let key = self.graph_inputs_key();
+        if self.graph.data_key != Some(key) {
+            self.graph.data_key = Some(key);
+            let (seeds, links, signature) = self.graph_data();
+            if self.graph.net.set(seeds, links, signature) {
+                self.graph.hovered = None;
+                self.graph.drag = None;
+            }
         }
         let now = now_millis();
         if self.graph.net.moving() || self.graph.firing(now) {
