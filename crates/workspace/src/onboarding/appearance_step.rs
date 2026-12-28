@@ -21,7 +21,7 @@ const CHOICES: [(Appearance, &str); 3] = [(Appearance::Light, "Light"), (Appeara
 /// Synara's neutral-900 and white, for the preview swatches.
 fn swatch_colors(appearance: Appearance) -> (Hsla, Hsla) {
     let light = (rgb(0xFFFFFF).into(), rgb(0x171717).into());
-    let dark = (rgb(0x171717).into(), rgb(0xF5F5F5).into());
+    let dark = (rgb(0x252629).into(), rgb(0xF5F5F5).into());
     match appearance {
         Appearance::Light => light,
         Appearance::Dark => dark,

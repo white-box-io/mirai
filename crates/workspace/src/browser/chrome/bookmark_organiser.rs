@@ -74,7 +74,7 @@ fn section_heading(text: String, cx: &App) -> AnyElement {
         .pt_2()
         .pb_1()
         .text_xs()
-        .font_weight(FontWeight::SEMIBOLD)
+        .font_weight(FontWeight::MEDIUM)
         .text_color(theme.muted_foreground)
         .child(ui::mirai_icon("folder").size(tokens::ICON_14).text_color(theme.muted_foreground))
         .child(text)
@@ -96,7 +96,7 @@ fn organiser_rows(view: &Entity<MiraiWindow>, entries: &[Bookmark], cx: &App) ->
     let loose: Vec<(usize, &Bookmark)> = entries.iter().enumerate().filter(|(_, entry)| !entry.folder).collect();
     if !loose.is_empty() {
         if !folders.is_empty() {
-            rows.push(div().px_2().pt_2().pb_1().text_xs().font_weight(FontWeight::SEMIBOLD).text_color(cx.theme().muted_foreground).child("No folder").into_any_element());
+            rows.push(div().px_2().pt_2().pb_1().text_xs().font_weight(FontWeight::MEDIUM).text_color(cx.theme().muted_foreground).child("No folder").into_any_element());
         }
         for (top, bookmark) in loose {
             rows.push(bookmark_row(view, EntryPath::on_bar(top), bookmark, &folders, cx));
