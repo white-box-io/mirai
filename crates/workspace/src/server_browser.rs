@@ -366,7 +366,7 @@ impl Render for ServerBrowser {
             .child(
                 div()
                     .id("server-address")
-                    .text_xs()
+                    .text_size(ui::kit::tokens::text_ui_sm(cx))
                     .text_color(palette.text_muted)
                     .truncate()
                     .child(self.address())

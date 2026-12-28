@@ -33,8 +33,8 @@ impl MiraiWindow {
                     v_flex()
                         .flex_1()
                         .min_w_0()
-                        .child(div().text_xs().font_weight(FontWeight::MEDIUM).text_color(theme.foreground).child(title))
-                        .child(div().max_h(px(48.)).overflow_hidden().text_xs().text_color(theme.muted_foreground).child(detail)),
+                        .child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).font_weight(FontWeight::MEDIUM).text_color(theme.foreground).child(title))
+                        .child(div().max_h(px(48.)).overflow_hidden().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.muted_foreground).child(detail)),
                 )
                 .children(inputs)
                 .when(!deny_label.is_empty(), |row| row.child(Button::new("browser-prompt-deny").label(deny_label).on_click(cx.listener(move |this, _, _, cx| this.answer_page_prompt(id, false, cx)))))
@@ -57,7 +57,7 @@ impl MiraiWindow {
                 .gap_1()
                 .items_center()
                 .bg(tokens::sidebar_selected(cx))
-                .child(div().flex_1().min_w_0().truncate().text_xs().text_color(theme.foreground).child(format!("This page answered with error {status} ({}).", http_status_text(status))))
+                .child(div().flex_1().min_w_0().truncate().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.foreground).child(format!("This page answered with error {status} ({}).", http_status_text(status))))
                 .child(Button::new("browser-status-dismiss").xsmall().ghost().icon(ui::mirai_icon("close").size(tokens::ICON)).tooltip("Dismiss").on_click(cx.listener(move |this, _, _, cx| this.dismiss_http_status(id, cx))))
                 .into_any_element(),
         )

@@ -94,7 +94,7 @@ impl Render for OutlineView {
                 .h(px(26.))
                 .pl(px(8. + f32::from(symbol.depth) * 10.))
                 .child(div().flex_1().min_w_0().truncate().child(symbol.name.clone()))
-                .child(div().flex_none().text_xs().text_color(palette.text_muted).child(symbol.kind))
+                .child(div().flex_none().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text_muted).child(symbol.kind))
                 .on_click(cx.listener(move |view, _, window, cx| (view.jump.clone())(line, window, cx)))
         });
         v_flex()

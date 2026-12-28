@@ -44,7 +44,7 @@ impl MiraiWindow {
         }
         v_flex()
             .child(div().p_1().child(Input::new(&self.mysql.table_search).cleanable(true)))
-            .child(div().px_2().pb_1().text_xs().text_color(palette.text_muted).child(format!("{} of {total} tables", names.len())))
+            .child(div().px_2().pb_1().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text_muted).child(format!("{} of {total} tables", names.len())))
             .child(list)
     }
 

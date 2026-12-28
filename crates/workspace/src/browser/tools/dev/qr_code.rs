@@ -111,11 +111,11 @@ impl MiraiWindow {
                     Err(error) => notice_view.update(cx, |this, _| this.hub.read_notice(format!("Could not save the QR code: {error}"))),
                 }
             });
-            let note = note.clone().map(|note| div().w_full().text_xs().text_color(muted).child(note));
+            let note = note.clone().map(|note| div().w_full().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(muted).child(note));
             dialog
                 .title("Open on your phone")
                 .w(px(440.))
-                .child(v_flex().gap_3().items_center().child(body).child(div().w_full().text_xs().text_color(muted).child(url.clone())).children(note).child(h_flex().gap_2().child(download).child(copy)))
+                .child(v_flex().gap_3().items_center().child(body).child(div().w_full().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(muted).child(url.clone())).children(note).child(h_flex().gap_2().child(download).child(copy)))
                 .footer(close_footer())
         });
     }

@@ -44,7 +44,7 @@ impl MiraiWindow {
                         .cursor_pointer()
                         .hover(move |row| row.bg(hover_fill))
                         .child(div().truncate().text_size(ui::kit::tokens::text_ui(cx)).text_color(theme.foreground).child(label))
-                        .child(div().truncate().text_xs().text_color(theme.muted_foreground).child(bookmark.url))
+                        .child(div().truncate().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.muted_foreground).child(bookmark.url))
                         .on_click(move |_, window, cx| {
                             window.close_dialog(cx);
                             view.update(cx, |this, cx| {

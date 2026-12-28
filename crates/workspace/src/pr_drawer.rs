@@ -140,7 +140,7 @@ impl PrView {
                 Some(
                     result_card
                         .child(h_flex().gap_2().items_center().child(ui::mirai_icon("check-circle").text_color(palette.green)).child(div().text_size(ui::kit::tokens::text_ui(cx)).font_weight(FontWeight::MEDIUM).text_color(palette.text).child("Pull request created")))
-                        .child(div().min_w_0().truncate().text_xs().text_color(palette.text_muted).child(url))
+                        .child(div().min_w_0().truncate().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text_muted).child(url))
                         .child(
                             h_flex()
                                 .gap_2()

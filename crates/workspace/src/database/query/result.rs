@@ -195,7 +195,7 @@ pub(crate) fn render_grid(grid: std::sync::Arc<Grid>, cx: &App) -> impl IntoElem
     let summary = if grid.rows.len() > shown { format!("{} rows · showing {shown} · {} ms", grid.rows.len(), grid.millis) } else { format!("{} rows · {} ms", grid.rows.len(), grid.millis) };
     v_flex()
         .gap_1()
-        .child(div().text_xs().text_color(palette.text_muted).child(summary))
+        .child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text_muted).child(summary))
         .child(
             div()
                 .id("db-grid")
@@ -204,7 +204,7 @@ pub(crate) fn render_grid(grid: std::sync::Arc<Grid>, cx: &App) -> impl IntoElem
                 .border_1()
                 .border_color(palette.line)
                 .font_family(::theme::CODE_FONT)
-                .text_xs()
+                .text_size(ui::kit::tokens::text_ui_sm(cx))
                 .child(v_flex().w(width).child(header).child(rows)),
         )
 }

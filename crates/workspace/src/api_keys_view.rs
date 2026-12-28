@@ -282,7 +282,7 @@ fn service_tile(choice: &'static ServiceChoice, selected: bool, view: &Entity<Mi
         .when(!selected, |tile| tile.border_color(palette.line).hover(move |style| style.bg(palette.hover)))
         .gap_1p5()
         .child(h_flex().gap_2().items_center().child(if choice.id == CUSTOM { ui::mirai_icon("key").small().text_color(theme.muted_foreground).into_any_element() } else { ui::brand_icon(choice.id, px(16.), theme) }).child(div().text_size(ui::kit::tokens::text_ui(cx)).font_weight(FontWeight::MEDIUM).child(choice.name)))
-        .child(div().text_xs().text_color(theme.muted_foreground).truncate().child(choice.note))
+        .child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.muted_foreground).truncate().child(choice.note))
         .on_click(move |_, _, cx| {
             view.update(cx, |this, cx| {
                 this.api_keys.service = choice.id;
@@ -295,7 +295,7 @@ fn labelled(label: &str, hint: &str, control: impl IntoElement, cx: &App) -> Div
     let theme = cx.theme();
     v_flex()
         .gap_1p5()
-        .child(h_flex().gap_2().items_baseline().child(div().text_size(ui::kit::tokens::text_ui(cx)).font_weight(FontWeight::MEDIUM).child(label.to_string())).when(!hint.is_empty(), |row| row.child(div().text_xs().text_color(theme.muted_foreground).child(hint.to_string()))))
+        .child(h_flex().gap_2().items_baseline().child(div().text_size(ui::kit::tokens::text_ui(cx)).font_weight(FontWeight::MEDIUM).child(label.to_string())).when(!hint.is_empty(), |row| row.child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.muted_foreground).child(hint.to_string()))))
         .child(control)
 }
 
@@ -315,7 +315,7 @@ fn fill_add_key_sheet(sheet: Sheet, view: &Entity<MiraiWindow>, cx: &App) -> She
         Button::new("api-key-get").ghost().h(CONTROL_HEIGHT).icon(ui::mirai_icon("external-link")).label(format!("Get a {} key", choice.name)).on_click(move |_, _, cx| cx.open_url(url))
     });
     let cloudflare_note = (service == "cloudflare").then(|| {
-        div().text_xs().text_color(theme.muted_foreground).child("Give the token Workers AI: Read and Account Analytics: Read, so Mirai can show neurons left.")
+        div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.muted_foreground).child("Give the token Workers AI: Read and Account Analytics: Read, so Mirai can show neurons left.")
     });
     let results = (!page.add_results.is_empty()).then(|| {
         let mut box_ = v_flex().gap_1().px_3().py_2().rounded(theme.radius).bg(theme.secondary);

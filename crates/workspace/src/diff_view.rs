@@ -69,7 +69,7 @@ impl Render for DiffFooter {
             .px_4()
             .gap_2()
             .items_center()
-            .child(div().flex_1().min_w_0().truncate().text_xs().text_color(::theme::palette(cx).text_muted).child("Server copy is backed up before upload."))
+            .child(div().flex_1().min_w_0().truncate().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(::theme::palette(cx).text_muted).child("Server copy is backed up before upload."))
             .child(dialog_button("diff-download", "Download server copy").ghost().on_click(move |_, window, cx| download_diff.update(cx, |diff, cx| diff.download_server_copy(window, cx))))
             .child(dialog_button("diff-upload", "Upload local").primary().on_click(move |_, window, cx| upload_diff.update(cx, |diff, cx| diff.upload_local(window, cx))))
     }

@@ -37,7 +37,7 @@ fn difference_row(position: usize, difference: &Difference, cx: &App) -> Div {
         .gap_0p5()
         .when(position > 0, |row| row.border_t_1().border_color(palette.line))
         .child(h_flex().gap_2().items_center().child(div().flex_1().min_w_0().truncate().text_size(ui::kit::tokens::text_ui(cx)).child(subject(difference))).child(settings_kit::status_badge(kind_label(difference.kind), settings_kit::Tone::Warn, cx)))
-        .child(div().text_xs().text_color(palette.text_muted).font_family(::theme::CODE_FONT).child(values_line(difference)))
+        .child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text_muted).font_family(::theme::CODE_FONT).child(values_line(difference)))
 }
 
 impl MiraiWindow {
@@ -49,7 +49,7 @@ impl MiraiWindow {
         };
         let heading = div().text_size(ui::kit::tokens::text_ui(cx)).font_weight(FontWeight::MEDIUM).child(format!("{} · {} differences", row.database, row.difference_count()));
         let body = match &row.outcome {
-            Err(error) => settings_kit::table(cx).child(div().p_3().text_xs().text_color(palette.red).child(error.clone())),
+            Err(error) => settings_kit::table(cx).child(div().p_3().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.red).child(error.clone())),
             Ok(found) if found.is_empty() => settings_kit::table(cx).child(state_note("check-circle", "In sync with the reference.", None, cx)),
             Ok(found) => settings_kit::table(cx).children(found.iter().enumerate().map(|(position, difference)| difference_row(position, difference, cx))),
         };
@@ -61,10 +61,10 @@ impl MiraiWindow {
                 .child(
                     h_flex()
                         .items_center()
-                        .child(div().flex_1().text_xs().font_weight(FontWeight::MEDIUM).text_color(palette.text_muted).child("Fix SQL (run it yourself on this local copy)"))
+                        .child(div().flex_1().text_size(ui::kit::tokens::text_ui_sm(cx)).font_weight(FontWeight::MEDIUM).text_color(palette.text_muted).child("Fix SQL (run it yourself on this local copy)"))
                         .child(Button::new("db-compare-copy-fix").ghost().icon(ui::mirai_icon("copy")).label("Copy fix SQL").on_click(move |_, _, cx| cx.write_to_clipboard(ClipboardItem::new_string(copied.clone())))),
                 )
-                .child(div().id("db-compare-fix").max_h(px(240.)).overflow_y_scrollbar().p_2().rounded(ui::kit::tokens::radius_md()).bg(palette.recess).font_family(::theme::CODE_FONT).text_xs().child(fix))
+                .child(div().id("db-compare-fix").max_h(px(240.)).overflow_y_scrollbar().p_2().rounded(ui::kit::tokens::radius_md()).bg(palette.recess).font_family(::theme::CODE_FONT).text_size(ui::kit::tokens::text_ui_sm(cx)).child(fix))
         });
         v_flex().flex_1().min_w_0().gap_2().child(heading).child(body).children(fix_block)
     }

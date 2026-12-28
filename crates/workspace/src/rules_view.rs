@@ -136,10 +136,10 @@ impl Render for RulesView {
                     .items_center()
                     .child(segment_track(cx).child(self.render_tab(RulesTab::Project, "Project", cx)).child(self.render_tab(RulesTab::Global, "Global", cx)).child(self.render_tab(RulesTab::Mirai, "Mirai", cx)))
                     .child(div().flex_1())
-                    .when(dirty, |row| row.child(div().text_xs().text_color(muted).child("Unsaved")))
+                    .when(dirty, |row| row.child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(muted).child("Unsaved")))
                     .when(!is_mirai, |row| row.child(Button::new("rules-save").label("Save").primary().h(CONTROL_HEIGHT).disabled(!dirty || project_missing).on_click(cx.listener(|this, _, _, cx| this.save(cx))))),
             )
-            .child(div().text_xs().text_color(muted).child(if project_missing { "Open a project to edit its rules." } else { note }))
+            .child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(muted).child(if project_missing { "Open a project to edit its rules." } else { note }))
             .child(body)
     }
 }

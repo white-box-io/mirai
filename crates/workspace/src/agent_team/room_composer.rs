@@ -66,7 +66,7 @@ impl MiraiWindow {
         } else {
             "Message the team. @ to mention"
         };
-        let hint = (!has_text).then(|| div().flex_1().min_w_0().truncate().text_xs().text_color(theme.muted_foreground).child(placeholder));
+        let hint = (!has_text).then(|| div().flex_1().min_w_0().truncate().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.muted_foreground).child(placeholder));
         let send = composer_kit::send_button("team-send", false, has_text, cx).on_click(cx.listener(|this, _, window, cx| this.send_team_post(window, cx)));
         let left: AnyElement = if notes {
             let active = NoteKind::ALL.iter().position(|kind| Some(*kind) == self.team_ui.note_kind).unwrap_or(1);

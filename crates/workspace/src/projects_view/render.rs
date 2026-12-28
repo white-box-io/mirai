@@ -149,7 +149,7 @@ impl MiraiWindow {
             .py_2()
             .min_h(px(52.))
             .items_center()
-            .child(v_flex().flex_1().min_w_0().gap_0p5().child(div().text_size(ui::kit::tokens::text_ui(cx)).child("Server")).child(div().text_xs().text_color(status_color).truncate().child(status)))
+            .child(v_flex().flex_1().min_w_0().gap_0p5().child(div().text_size(ui::kit::tokens::text_ui(cx)).child("Server")).child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(status_color).truncate().child(status)))
             .child(h_flex().flex_none().gap_2().items_center().child(test).child(server_picker));
         let rows = group_box(cx)
             .child(server_row)

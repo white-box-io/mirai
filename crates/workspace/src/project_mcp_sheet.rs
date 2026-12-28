@@ -27,7 +27,7 @@ fn pick_row(id: impl Into<ElementId>, label: String, detail: String, chosen: boo
         .hover(move |style| style.bg(hover_fill))
         .child(div().size_4().flex_none().when(chosen, |slot| slot.child(ui::mirai_icon("check"))))
         .child(div().flex_1().min_w_0().truncate().child(label))
-        .child(div().flex_none().text_xs().text_color(theme.muted_foreground).child(detail))
+        .child(div().flex_none().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.muted_foreground).child(detail))
         .on_click(move |_, window, cx| {
             on_pick(cx);
             window.refresh();
@@ -75,13 +75,13 @@ fn fill_sheet(sheet: Sheet, folder: &str, view: &Entity<MiraiWindow>, cx: &App) 
     let defaults_view = view.clone();
     let mut body = v_flex()
         .gap_0p5()
-        .child(div().pb_2().text_xs().text_color(theme.muted_foreground).child("Workers and leaders in this project get exactly these. Mirai's own tools always come with the leader. New sessions pick changes up."))
+        .child(div().pb_2().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.muted_foreground).child("Workers and leaders in this project get exactly these. Mirai's own tools always come with the leader. New sessions pick changes up."))
         .child(pick_row("project-mcp-defaults", "Use defaults".into(), "servers switched on".into(), on_defaults, cx, move |cx| {
             if let Err(error) = agent::project_mcp::clear_assigned(&defaults_folder) {
                 defaults_view.update(cx, |this, cx| this.report_mcp_error(error, cx));
             }
         }))
-        .child(div().pt_3().pb_1().text_xs().font_weight(FontWeight::MEDIUM).text_color(theme.muted_foreground).child("Servers"));
+        .child(div().pt_3().pb_1().text_size(ui::kit::tokens::text_ui_sm(cx)).font_weight(FontWeight::MEDIUM).text_color(theme.muted_foreground).child("Servers"));
     if library.is_empty() {
         body = body.child(div().px_2().text_size(ui::kit::tokens::text_ui(cx)).text_color(theme.muted_foreground).child("No servers in ~/.mirai/mcp.json yet (Settings → MCP servers)."));
     }
@@ -97,8 +97,8 @@ fn fill_sheet(sheet: Sheet, folder: &str, view: &Entity<MiraiWindow>, cx: &App) 
         }));
     }
     body = body
-        .child(div().pt_4().pb_1().text_xs().font_weight(FontWeight::MEDIUM).text_color(theme.muted_foreground).child("Mirai tools for workers"))
-        .child(div().pb_1().text_xs().text_color(theme.muted_foreground).child("Scoped to this project. Workers never get upload or Mirai settings."));
+        .child(div().pt_4().pb_1().text_size(ui::kit::tokens::text_ui_sm(cx)).font_weight(FontWeight::MEDIUM).text_color(theme.muted_foreground).child("Mirai tools for workers"))
+        .child(div().pb_1().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.muted_foreground).child("Scoped to this project. Workers never get upload or Mirai settings."));
     let groups_on = agent::worker_mirai_tools::groups_for(folder);
     for (index, group) in agent::worker_mirai_tools::GROUPS.iter().enumerate() {
         let folder = folder.to_string();

@@ -45,7 +45,7 @@ impl MiraiWindow {
                 .w_full()
                 .flex_none()
                 .child(
-                    div().h(PANE_HEIGHT).flex_none().overflow_hidden().px_3().py_1().font_family(mono).text_xs().child(
+                    div().h(PANE_HEIGHT).flex_none().overflow_hidden().px_3().py_1().font_family(mono).text_size(ui::kit::tokens::text_ui_sm(cx)).child(
                         uniform_list(
                             "debug-console-lines",
                             line_count,

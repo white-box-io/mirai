@@ -99,7 +99,7 @@ fn load_editor_choices() -> EditorChoices {
 }
 
 pub(super) fn field(label: &str, control: impl IntoElement, cx: &App) -> Div {
-    v_flex().gap_1().child(div().text_xs().text_color(cx.theme().muted_foreground).child(label.to_string())).child(control)
+    v_flex().gap_1().child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(cx.theme().muted_foreground).child(label.to_string())).child(control)
 }
 
 pub(super) fn tick_row(id: impl Into<ElementId>, checked: bool, label: String, on_change: impl Fn(bool, &mut App) + 'static) -> Div {
@@ -184,7 +184,7 @@ impl MiraiWindow {
             let theme = cx.theme().clone();
             let snapshot = state.read(cx);
             let folder_name = crate::short_folder_name(&snapshot.folder);
-            let mut body = v_flex().gap_3().child(div().text_xs().text_color(theme.muted_foreground).child(format!("Project: {folder_name}")));
+            let mut body = v_flex().gap_3().child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.muted_foreground).child(format!("Project: {folder_name}")));
             let mut footer = h_flex().gap_2().justify_end();
             if let Some(applied) = &snapshot.applied {
                 body = body.child(div().text_sm().child("Applied. This was set:"));
@@ -228,7 +228,7 @@ impl MiraiWindow {
                 }
                 body = body.child(settings_card(rows, cx));
                 if let Some(plan) = snapshot.plan() {
-                    body = body.child(div().text_xs().text_color(theme.muted_foreground).child("Applying will set:"));
+                    body = body.child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.muted_foreground).child("Applying will set:"));
                     for line in &plan.summary {
                         body = body.child(div().text_sm().text_color(theme.muted_foreground).child(line.clone()));
                     }

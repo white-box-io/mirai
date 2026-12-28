@@ -66,7 +66,7 @@ impl ExtensionsView {
         } else {
             h_flex()
                 .gap_2()
-                .text_xs()
+                .text_size(ui::kit::tokens::text_ui_sm(cx))
                 .text_color(palette.text_muted)
                 .when_some(row.downloads, |meta, downloads| meta.child(format!("⤓ {}", format_count(downloads))))
                 .when_some(row.rating.filter(|rating| *rating > 0.), |meta, rating| meta.child(format!("★ {rating:.1}")))
@@ -76,7 +76,7 @@ impl ExtensionsView {
             .gap_1()
             .min_w_0()
             .items_center()
-            .text_xs()
+            .text_size(ui::kit::tokens::text_ui_sm(cx))
             .text_color(palette.text_muted)
             .child(div().truncate().child(row.publisher.clone()))
             .when(row.verified, |line| line.child(div().text_color(palette.text_soft).child("✓")));
@@ -108,7 +108,7 @@ impl ExtensionsView {
                             .child(div().min_w_0().truncate().text_size(ui::kit::tokens::text_ui(cx)).font_weight(if selected { FontWeight::MEDIUM } else { FontWeight::NORMAL }).text_color(palette.text).child(row.name.clone()))
                             .child(meta),
                     )
-                    .child(div().truncate().text_xs().text_color(palette.text_soft).child(row.description.clone()))
+                    .child(div().truncate().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text_soft).child(row.description.clone()))
                     .child(h_flex().gap_2().min_w_0().justify_between().child(publisher).child(self.render_row_action(&row, cx))),
             )
             .on_click(cx.listener(move |this, _, _, cx| this.select(id.clone(), cx)))
@@ -119,7 +119,7 @@ impl ExtensionsView {
         let button_id = SharedString::from(format!("ext-row-action-{}", row.id));
         if self.is_busy(&row.id) {
             let label = if row.installed { "Working…" } else { "Installing…" };
-            return div().text_xs().text_color(::theme::palette(cx).text_muted).child(label).into_any_element();
+            return div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(::theme::palette(cx).text_muted).child(label).into_any_element();
         }
         let id = row.id.clone();
         if let Some(version) = row.update.clone() {
@@ -136,7 +136,7 @@ impl ExtensionsView {
         }
         if row.installed {
             let label = if row.disabled { "Disabled" } else { "" };
-            return div().text_xs().text_color(::theme::palette(cx).text_muted).child(label).into_any_element();
+            return div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(::theme::palette(cx).text_muted).child(label).into_any_element();
         }
         Button::new(button_id)
             .outline()

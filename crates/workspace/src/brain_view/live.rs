@@ -72,9 +72,9 @@ impl BrainView {
                 .border_1()
                 .border_color(theme.border)
                 .bg(theme.sidebar)
-                .child(div().text_xs().text_color(theme.muted_foreground).child(label))
+                .child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.muted_foreground).child(label))
                 .child(div().text_2xl().font_weight(FontWeight::MEDIUM).text_color(accent).child(value))
-                .child(div().text_xs().truncate().text_color(theme.muted_foreground).child(note))
+                .child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).truncate().text_color(theme.muted_foreground).child(note))
         };
         h_flex()
             .flex_none()
@@ -98,7 +98,7 @@ impl BrainView {
         }
         counts.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(b.0)));
         counts.truncate(8);
-        let mut row = h_flex().flex_none().px_3().pb_3().gap_1p5().items_center().flex_wrap().text_xs().child(div().flex_none().mr_1().text_color(theme.muted_foreground).child("Busy in the last 15 min"));
+        let mut row = h_flex().flex_none().px_3().pb_3().gap_1p5().items_center().flex_wrap().text_size(ui::kit::tokens::text_ui_sm(cx)).child(div().flex_none().mr_1().text_color(theme.muted_foreground).child("Busy in the last 15 min"));
         if counts.is_empty() {
             return row.child(div().text_color(theme.muted_foreground).child("nothing yet"));
         }
@@ -149,7 +149,7 @@ impl BrainView {
         agents.sort_by(|a, b| b.last.cmp(&a.last).then_with(|| a.name.cmp(&b.name)));
         let mut column = v_flex().id("brain-agents").flex_none().w(AGENT_COLUMN).h_full().overflow_y_scroll().border_r_1().border_color(theme.border).bg(theme.sidebar).pb_2();
         column = column.child(
-            h_flex().h(px(28.)).mt_1().px_3().items_center().text_xs().font_weight(FontWeight::MEDIUM).text_color(theme.muted_foreground).child("AGENTS"),
+            h_flex().h(px(28.)).mt_1().px_3().items_center().text_size(ui::kit::tokens::text_ui_sm(cx)).font_weight(FontWeight::MEDIUM).text_color(theme.muted_foreground).child("AGENTS"),
         );
         let all_selected = self.agent_filter.is_none();
         column = column.child(
@@ -159,7 +159,7 @@ impl BrainView {
                 .px_3()
                 .gap_2()
                 .items_center()
-                .text_xs()
+                .text_size(ui::kit::tokens::text_ui_sm(cx))
                 .cursor_pointer()
                 .when(all_selected, |row| row.bg(theme.foreground.opacity(0.06)))
                 .hover(|style| style.bg(theme.foreground.opacity(0.05)))
@@ -168,7 +168,7 @@ impl BrainView {
                 .on_click(cx.listener(|this, _, _, cx| this.toggle_agent(None, cx))),
         );
         if agents.is_empty() {
-            column = column.child(div().px_3().py_1().text_xs().text_color(theme.muted_foreground).child("No agent has used the brain's files yet."));
+            column = column.child(div().px_3().py_1().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.muted_foreground).child("No agent has used the brain's files yet."));
         }
         for (index, agent) in agents.into_iter().enumerate() {
             let selected = self.agent_filter.as_deref() == Some(agent.name.as_str());
@@ -187,12 +187,12 @@ impl BrainView {
                         h_flex()
                             .gap_2()
                             .items_center()
-                            .text_xs()
+                            .text_size(ui::kit::tokens::text_ui_sm(cx))
                             .child(div().flex_none().size(px(8.)).rounded_full().bg(palette::agent_color(&agent.name)))
                             .child(div().flex_1().min_w_0().truncate().text_color(theme.foreground).when(selected, |label| label.font_weight(FontWeight::MEDIUM)).child(agent.name.clone()))
                             .child(div().flex_none().text_color(theme.muted_foreground).child(age(now - agent.last))),
                     )
-                    .child(div().pl(px(16.)).text_xs().truncate().text_color(theme.muted_foreground).child(counts))
+                    .child(div().pl(px(16.)).text_size(ui::kit::tokens::text_ui_sm(cx)).truncate().text_color(theme.muted_foreground).child(counts))
                     .on_click(cx.listener(move |this, _, _, cx| this.toggle_agent(Some(name.clone()), cx))),
             );
         }
@@ -205,7 +205,7 @@ impl BrainView {
         let events: Vec<&LiveEvent> = self.live.iter().filter(|event| self.agent_filter.as_deref().is_none_or(|agent| agent == event.agent)).collect();
         if events.is_empty() {
             let text = if self.agent_filter.is_some() { "This agent has no actions in the feed." } else { "Agents' reads and edits show here as they happen. Start a thread and ask an agent to work on the project." };
-            return feed.child(v_flex().size_full().items_center().justify_center().p_6().child(div().max_w(px(380.)).text_xs().text_center().text_color(theme.muted_foreground).child(text)));
+            return feed.child(v_flex().size_full().items_center().justify_center().p_6().child(div().max_w(px(380.)).text_size(ui::kit::tokens::text_ui_sm(cx)).text_center().text_color(theme.muted_foreground).child(text)));
         }
         let mut last_minute = String::new();
         for (index, event) in events.into_iter().enumerate() {
@@ -219,7 +219,7 @@ impl BrainView {
                         .px_3()
                         .gap_2()
                         .items_center()
-                        .text_xs()
+                        .text_size(ui::kit::tokens::text_ui_sm(cx))
                         .text_color(theme.muted_foreground)
                         .child(div().flex_none().font_family(theme::CODE_FONT).child(label))
                         .child(div().flex_1().h(px(1.)).bg(theme.border)),
@@ -241,7 +241,7 @@ impl BrainView {
                     .px_3()
                     .gap_3()
                     .items_center()
-                    .text_xs()
+                    .text_size(ui::kit::tokens::text_ui_sm(cx))
                     .cursor_pointer()
                     .when_some(tint, |row, tint| row.bg(tint))
                     .hover(|style| style.bg(theme.foreground.opacity(0.05)))

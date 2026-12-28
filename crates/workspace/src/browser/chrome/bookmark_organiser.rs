@@ -40,7 +40,7 @@ fn bookmark_row(view: &Entity<MiraiWindow>, path: EntryPath, bookmark: &Bookmark
         .flex_1()
         .min_w_0()
         .child(div().truncate().text_size(ui::kit::tokens::text_ui(cx)).text_color(theme.foreground).child(link_label(bookmark)))
-        .child(div().truncate().text_xs().text_color(theme.muted_foreground).child(bookmark.url.clone()));
+        .child(div().truncate().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.muted_foreground).child(bookmark.url.clone()));
     let move_button = Button::new(("bookmark-move", key))
         .outline()
         .h(px(28.))
@@ -73,7 +73,7 @@ fn section_heading(text: String, cx: &App) -> AnyElement {
         .px_2()
         .pt_2()
         .pb_1()
-        .text_xs()
+        .text_size(ui::kit::tokens::text_ui_sm(cx))
         .font_weight(FontWeight::MEDIUM)
         .text_color(theme.muted_foreground)
         .child(ui::mirai_icon("folder").size(tokens::ICON_14).text_color(theme.muted_foreground))
@@ -87,7 +87,7 @@ fn organiser_rows(view: &Entity<MiraiWindow>, entries: &[Bookmark], cx: &App) ->
     for (top, folder) in entries.iter().enumerate().filter(|(_, entry)| entry.folder) {
         rows.push(section_heading(link_label(folder), cx));
         if folder.children.is_empty() {
-            rows.push(div().px_2().pl_6().py_1().text_xs().text_color(cx.theme().muted_foreground).child("Empty folder").into_any_element());
+            rows.push(div().px_2().pl_6().py_1().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(cx.theme().muted_foreground).child("Empty folder").into_any_element());
         }
         for (child, bookmark) in folder.children.iter().enumerate() {
             rows.push(bookmark_row(view, EntryPath { top, child: Some(child) }, bookmark, &folders, cx));
@@ -96,7 +96,7 @@ fn organiser_rows(view: &Entity<MiraiWindow>, entries: &[Bookmark], cx: &App) ->
     let loose: Vec<(usize, &Bookmark)> = entries.iter().enumerate().filter(|(_, entry)| !entry.folder).collect();
     if !loose.is_empty() {
         if !folders.is_empty() {
-            rows.push(div().px_2().pt_2().pb_1().text_xs().font_weight(FontWeight::MEDIUM).text_color(cx.theme().muted_foreground).child("No folder").into_any_element());
+            rows.push(div().px_2().pt_2().pb_1().text_size(ui::kit::tokens::text_ui_sm(cx)).font_weight(FontWeight::MEDIUM).text_color(cx.theme().muted_foreground).child("No folder").into_any_element());
         }
         for (top, bookmark) in loose {
             rows.push(bookmark_row(view, EntryPath::on_bar(top), bookmark, &folders, cx));

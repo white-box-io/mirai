@@ -136,7 +136,7 @@ impl MiraiWindow {
         let muted = ::theme::palette(cx).text_muted;
         let suffix = if other { "b" } else { "a" };
         let database_part = if side.loading_databases {
-            h_flex().gap_2().items_center().text_xs().text_color(muted).child(ui::spinner(muted)).child("Loading databases…").into_any_element()
+            h_flex().gap_2().items_center().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(muted).child(ui::spinner(muted)).child("Loading databases…").into_any_element()
         } else if side.connection.is_some() {
             div().w(px(260.)).child(Select::new(database_picker).small().placeholder("Pick a database").search_placeholder("Search databases")).into_any_element()
         } else {
@@ -145,7 +145,7 @@ impl MiraiWindow {
         h_flex()
             .gap_2()
             .items_center()
-            .child(div().w(px(56.)).text_xs().text_color(muted).child(label.to_string()))
+            .child(div().w(px(56.)).text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(muted).child(label.to_string()))
             .child(picker(SharedString::from(format!("db-connection-{suffix}")), connection_name(&side.connection), connection_options(), connection_pick, view))
             .child(database_part)
     }

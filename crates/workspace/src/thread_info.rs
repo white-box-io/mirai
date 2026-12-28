@@ -53,7 +53,7 @@ fn section(title: &'static str, cx: &App) -> Div {
         .mb_3()
         .border_b_1()
         .border_color(cx.theme().border)
-        .child(div().text_xs().font_weight(FontWeight::MEDIUM).text_color(cx.theme().muted_foreground).child(title))
+        .child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).font_weight(FontWeight::MEDIUM).text_color(cx.theme().muted_foreground).child(title))
 }
 
 fn fact_row(label: &str, value: String, cx: &App) -> Div {
@@ -187,7 +187,7 @@ impl MiraiWindow {
         v_flex().gap_1().pb_3().mb_3().border_b_1().border_color(theme.border).child(
             h_flex()
                 .items_center()
-                .child(div().flex_1().text_xs().font_weight(FontWeight::MEDIUM).text_color(theme.muted_foreground).child("Files"))
+                .child(div().flex_1().text_size(ui::kit::tokens::text_ui_sm(cx)).font_weight(FontWeight::MEDIUM).text_color(theme.muted_foreground).child("Files"))
                 .child(h_flex().gap_1().children(review_button).children(upload_button)),
         )
     }
@@ -220,8 +220,8 @@ impl MiraiWindow {
                     .child(ui::mirai_icon("file-code").text_color(theme.muted_foreground))
                     .child(div().flex_1().min_w_0().truncate().child(name))
                     .when_some(change, |row, change| {
-                        row.child(div().font_family(theme.mono_font_family.clone()).text_xs().text_color(theme.success).child(format!("+{}", change.added)))
-                            .child(div().font_family(theme.mono_font_family.clone()).text_xs().text_color(theme.danger).child(format!("−{}", change.removed)))
+                        row.child(div().font_family(theme.mono_font_family.clone()).text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.success).child(format!("+{}", change.added)))
+                            .child(div().font_family(theme.mono_font_family.clone()).text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.danger).child(format!("−{}", change.removed)))
                     })
                     .tooltip({
                         let shown = hub::relative_path(path, &thread.cwd);
@@ -234,7 +234,7 @@ impl MiraiWindow {
         }
         let hidden = facts.files_touched.len().saturating_sub(MAX_FILES_SHOWN);
         if hidden > 0 {
-            files = files.child(div().text_xs().text_color(theme.muted_foreground).child(format!("{hidden} more · see the changes view")));
+            files = files.child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.muted_foreground).child(format!("{hidden} more · see the changes view")));
         }
         files
     }

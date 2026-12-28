@@ -188,7 +188,7 @@ impl MiraiWindow {
         let center = &self.notice_center;
         let rows: Vec<_> = center.entries.iter().enumerate().map(|(index, entry)| self.render_notification_row(index, entry, cx)).collect();
         let list = if rows.is_empty() {
-            div().px_3().py_4().text_xs().text_color(theme.muted_foreground).child("No notifications").into_any_element()
+            div().px_3().py_4().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.muted_foreground).child("No notifications").into_any_element()
         } else {
             div()
                 .relative()
@@ -274,6 +274,6 @@ impl MiraiWindow {
             }))
             .child(div().mt(px(5.)).flex_none().size(px(8.)).rounded_full().bg(dot_color))
             .child(div().flex_1().min_w_0().text_size(ui::kit::tokens::text_ui(cx)).child(entry.message.clone()))
-            .child(div().flex_none().text_xs().text_color(theme.muted_foreground).child(relative_time(entry.at.elapsed().as_secs())))
+            .child(div().flex_none().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.muted_foreground).child(relative_time(entry.at.elapsed().as_secs())))
     }
 }

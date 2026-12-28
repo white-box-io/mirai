@@ -94,8 +94,8 @@ impl MiraiWindow {
             .gap_2()
             .items_center()
             .child(tick)
-            .child(div().flex_1().min_w_0().truncate().text_xs().child(name.to_string()))
-            .child(div().text_xs().text_color(palette.text_muted).truncate().max_w(px(80.)).child(self.column_type_of(name)))
+            .child(div().flex_1().min_w_0().truncate().text_size(ui::kit::tokens::text_ui_sm(cx)).child(name.to_string()))
+            .child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text_muted).truncate().max_w(px(80.)).child(self.column_type_of(name)))
             .child(small_icon_button(("db-column-up", position), "arrow-up", cx).tooltip("Move up").disabled(place == 0).when(place == 0, |button| button.opacity(ui::kit::tokens::DISABLED_OPACITY)).on_click(cx.listener(move |this, _, _, cx| this.move_draft_column(place, true, cx))))
             .child(small_icon_button(("db-column-down", position), "arrow-down", cx).tooltip("Move down").disabled(place == last_place).when(place == last_place, |button| button.opacity(ui::kit::tokens::DISABLED_OPACITY)).on_click(cx.listener(move |this, _, _, cx| this.move_draft_column(place, false, cx))))
     }
@@ -104,13 +104,13 @@ impl MiraiWindow {
         let table = self.active_table_name()?;
         let remember = self.mysql.page.columns_draft.remember;
         let tick = Checkbox::new("db-columns-remember").checked(remember).on_click(cx.listener(|this, _, _, cx| this.edit_columns_draft(|draft, _| draft.remember = !draft.remember, cx)));
-        Some(h_flex().px_3().gap_2().items_center().child(tick).child(div().text_xs().child(format!("Remember for {table}"))))
+        Some(h_flex().px_3().gap_2().items_center().child(tick).child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).child(format!("Remember for {table}"))))
     }
 
     pub(crate) fn render_columns_drawer(&self, cx: &mut Context<Self>) -> AnyElement {
         let palette = ::theme::palette(cx);
         let Some(result) = self.mysql.grid.as_ref() else {
-            return div().p_3().text_xs().text_color(palette.text_muted).child("Run a query to choose its columns.").into_any_element();
+            return div().p_3().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text_muted).child("Run a query to choose its columns.").into_any_element();
         };
         let search = self.mysql.columns_search.read(cx).value().trim().to_lowercase();
         let draft = &self.mysql.page.columns_draft;
@@ -130,7 +130,7 @@ impl MiraiWindow {
             .py_2()
             .child(div().px_3().child(Input::new(&self.mysql.columns_search).cleanable(true)))
             .child(self.render_columns_actions(cx))
-            .child(div().px_3().text_xs().text_color(palette.text_muted).child(summary))
+            .child(div().px_3().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text_muted).child(summary))
             .child(div().id("db-columns-list").flex_1().min_h_0().overflow_y_scrollbar().child(v_flex().children(rows)))
             .children(self.render_remember_row(cx))
             .child(div().px_3().child(Button::new("db-columns-apply").primary().label("Apply").on_click(cx.listener(|this, _, _, cx| this.apply_columns(cx)))))

@@ -9,15 +9,15 @@ impl MiraiWindow {
         let side = &self.mysql.main;
         let connection = connection_by_id(&side.connection);
         let database_part = if side.loading_databases {
-            h_flex().gap_2().items_center().text_xs().text_color(palette.text_muted).child(ui::spinner(palette.text_muted)).child("Loading databases…").into_any_element()
+            h_flex().gap_2().items_center().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text_muted).child(ui::spinner(palette.text_muted)).child("Loading databases…").into_any_element()
         } else if side.connection.is_some() {
             div().w(px(220.)).child(Select::new(&self.mysql.main_database_picker).small().placeholder("Pick a database").search_placeholder("Search databases")).into_any_element()
         } else {
             div().into_any_element()
         };
         let badge = match connection.as_ref().map(|connection| &connection.kind) {
-            Some(MysqlKind::Live) => div().text_xs().font_weight(FontWeight::MEDIUM).text_color(palette.amber).child("Live · read-only").into_any_element(),
-            Some(MysqlKind::Local) => div().text_xs().font_weight(FontWeight::MEDIUM).text_color(palette.green).child("Local").into_any_element(),
+            Some(MysqlKind::Live) => div().text_size(ui::kit::tokens::text_ui_sm(cx)).font_weight(FontWeight::MEDIUM).text_color(palette.amber).child("Live · read-only").into_any_element(),
+            Some(MysqlKind::Local) => div().text_size(ui::kit::tokens::text_ui_sm(cx)).font_weight(FontWeight::MEDIUM).text_color(palette.green).child("Local").into_any_element(),
             None => div().into_any_element(),
         };
         let (sidebar_open, drawer_open) = (self.mysql.page.prefs.sidebar_open, self.mysql.page.prefs.drawer_open);
@@ -59,7 +59,7 @@ impl MiraiWindow {
         } else {
             ("Connected".to_string(), palette.text_muted)
         };
-        div().text_xs().text_color(color).child(text)
+        div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(color).child(text)
     }
 
     pub(crate) fn db_toggle_sidebar(&mut self, cx: &mut Context<Self>) {

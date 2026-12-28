@@ -38,9 +38,9 @@ impl MiraiWindow {
                     .gap_2()
                     .items_center()
                     .flex_wrap()
-                    .child(div().w(px(72.)).text_xs().text_color(muted).child("Local"))
+                    .child(div().w(px(72.)).text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(muted).child("Local"))
                     .child(picker("db-compare-connection", connection_name, local_connection_options(), |this, id, cx| this.pick_compare_connection(id, cx), view.clone()))
-                    .child(div().text_xs().text_color(muted).child("Reference"))
+                    .child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(muted).child("Reference"))
                     .child(picker("db-compare-reference", reference_label, reference_options, |this, name, cx| this.pick_compare_reference(name, cx), view)),
             )
             .child(
@@ -48,7 +48,7 @@ impl MiraiWindow {
                     .gap_2()
                     .items_center()
                     .flex_wrap()
-                    .child(div().w(px(72.)).text_xs().text_color(muted).child("Against"))
+                    .child(div().w(px(72.)).text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(muted).child("Against"))
                     .child(settings_kit::filter_chip("db-compare-all-local", "All local databases".into(), None, compare.all_local, cx).on_click(cx.listener(|this, _, _, cx| {
                         this.mysql.tools.compare.all_local = true;
                         cx.notify();
@@ -101,7 +101,7 @@ impl MiraiWindow {
                     .flex_1()
                     .min_w_0()
                     .child(div().text_size(ui::kit::tokens::text_ui(cx)).truncate().child(row.database.clone()))
-                    .child(div().text_xs().text_color(palette.text_muted).truncate().child(format!("copy {age}"))),
+                    .child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text_muted).truncate().child(format!("copy {age}"))),
             )
             .child(settings_kit::status_badge(summary, tone, cx))
             .child(small_icon_button(SharedString::from(format!("db-compare-pull-{pull_name}")), "download", cx).tooltip("Pull from live").on_click(cx.listener(move |this, _, _, cx| {
@@ -181,7 +181,7 @@ impl MiraiWindow {
             .border_color(palette.line)
             .bg(palette.raised)
             .child(ui::mirai_icon("info").small().text_color(palette.text_muted))
-            .child(div().flex_1().min_w_0().text_xs().text_color(palette.text_muted).child("Compare reads local copies only. Live is never touched."))
+            .child(div().flex_1().min_w_0().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text_muted).child("Compare reads local copies only. Live is never touched."))
             .child(Button::new("db-compare-import").outline().icon(ui::mirai_icon("upload")).label("Import .sql").on_click(cx.listener(|this, _, window, cx| this.open_import_dialog(window, cx))))
             .when(missing > 0, |bar| bar.child(Button::new("db-compare-pull-missing").outline().icon(ui::mirai_icon("download")).label(format!("Pull {missing} missing")).on_click(cx.listener(|this, _, _, cx| this.pull_missing_databases(cx)))))
     }
@@ -200,7 +200,7 @@ impl MiraiWindow {
                     h_flex()
                         .gap_2()
                         .items_center()
-                        .text_xs()
+                        .text_size(ui::kit::tokens::text_ui_sm(cx))
                         .text_color(::theme::palette(cx).red)
                         .child(div().flex_1().child(message))
                         .when(retry, |line| line.child(Button::new("db-compare-retry").outline().label("Retry").on_click(cx.listener(|this, _, _, cx| {

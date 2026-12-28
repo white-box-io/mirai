@@ -74,7 +74,7 @@ impl MiraiWindow {
         agent::sounds::play(agent::sounds::Sound::DialogOpen);
         window.open_dialog(cx, move |dialog, _, cx| {
             let (input_for_ok, hub, thread_id) = (input.clone(), hub.clone(), thread_id.clone());
-            let note = div().text_xs().text_color(cx.theme().muted_foreground).child("No agent asks for it again in this project. A command that starts with it counts too.");
+            let note = div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(cx.theme().muted_foreground).child("No agent asks for it again in this project. A command that starts with it counts too.");
             dialog.title("Always allow a command").child(Input::new(&input)).child(note).footer(crate::dialogs::footer("Allow")).on_ok(move |_, _, cx| {
                 let command = input_for_ok.read(cx).value().trim().to_string();
                 if command.is_empty() {

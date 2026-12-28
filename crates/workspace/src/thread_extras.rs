@@ -81,7 +81,7 @@ pub(crate) fn render_commands<V: 'static>(commands: &[(String, String)], highlig
                 .when(position == highlight, |row| row.bg(palette.menu_selected))
                 .hover(move |style| style.bg(palette.menu_hover))
                 .child(div().flex_none().text_size(ui::kit::tokens::text_ui(cx)).font_family(theme.mono_font_family.clone()).child(format!("/{name}")))
-                .child(div().flex_1().min_w_0().truncate().text_xs().text_color(theme.muted_foreground).child(description.clone()))
+                .child(div().flex_1().min_w_0().truncate().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.muted_foreground).child(description.clone()))
                 .on_click(cx.listener(move |this, _, window, cx| choose(this, text.clone(), window, cx))),
         );
     }
@@ -117,7 +117,7 @@ pub(crate) fn render_permission<V: 'static>(request: &PermissionRequest, project
         .p(px(10.))
         .gap_2()
         .child(h_flex().gap_1p5().items_center().text_size(ui::kit::tokens::text_ui(cx)).child(ui::mirai_icon("warning").small().text_color(theme.warning)).child(div().min_w_0().child(request.title.clone())))
-        .when_some(request.description.clone(), |card, description| card.child(div().text_xs().text_color(theme.muted_foreground).child(description)))
+        .when_some(request.description.clone(), |card, description| card.child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.muted_foreground).child(description)))
         .child(buttons)
 }
 

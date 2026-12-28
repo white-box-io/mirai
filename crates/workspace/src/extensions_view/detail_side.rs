@@ -33,9 +33,9 @@ impl ExtensionsView {
         let market = detail.market.as_ref().and_then(|market| market.as_ref().ok());
         let local = self.installed(&detail.id);
         let fact = |label: &str, value: String| {
-            h_flex().gap_2().text_xs().child(div().w(px(100.)).flex_none().text_color(palette.text_muted).child(label.to_owned())).child(div().flex_1().min_w_0().truncate().text_color(palette.text).child(value))
+            h_flex().gap_2().text_size(ui::kit::tokens::text_ui_sm(cx)).child(div().w(px(100.)).flex_none().text_color(palette.text_muted).child(label.to_owned())).child(div().flex_1().min_w_0().truncate().text_color(palette.text).child(value))
         };
-        let title = |text: &str| div().pt_3().pb_1().text_xs().text_color(palette.text_muted).child(text.to_owned());
+        let title = |text: &str| div().pt_3().pb_1().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text_muted).child(text.to_owned());
         let mut column = v_flex().gap_1();
         if let Some(extension) = local {
             column = column.child(title("Installation")).child(fact("Identifier", extension.id.to_lowercase())).child(fact("Version", extension.version.clone()));
@@ -52,11 +52,11 @@ impl ExtensionsView {
                 column = column.child(fact("License", details.license.clone()));
             }
         } else if matches!(detail.market, Some(Err(_))) {
-            column = column.child(title("Marketplace")).child(div().text_xs().text_color(palette.text_muted).child("Not found on Open VSX."));
+            column = column.child(title("Marketplace")).child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text_muted).child("Not found on Open VSX."));
         }
         let categories = market.map(|details| details.categories.clone()).filter(|categories| !categories.is_empty()).or_else(|| local.map(|extension| extension.categories.clone())).unwrap_or_default();
         if !categories.is_empty() {
-            let chips = h_flex().flex_wrap().gap_1().children(categories.into_iter().map(|category| div().px_1p5().py_0p5().rounded(ui::kit::tokens::radius_md()).bg(palette.field).text_xs().text_color(palette.text).child(category)));
+            let chips = h_flex().flex_wrap().gap_1().children(categories.into_iter().map(|category| div().px_1p5().py_0p5().rounded(ui::kit::tokens::radius_md()).bg(palette.field).text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text).child(category)));
             column = column.child(title("Categories")).child(chips);
         }
         let mut links: Vec<(&'static str, String)> = Vec::new();
@@ -84,7 +84,7 @@ impl ExtensionsView {
                 column = column.child(
                     div()
                         .id(id)
-                        .text_xs()
+                        .text_size(ui::kit::tokens::text_ui_sm(cx))
                         .text_color(palette.link)
                         .cursor_pointer()
                         .hover(|link| link.underline())

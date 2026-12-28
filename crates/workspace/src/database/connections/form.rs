@@ -108,7 +108,7 @@ pub(crate) fn connection_name(id: &Option<String>) -> String {
 }
 pub(crate) fn mono_box(text: &str, id: &'static str, cx: &App) -> impl IntoElement {
     let recess = ::theme::palette(cx).recess;
-    div().id(id).max_h(px(260.)).overflow_y_scrollbar().p_2().rounded(ui::kit::tokens::radius_md()).bg(recess).font_family(::theme::CODE_FONT).text_xs().child(text.to_string())
+    div().id(id).max_h(px(260.)).overflow_y_scrollbar().p_2().rounded(ui::kit::tokens::radius_md()).bg(recess).font_family(::theme::CODE_FONT).text_size(ui::kit::tokens::text_ui_sm(cx)).child(text.to_string())
 }
 
 /// A dropdown button that lists every option and calls `pick` with the chosen value.

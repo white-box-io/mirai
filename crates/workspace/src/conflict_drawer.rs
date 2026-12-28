@@ -240,7 +240,7 @@ impl ConflictView {
         } else {
             lines.join("\n")
         };
-        div().id(("conflict-context", id)).px_3().py_1().text_xs().font_family(theme.mono_font_family.clone()).text_color(::theme::palette(cx).text_muted).child(shown)
+        div().id(("conflict-context", id)).px_3().py_1().text_size(ui::kit::tokens::text_ui_sm(cx)).font_family(theme.mono_font_family.clone()).text_color(::theme::palette(cx).text_muted).child(shown)
     }
 
     fn render_column(&self, id: (&'static str, usize), label: &'static str, text: String, accent: Hsla, cx: &App) -> impl IntoElement + use<> {
@@ -251,7 +251,7 @@ impl ConflictView {
             .flex_1()
             .min_w_0()
             .gap_1()
-            .child(div().text_xs().font_weight(FontWeight::MEDIUM).text_color(accent).child(label))
+            .child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).font_weight(FontWeight::MEDIUM).text_color(accent).child(label))
             .child(
                 div()
                     .id(id)
@@ -263,7 +263,7 @@ impl ConflictView {
                     .border_color(palette.line)
                     .bg(palette.recess)
                     .font_family(theme.mono_font_family.clone())
-                    .text_xs()
+                    .text_size(ui::kit::tokens::text_ui_sm(cx))
                     .when(placeholder, |column| column.text_color(palette.text_muted))
                     .child(if placeholder { "(empty)".to_string() } else { text }),
             )
@@ -288,7 +288,7 @@ impl ConflictView {
             .gap_2()
             .items_center()
             .child(div().flex_1().min_w_0().text_size(ui::kit::tokens::text_ui(cx)).font_weight(FontWeight::MEDIUM).text_color(palette.text).child(format!("Conflict {} of {}", hunk_index + 1, self.resolutions.len())))
-            .child(div().text_xs().text_color(status_color).child(status));
+            .child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(status_color).child(status));
         let base_column = hunk.base.clone().map(|base| self.render_column(("conflict-base", hunk_index), "Base", base, palette.text_muted, cx));
         let columns = h_flex()
             .gap_2()

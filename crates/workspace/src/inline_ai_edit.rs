@@ -55,7 +55,7 @@ impl Render for AcceptFooter {
             .px_4()
             .gap_2()
             .items_center()
-            .child(div().flex_1().min_w_0().truncate().text_xs().text_color(cx.theme().muted_foreground).child("Accept replaces the selection. Nothing is saved until you save."))
+            .child(div().flex_1().min_w_0().truncate().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(cx.theme().muted_foreground).child("Accept replaces the selection. Nothing is saved until you save."))
             .child(Button::new("ai-edit-reject").label("Reject").ghost().on_click(move |_, _, cx| {
                 let _ = reject_mirai.update(cx, |mirai, cx| mirai.close_drawer(cx));
             }))

@@ -169,7 +169,7 @@ impl MiraiWindow {
                     .gap_1p5()
                     .items_center()
                     .child(ui::mirai_icon("warning").text_color(palette.amber))
-                    .child(div().flex_1().min_w_0().truncate().text_xs().text_color(palette.amber).child(problem.clone()))
+                    .child(div().flex_1().min_w_0().truncate().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.amber).child(problem.clone()))
                     .into_any_element(),
             );
         }
@@ -178,7 +178,7 @@ impl MiraiWindow {
                 div()
                     .px_3()
                     .pb_1()
-                    .text_xs()
+                    .text_size(ui::kit::tokens::text_ui_sm(cx))
                     .text_color(palette.text_muted)
                     .child(format!("+{} more problems", self.testing.problems.len() - MAX_WARNING_LINES))
                     .into_any_element(),
@@ -207,7 +207,7 @@ impl MiraiWindow {
                         .pl(px(8. + depth as f32 * INDENT + 18.))
                         .pr_3()
                         .pb_1()
-                        .child(div().text_xs().text_color(palette.red).child(failure.message.clone()))
+                        .child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.red).child(failure.message.clone()))
                         .into_any_element(),
                 );
             }

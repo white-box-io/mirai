@@ -215,7 +215,7 @@ impl MiraiWindow {
         let summary = v_flex()
             .gap_1()
             .child(div().text_3xl().font_weight(FontWeight::MEDIUM).child(format_value(total_value)))
-            .child(div().text_xs().text_color(palette.text_muted).child(if show_cost {
+            .child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text_muted).child(if show_cost {
                 format!("{} tokens · API estimate", format_tokens(report.totals.tokens()))
             } else {
                 format!("{} · API estimate", format_usd(report.totals.cost))
@@ -242,12 +242,12 @@ impl MiraiWindow {
             .gap_2()
             .child(div().text_size(ui::kit::tokens::text_ui(cx)).font_weight(FontWeight::MEDIUM).child(if show_cost { "Daily cost" } else { "Daily tokens" }))
             .child(bars)
-            .child(h_flex().text_xs().text_color(palette.text_muted).child(div().flex_1().child(first_day)).child(last_day));
+            .child(h_flex().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text_muted).child(div().flex_1().child(first_day)).child(last_day));
 
         let workers = self.render_usage_workers(&report, narrow, cx);
 
         // Totals row.
-        let metric = |label: &str, value: String| v_flex().flex_1().gap_1().child(div().text_xs().text_color(palette.text_muted).child(label.to_string())).child(div().text_base().font_weight(FontWeight::MEDIUM).child(value));
+        let metric = |label: &str, value: String| v_flex().flex_1().gap_1().child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text_muted).child(label.to_string())).child(div().text_base().font_weight(FontWeight::MEDIUM).child(value));
         let totals = h_flex()
             .gap_4()
             .child(metric("Processed tokens", format_tokens(report.totals.tokens())))
@@ -273,13 +273,13 @@ impl MiraiWindow {
         let palette = ::theme::palette(cx);
         let show_cost = self.usage.show_cost;
         let cell = |width: f32, text: String| div().w(px(width)).flex_none().text_right().child(text);
-        let header_cell = |width: f32, text: &str| cell(width, text.to_string()).text_xs().text_color(palette.text_muted);
+        let header_cell = |width: f32, text: &str| cell(width, text.to_string()).text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text_muted);
         let mut header = h_flex()
             .gap_3()
             .py_1()
             .border_b_1()
             .border_color(palette.line)
-            .child(div().flex_1().min_w_0().text_xs().text_color(palette.text_muted).child("Worker"));
+            .child(div().flex_1().min_w_0().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text_muted).child("Worker"));
         if !narrow {
             header = header
                 .child(header_cell(70., "Requests"))
@@ -306,7 +306,7 @@ impl MiraiWindow {
                     .child(cell(70., totals.requests.to_string()))
                     .child(cell(70., format_tokens(totals.input + totals.cache_read + totals.cache_write)))
                     .child(cell(70., format_tokens(totals.output)))
-                    .child(cell(80., last_used).text_xs().text_color(palette.text_muted));
+                    .child(cell(80., last_used).text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text_muted));
             }
             table = table.child(line.child(cell(80., total).font_weight(FontWeight::MEDIUM)));
         }
@@ -344,7 +344,7 @@ impl MiraiWindow {
             h_flex()
                 .gap_4()
                 .py_1()
-                .text_xs()
+                .text_size(ui::kit::tokens::text_ui_sm(cx))
                 .text_color(palette.text_muted)
                 .border_b_1()
                 .border_color(palette.line)

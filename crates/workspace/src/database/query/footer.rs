@@ -65,7 +65,7 @@ impl MiraiWindow {
         h_flex()
             .gap_2()
             .items_center()
-            .text_xs()
+            .text_size(ui::kit::tokens::text_ui_sm(cx))
             .child(div().text_color(muted).child(format!("{} selected", result.selected_count())))
             .children(select_all_label.map(|label| Button::new("db-select-all-total").ghost().label(label).disabled(result.all_selected).on_click(cx.listener(|this, _, _, cx| this.select_every_row(cx)))))
             .when(result.selected_count() > 0, |row| row.child(Button::new("db-clear-selection").ghost().label("Clear").on_click(cx.listener(|this, _, _, cx| this.clear_selected_rows(cx)))))

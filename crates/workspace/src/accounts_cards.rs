@@ -80,7 +80,7 @@ impl MiraiWindow {
                     .items_center()
                     .child(ui::brand_icon(provider, px(18.), &theme))
                     .child(div().text_size(ui::kit::tokens::text_ui(cx)).font_weight(FontWeight::MEDIUM).truncate().child(provider_label(provider).to_string()))
-                    .child(div().text_xs().text_color(theme.muted_foreground).child(summary)),
+                    .child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.muted_foreground).child(summary)),
             )
             .child(div().flex_1())
             .children(stats.map(|line| mono(line, theme.muted_foreground, cx)));

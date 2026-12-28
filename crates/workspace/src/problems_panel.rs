@@ -168,7 +168,7 @@ impl MiraiWindow {
             .px_3()
             .py_1()
             .font_family(theme.mono_font_family.clone())
-            .text_xs()
+            .text_size(ui::kit::tokens::text_ui_sm(cx))
             .children(lines.into_iter().map(|line| div().min_h(px(16.)).whitespace_nowrap().child(line)))
             .into_any_element()
     }

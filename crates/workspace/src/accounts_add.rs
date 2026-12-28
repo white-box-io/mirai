@@ -52,7 +52,7 @@ impl MiraiWindow {
                         .child(Input::new(&email).h(CONTROL_HEIGHT))
                         .child(crate::accounts_sign_in_methods::method_picker(&view, method, cx))
                         .children(install)
-                        .child(div().text_xs().text_color(cx.theme().muted_foreground).child("Mirai picks up the new account by itself.")),
+                        .child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(cx.theme().muted_foreground).child("Mirai picks up the new account by itself.")),
                 );
             let email = email.clone();
             let view = view.clone();

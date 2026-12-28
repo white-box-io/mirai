@@ -118,9 +118,9 @@ impl HistoryView {
         let version = row.version.clone();
         list_row(SharedString::from(format!("history-version-{index}")), false, cx)
             .child(div().flex_1().min_w_0().truncate().child(relative_time(row.version.saved_at_millis)))
-            .child(div().flex_none().font_family(::theme::CODE_FONT).text_xs().text_color(palette.text_muted).child(size_label(row.version.bytes)))
-            .child(div().flex_none().font_family(::theme::CODE_FONT).text_xs().text_color(palette.green).child(format!("+{}", row.added)))
-            .child(div().flex_none().font_family(::theme::CODE_FONT).text_xs().text_color(palette.red).child(format!("\u{2212}{}", row.removed)))
+            .child(div().flex_none().font_family(::theme::CODE_FONT).text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text_muted).child(size_label(row.version.bytes)))
+            .child(div().flex_none().font_family(::theme::CODE_FONT).text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.green).child(format!("+{}", row.added)))
+            .child(div().flex_none().font_family(::theme::CODE_FONT).text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.red).child(format!("\u{2212}{}", row.removed)))
             .on_click(cx.listener(move |this, _, window, cx| this.open_diff(version.clone(), window, cx)))
     }
 }
@@ -138,7 +138,7 @@ impl Render for HistoryView {
         };
         v_flex()
             .size_full()
-            .child(div().px(px(14.)).py_2().text_xs().text_color(muted).child("+/- shows what changed from that version to the open file. Click one to compare."))
+            .child(div().px(px(14.)).py_2().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(muted).child("+/- shows what changed from that version to the open file. Click one to compare."))
             .child(div().id("history-list").flex_1().min_h_0().overflow_y_scrollbar().child(body))
     }
 }
@@ -151,7 +151,7 @@ impl Render for RestoreFooter {
             .px_4()
             .gap_2()
             .items_center()
-            .child(div().flex_1().min_w_0().truncate().text_xs().text_color(::theme::palette(cx).text_muted).child("Replaces the editor text. Nothing is saved until you save."))
+            .child(div().flex_1().min_w_0().truncate().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(::theme::palette(cx).text_muted).child("Replaces the editor text. Nothing is saved until you save."))
             .child(dialog_button("history-restore", "Restore this version").primary().on_click(move |_, window, cx| {
                 let (path, text) = (path.clone(), text.clone());
                 let _ = mirai.update(cx, |mirai, cx| mirai.restore_history_text(path, text, window, cx));

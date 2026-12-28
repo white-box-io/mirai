@@ -82,13 +82,13 @@ impl MiraiWindow {
                 .w_full()
                 .gap_2()
                 .items_center()
-                .child(div().flex_1().text_xs().text_color(cx.theme().muted_foreground).child(format!("{} of {}", picked.len(), file_word(files.len()))))
+                .child(div().flex_1().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(cx.theme().muted_foreground).child(format!("{} of {}", picked.len(), file_word(files.len()))))
                 .child(Button::new("go-back-cancel").outline().label("Cancel").on_click(|_, window, cx| window.close_dialog(cx)))
                 .child(go);
             dialog
                 .title("Go back to before this message?")
                 .w(px(540.))
-                .child(div().text_xs().text_color(cx.theme().muted_foreground).child("The chat stays. Your files are saved first, so you can undo this."))
+                .child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(cx.theme().muted_foreground).child("The chat stays. Your files are saved first, so you can undo this."))
                 .child(file_list(&picks, &files, cx))
                 .footer(footer)
         });
@@ -149,7 +149,7 @@ impl MiraiWindow {
             .py(px(6.))
             .gap_2()
             .items_center()
-            .text_xs()
+            .text_size(ui::kit::tokens::text_ui_sm(cx))
             .text_color(theme.muted_foreground)
             .child(ui::mirai_icon("undo"))
             .child(div().flex_1().min_w_0().truncate().child(format!("Went back: {} as they were before your message", file_word(went_back.files))))
@@ -164,7 +164,7 @@ fn file_list(picks: &Entity<Picks>, files: &[RestoreFile], cx: &App) -> impl Int
     for (title, by_thread) in [("Changed by this thread", true), ("Changed by you or another thread", false)] {
         let rows: Vec<AnyElement> = files.iter().enumerate().filter(|(_, file)| file.by_thread == by_thread).map(|(index, file)| file_row(picks, index, file, cx)).collect();
         if !rows.is_empty() {
-            list = list.child(div().pt_2().pb_1().text_xs().text_color(muted).child(title)).children(rows);
+            list = list.child(div().pt_2().pb_1().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(muted).child(title)).children(rows);
         }
     }
     list
@@ -183,7 +183,7 @@ fn file_row(picks: &Entity<Picks>, index: usize, file: &RestoreFile, cx: &App) -
             window.refresh();
         }))
         .child(div().flex_1().min_w_0().truncate().text_size(ui::kit::tokens::text_ui(cx)).font_family(theme.mono_font_family.clone()).child(file.path.clone()))
-        .child(div().flex_none().text_xs().text_color(word_color).child(what_happens(file)))
+        .child(div().flex_none().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(word_color).child(what_happens(file)))
         .into_any_element()
 }
 

@@ -28,7 +28,7 @@ impl MiraiWindow {
                     .py(px(6.))
                     .gap_2()
                     .items_center()
-                    .text_xs()
+                    .text_size(ui::kit::tokens::text_ui_sm(cx))
                     .text_color(muted)
                     .child(ui::mirai_icon("info"))
                     .child(div().flex_1().min_w_0().truncate().child(format!("{} waiting since Mirai restarted", steps_word(waiting))))

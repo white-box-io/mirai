@@ -48,8 +48,8 @@ impl MiraiWindow {
                     .w_full()
                     .gap_1()
                     .items_start()
-                    .child(div().flex_none().text_xs().text_color(theme.muted_foreground).child(source))
-                    .child(div().flex_1().min_w_0().text_xs().text_color(theme.foreground).child(text))
+                    .child(div().flex_none().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.muted_foreground).child(source))
+                    .child(div().flex_1().min_w_0().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.foreground).child(text))
                     .into_any_element()
             })
             .collect();
@@ -66,7 +66,7 @@ impl MiraiWindow {
                     .py_0p5()
                     .gap_1()
                     .items_center()
-                    .child(div().flex_1().min_w_0().truncate().text_xs().text_color(theme.muted_foreground).child(format!("{error_total} on this page")))
+                    .child(div().flex_1().min_w_0().truncate().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.muted_foreground).child(format!("{error_total} on this page")))
                     .child(Button::new("browser-errors-clear").ghost().label("Clear").on_click(cx.listener(move |this, _, _, cx| {
                         if let Some(browser) = this.browsers.get_mut(&id) {
                             browser.errors.clear();
@@ -102,7 +102,7 @@ impl MiraiWindow {
                 .gap_1()
                 .items_center()
                 .bg(ui::kit::tokens::sidebar_selected(cx))
-                .child(div().flex_1().min_w_0().truncate().text_xs().text_color(theme.foreground).child(format!("{} is running", short_host(&url))))
+                .child(div().flex_1().min_w_0().truncate().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.foreground).child(format!("{} is running", short_host(&url))))
                 .child(Button::new("browser-server-open").primary().label("Open in browser").on_click(cx.listener(move |this, _, _, cx| {
                     this.browser_navigate(open_url.clone(), cx);
                 })))
@@ -154,7 +154,7 @@ impl MiraiWindow {
             .bg(theme.background)
             .child(div().text_base().font_weight(FontWeight::MEDIUM).text_color(theme.foreground).child("Can't open this page"))
             .child(div().max_w(px(420.)).text_size(ui::kit::tokens::text_ui(cx)).text_center().text_color(theme.muted_foreground).child(reason))
-            .when(!url.is_empty(), |page| page.child(div().max_w(px(420.)).truncate().text_xs().text_color(theme.muted_foreground).child(url)))
+            .when(!url.is_empty(), |page| page.child(div().max_w(px(420.)).truncate().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.muted_foreground).child(url)))
             .child(
                 h_flex()
                     .gap_2()

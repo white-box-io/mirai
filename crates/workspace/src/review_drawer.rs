@@ -296,7 +296,7 @@ impl ReviewView {
         let theme = cx.theme();
         let palette = ::theme::palette(cx);
         let fill = if prefix == "+" { palette.added_fill } else { palette.removed_fill };
-        let mut block = v_flex().w_full().bg(fill).font_family(theme.mono_font_family.clone()).text_xs();
+        let mut block = v_flex().w_full().bg(fill).font_family(theme.mono_font_family.clone()).text_size(ui::kit::tokens::text_ui_sm(cx));
         for line in lines.iter().take(MAX_LINES_SHOWN) {
             block = block.child(h_flex().px_2().gap_2().child(div().flex_none().text_color(color).child(prefix)).child(div().flex_1().min_w_0().truncate().child(line.clone())));
         }
@@ -314,7 +314,7 @@ impl ReviewView {
         let selected = row == self.cursor;
         let note_button = Button::new(("review-note", row)).ghost().h(CONTROL_HEIGHT).icon(ui::mirai_icon("message")).tooltip("Add a note for the agent (n)").on_click(cx.listener(move |this, _, window, cx| this.start_block_note(file_index, hunk_index, window, cx)));
         let actions = if accepted {
-            h_flex().gap_1().items_center().child(note_button).child(div().text_xs().text_color(palette.green).child("Accepted")).into_any_element()
+            h_flex().gap_1().items_center().child(note_button).child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.green).child("Accepted")).into_any_element()
         } else {
             h_flex()
                 .gap_1()
@@ -339,7 +339,7 @@ impl ReviewView {
                     .py_1()
                     .gap_2()
                     .items_center()
-                    .child(div().flex_1().min_w_0().truncate().text_xs().text_color(palette.text_muted).child(format!("line {}", hunk.line_label())))
+                    .child(div().flex_1().min_w_0().truncate().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text_muted).child(format!("line {}", hunk.line_label())))
                     .child(actions),
             )
             .children((!hunk.old_lines.is_empty()).then(|| self.render_lines(&hunk.old_lines, "-", palette.red, cx)))
@@ -415,7 +415,7 @@ impl Render for ReviewView {
         let body = if self.files.is_empty() { self.render_empty(cx) } else { div().relative().size_full().child(list).vertical_scrollbar(&self.scroll).into_any_element() };
         let hints = h_flex()
             .gap_3()
-            .text_xs()
+            .text_size(ui::kit::tokens::text_ui_sm(cx))
             .text_color(palette.text_muted)
             .child(h_flex().gap_1().child(key_hint("j")).child(key_hint("k")).child("move"))
             .child(h_flex().gap_1().child(key_hint("a")).child("accept"))

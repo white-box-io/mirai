@@ -29,7 +29,7 @@ pub(super) fn tool_row(label: &'static str, icon: &'static str, hint: Option<Sha
             .gap_4()
             .justify_between()
             .child(div().truncate().child(label))
-            .children(hint.clone().map(|hint| div().flex_none().text_xs().text_color(muted).child(hint)))
+            .children(hint.clone().map(|hint| div().flex_none().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(muted).child(hint)))
     })
     .icon(ui::mirai_icon(icon))
     .search_text(label)

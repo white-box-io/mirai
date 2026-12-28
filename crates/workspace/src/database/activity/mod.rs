@@ -75,7 +75,7 @@ impl MiraiWindow {
                         .py_1()
                         .when(position > 0, |row| row.border_t_1().border_color(palette.line))
                         .bg(palette.recess)
-                        .text_xs()
+                        .text_size(ui::kit::tokens::text_ui_sm(cx))
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(palette.text_muted)
                         .child(day_label(day, today)),
@@ -83,7 +83,7 @@ impl MiraiWindow {
             }
             table = table.child(self.render_activity_entry(entry, cx));
         }
-        v_flex().gap_2().child(toolbar).child(div().text_xs().text_color(palette.text_muted).child(format!("{} queries this session. Click one to see its result.", log.len()))).child(table)
+        v_flex().gap_2().child(toolbar).child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text_muted).child(format!("{} queries this session. Click one to see its result.", log.len()))).child(table)
     }
 
     pub(crate) fn render_activity_entry(&self, entry: &office::mysql::QueryLogEntry, cx: &mut Context<Self>) -> impl IntoElement + use<> {
@@ -117,7 +117,7 @@ impl MiraiWindow {
                         h_flex()
                             .gap_2()
                             .items_center()
-                            .text_xs()
+                            .text_size(ui::kit::tokens::text_ui_sm(cx))
                             .child((if open { ui::mirai_icon("chevron-down") } else { ui::mirai_icon("chevron-right") }).xsmall().text_color(palette.text_muted))
                             .child(div().font_weight(FontWeight::MEDIUM).child(entry.source.clone()))
                             .child(div().text_color(palette.text_muted).child(format!("{} · {} · {time} · {} ms", entry.connection, entry.database, entry.millis)))
@@ -129,17 +129,17 @@ impl MiraiWindow {
                                 this.open_query_tab(sql.clone(), false, window, cx);
                             }))),
                     )
-                    .child(div().font_family(::theme::CODE_FONT).text_xs().when(!open, |text| text.truncate()).child(entry.sql.clone()))
-                    .when_some(entry.error.clone(), |row, error| row.child(div().text_xs().text_color(palette.red).child(error))),
+                    .child(div().font_family(::theme::CODE_FONT).text_size(ui::kit::tokens::text_ui_sm(cx)).when(!open, |text| text.truncate()).child(entry.sql.clone()))
+                    .when_some(entry.error.clone(), |row, error| row.child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.red).child(error))),
             )
             .when(open, |column| {
                 column.child(div().px_3().pb_3().child(match &entry.preview {
                     Some(grid) if !grid.columns.is_empty() => {
                         let note = if entry.rows > grid.rows.len() { format!("First {} of {} rows. Open in Query for all.", grid.rows.len(), entry.rows) } else { String::new() };
-                        v_flex().gap_1().child(render_grid(grid.clone(), cx)).when(!note.is_empty(), |column| column.child(div().text_xs().text_color(palette.text_muted).child(note))).into_any_element()
+                        v_flex().gap_1().child(render_grid(grid.clone(), cx)).when(!note.is_empty(), |column| column.child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text_muted).child(note))).into_any_element()
                     }
-                    Some(_) => div().text_xs().text_color(palette.text_muted).child("Done. No rows returned.").into_any_element(),
-                    None => div().text_xs().text_color(palette.text_muted).child("No result (the query failed).").into_any_element(),
+                    Some(_) => div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text_muted).child("Done. No rows returned.").into_any_element(),
+                    None => div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text_muted).child("No result (the query failed).").into_any_element(),
                 }))
             })
     }

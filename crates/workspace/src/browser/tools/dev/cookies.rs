@@ -137,7 +137,7 @@ impl CookiesView {
 
     fn entry_row(&self, index: usize, entry: &Entry, cx: &mut Context<Self>) -> Div {
         let muted = cx.theme().muted_foreground;
-        let label = v_flex().w(px(170.)).flex_none().min_w_0().child(div().text_size(ui::kit::tokens::text_ui(cx)).truncate().child(entry.name.clone())).child(div().text_xs().text_color(muted).truncate().child(entry.detail.clone()));
+        let label = v_flex().w(px(170.)).flex_none().min_w_0().child(div().text_size(ui::kit::tokens::text_ui(cx)).truncate().child(entry.name.clone())).child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(muted).truncate().child(entry.detail.clone()));
         h_flex()
             .gap_2()
             .items_center()
@@ -157,7 +157,7 @@ impl Render for CookiesView {
         for (index, entry) in self.entries.iter().enumerate() {
             let heading = heading_of(&entry.source);
             if heading != last_heading {
-                list = list.child(div().mt_2().text_xs().text_color(muted).child(heading));
+                list = list.child(div().mt_2().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(muted).child(heading));
                 last_heading = heading;
             }
             list = list.child(self.entry_row(index, entry, cx));

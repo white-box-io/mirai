@@ -187,7 +187,7 @@ impl MiraiWindow {
             .border_b_1()
             .border_color(palette.line)
             .child(div().flex_1().min_w_0().child(config_button))
-            .when_some(status_text, |row, (text, color)| row.child(div().min_w_0().truncate().text_xs().text_color(color).child(text)));
+            .when_some(status_text, |row, (text, color)| row.child(div().min_w_0().truncate().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(color).child(text)));
         v_flex().flex_none().child(header).child(config_row).into_any_element()
     }
 
@@ -329,7 +329,7 @@ impl MiraiWindow {
                     row.child(ui::mirai_icon(if expanded { "chevron-down" } else { "chevron-right" }).text_color(palette.text_muted))
                 })
                 .child(div().flex_none().child(variable.name.clone()))
-                .child(div().flex_1().min_w_0().truncate().text_xs().text_color(value_color).child(variable.value.clone()))
+                .child(div().flex_1().min_w_0().truncate().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(value_color).child(variable.value.clone()))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     if expandable {
                         this.toggle_variable_node(reference, cx);
@@ -363,7 +363,7 @@ impl MiraiWindow {
                 list_row(SharedString::from(format!("debug-watch-{id}")), false, cx)
                     .h(TREE_ROW_HEIGHT)
                     .child(div().flex_none().child(watch.name.clone()))
-                    .child(div().flex_1().min_w_0().truncate().text_xs().text_color(value_color).child(value_text))
+                    .child(div().flex_1().min_w_0().truncate().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(value_color).child(value_text))
                     .child(
                         small_icon_button(SharedString::from(format!("debug-watch-remove-{id}")), "close", cx)
                             .tooltip("Remove watch")

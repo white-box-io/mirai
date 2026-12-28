@@ -91,7 +91,7 @@ impl MiraiWindow {
             .border_1()
             .border_color(palette.line)
             .font_family(::theme::CODE_FONT)
-            .text_xs()
+            .text_size(ui::kit::tokens::text_ui_sm(cx))
             .child(div().w_full().overflow_hidden().child(self.grid_header(result, width, columns, cx).ml(offset.x)))
             .child(div().relative().w_full().child(body).vertical_scrollbar(&self.mysql.grid_scroll).horizontal_scrollbar(&self.mysql.grid_scroll))
     }

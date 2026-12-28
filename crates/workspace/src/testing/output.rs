@@ -67,7 +67,7 @@ impl MiraiWindow {
         // Up to MAX_OUTPUT_LINES lines: a uniform list lays out only the rows on screen.
         let body = expanded.then(|| {
             let mono = theme.mono_font_family.clone();
-            div().h(PANE_HEIGHT).flex_none().overflow_hidden().px_3().py_1().font_family(mono).text_xs().child(
+            div().h(PANE_HEIGHT).flex_none().overflow_hidden().px_3().py_1().font_family(mono).text_size(ui::kit::tokens::text_ui_sm(cx)).child(
                 uniform_list(
                     "testing-output-lines",
                     output.len(),

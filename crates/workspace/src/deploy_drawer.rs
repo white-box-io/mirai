@@ -205,8 +205,8 @@ impl DeployView {
             .border_color(palette.line)
             .child(Checkbox::new(("deploy-check", index)).checked(row.selected).disabled(!editable).on_click(cx.listener(move |this, _, _, cx| this.toggle(index, cx))))
             .child(div().flex_1().min_w_0().truncate().text_size(ui::kit::tokens::text_ui(cx)).text_color(palette.text).child(row.relative.clone()))
-            .child(div().max_w(px(160.)).truncate().flex_none().text_xs().text_color(status_color).child(status))
-            .child(div().w(px(64.)).flex_none().text_right().text_xs().font_family(::theme::CODE_FONT).text_color(palette.text_muted).child(format_size(row.size)))
+            .child(div().max_w(px(160.)).truncate().flex_none().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(status_color).child(status))
+            .child(div().w(px(64.)).flex_none().text_right().text_size(ui::kit::tokens::text_ui_sm(cx)).font_family(::theme::CODE_FONT).text_color(palette.text_muted).child(format_size(row.size)))
             .when(!row.is_new, |line| {
                 line.child(Button::new(("deploy-compare", index)).ghost().h(px(26.)).label("Compare").on_click(cx.listener(move |this, _, window, cx| this.compare(path.clone(), window, cx))))
             })
@@ -242,7 +242,7 @@ impl Render for DeployView {
                 .border_b_1()
                 .border_color(palette.line)
                 .child(Checkbox::new("deploy-check-all").checked(all_selected).indeterminate(!all_selected && some_selected).disabled(!editable).on_click(cx.listener(|this, _, _, cx| this.toggle_all(cx))))
-                .child(div().flex_1().text_xs().text_color(palette.text_muted).child(format!("{} changed file(s), {} selected", self.rows.len(), format_size(total_size))));
+                .child(div().flex_1().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text_muted).child(format!("{} changed file(s), {} selected", self.rows.len(), format_size(total_size))));
             body = body.child(header);
             for index in 0..self.rows.len() {
                 body = body.child(self.render_row(index, cx));

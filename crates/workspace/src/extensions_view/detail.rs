@@ -133,7 +133,7 @@ impl ExtensionsView {
             })
             .child(Button::new("ext-detail-toggle").outline().h(CONTROL_HEIGHT).label(if disabled { "Enable" } else { "Disable" }).on_click(cx.listener(move |this, _, _, cx| this.set_vscode_disabled(toggle_id.clone(), !disabled, cx))))
             .child(Button::new("ext-detail-uninstall").danger().h(CONTROL_HEIGHT).label("Uninstall").on_click(cx.listener(move |this, _, _, cx| this.uninstall_vscode(remove_id.clone(), cx))))
-            .when(disabled, |buttons| buttons.child(div().text_xs().text_color(::theme::palette(cx).text_muted).child("This extension is disabled.")))
+            .when(disabled, |buttons| buttons.child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(::theme::palette(cx).text_muted).child("This extension is disabled.")))
             .into_any_element()
     }
 
@@ -189,8 +189,8 @@ impl ExtensionsView {
                                     .py_1p5()
                                     .gap_4()
                                     .when(position > 0, |row| row.border_t_1().border_color(palette.line))
-                                    .child(div().w(px(280.)).flex_none().truncate().text_xs().font_family(::theme::CODE_FONT).text_color(palette.text).child(name))
-                                    .child(div().flex_1().min_w_0().text_xs().text_color(palette.text_muted).child(about))
+                                    .child(div().w(px(280.)).flex_none().truncate().text_size(ui::kit::tokens::text_ui_sm(cx)).font_family(::theme::CODE_FONT).text_color(palette.text).child(name))
+                                    .child(div().flex_1().min_w_0().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text_muted).child(about))
                             })),
                         )
                         .into_any_element()

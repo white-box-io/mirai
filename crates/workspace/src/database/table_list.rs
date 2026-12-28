@@ -15,7 +15,7 @@ impl MiraiWindow {
             .items_center()
             .border_b_1()
             .border_color(palette.line)
-            .child(div().flex_1().text_xs().text_color(palette.text_muted).child(format!("{picked_count} of {} picked", tables.len())))
+            .child(div().flex_1().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text_muted).child(format!("{picked_count} of {} picked", tables.len())))
             .child(Button::new("db-select-all").ghost().label(if query.is_empty() { "Select all" } else { "Select shown" }).on_click(cx.listener(move |this, _, _, cx| {
                 this.mysql.picked.extend(shown_names.iter().cloned());
                 cx.notify();

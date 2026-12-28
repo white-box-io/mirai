@@ -68,7 +68,7 @@ fn log_block(id: &'static str, text: String, cx: &App) -> AnyElement {
         .overflow_y_scrollbar()
         .py_3()
         .font_family(theme.mono_font_family.clone())
-        .text_xs()
+        .text_size(ui::kit::tokens::text_ui_sm(cx))
         .text_color(theme.foreground)
         .child(text)
         .into_any_element()

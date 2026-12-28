@@ -63,7 +63,7 @@ fn service_heading(service: &str, name: &'static str, summary: String, cx: &App)
         .items_center()
         .child(service_logo(service, px(18.), cx))
         .child(div().text_size(ui::kit::tokens::text_ui(cx)).font_weight(FontWeight::MEDIUM).child(name))
-        .child(div().min_w_0().truncate().text_xs().text_color(cx.theme().muted_foreground).child(summary))
+        .child(div().min_w_0().truncate().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(cx.theme().muted_foreground).child(summary))
 }
 
 impl MiraiWindow {

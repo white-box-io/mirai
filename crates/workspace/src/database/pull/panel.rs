@@ -49,7 +49,7 @@ fn job_row(title: String, subtitle: String, cx: &App) -> Div {
         .border_t_1()
         .border_color(palette.line)
         .child(div().text_size(ui::kit::tokens::text_ui(cx)).font_weight(FontWeight::MEDIUM).truncate().child(title))
-        .child(div().text_xs().text_color(palette.text_muted).truncate().child(subtitle))
+        .child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text_muted).truncate().child(subtitle))
 }
 
 impl MiraiWindow {
@@ -62,8 +62,8 @@ impl MiraiWindow {
         let fraction = progress.as_ref().and_then(fraction_done).unwrap_or(0.0);
         job_row(job.title(), job.subtitle(), cx)
             .child(progress_bar(fraction, cx))
-            .child(div().text_xs().text_color(palette.text).child(numbers))
-            .child(h_flex().gap_2().items_center().child(div().flex_1().min_w_0().truncate().text_xs().text_color(palette.text_muted).child(stage)).child(job_button(format!("db-job-cancel-{id}"), "stop", "Cancel", cx).on_click(cx.listener(move |this, _, _, cx| this.cancel_job(id, cx)))))
+            .child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text).child(numbers))
+            .child(h_flex().gap_2().items_center().child(div().flex_1().min_w_0().truncate().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text_muted).child(stage)).child(job_button(format!("db-job-cancel-{id}"), "stop", "Cancel", cx).on_click(cx.listener(move |this, _, _, cx| this.cancel_job(id, cx)))))
     }
 
     fn render_queued_job(&self, job: &Job, cx: &mut Context<Self>) -> impl IntoElement + use<> {
@@ -82,7 +82,7 @@ impl MiraiWindow {
         };
         let done = matches!(job.status, JobStatus::Done(_));
         job_row(job.title(), job.subtitle(), cx)
-            .when(!detail.is_empty(), |row| row.child(div().text_xs().font_family(::theme::CODE_FONT).text_color(palette.text_muted).child(detail)))
+            .when(!detail.is_empty(), |row| row.child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).font_family(::theme::CODE_FONT).text_color(palette.text_muted).child(detail)))
             .child(
                 h_flex()
                     .gap_1()
@@ -102,7 +102,7 @@ impl MiraiWindow {
             _ => settings_kit::Tone::Warn,
         };
         job_row(record.title.clone(), record.subtitle.clone(), cx)
-            .when(!record.detail.is_empty(), |row| row.child(div().text_xs().font_family(::theme::CODE_FONT).text_color(palette.text_muted).child(record.detail.clone())))
+            .when(!record.detail.is_empty(), |row| row.child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).font_family(::theme::CODE_FONT).text_color(palette.text_muted).child(record.detail.clone())))
             .child(h_flex().child(settings_kit::status_badge(record.label.clone(), tone, cx)))
             .into_any_element()
     }
@@ -119,7 +119,7 @@ impl MiraiWindow {
 
     fn jobs_section(&self, title: &'static str, rows: Vec<AnyElement>, cx: &App) -> Div {
         let palette = ::theme::palette(cx);
-        v_flex().gap_1().child(div().text_xs().font_weight(FontWeight::MEDIUM).text_color(palette.text_muted).child(format!("{title} ({})", rows.len()))).child(settings_kit::table(cx).children(rows))
+        v_flex().gap_1().child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).font_weight(FontWeight::MEDIUM).text_color(palette.text_muted).child(format!("{title} ({})", rows.len()))).child(settings_kit::table(cx).children(rows))
     }
 
     /// Running, queued and finished jobs. Shown in the Pull tab; the drawer can call it too.

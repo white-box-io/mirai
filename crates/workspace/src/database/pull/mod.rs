@@ -41,7 +41,7 @@ impl MiraiWindow {
             .gap_3()
             .child(self.render_side_pickers(false, "From", cx))
             .child(self.render_side_pickers(true, "Into", cx))
-            .child(div().text_xs().text_color(::theme::palette(cx).text_muted).child("From =a Live connection (read-only). Into = a Local connection; no database picked = same name as the source. No tables ticked = the whole database."))
+            .child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(::theme::palette(cx).text_muted).child("From =a Live connection (read-only). Into = a Local connection; no database picked = same name as the source. No tables ticked = the whole database."))
             .child(
                 h_flex()
                     .gap_2()

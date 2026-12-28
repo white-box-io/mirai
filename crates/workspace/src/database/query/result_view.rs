@@ -37,7 +37,7 @@ impl MiraiWindow {
             .items_center()
             .child(div().w(px(280.)).child(Input::new(&self.mysql.result_search).cleanable(true)))
             .when(self.mysql.tool_busy, |row| row.child(ui::spinner(muted)))
-            .child(div().text_xs().text_color(muted).child(stats_text(result, self.mysql.tool_busy)))
+            .child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(muted).child(stats_text(result, self.mysql.tool_busy)))
             .child(div().flex_1())
             .child(Button::new("db-columns").outline().icon(ui::mirai_icon("layout")).label(columns_label).tooltip("Choose and order the columns").on_click(cx.listener(|this, _, _, cx| this.open_columns_drawer(cx))))
     }

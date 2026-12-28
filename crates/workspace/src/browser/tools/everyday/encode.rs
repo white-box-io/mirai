@@ -102,11 +102,11 @@ impl Render for EncodeView {
         v_flex()
             .gap_3()
             .child(tabs)
-            .child(div().text_xs().text_color(muted).child(hint))
+            .child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(muted).child(hint))
             .child(Textarea::new(&self.input))
             .child(actions)
             .child(Textarea::new(&self.output))
-            .child(div().h(px(18.)).text_xs().text_color(danger).child(self.error.clone().unwrap_or_default()))
+            .child(div().h(px(18.)).text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(danger).child(self.error.clone().unwrap_or_default()))
     }
 }
 

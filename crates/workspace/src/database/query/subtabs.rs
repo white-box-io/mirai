@@ -10,12 +10,12 @@ fn table_row(cells: Vec<String>, header: bool, cx: &App) -> Div {
 
 fn bordered_table(rows: Vec<Div>, cx: &App) -> impl IntoElement + use<> {
     let line = ::theme::palette(cx).line;
-    v_flex().w_full().border_1().border_color(line).font_family(::theme::CODE_FONT).text_xs().children(rows)
+    v_flex().w_full().border_1().border_color(line).font_family(::theme::CODE_FONT).text_size(ui::kit::tokens::text_ui_sm(cx)).children(rows)
 }
 
 fn empty_note(text: &str, cx: &App) -> Div {
     let palette = ::theme::palette(cx);
-    v_flex().w_full().h(px(120.)).items_center().justify_center().border_1().border_color(palette.line).text_xs().text_color(palette.text_muted).child(text.to_string())
+    v_flex().w_full().h(px(120.)).items_center().justify_center().border_1().border_color(palette.line).text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text_muted).child(text.to_string())
 }
 
 impl MiraiWindow {
@@ -77,6 +77,6 @@ impl MiraiWindow {
             lines.push(self.mysql.tool_output.clone());
         }
         let line = ::theme::palette(cx).line;
-        v_flex().w_full().p_3().gap_1().border_1().border_color(line).font_family(::theme::CODE_FONT).text_xs().children(lines)
+        v_flex().w_full().p_3().gap_1().border_1().border_color(line).font_family(::theme::CODE_FONT).text_size(ui::kit::tokens::text_ui_sm(cx)).children(lines)
     }
 }

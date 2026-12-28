@@ -87,7 +87,7 @@ impl MiraiWindow {
                     .hover(|row| row.bg(theme.secondary_hover))
                     .child(ui::mirai_icon(if suggestion.bookmarked { "star" } else { "clock" }).text_color(theme.muted_foreground))
                     .child(div().flex_none().max_w(px(260.)).truncate().text_size(ui::kit::tokens::text_ui(cx)).text_color(theme.foreground).child(if suggestion.title.is_empty() { suggestion.url.clone() } else { suggestion.title.clone() }))
-                    .child(div().flex_1().min_w_0().truncate().text_xs().text_color(theme.muted_foreground).child(suggestion.url))
+                    .child(div().flex_1().min_w_0().truncate().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.muted_foreground).child(suggestion.url))
                     .on_mouse_down(MouseButton::Left, cx.listener(move |this, _, _, cx| {
                         cx.stop_propagation();
                         this.close_address_suggestions(cx);
@@ -127,7 +127,7 @@ impl MiraiWindow {
                 .border_color(ui::synara::inset_border(cx))
                 .child(ui::mirai_icon("search").text_color(cx.theme().muted_foreground))
                 .child(div().w(px(260.)).child(Input::new(&find)))
-                .child(div().text_xs().text_color(cx.theme().muted_foreground).child(find_hint(self.browsers.get(&id)?.find_count)))
+                .child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(cx.theme().muted_foreground).child(find_hint(self.browsers.get(&id)?.find_count)))
                 .child(div().flex_1())
                 .child(Button::new("browser-find-close").ghost().xsmall().icon(ui::mirai_icon("close").size(tokens::ICON)).tooltip("Close").on_click(cx.listener(move |this, _, _, cx| this.close_find_bar(id, cx))))
                 .into_any_element(),

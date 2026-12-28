@@ -32,14 +32,14 @@ impl ExtensionsView {
                     .on_click(cx.listener(|this, _, _, cx| this.pick_vsix_file(cx))),
             );
         let search = div().px(px(8.)).pb_2().flex_none().child(Input::new(&self.search).h(CONTROL_HEIGHT));
-        let notice = self.notice.clone().map(|text| div().px(px(14.)).pb_2().text_xs().text_color(muted).child(text));
+        let notice = self.notice.clone().map(|text| div().px(px(14.)).pb_2().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(muted).child(text));
         let installed_rows = self.installed_rows(cx);
         let installed_count = installed_rows.len();
         let installed_open = self.installed_open;
         let mut sections: Vec<AnyElement> = vec![self.section_header("ext-section-installed", "Installed", Some(installed_count), installed_open, cx, |this| this.installed_open = !this.installed_open)];
         if installed_open {
             if installed_rows.is_empty() {
-                sections.push(div().px(px(8.)).py_2().text_xs().text_color(muted).child("Nothing installed matches.").into_any_element());
+                sections.push(div().px(px(8.)).py_2().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(muted).child("Nothing installed matches.").into_any_element());
             }
             for row in installed_rows {
                 sections.push(self.render_row(row, cx));

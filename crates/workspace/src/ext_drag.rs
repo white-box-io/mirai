@@ -28,7 +28,7 @@ impl Render for ExtContainerDrag {
             .border_color(theme.border)
             .bg(theme.popover)
             .shadow_md()
-            .text_xs()
+            .text_size(ui::kit::tokens::text_ui_sm(cx))
             .text_color(theme.popover_foreground)
             .child(ui::mirai_icon("extensions"))
             .child(self.title.clone())

@@ -119,7 +119,7 @@ impl MiraiWindow {
             .items_center()
             .border_b_1()
             .border_color(palette.line)
-            .child(v_flex().flex_1().min_w_0().child(div().text_xs().font_weight(FontWeight::MEDIUM).child(title.0)).child(div().text_xs().text_color(palette.text_muted).truncate().child(title.1)))
+            .child(v_flex().flex_1().min_w_0().child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).font_weight(FontWeight::MEDIUM).child(title.0)).child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text_muted).truncate().child(title.1)))
             .child(small_icon_button("db-row-prev", "arrow-up", cx).tooltip("Previous row").on_click(cx.listener(move |this, _, _, cx| this.step_row(index, false, cx))))
             .child(small_icon_button("db-row-next", "arrow-down", cx).tooltip("Next row").on_click(cx.listener(move |this, _, _, cx| this.step_row(index, true, cx))))
     }
@@ -139,7 +139,7 @@ impl MiraiWindow {
     fn render_row_field(field: &RowField, cx: &App) -> impl IntoElement + use<> {
         let palette = ::theme::palette(cx);
         let copied = field.value.clone();
-        let value_box = div().flex_1().min_w_0().px_2().py_1().rounded(ui::kit::tokens::radius_sm()).bg(palette.field).font_family(::theme::CODE_FONT).text_xs().line_clamp(VALUE_MAX_LINES).whitespace_normal().child(breakable(&field.value));
+        let value_box = div().flex_1().min_w_0().px_2().py_1().rounded(ui::kit::tokens::radius_sm()).bg(palette.field).font_family(::theme::CODE_FONT).text_size(ui::kit::tokens::text_ui_sm(cx)).line_clamp(VALUE_MAX_LINES).whitespace_normal().child(breakable(&field.value));
         let copy_button = small_icon_button(("db-row-field-copy", field.position), "copy", cx)
             .tooltip("Copy value")
             .on_click(move |_, _, cx| cx.write_to_clipboard(ClipboardItem::new_string(copied.clone())));
@@ -147,7 +147,7 @@ impl MiraiWindow {
             .px_3()
             .py_1()
             .gap_1()
-            .child(h_flex().gap_2().items_baseline().child(div().text_xs().font_weight(FontWeight::MEDIUM).child(field.name.clone())).child(div().text_xs().text_color(palette.text_muted).child(field.column_type.clone())))
+            .child(h_flex().gap_2().items_baseline().child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).font_weight(FontWeight::MEDIUM).child(field.name.clone())).child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text_muted).child(field.column_type.clone())))
             .child(h_flex().gap_1().items_center().child(value_box).child(copy_button))
     }
 
@@ -183,7 +183,7 @@ impl MiraiWindow {
 
     pub(crate) fn render_row_drawer(&self, index: usize, cx: &mut Context<Self>) -> AnyElement {
         let muted = ::theme::palette(cx).text_muted;
-        let note = |text: &str| div().p_3().text_xs().text_color(muted).child(text.to_string()).into_any_element();
+        let note = |text: &str| div().p_3().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(muted).child(text.to_string()).into_any_element();
         let Some(result) = self.mysql.grid.as_ref() else { return note("Run a query to see its rows.") };
         let Some(row) = result.grid.rows.get(index) else { return note("This row is not on the current page.") };
         let fields = self.row_fields(result, row, cx);

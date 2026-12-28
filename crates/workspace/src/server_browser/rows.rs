@@ -7,7 +7,7 @@ impl ServerBrowser {
         h_flex()
             .gap_1()
             .items_center()
-            .text_xs()
+            .text_size(ui::kit::tokens::text_ui_sm(cx))
             .text_color(::theme::palette(cx).text_muted)
             .child(div().flex_1().min_w_0().truncate().child(self.index_status()))
             .child(

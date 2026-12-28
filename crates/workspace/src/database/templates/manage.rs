@@ -39,7 +39,7 @@ fn manage_row(template: &DbTemplate, view: &Entity<MiraiWindow>, cx: &App) -> im
                 .flex_1()
                 .min_w_0()
                 .child(div().text_size(ui::kit::tokens::text_ui(cx)).truncate().child(template.name.clone()))
-                .child(div().text_xs().truncate().font_family(::theme::CODE_FONT).text_color(muted).child(first_line(&template.sql))),
+                .child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).truncate().font_family(::theme::CODE_FONT).text_color(muted).child(first_line(&template.sql))),
         )
         .child(small_icon_button(SharedString::from(format!("template-edit-{}", template.id)), "file-text", cx).tooltip("Edit").on_click(move |_, window, cx| {
             window.close_dialog(cx);

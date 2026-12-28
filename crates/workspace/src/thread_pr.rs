@@ -76,13 +76,13 @@ impl MiraiWindow {
                 .child(div().flex_1().min_w_0().truncate().text_color(palette.text_muted).child(link.branch.clone())),
         );
         let Some(status) = facts.status else {
-            return Some(column.child(div().text_xs().text_color(palette.text_muted).child("Reading checks\u{2026} (only while Mirai has focus)")));
+            return Some(column.child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text_muted).child("Reading checks\u{2026} (only while Mirai has focus)")));
         };
         let mut summary = format!("{} · {} passed", state_text(&status.state), status.passed.len());
         if !status.failed.is_empty() { summary.push_str(&format!(" · {} failed", status.failed.len())); }
         if !status.pending.is_empty() { summary.push_str(&format!(" · {} running", status.pending.len())); }
         if let Some(review) = review_text(status.review_decision.as_deref()) { summary.push_str(&format!(" · {review}")); }
-        column = column.child(div().text_xs().text_color(palette.text_muted).child(summary));
+        column = column.child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text_muted).child(summary));
         for check in status.failed.iter().take(MAX_CHECKS_SHOWN) {
             column = column.child(
                 h_flex()

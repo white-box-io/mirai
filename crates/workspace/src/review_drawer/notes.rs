@@ -109,7 +109,7 @@ impl ReviewView {
                 h_flex()
                     .gap_2()
                     .items_start()
-                    .text_xs()
+                    .text_size(ui::kit::tokens::text_ui_sm(cx))
                     .child(ui::mirai_icon("message").text_color(palette.text_muted))
                     .child(div().flex_1().min_w_0().child(note.text.clone()))
                     .child(

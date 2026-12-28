@@ -22,7 +22,7 @@ impl MiraiWindow {
             list = list.child(
                 line_button(id, palette.hover)
                     .child(div().flex_1().min_w_0().truncate().text_size(ui::kit::tokens::text_ui(cx)).child(name))
-                    .child(div().text_xs().text_color(palette.text_muted).child(key))
+                    .child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text_muted).child(key))
                     .on_click(cx.listener(move |this, _, window, cx| this.use_template(template.clone(), window, cx))),
             );
         }
@@ -40,7 +40,7 @@ impl MiraiWindow {
             let sql = entry.sql.clone();
             list = list.child(
                 line_button(SharedString::from(format!("db-history-{}", entry.id)), palette.hover)
-                    .child(div().flex_1().min_w_0().truncate().font_family(::theme::CODE_FONT).text_xs().child(first_line(&entry.sql)))
+                    .child(div().flex_1().min_w_0().truncate().font_family(::theme::CODE_FONT).text_size(ui::kit::tokens::text_ui_sm(cx)).child(first_line(&entry.sql)))
                     .on_click(cx.listener(move |this, _, window, cx| this.open_query_tab(sql.clone(), false, window, cx))),
             );
         }
@@ -62,7 +62,7 @@ impl MiraiWindow {
     pub(crate) fn render_columns_card(&mut self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let palette = ::theme::palette(cx);
         let Some(table) = self.mysql.table.clone() else { return card_note("Open a table to see its columns.", cx).into_any_element() };
-        let mut list = v_flex().p_1().child(div().px_2().pb_1().text_xs().text_color(palette.text_muted).child(format!("{table} · {} columns", self.mysql.columns.len())));
+        let mut list = v_flex().p_1().child(div().px_2().pb_1().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text_muted).child(format!("{table} · {} columns", self.mysql.columns.len())));
         for column in &self.mysql.columns {
             list = list.child(
                 h_flex()
@@ -72,7 +72,7 @@ impl MiraiWindow {
                     .items_center()
                     .text_size(ui::kit::tokens::text_ui(cx))
                     .child(div().flex_1().min_w_0().truncate().child(column.name.clone()))
-                    .child(div().text_xs().text_color(palette.text_muted).font_family(::theme::CODE_FONT).child(column.column_type.clone())),
+                    .child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text_muted).font_family(::theme::CODE_FONT).child(column.column_type.clone())),
             );
         }
         list.into_any_element()

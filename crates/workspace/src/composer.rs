@@ -97,7 +97,7 @@ impl MiraiWindow {
         let queued = thread.and_then(|thread| crate::follow_ups::render_follow_ups("thread", &thread.id, &thread.follow_ups, running, &self.hub, edit, cx));
         let went_back = thread.and_then(|thread| self.render_went_back(&thread.id, cx));
         let paused_chains = thread.map(|thread| self.render_paused_chains(&thread.id, cx)).unwrap_or_default();
-        let placeholder_hint = (!hint.is_empty()).then(|| div().flex_1().min_w_0().truncate().text_xs().text_color(theme.muted_foreground).child(hint));
+        let placeholder_hint = (!hint.is_empty()).then(|| div().flex_1().min_w_0().truncate().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.muted_foreground).child(hint));
         div().w_full().px(px(10.)).pb(px(10.)).child(
             v_flex()
                 .w_full()

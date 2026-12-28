@@ -21,7 +21,7 @@ impl DiffView {
             .mb_2()
             .child(ui::mirai_icon("check").text_color(palette.green))
             .child(div().text_size(ui::kit::tokens::text_ui(cx)).font_weight(FontWeight::MEDIUM).text_color(palette.text).child(if self.server_actions { "Matches the server" } else { "No differences" }))
-            .child(div().flex_1().min_w_0().truncate().text_xs().text_color(palette.text_muted).child(format!("{} \u{b7} {line_count} lines", self.shown_path)))
+            .child(div().flex_1().min_w_0().truncate().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text_muted).child(format!("{} \u{b7} {line_count} lines", self.shown_path)))
     }
 
     pub(super) fn render_toolbar(&self, added: usize, removed: usize, cx: &mut Context<Self>) -> impl IntoElement + use<> {

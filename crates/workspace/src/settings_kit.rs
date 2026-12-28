@@ -99,7 +99,7 @@ pub(crate) fn filter_chip(id: impl Into<SharedString>, label: String, count: Opt
         .items_center()
         .rounded_full()
         .border_1()
-        .text_xs()
+        .text_size(ui::kit::tokens::text_ui_sm(cx))
         .cursor_pointer()
         .when(selected, |chip| chip.bg(theme.ring.opacity(0.14)).border_color(theme.ring.opacity(0.6)).text_color(theme.foreground))
         .when(!selected, |chip| chip.border_color(theme.border).text_color(theme.muted_foreground).hover(|style| style.bg(theme.list_hover).text_color(theme.foreground)))

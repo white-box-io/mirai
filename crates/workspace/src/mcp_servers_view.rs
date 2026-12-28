@@ -66,7 +66,7 @@ pub(crate) fn tool_chip(id: SharedString, name: String, description: String, blo
         .px_2()
         .items_center()
         .rounded(theme.radius)
-        .text_xs()
+        .text_size(ui::kit::tokens::text_ui_sm(cx))
         .when(blocked, |chip| chip.bg(theme.danger.opacity(0.10)).text_color(theme.danger).line_through())
         .when(!blocked, |chip| chip.bg(theme.secondary).text_color(theme.foreground))
         .tooltip(move |window, cx| gpui_kit::component::tooltip::Tooltip::new(tip.clone()).build(window, cx))
@@ -317,7 +317,7 @@ fn fill_mcp_sheet(sheet: Sheet, form_entity: &Entity<McpForm>, view: &Entity<Mir
             .py_2()
             .gap_1p5()
             .child(div().text_size(ui::kit::tokens::text_ui(cx)).font_weight(FontWeight::MEDIUM).child(if form.is_url { "Headers" } else { "Environment variables" }))
-            .child(div().text_xs().text_color(theme.muted_foreground).child("One KEY=value per line. Use secret:<name> to read a saved key."))
+            .child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.muted_foreground).child("One KEY=value per line. Use secret:<name> to read a saved key."))
             .child(Textarea::new(&form.env))
             .into_any_element(),
     );

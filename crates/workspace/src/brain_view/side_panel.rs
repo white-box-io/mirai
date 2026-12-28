@@ -21,7 +21,7 @@ impl BrainView {
         };
         side = side.child(section_title("Live", self.live.len().min(SIDE_LIVE_ROWS), cx));
         if self.live.is_empty() {
-            side = side.child(div().px_3().py_1().text_xs().text_color(colors.text_muted).child("Agents' reads and edits show here as they happen."));
+            side = side.child(div().px_3().py_1().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(colors.text_muted).child("Agents' reads and edits show here as they happen."));
         }
         for (index, event) in self.live.iter().take(SIDE_LIVE_ROWS).enumerate() {
             let path = event.path.clone();
@@ -36,7 +36,7 @@ impl BrainView {
                 list_row(("brain-live", index), false, cx)
                     .h(px(24.))
                     .px_3()
-                    .text_xs()
+                    .text_size(ui::kit::tokens::text_ui_sm(cx))
                     .child(div().flex_none().w(px(36.)).font_family(::theme::CODE_FONT).text_color(colors.text_muted).child(clock(event.time)))
                     .child(div().flex_none().w(px(52.)).text_color(kind_color).child(kind))
                     .child(div().flex_1().min_w_0().truncate().text_color(colors.text).child(name))
@@ -52,7 +52,7 @@ impl BrainView {
         let name = file.path.rsplit('/').next().unwrap_or(&file.path).to_string();
         let folder = layout::folder_of(&file.path);
         let meta = |label: &'static str, value: String| {
-            h_flex().gap_2().text_xs().child(div().flex_none().w(px(70.)).text_color(colors.text_muted).child(label)).child(div().flex_1().min_w_0().truncate().text_color(colors.text).child(value))
+            h_flex().gap_2().text_size(ui::kit::tokens::text_ui_sm(cx)).child(div().flex_none().w(px(70.)).text_color(colors.text_muted).child(label)).child(div().flex_1().min_w_0().truncate().text_color(colors.text).child(value))
         };
         let today = if file.reads + file.rereads + file.edits == 0 {
             "No agent actions".to_string()
@@ -74,8 +74,8 @@ impl BrainView {
                     .child(div().flex_1().min_w_0().truncate().text_size(ui::kit::tokens::text_ui(cx)).font_weight(FontWeight::MEDIUM).text_color(colors.text).child(name))
                     .child(small_icon_button("brain-clear", "close", cx).tooltip("Back to the busiest files").on_click(cx.listener(|this, _, _, cx| this.clear_selection(cx)))),
             )
-            .when(!folder.is_empty(), |card| card.child(div().text_xs().truncate().text_color(colors.text_muted).child(folder)))
-            .when(!file.purpose.is_empty(), |card| card.child(div().text_xs().text_color(colors.text).child(file.purpose.clone())))
+            .when(!folder.is_empty(), |card| card.child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).truncate().text_color(colors.text_muted).child(folder)))
+            .when(!file.purpose.is_empty(), |card| card.child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(colors.text).child(file.purpose.clone())))
             .child(meta("Size", format!("{} lines \u{b7} {}", thousands(file.lines as u64), palette::kind_label(&file.lang))))
             .child(meta("Today", today))
             .child(meta("Last", last))
@@ -88,12 +88,12 @@ impl BrainView {
                     .bg(colors.recess)
                     .border_1()
                     .border_color(colors.line)
-                    .text_xs()
+                    .text_size(ui::kit::tokens::text_ui_sm(cx))
                     .font_family(::theme::CODE_FONT)
                     .text_color(colors.text)
                     .children(text.lines().map(|line| div().min_h(px(14.)).child(line.to_string())))
                     .into_any_element(),
-                None => div().text_xs().text_color(colors.text_muted).child("Reading its card\u{2026}").into_any_element(),
+                None => div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(colors.text_muted).child("Reading its card\u{2026}").into_any_element(),
             })
     }
 
@@ -104,7 +104,7 @@ impl BrainView {
         busy.truncate(12);
         let mut list = v_flex().pb_2().border_b_1().border_color(colors.line).child(section_title("Busiest today", busy.len(), cx));
         if busy.is_empty() {
-            list = list.child(div().px_3().py_1().text_xs().text_color(colors.text_muted).child("No agent has touched files here today. Pick a box to see what the brain knows about it."));
+            list = list.child(div().px_3().py_1().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(colors.text_muted).child("No agent has touched files here today. Pick a box to see what the brain knows about it."));
         }
         for (index, file) in busy.into_iter().enumerate() {
             let path = file.path.clone();
@@ -114,7 +114,7 @@ impl BrainView {
                 list_row(("brain-busy", index), false, cx)
                     .h(px(26.))
                     .px_3()
-                    .text_xs()
+                    .text_size(ui::kit::tokens::text_ui_sm(cx))
                     .child(div().flex_none().size(px(7.)).rounded(ui::kit::tokens::radius_xs()).bg(palette::kind_color(&file.lang)))
                     .child(div().flex_1().min_w_0().truncate().text_color(colors.text).child(name))
                     .child(div().flex_none().text_color(colors.text_muted).child(counts))

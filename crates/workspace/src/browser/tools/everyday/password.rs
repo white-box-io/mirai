@@ -73,7 +73,7 @@ impl Render for PasswordView {
             .child(Button::new("password-shorter").label("-").outline().h(px(28.)).on_click(cx.listener(|this, _, _, cx| this.change_length(-1, cx))))
             .child(div().w(px(32.)).text_center().text_size(ui::kit::tokens::text_ui(cx)).child(options.length.to_string()))
             .child(Button::new("password-longer").label("+").outline().h(px(28.)).on_click(cx.listener(|this, _, _, cx| this.change_length(1, cx))))
-            .child(div().text_xs().text_color(muted).child(format!("{MIN_LENGTH} to {MAX_LENGTH}")));
+            .child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(muted).child(format!("{MIN_LENGTH} to {MAX_LENGTH}")));
         let kinds = h_flex()
             .gap_4()
             .child(self.kind_box("password-upper", "A-Z", options.upper, |options| options.upper = !options.upper, cx))
@@ -86,7 +86,7 @@ impl Render for PasswordView {
             .child(Button::new("password-copy").label("Copy").primary().h(px(28.)).on_click(cx.listener(|this, _, _, cx| this.copy(cx))))
             .child(Button::new("password-fill").label("Fill focused field").outline().h(px(28.)).on_click(cx.listener(|this, _, window, cx| this.fill(window, cx))))
             .child(Button::new("password-regenerate").label("Regenerate").outline().h(px(28.)).on_click(cx.listener(|this, _, _, cx| this.regenerate(cx))));
-        v_flex().gap_3().child(length_row).child(kinds).child(output).child(buttons).child(div().h(px(18.)).text_xs().text_color(muted).child(self.status.clone()))
+        v_flex().gap_3().child(length_row).child(kinds).child(output).child(buttons).child(div().h(px(18.)).text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(muted).child(self.status.clone()))
     }
 }
 

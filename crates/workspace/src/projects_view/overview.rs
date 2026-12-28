@@ -56,7 +56,7 @@ pub(super) fn source_chip(this_project: bool, cx: &App) -> Div {
 
 fn small_chip(label: &str, cx: &App) -> Div {
     let theme = cx.theme();
-    div().flex_none().px_2().py(px(1.)).text_xs().rounded(ui::kit::tokens::radius_sm()).bg(theme.muted_foreground.opacity(0.12)).text_color(theme.muted_foreground).child(label.to_string())
+    div().flex_none().px_2().py(px(1.)).text_size(ui::kit::tokens::text_ui_sm(cx)).rounded(ui::kit::tokens::radius_sm()).bg(theme.muted_foreground.opacity(0.12)).text_color(theme.muted_foreground).child(label.to_string())
 }
 
 /// One Overview line: label, value, then "This project" or "Default" and a chevron. The whole line clicks.
@@ -134,7 +134,7 @@ impl MiraiWindow {
                     let search = name.clone();
                     let entry = PopupMenuItem::element(move |_, cx| {
                         let muted = cx.theme().muted_foreground;
-                        h_flex().w_full().min_w(px(240.)).gap_4().justify_between().child(div().truncate().child(name.clone())).child(div().flex_none().text_xs().text_color(muted).child(summary.clone()))
+                        h_flex().w_full().min_w(px(240.)).gap_4().justify_between().child(div().truncate().child(name.clone())).child(div().flex_none().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(muted).child(summary.clone()))
                     });
                     menu = menu.item(entry.search_text(search).checked(*folder == current).on_click(move |_, _, cx| view.update(cx, |this, cx| this.choose_project_page(target.clone(), cx))));
                 }
@@ -182,7 +182,7 @@ impl MiraiWindow {
                     .gap_1()
                     .child(h_flex().gap_2().items_center().child(self.render_project_page_switcher(rows, row, cx)).children(row.workspace.as_ref().map(|name| small_chip(name, cx))))
                     .child(div().px_1().text_size(ui::kit::tokens::text_ui(cx)).text_color(theme.muted_foreground).truncate().child(row.folder.clone()))
-                    .child(div().px_1().text_xs().text_color(theme.muted_foreground).child(threads)),
+                    .child(div().px_1().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.muted_foreground).child(threads)),
             )
             .child(
                 h_flex()
@@ -224,7 +224,7 @@ impl MiraiWindow {
             .when(!first, |row| row.border_t_1().border_color(border(cx)))
             .child(div().w(px(170.)).flex_none().text_size(text_ui(cx)).text_color(foreground(cx)).child(line.label))
             .child(div().flex_1().min_w_0().text_size(text_ui(cx)).text_color(if line.warning { theme.danger } else { foreground_secondary(cx) }).truncate().child(line.value))
-            .child(div().flex_none().text_xs().font_weight(FontWeight::MEDIUM).text_color(scope_color).child(scope))
+            .child(div().flex_none().text_size(ui::kit::tokens::text_ui_sm(cx)).font_weight(FontWeight::MEDIUM).text_color(scope_color).child(scope))
             .child(ui::mirai_icon("chevron-right").size(px(14.)).text_color(foreground_secondary(cx)))
             .on_click(cx.listener(move |this, _, window, cx| on_click(this, window, cx)))
     }
@@ -284,9 +284,9 @@ impl MiraiWindow {
         card = card.child(self.render_overview_line(workspace, false, |this, _, cx| this.open_settings(SettingsTab::Workspaces, cx), cx));
         v_flex()
             .gap_2()
-            .child(v_flex().gap_0p5().child(ui::kit::settings::settings_section_label("What this project uses", cx)).child(div().text_xs().text_color(theme.muted_foreground).child("Click a line to change it.")))
+            .child(v_flex().gap_0p5().child(ui::kit::settings::settings_section_label("What this project uses", cx)).child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.muted_foreground).child("Click a line to change it.")))
             .child(card)
-            .child(div().text_xs().text_color(theme.muted_foreground).child("Default follows your global settings. This project is set only here."))
+            .child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.muted_foreground).child("Default follows your global settings. This project is set only here."))
     }
 
     /// Model for new threads in this project (AI & rules tab).

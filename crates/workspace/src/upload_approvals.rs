@@ -27,7 +27,7 @@ fn plan_row(row: &PlanRow, cx: &App) -> Div {
     };
     h_flex()
         .gap_2()
-        .text_xs()
+        .text_size(ui::kit::tokens::text_ui_sm(cx))
         .child(div().w(px(64.)).flex_none().text_color(color).child(action_label(row.action)))
         .child(v_flex().flex_1().min_w_0().child(div().font_family(theme.mono_font_family.clone()).child(row.file.clone())).child(div().text_color(theme.muted_foreground).child(row.reason.clone())))
 }
@@ -60,9 +60,9 @@ fn open_approval_dialog(plan: Waiting, window: &mut Window, cx: &mut Context<Mir
                 v_flex()
                     .gap_2()
                     .child(body_text(format!("{} asks to upload to project {}.", plan.asked_by, plan.project), cx))
-                    .child(div().text_xs().font_family(cx.theme().mono_font_family.clone()).text_color(cx.theme().muted_foreground).child(plan.destination.clone()))
+                    .child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).font_family(cx.theme().mono_font_family.clone()).text_color(cx.theme().muted_foreground).child(plan.destination.clone()))
                     .child(rows)
-                    .child(div().text_xs().text_color(cx.theme().muted_foreground).child("Each server copy is backed up first. Skipped files are not sent.")),
+                    .child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(cx.theme().muted_foreground).child("Each server copy is backed up first. Skipped files are not sent.")),
             )
             .footer(
                 DialogFooter::new()

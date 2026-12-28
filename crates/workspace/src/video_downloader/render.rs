@@ -30,7 +30,7 @@ impl VideoDownloader {
                 v_flex()
                     .gap_1()
                     .child(div().text_size(ui::kit::tokens::text_ui(cx)).child(format!("Setting up video downloader… {percent}%")))
-                    .child(div().text_xs().text_color(muted).child(*step))
+                    .child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(muted).child(*step))
                     .child(Progress::new("video-dl-setup").value(*percent as f32))
                     .into_any_element(),
             ),
@@ -74,7 +74,7 @@ impl VideoDownloader {
                 v_flex()
                     .gap_1()
                     .child(div().text_size(ui::kit::tokens::text_ui(cx)).text_color(cx.theme().danger).child(message.clone()))
-                    .when(*needs_login && !self.browser_cookies, |column| column.child(div().text_xs().text_color(muted).child("This one may need a login. Tick \"Use browser cookies\" and press Fetch again.")))
+                    .when(*needs_login && !self.browser_cookies, |column| column.child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(muted).child("This one may need a login. Tick \"Use browser cookies\" and press Fetch again.")))
                     .into_any_element(),
             ),
             FetchState::Found { info, thumbnail } => Some(self.found_card(info, thumbnail.clone(), cx).into_any_element()),
@@ -131,7 +131,7 @@ impl VideoDownloader {
                     .min_w_0()
                     .gap_2()
                     .child(div().text_size(ui::kit::tokens::text_ui(cx)).font_weight(FontWeight::MEDIUM).line_clamp(2).child(info.title.clone()))
-                    .child(div().text_xs().text_color(theme.muted_foreground).child(meta))
+                    .child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.muted_foreground).child(meta))
                     .child(self.choice_buttons(cx))
                     .child(self.download_buttons(info, cx)),
             )
@@ -141,7 +141,7 @@ impl VideoDownloader {
         h_flex()
             .gap_2()
             .items_center()
-            .child(div().text_xs().text_color(cx.theme().muted_foreground).child("Save to"))
+            .child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(cx.theme().muted_foreground).child("Save to"))
             .child(div().flex_1().min_w_0().truncate().text_size(ui::kit::tokens::text_ui(cx)).child(self.folder.display().to_string()))
             .child(Button::new("video-dl-folder").outline().label("Change").h(px(28.)).on_click(cx.listener(|this, _, _, cx| this.pick_folder(cx))))
     }
@@ -151,9 +151,9 @@ impl VideoDownloader {
         h_flex()
             .gap_2()
             .items_center()
-            .child(div().text_xs().text_color(cx.theme().muted_foreground).child(version))
+            .child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(cx.theme().muted_foreground).child(version))
             .child(Button::new("video-dl-update").ghost().label("Update engine").h(px(28.)).on_click(cx.listener(|this, _, _, cx| this.update_engine(cx))))
-            .when_some(self.engine_notice.clone(), |row, notice| row.child(div().text_xs().text_color(cx.theme().muted_foreground).truncate().child(notice)))
+            .when_some(self.engine_notice.clone(), |row, notice| row.child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(cx.theme().muted_foreground).truncate().child(notice)))
     }
 }
 
