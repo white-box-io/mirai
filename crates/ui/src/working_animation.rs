@@ -11,11 +11,7 @@ const DRIVE_CYCLE_MS: f32 = 650.;
 const DRIVE_STEP_MS: f32 = 90.;
 
 const BLOOM_CYCLE_MS: u64 = 1600;
-/// Bigger than an icon on purpose: it is the one moving thing on screen while a thread works.
-const BLOOM_SIZE: f32 = 22.;
-/// Drive's cells and the gap between them.
-const DRIVE_CELL: f32 = 6.;
-const DRIVE_GAP: f32 = 2.;
+const BLOOM_SIZE: f32 = 16.;
 const BLOOM_DIM_OPACITY: f32 = 0.25;
 /// Share of the cycle one sparkle stays lit.
 const BLOOM_LIT_SHARE: f32 = 0.3;
@@ -60,13 +56,13 @@ pub fn working_loader(animation: WorkingAnimation, color: Hsla) -> AnyElement {
     }
 }
 
-/// A 3×3 grid of 6 px cells; a chevron of light sweeps right, a new front every 650 ms.
+/// A 3×3 grid of 4 px cells; a chevron of light sweeps right, a new front every 650 ms.
 pub fn drive_loader(color: Hsla) -> impl IntoElement {
     let cell = |index: usize| {
         let (row, column) = (index / 3, index % 3);
         let delay = (column + row.abs_diff(1)) as f32 * DRIVE_STEP_MS / DRIVE_CYCLE_MS;
         animate_while_active(
-            div().size(px(DRIVE_CELL)).rounded(px(1.5)).bg(color),
+            div().size(px(4.)).rounded(px(1.)).bg(color),
             SharedString::from(format!("drive-cell-{index}")),
             DRIVE_CYCLE_MS as u64,
             move |cell, delta| {
@@ -75,7 +71,7 @@ pub fn drive_loader(color: Hsla) -> impl IntoElement {
             },
         )
     };
-    v_flex().gap(px(DRIVE_GAP)).children((0..3).map(move |row| h_flex().gap(px(DRIVE_GAP)).children((0..3).map(move |column| cell(row * 3 + column)))))
+    v_flex().gap(px(1.5)).children((0..3).map(move |row| h_flex().gap(px(1.5)).children((0..3).map(move |column| cell(row * 3 + column)))))
 }
 
 /// The Mirai mark drawn as paths: small sparkles light up clockwise, large ones follow, the centre breathes.
