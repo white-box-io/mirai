@@ -385,10 +385,11 @@ impl BrainView {
         let bounds_cell = self.graph.bounds.clone();
         let scene = self.graph_scene(now, &theme);
         let painter = canvas(
-            move |bounds, window, _| {
+            move |bounds, window, cx| {
                 if bounds_cell.get() != bounds {
                     bounds_cell.set(bounds);
-                    window.refresh();
+                    let view = window.current_view();
+                    window.defer(cx, move |_, cx| cx.notify(view));
                 }
             },
             move |bounds, _, window, cx| scene.paint(bounds, window, cx),

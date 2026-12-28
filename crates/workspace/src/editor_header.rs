@@ -110,13 +110,14 @@ pub(crate) fn is_linked_to_server(path: &Path) -> bool {
 /// An invisible element that records the editor column width, so the row can shrink its chip.
 pub(crate) fn editor_width_probe() -> impl IntoElement {
     canvas(
-        move |bounds, window, _| {
+        move |bounds, window, cx| {
             let width = f32::from(bounds.size.width) as u32;
             let old = EDITOR_WIDTH.swap(width, Ordering::Relaxed);
             let was_narrow = (old as f32) < NARROW_BELOW;
             let is_narrow = (width as f32) < NARROW_BELOW;
             if was_narrow != is_narrow || old == 0 {
-                window.refresh();
+                let view = window.current_view();
+                window.defer(cx, move |_, cx| cx.notify(view));
             }
         },
         |_, _, _, _| {},

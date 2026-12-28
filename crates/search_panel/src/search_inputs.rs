@@ -27,11 +27,13 @@ fn is_narrow() -> bool {
 /// An invisible element that records the panel width, so the option toggles can move into the filters row.
 fn width_probe() -> impl IntoElement {
     canvas(
-        |bounds, window, _| {
+        |bounds, window, cx| {
             let width = f32::from(bounds.size.width) as u32;
             let old = PANEL_WIDTH.swap(width, Ordering::Relaxed);
             if old == 0 || ((old as f32) < NARROW_BELOW) != ((width as f32) < NARROW_BELOW) {
-                window.refresh();
+                // A refresh asked for during paint is dropped; redraw this view right after the frame instead.
+                let view = window.current_view();
+                window.defer(cx, move |_, cx| cx.notify(view));
             }
         },
         |_, _, _, _| {},

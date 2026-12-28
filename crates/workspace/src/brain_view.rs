@@ -344,10 +344,11 @@ impl BrainView {
     fn measure(&self) -> impl IntoElement + use<> {
         let area = self.area.clone();
         canvas(
-            move |bounds, window, _| {
+            move |bounds, window, cx| {
                 if area.get() != bounds.size {
                     area.set(bounds.size);
-                    window.refresh();
+                    let view = window.current_view();
+                    window.defer(cx, move |_, cx| cx.notify(view));
                 }
             },
             |_, _, _, _| {},

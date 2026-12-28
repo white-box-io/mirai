@@ -170,13 +170,14 @@ pub(crate) fn root_width() -> f32 {
 /// Measures the page so the layout can react to a narrow pane and a drag can turn the mouse x into a width.
 fn width_probe() -> impl IntoElement {
     canvas(
-        |bounds, window, _| {
+        |bounds, window, cx| {
             let width = f32::from(bounds.size.width);
             ROOT_LEFT.store(f32::from(bounds.origin.x).to_bits(), Ordering::Relaxed);
             let old = f32::from_bits(ROOT_WIDTH.swap(width.to_bits(), Ordering::Relaxed));
             let crossed = (old < COMPACT_BELOW) != (width < COMPACT_BELOW) || (old < NARROW_BELOW) != (width < NARROW_BELOW);
             if crossed || old == 0. {
-                window.refresh();
+                let view = window.current_view();
+                window.defer(cx, move |_, cx| cx.notify(view));
             }
         },
         |_, _, _, _| {},

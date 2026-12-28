@@ -574,7 +574,8 @@ impl Default for NotificationSettings {
                 bottom: offset,
                 left: offset,
             },
-            max_items: 10,
+            // Mirai patch: at most three toasts at once, so a burst of notices never walls off the panels.
+            max_items: 3,
             width: DEFAULT_NOTIFICATION_WIDTH,
             delivery: NotificationDelivery::default(),
         }
