@@ -52,7 +52,7 @@ impl EditorPane {
             .border_b_1()
             .border_color(theme.border)
             .bg(theme.warning.opacity(0.1))
-            .text_xs()
+            .text_size(ui::kit::tokens::text_ui_sm(cx))
             .child(ui::mirai_icon("warning").text_color(theme.warning))
             .child(div().flex_1().min_w_0().truncate().child("File changed on disk"))
             .child(Button::new("disk-conflict-reload").ghost().label("Reload").on_click(cx.listener(move |this, _, window, cx| this.reload_over_my_edits(reload_path.clone(), window, cx))))

@@ -125,7 +125,7 @@ impl EditorPane {
             .rounded(ui::kit::tokens::radius_md())
             .bg(theme.ring)
             .text_color(theme.primary_foreground)
-            .text_xs()
+            .text_size(ui::kit::tokens::text_ui_sm(cx))
             .child(format!("{} edited", caption.agent));
         Some(div().absolute().top_0().left_0().size_full().overflow_hidden().child(bar).child(label).into_any_element())
     }

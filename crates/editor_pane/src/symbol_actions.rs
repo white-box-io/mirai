@@ -53,7 +53,7 @@ pub fn render_rename_box(rename: &RenameBox, cx: &App) -> impl IntoElement + use
         .p_2()
         .gap_1()
         .occlude()
-        .child(div().text_xs().text_color(cx.theme().muted_foreground).child(format!("Rename {}: Enter to apply, Esc to cancel", rename.word)))
+        .child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(cx.theme().muted_foreground).child(format!("Rename {}: Enter to apply, Esc to cancel", rename.word)))
         .child(Input::new(&rename.input).h(px(28.)))
 }
 

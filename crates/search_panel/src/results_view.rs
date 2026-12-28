@@ -117,8 +117,8 @@ impl SearchPanel {
             .cursor_pointer()
             .rounded(ui::kit::tokens::radius_md())
             .hover(move |style| style.bg(palette.hover))
-            .child(div().flex_none().w(LINE_NUMBER_WIDTH).text_xs().text_right().font_family(theme::CODE_FONT).text_color(palette.text_muted).child(line_number.to_string()))
-            .child(div().flex_1().min_w_0().truncate().text_xs().text_color(palette.text_soft).font_family(theme::CODE_FONT).child(StyledText::new(line.preview.clone()).with_highlights(highlights)))
+            .child(div().flex_none().w(LINE_NUMBER_WIDTH).text_size(ui::kit::tokens::text_ui_sm(cx)).text_right().font_family(theme::CODE_FONT).text_color(palette.text_muted).child(line_number.to_string()))
+            .child(div().flex_1().min_w_0().truncate().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text_soft).font_family(theme::CODE_FONT).child(StyledText::new(line.preview.clone()).with_highlights(highlights)))
             .children(self.show_replace.then(|| {
                 let replace_path = path.clone();
                 let button = Button::new(("search-line-replace", index)).ghost().label("Replace").tooltip("Replace on this line").on_click(cx.listener(move |this, _, _, cx| this.replace_in_file(replace_path.clone(), Some(line_number), cx)));

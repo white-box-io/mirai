@@ -263,7 +263,9 @@ impl Button {
             toggled: None,
             role: RoleOverride::default(),
             variant: ButtonVariant::default(),
-            rounded: ButtonRounded::None,
+            // Mirai patch: the theme's control corner (7 px at Round, square at Sharp),
+            // so a plain Button matches the v2 kit instead of drawing square.
+            rounded: ButtonRounded::Medium,
             border_corners: Corners {
                 top_left: true,
                 top_right: true,
@@ -1855,7 +1857,7 @@ mod tests {
         assert_eq!(button.tab_index, 1);
         assert!(button.tab_stop);
         assert!(!button.dropdown_caret);
-        assert!(matches!(button.rounded, ButtonRounded::None));
+        assert!(matches!(button.rounded, ButtonRounded::Medium));
     }
 
     /// A button paints an open popup the way it paints a selection, but the

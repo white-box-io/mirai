@@ -66,15 +66,15 @@ pub fn preview_body(files: &[PreviewFile], hidden: usize, root: &Path, cx: &App)
         let name = file.path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
         let relative = file.path.strip_prefix(root).unwrap_or(&file.path).to_string_lossy().into_owned();
         let mut block = v_flex().gap_1().child(
-            div().flex().gap_2().items_baseline().child(div().text_sm().font_weight(FontWeight::MEDIUM).child(name)).child(div().text_xs().text_color(theme.muted_foreground).child(relative)),
+            div().flex().gap_2().items_baseline().child(div().text_size(ui::kit::tokens::text_ui(cx)).font_weight(FontWeight::MEDIUM).child(name)).child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.muted_foreground).child(relative)),
         );
         for (number, old_line, new_line) in &file.lines {
-            block = block.child(div().text_xs().font_family(mono.clone()).child(format!("Ln {number}: {old_line} \u{2192} {new_line}")));
+            block = block.child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).font_family(mono.clone()).child(format!("Ln {number}: {old_line} \u{2192} {new_line}")));
         }
         body = body.child(block);
     }
     if hidden > 0 {
-        body = body.child(div().text_xs().text_color(theme.muted_foreground).child(format!("\u{2026}and {hidden} more")));
+        body = body.child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.muted_foreground).child(format!("\u{2026}and {hidden} more")));
     }
     body
 }

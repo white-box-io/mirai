@@ -262,7 +262,7 @@ impl GitGraph {
             .gap_2()
             .items_center()
             .cursor_pointer()
-            .text_sm()
+            .text_size(ui::kit::tokens::text_ui(cx))
             .rounded(ui::kit::tokens::radius_md())
             .bg(row_bg)
             .when(selected, |row| row.font_weight(FontWeight::MEDIUM))
@@ -283,8 +283,8 @@ impl GitGraph {
             .when(more > 0, |row| row.child(meta_text(format!("+{more}"), cx)))
             .child(div().flex_1().min_w_0().truncate().text_color(palette.text).child(commit.summary.clone()))
             .child(avatar(&commit.author, &commit.email, px(18.)))
-            .child(div().flex_none().w(px(110.)).truncate().text_xs().text_color(palette.text_muted).child(commit.author.clone()))
-            .child(div().flex_none().w(px(36.)).text_xs().text_right().text_color(palette.text_muted).child(data::short_age(now - commit.time)))
+            .child(div().flex_none().w(px(110.)).truncate().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text_muted).child(commit.author.clone()))
+            .child(div().flex_none().w(px(36.)).text_size(ui::kit::tokens::text_ui_sm(cx)).text_right().text_color(palette.text_muted).child(data::short_age(now - commit.time)))
             .child(meta_text(short_hash(&commit.hash), cx).w(px(58.)))
             .into_any_element()
     }
@@ -302,7 +302,7 @@ impl GitGraph {
             .border_b_1()
             .border_color(palette.line)
             .child(div().w(px(280.)).child(Input::new(&self.search).h(CONTROL_HEIGHT).cleanable(true).prefix(ui::mirai_icon("search").size(px(14.)))))
-            .child(div().flex_1().min_w_0().truncate().text_xs().text_color(palette.text_muted).child(if self.query.is_empty() {
+            .child(div().flex_1().min_w_0().truncate().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text_muted).child(if self.query.is_empty() {
                 format!("{count} commits")
             } else {
                 format!("{} of {count} commits", self.shown.iter().filter(|entry| self.entries[**entry].is_some()).count())

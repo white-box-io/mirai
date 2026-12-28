@@ -60,7 +60,7 @@ impl GitGraph {
                             .px(px(8.))
                             .gap_2()
                             .items_center()
-                            .text_sm()
+                            .text_size(ui::kit::tokens::text_ui(cx))
                             .child(meta_text(stash.name.clone(), cx))
                             .child(div().flex_1().min_w_0().truncate().text_color(palette.text_soft).child(stash.summary.clone())),
                     );
@@ -99,7 +99,7 @@ impl GitGraph {
                 list_row(("git-graph-file", index), false, cx)
                     .child(ui::mirai_icon("diff").small().text_color(palette.text_muted))
                     .child(div().flex_none().max_w_3_5().truncate().child(name.to_string()))
-                    .child(div().flex_1().min_w_0().truncate().text_xs().text_color(palette.text_muted).child(folder.to_string()))
+                    .child(div().flex_1().min_w_0().truncate().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text_muted).child(folder.to_string()))
                     .child(line_counts_label(*counts, cx))
                     .on_click(cx.listener(move |this, _, _, cx| this.show_diff(hash.clone(), path.clone(), cx)))
                     .into_any_element()
@@ -108,7 +108,7 @@ impl GitGraph {
         let meta = |label: &'static str, value: String, code: bool| {
             h_flex()
                 .gap_2()
-                .text_xs()
+                .text_size(ui::kit::tokens::text_ui_sm(cx))
                 .child(div().flex_none().w(px(64.)).text_color(palette.text_muted).child(label))
                 .child(div().flex_1().min_w_0().truncate().text_color(palette.text).when(code, |value| value.font_family(theme::CODE_FONT)).child(value))
         };
@@ -127,14 +127,14 @@ impl GitGraph {
                         .gap_2()
                         .border_b_1()
                         .border_color(palette.line)
-                        .child(div().text_sm().font_weight(FontWeight::MEDIUM).text_color(palette.text).child(summary))
-                        .when(!body.is_empty(), |card| card.child(v_flex().text_xs().text_color(palette.text_muted).children(body.lines().map(|line| div().min_h(px(14.)).child(line.to_string())))))
+                        .child(div().text_size(ui::kit::tokens::text_ui(cx)).font_weight(FontWeight::MEDIUM).text_color(palette.text).child(summary))
+                        .when(!body.is_empty(), |card| card.child(v_flex().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text_muted).children(body.lines().map(|line| div().min_h(px(14.)).child(line.to_string())))))
                         .child(
                             h_flex()
                                 .gap_2()
                                 .items_center()
                                 .child(avatar(&detail.author, &detail.email, px(26.)))
-                                .child(v_flex().min_w_0().child(div().text_sm().truncate().text_color(palette.text).child(detail.author.clone())).child(div().text_xs().truncate().text_color(palette.text_muted).child(detail.email.clone()))),
+                                .child(v_flex().min_w_0().child(div().text_size(ui::kit::tokens::text_ui(cx)).truncate().text_color(palette.text).child(detail.author.clone())).child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).truncate().text_color(palette.text_muted).child(detail.email.clone()))),
                         )
                         .child(meta("Date", data::long_age(now - detail.time), false))
                         .child(meta("Commit", short_hash(&detail.hash), true))

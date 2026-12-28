@@ -183,7 +183,7 @@ impl GitPanel {
             .items_center()
             .border_b_1()
             .border_color(palette.line)
-            .child(div().flex_none().text_sm().text_color(palette.text_muted).child("Compared with"))
+            .child(div().flex_none().text_size(ui::kit::tokens::text_ui(cx)).text_color(palette.text_muted).child("Compared with"))
             .child(
                 Button::new("git-branch-base")
                     .ghost()
@@ -222,9 +222,9 @@ impl GitPanel {
             None => folder.to_string(),
         };
         list_row(("git-branch-file", index), false, cx)
-            .child(div().w(px(12.)).flex_none().font_family(theme::CODE_FONT).text_xs().text_color(color).child(file.status.to_string()))
+            .child(div().w(px(12.)).flex_none().font_family(theme::CODE_FONT).text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(color).child(file.status.to_string()))
             .child(div().flex_none().max_w_3_5().truncate().child(name.to_string()))
-            .child(div().flex_1().min_w_0().truncate().text_xs().text_color(muted).child(folder))
+            .child(div().flex_1().min_w_0().truncate().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(muted).child(folder))
             .child(line_counts_label(LineCounts { added: file.added, removed: file.removed }, cx))
             .on_click(cx.listener(move |this, _, _, cx| this.show_branch_file(chosen.clone(), cx)))
     }
@@ -241,7 +241,7 @@ fn commit_row(index: usize, commit: &BranchCommit, cx: &App) -> impl IntoElement
         .gap_2()
         .items_center()
         .child(ui::mirai_icon("commit").small().text_color(palette.text_muted))
-        .child(div().flex_1().min_w_0().truncate().text_sm().child(commit.subject.clone()))
+        .child(div().flex_1().min_w_0().truncate().text_size(ui::kit::tokens::text_ui(cx)).child(commit.subject.clone()))
         .child(meta_text(commit.short_hash.clone(), cx))
 }
 

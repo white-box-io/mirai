@@ -117,8 +117,8 @@ impl VideoDownloader {
     fn found_card(&self, info: &VideoInfo, thumbnail: Option<std::path::PathBuf>, cx: &mut Context<Self>) -> Div {
         let theme = cx.theme();
         let picture = match thumbnail {
-            Some(path) => img(path).w(px(THUMBNAIL_WIDTH)).h(px(THUMBNAIL_HEIGHT)).rounded_md().into_any_element(),
-            None => div().w(px(THUMBNAIL_WIDTH)).h(px(THUMBNAIL_HEIGHT)).rounded_md().bg(theme.muted).into_any_element(),
+            Some(path) => img(path).w(px(THUMBNAIL_WIDTH)).h(px(THUMBNAIL_HEIGHT)).rounded(ui::kit::tokens::radius_md()).into_any_element(),
+            None => div().w(px(THUMBNAIL_WIDTH)).h(px(THUMBNAIL_HEIGHT)).rounded(ui::kit::tokens::radius_md()).bg(theme.muted).into_any_element(),
         };
         let meta = [info.uploader.clone(), info.duration_seconds.map(format_duration), info.max_height.map(|height| format!("up to {height}p"))].into_iter().flatten().collect::<Vec<_>>().join(" · ");
         h_flex()

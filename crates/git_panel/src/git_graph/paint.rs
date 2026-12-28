@@ -126,7 +126,7 @@ pub(super) fn ref_chip(label: &RefLabel, lane: Hsla, cx: &App) -> impl IntoEleme
         .rounded(ui::kit::tokens::radius_md())
         .bg(fill)
         .text_color(text)
-        .text_xs()
+        .text_size(ui::kit::tokens::text_ui_sm(cx))
         .when(matches!(label.kind, RefKind::Head | RefKind::Local), |chip| chip.child(ui::mirai_icon("branch").size(px(11.)).text_color(text)))
         .child(div().truncate().child(label.name.clone()))
 }

@@ -18,8 +18,8 @@ pub fn described_item(name: String, description: Option<String>) -> PopupMenuIte
         let theme = cx.theme();
         v_flex()
             .py_0p5()
-            .child(div().text_sm().child(name.clone()))
-            .when_some(description.clone().filter(|text| !text.is_empty()), |row, text| row.child(div().text_xs().text_color(theme.muted_foreground).child(text)))
+            .child(div().text_size(ui::kit::tokens::text_ui(cx)).child(name.clone()))
+            .when_some(description.clone().filter(|text| !text.is_empty()), |row, text| row.child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.muted_foreground).child(text)))
     })
     .search_text(search_text)
 }

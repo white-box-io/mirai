@@ -117,7 +117,7 @@ impl ProjectPanel {
                 .py(px(2.))
                 .rounded(ui::kit::scale::radius_none())
                 .bg(theme.muted)
-                .text_xs()
+                .text_size(ui::kit::tokens::text_ui_sm(cx))
                 .child(query.to_string()),
         )
     }

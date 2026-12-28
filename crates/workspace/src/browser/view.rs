@@ -152,7 +152,7 @@ impl MiraiWindow {
             .gap_2()
             .p_6()
             .bg(theme.background)
-            .child(div().text_base().font_weight(FontWeight::MEDIUM).text_color(theme.foreground).child("Can't open this page"))
+            .child(div().text_size(ui::kit::tokens::text_ui_lg(cx)).font_weight(FontWeight::MEDIUM).text_color(theme.foreground).child("Can't open this page"))
             .child(div().max_w(px(420.)).text_size(ui::kit::tokens::text_ui(cx)).text_center().text_color(theme.muted_foreground).child(reason))
             .when(!url.is_empty(), |page| page.child(div().max_w(px(420.)).truncate().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.muted_foreground).child(url)))
             .child(

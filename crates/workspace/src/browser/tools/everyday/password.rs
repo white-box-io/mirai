@@ -80,7 +80,7 @@ impl Render for PasswordView {
             .child(self.kind_box("password-lower", "a-z", options.lower, |options| options.lower = !options.lower, cx))
             .child(self.kind_box("password-digits", "0-9", options.digits, |options| options.digits = !options.digits, cx))
             .child(self.kind_box("password-symbols", "!@#", options.symbols, |options| options.symbols = !options.symbols, cx));
-        let output = div().p_3().rounded(ui::kit::tokens::radius_lg()).bg(::theme::palette(cx).field).font_family(mono).text_base().child(self.password.clone());
+        let output = div().p_3().rounded(ui::kit::tokens::radius_lg()).bg(::theme::palette(cx).field).font_family(mono).text_size(ui::kit::tokens::text_ui_lg(cx)).child(self.password.clone());
         let buttons = h_flex()
             .gap_2()
             .child(Button::new("password-copy").label("Copy").primary().h(px(28.)).on_click(cx.listener(|this, _, _, cx| this.copy(cx))))

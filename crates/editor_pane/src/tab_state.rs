@@ -111,7 +111,7 @@ impl EditorPane {
             .border_b_1()
             .border_color(theme.border)
             .bg(theme.warning.opacity(0.1))
-            .text_xs()
+            .text_size(ui::kit::tokens::text_ui_sm(cx))
             .child(ui::mirai_icon("warning").text_color(theme.warning))
             .child(div().flex_1().min_w_0().truncate().child(message))
             .children((!very_large).then(|| Button::new("open-large-anyway").ghost().label("Open anyway (editable)").on_click(cx.listener(|this, _, _, cx| this.open_large_file_anyway(cx)))));

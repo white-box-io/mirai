@@ -376,7 +376,7 @@ impl Render for SearchPanel {
                 .py_1()
                 .gap_2()
                 .items_center()
-                .child(div().flex_1().min_w_0().text_xs().text_color(color).child(line))
+                .child(div().flex_1().min_w_0().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(color).child(line))
                 .children(can_open.then(|| {
                     Button::new("search-open-in-editor").xsmall().ghost().label("Open in editor").tooltip("Edit every result line in one tab, then save to write them back").on_click(cx.listener(|this, _, _, cx| this.open_in_editor(cx)))
                 }))

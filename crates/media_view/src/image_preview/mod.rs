@@ -157,7 +157,7 @@ impl ImageState {
                     }
                 }))
                 .into_any_element(),
-            div().min_w(px(44.)).text_center().text_xs().text_color(cx.theme().muted_foreground).child(format!("{zoom_pct}%")).into_any_element(),
+            div().min_w(px(44.)).text_center().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(cx.theme().muted_foreground).child(format!("{zoom_pct}%")).into_any_element(),
             Button::new("img-zoom-in")
                 .ghost()
                 .small()
@@ -235,7 +235,7 @@ impl ImageState {
                 .justify_center()
                 .gap_2()
                 .child(ui::spinner(theme.ring))
-                .child(div().text_xs().text_color(theme.muted_foreground).child("Loading image\u{2026}"))
+                .child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.muted_foreground).child("Loading image\u{2026}"))
                 .into_any_element(),
             Some(Err(error)) => v_flex()
                 .flex_1()
@@ -245,8 +245,8 @@ impl ImageState {
                 .gap_2()
                 .p_6()
                 .child(ui::mirai_icon("image").size(px(32.)).text_color(theme.muted_foreground))
-                .child(div().text_sm().text_color(theme.foreground).child("Failed to load image"))
-                .child(div().text_xs().text_color(theme.muted_foreground).child(error.clone()))
+                .child(div().text_size(ui::kit::tokens::text_ui(cx)).text_color(theme.foreground).child("Failed to load image"))
+                .child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.muted_foreground).child(error.clone()))
                 .into_any_element(),
             Some(Ok(loaded)) => self.render_loaded_image(loaded, window, cx),
         }
@@ -392,7 +392,7 @@ pub fn render_external_fallback(path: &Path, kind_label: &str, cx: &App) -> AnyE
         .justify_center()
         .gap_3()
         .child(ui::mirai_icon("file").size(px(40.)).text_color(cx.theme().muted_foreground))
-        .child(div().text_sm().text_color(cx.theme().foreground).child(format!("{kind_label} preview pending")))
+        .child(div().text_size(ui::kit::tokens::text_ui(cx)).text_color(cx.theme().foreground).child(format!("{kind_label} preview pending")))
         .child(Button::new("fallback-open").primary().label("Open in default app").on_click(move |_, _, _| crate::open_in_default_program(&external_path)));
     v_flex().size_full().bg(cx.theme().background).child(toolbar).child(body).into_any_element()
 }

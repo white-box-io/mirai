@@ -152,7 +152,7 @@ impl ClaudePanel {
                 .size_full()
                 .p_4()
                 .gap_2()
-                .child(div().text_sm().text_color(theme.danger).child(error.clone()))
+                .child(div().text_size(ui::kit::tokens::text_ui(cx)).text_color(theme.danger).child(error.clone()))
                 .child(ui::muted_row(hint, cx))
                 .child(Button::new("claude-terminal-retry").outline().label("Try again").on_click(cx.listener(move |this, _, window, cx| {
                     if shell_only {
@@ -180,7 +180,7 @@ impl ClaudePanel {
                         .items_center()
                         .border_t_1()
                         .border_color(theme.border)
-                        .child(div().flex_1().text_sm().text_color(theme.muted_foreground).child(exited_text))
+                        .child(div().flex_1().text_size(ui::kit::tokens::text_ui(cx)).text_color(theme.muted_foreground).child(exited_text))
                         .child(Button::new("claude-terminal-restart").primary().icon(IconName::RotateCw).label("Start again").on_click(cx.listener(|this, _, window, cx| this.restart_active_terminal_tab(window, cx)))),
                 )
             })

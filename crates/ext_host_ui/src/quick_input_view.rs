@@ -26,11 +26,11 @@ impl ExtHost {
             .mt_2()
             .px_2()
             .py_1()
-            .rounded_sm()
+            .rounded(ui::kit::tokens::radius_sm())
             .border_1()
             .border_color(theme.ring)
             .bg(theme.background)
-            .text_sm()
+            .text_size(ui::kit::tokens::text_ui(cx))
             .flex()
             .items_center()
             .child(if shown_value.is_empty() {
@@ -44,7 +44,7 @@ impl ExtHost {
         let mut rows: Vec<AnyElement> = Vec::new();
         for item in input.filtered().into_iter().take(MAX_ROWS * 3) {
             if item.separator {
-                rows.push(div().mx_2().mt_1().pt_1().border_t_1().border_color(theme.border).text_xs().text_color(theme.muted_foreground).child(item.label.clone()).into_any_element());
+                rows.push(div().mx_2().mt_1().pt_1().border_t_1().border_color(theme.border).text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.muted_foreground).child(item.label.clone()).into_any_element());
                 continue;
             }
             let handle = item.handle;
@@ -56,7 +56,7 @@ impl ExtHost {
                     .mx_1()
                     .px_2()
                     .py_1()
-                    .rounded_sm()
+                    .rounded(ui::kit::tokens::radius_sm())
                     .cursor_pointer()
                     .flex()
                     .flex_col()
@@ -67,26 +67,26 @@ impl ExtHost {
                             .flex()
                             .gap_2()
                             .items_center()
-                            .text_sm()
+                            .text_size(ui::kit::tokens::text_ui(cx))
                             .when(input.can_select_many, |line| line.child(div().w(px(14.)).text_color(theme.ring).child(if ticked { "☑" } else { "☐" })))
                             .child(div().text_color(theme.foreground).child(item.label.clone()))
-                            .when(!item.description.is_empty(), |line| line.child(div().text_xs().text_color(theme.muted_foreground).truncate().child(item.description.clone()))),
+                            .when(!item.description.is_empty(), |line| line.child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.muted_foreground).truncate().child(item.description.clone()))),
                     )
-                    .when(!item.detail.is_empty(), |row| row.child(div().text_xs().text_color(theme.muted_foreground).truncate().child(item.detail.clone())))
+                    .when(!item.detail.is_empty(), |row| row.child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.muted_foreground).truncate().child(item.detail.clone())))
                     .on_click(cx.listener(move |this, _, _, cx| this.quick_accept(Some(handle), cx)))
                     .into_any_element(),
             );
         }
         let empty_pick = input.is_pick && rows.is_empty() && !input.busy;
         let footer = input.can_select_many.then(|| {
-            div().px_3().py_1().flex().justify_end().text_xs().text_color(theme.muted_foreground).child(format!("{} selected · Enter to confirm", input.selected.len()))
+            div().px_3().py_1().flex().justify_end().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.muted_foreground).child(format!("{} selected · Enter to confirm", input.selected.len()))
         });
         let panel = div()
             .id("ext-quick-input")
             .track_focus(&input.focus)
             .w(WIDTH)
             .mt(px(46.))
-            .rounded_md()
+            .rounded(ui::kit::tokens::radius_md())
             .border_1()
             .border_color(theme.border)
             .bg(theme.popover)
@@ -96,11 +96,11 @@ impl ExtHost {
             .pb_1()
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| this.quick_key(event, cx)))
-            .when(!input.title.is_empty(), |panel| panel.child(div().px_3().pt_1p5().text_xs().font_weight(FontWeight::SEMIBOLD).text_color(theme.foreground).child(input.title.clone())))
+            .when(!input.title.is_empty(), |panel| panel.child(div().px_3().pt_1p5().text_size(ui::kit::tokens::text_ui_sm(cx)).font_weight(FontWeight::SEMIBOLD).text_color(theme.foreground).child(input.title.clone())))
             .child(field)
             .when(input.busy, |panel| panel.child(div().mx_2().mt_1().h(px(2.)).bg(theme.ring)))
-            .when_some(message, |panel, (text, color)| panel.child(div().px_3().pt_1().text_xs().text_color(color).child(text)))
-            .when(empty_pick, |panel| panel.child(div().px_3().py_2().text_sm().text_color(theme.muted_foreground).child("No matching results")))
+            .when_some(message, |panel, (text, color)| panel.child(div().px_3().pt_1().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(color).child(text)))
+            .when(empty_pick, |panel| panel.child(div().px_3().py_2().text_size(ui::kit::tokens::text_ui(cx)).text_color(theme.muted_foreground).child("No matching results")))
             .when(!rows.is_empty(), |panel| panel.child(div().id("ext-quick-rows").mt_1().max_h(px(26. * MAX_ROWS as f32)).overflow_y_scroll().flex().flex_col().children(rows)))
             .children(footer);
         Some(

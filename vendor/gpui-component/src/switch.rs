@@ -183,7 +183,9 @@ impl RenderOnce for Switch {
         let checked_bg = self
             .color
             .map(Background::from)
-            .unwrap_or(cx.theme().tokens.primary.into());
+            // Mirai: the accent, not `primary`. In the v2 themes `primary` is the
+            // near-white ink, which left an "on" track the same colour as its thumb.
+            .unwrap_or(cx.theme().tokens.ring.into());
         let unchecked_bg: Background = cx.theme().tokens.switch.into();
         // GPUI's element opacity multiplies each primitive's alpha instead of
         // compositing the subtree as one group, so fading the whole control

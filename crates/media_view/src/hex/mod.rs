@@ -207,21 +207,21 @@ impl HexState {
                 .justify_center()
                 .gap_2()
                 .child(ui::spinner(theme.ring))
-                .child(div().text_xs().text_color(theme.muted_foreground).child("Reading bytes\u{2026}"))
+                .child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.muted_foreground).child("Reading bytes\u{2026}"))
                 .into_any_element(),
             Some(Err(err)) => v_flex()
                 .flex_1()
                 .items_center()
                 .justify_center()
                 .gap_2()
-                .child(div().text_sm().text_color(theme.foreground).child("Cannot read binary file"))
-                .child(div().text_xs().text_color(theme.muted_foreground).child(err.clone()))
+                .child(div().text_size(ui::kit::tokens::text_ui(cx)).text_color(theme.foreground).child("Cannot read binary file"))
+                .child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.muted_foreground).child(err.clone()))
                 .into_any_element(),
             Some(Ok(page)) if page.bytes.is_empty() => v_flex()
                 .flex_1()
                 .items_center()
                 .justify_center()
-                .child(div().text_sm().text_color(theme.muted_foreground).child("Empty file (0 bytes)"))
+                .child(div().text_size(ui::kit::tokens::text_ui(cx)).text_color(theme.muted_foreground).child("Empty file (0 bytes)"))
                 .into_any_element(),
             Some(Ok(page)) => {
                 let rows = page.bytes.chunks(BYTES_PER_ROW).enumerate().map(|(row_idx, chunk)| {

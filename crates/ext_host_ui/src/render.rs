@@ -230,5 +230,5 @@ impl ExtHost {
 }
 
 fn note(text: String, cx: &App) -> AnyElement {
-    div().size_full().p_3().text_sm().text_color(cx.theme().muted_foreground).child(text).into_any_element()
+    div().size_full().p_3().text_size(ui::kit::tokens::text_ui(cx)).text_color(cx.theme().muted_foreground).child(text).into_any_element()
 }

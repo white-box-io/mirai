@@ -157,7 +157,7 @@ impl ProjectPanel {
             .text_size(ui::synara::ui_size(cx))
             .child(ui::mirai_icon("message").small().text_color(theme.muted_foreground))
             .child(div().flex_1().min_w_0().truncate().font_weight(FontWeight::MEDIUM).child(group.title))
-            .child(div().text_xs().text_color(theme.muted_foreground).child(count.to_string()))
+            .child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.muted_foreground).child(count.to_string()))
             .child(
                 small_icon_button(("upload-group-button", index), "upload", cx)
                     .tooltip("Upload this group (asks first)")

@@ -258,9 +258,9 @@ impl EditorPane {
         let old: Vec<String> = head.as_deref().map(|head| old_lines(head, &hunk).into_iter().map(|line| line.trim_end_matches(['\n', '\r']).to_string()).collect()).unwrap_or_default();
         let hidden = old.len().saturating_sub(MAX_OLD_LINES);
         let body = if head.is_none() {
-            div().px_3().py_1p5().text_xs().text_color(theme.muted_foreground).child("This file is not committed yet, so there is nothing to revert to.").into_any_element()
+            div().px_3().py_1p5().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.muted_foreground).child("This file is not committed yet, so there is nothing to revert to.").into_any_element()
         } else if old.is_empty() {
-            div().px_3().py_1p5().text_xs().text_color(theme.muted_foreground).child("These lines are new. Revert removes them.").into_any_element()
+            div().px_3().py_1p5().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.muted_foreground).child("These lines are new. Revert removes them.").into_any_element()
         } else {
             v_flex()
                 .py_1()
@@ -269,7 +269,7 @@ impl EditorPane {
                 .children(old.iter().take(MAX_OLD_LINES).map(|line| {
                     div().w_full().px_3().bg(theme.danger.opacity(0.12)).text_color(theme.foreground).whitespace_nowrap().overflow_hidden().child(if line.is_empty() { " ".to_string() } else { line.clone() })
                 }))
-                .when(hidden > 0, |list| list.child(div().px_3().pt_1().text_xs().text_color(theme.muted_foreground).child(format!("{hidden} more lines"))))
+                .when(hidden > 0, |list| list.child(div().px_3().pt_1().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.muted_foreground).child(format!("{hidden} more lines"))))
                 .into_any_element()
         };
         let can_revert = head.is_some();
@@ -280,7 +280,7 @@ impl EditorPane {
             .items_center()
             .border_b_1()
             .border_color(theme.border)
-            .text_xs()
+            .text_size(ui::kit::tokens::text_ui_sm(cx))
             .child(div().flex_none().text_color(theme.foreground).child(format!("Change {position} of {total}")))
             .child(div().flex_1().min_w_0().truncate().text_color(theme.muted_foreground).child(describe(&hunk)))
             .child(Button::new("quick-diff-previous").ghost().xsmall().icon(ui::mirai_icon("arrow-up")).tooltip("Previous change (Shift+Alt+F3)").on_click(cx.listener(|this, _, window, cx| this.go_to_change(false, true, window, cx))))

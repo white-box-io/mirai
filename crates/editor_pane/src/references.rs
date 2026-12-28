@@ -88,7 +88,7 @@ pub fn render_references(list: &ReferenceList, cx: &mut Context<EditorPane>) -> 
         .items_center()
         .border_b_1()
         .border_color(theme.border)
-        .child(div().flex_1().min_w_0().truncate().text_sm().child(title))
+        .child(div().flex_1().min_w_0().truncate().text_size(ui::kit::tokens::text_ui(cx)).child(title))
         .child(small_icon_button("references-close", "close", cx).tooltip("Close").on_click(cx.listener(|pane, _, window, cx| pane.close_overlay(window, cx))));
     let body = div().relative().flex_1().min_h_0().child(
         uniform_list("reference-rows", rows.len(), cx.processor(move |_, range: Range<usize>, _, cx| render_rows(&rows, range, cx))).track_scroll(&list.scroll).size_full(),
@@ -109,7 +109,7 @@ fn render_row(index: usize, row: &ReferenceRow, cx: &mut Context<EditorPane>) ->
             .w_full()
             .px_2()
             .items_center()
-            .child(div().text_xs().font_weight(FontWeight::MEDIUM).text_color(theme.muted_foreground).child(label.clone()))
+            .child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).font_weight(FontWeight::MEDIUM).text_color(theme.muted_foreground).child(label.clone()))
             .into_any_element(),
         ReferenceRow::File { name, folder } => h_flex()
             .id(("reference-file", index))
@@ -118,8 +118,8 @@ fn render_row(index: usize, row: &ReferenceRow, cx: &mut Context<EditorPane>) ->
             .px_2()
             .gap_2()
             .items_center()
-            .child(div().min_w_0().truncate().text_sm().font_weight(FontWeight::MEDIUM).child(name.clone()))
-            .child(div().flex_1().min_w_0().truncate().text_xs().text_color(theme.muted_foreground).child(folder.clone()))
+            .child(div().min_w_0().truncate().text_size(ui::kit::tokens::text_ui(cx)).font_weight(FontWeight::MEDIUM).child(name.clone()))
+            .child(div().flex_1().min_w_0().truncate().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.muted_foreground).child(folder.clone()))
             .into_any_element(),
         ReferenceRow::Code { path, position, text, focus } => {
             let (path, position) = (path.clone(), *position);
@@ -134,8 +134,8 @@ fn render_row(index: usize, row: &ReferenceRow, cx: &mut Context<EditorPane>) ->
                 .cursor_pointer()
                 .when(*focus, |row| row.bg(theme.list_active))
                 .hover(|style| style.bg(theme.list_hover))
-                .child(div().flex_none().w(LINE_NUMBER_WIDTH).text_xs().text_right().text_color(theme.muted_foreground).child((position.line + 1).to_string()))
-                .child(div().flex_1().min_w_0().overflow_hidden().whitespace_nowrap().text_xs().font_family(theme::CODE_FONT).child(text.replace('\t', "    ")))
+                .child(div().flex_none().w(LINE_NUMBER_WIDTH).text_size(ui::kit::tokens::text_ui_sm(cx)).text_right().text_color(theme.muted_foreground).child((position.line + 1).to_string()))
+                .child(div().flex_1().min_w_0().overflow_hidden().whitespace_nowrap().text_size(ui::kit::tokens::text_ui_sm(cx)).font_family(theme::CODE_FONT).child(text.replace('\t', "    ")))
                 .on_click(cx.listener(move |pane, _, window, cx| pane.open_at(path.clone(), Some(position), window, cx)))
                 .into_any_element()
         }
@@ -151,8 +151,8 @@ fn render_row(index: usize, row: &ReferenceRow, cx: &mut Context<EditorPane>) ->
                 .items_center()
                 .cursor_pointer()
                 .hover(|style| style.bg(theme.list_hover))
-                .child(div().flex_none().w(LINE_NUMBER_WIDTH).text_xs().text_right().text_color(theme.muted_foreground).child((position.line + 1).to_string()))
-                .child(div().flex_1().min_w_0().truncate().text_xs().font_family(theme::CODE_FONT).child(preview.clone()))
+                .child(div().flex_none().w(LINE_NUMBER_WIDTH).text_size(ui::kit::tokens::text_ui_sm(cx)).text_right().text_color(theme.muted_foreground).child((position.line + 1).to_string()))
+                .child(div().flex_1().min_w_0().truncate().text_size(ui::kit::tokens::text_ui_sm(cx)).font_family(theme::CODE_FONT).child(preview.clone()))
                 .on_click(cx.listener(move |pane, _, window, cx| pane.open_at(path.clone(), Some(position), window, cx)))
                 .into_any_element()
         }

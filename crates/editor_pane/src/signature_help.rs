@@ -112,7 +112,7 @@ impl EditorPane {
         let cursor = state.cursor();
         let caret = state.range_to_bounds(&(cursor..cursor))?;
         let theme = cx.theme();
-        let mut label = div().flex().flex_wrap().font_family(theme.mono_font_family.clone()).text_xs();
+        let mut label = div().flex().flex_wrap().font_family(theme.mono_font_family.clone()).text_size(ui::kit::tokens::text_ui_sm(cx));
         match &view.active {
             Some(active) if view.label.is_char_boundary(active.start) && view.label.is_char_boundary(active.end) => {
                 label = label
@@ -133,7 +133,7 @@ impl EditorPane {
             .bg(theme.popover)
             .shadow_md()
             .child(label)
-            .children(view.documentation.clone().filter(|text| !text.is_empty()).map(|text| div().pt_0p5().text_xs().text_color(theme.muted_foreground).child(text)));
+            .children(view.documentation.clone().filter(|text| !text.is_empty()).map(|text| div().pt_0p5().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.muted_foreground).child(text)));
         Some(deferred(anchored().anchor(Anchor::BottomLeft).position(point(caret.left(), caret.top() - px(2.))).child(card)).into_any_element())
     }
 }

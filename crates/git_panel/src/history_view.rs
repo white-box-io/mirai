@@ -72,7 +72,7 @@ impl GitPanel {
                     .flex_1()
                     .min_w_0()
                     .child(div().truncate().child(commit.summary.clone()))
-                    .child(div().truncate().text_xs().text_color(muted).child(format!("{} \u{b7} {}", commit.author, commit.age))),
+                    .child(div().truncate().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(muted).child(format!("{} \u{b7} {}", commit.author, commit.age))),
             )
             .child(meta_text(commit.short_hash.clone(), cx))
             .on_click(cx.listener(move |this, _, _, cx| this.open_listed_commit(chosen.clone(), cx)))
@@ -94,7 +94,7 @@ impl GitPanel {
                 list_row(("git-commit-file", index), false, cx)
                     .child(ui::mirai_icon("diff").small().text_color(palette.text_muted))
                     .child(div().flex_none().max_w_3_5().truncate().child(name.to_string()))
-                    .child(div().flex_1().min_w_0().truncate().text_xs().text_color(palette.text_muted).child(folder.to_string()))
+                    .child(div().flex_1().min_w_0().truncate().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text_muted).child(folder.to_string()))
                     .child(line_counts_label(*counts, cx))
                     .on_click(cx.listener(move |this, _, _, cx| this.show_commit_diff(chosen.clone(), path_for_click.clone(), cx)))
                     .into_any_element()
@@ -113,7 +113,7 @@ impl GitPanel {
                     .gap_2()
                     .items_center()
                     .child(meta_text(commit.short_hash.clone(), cx))
-                    .child(div().flex_1().min_w_0().truncate().text_xs().text_color(palette.text_muted).child(if self.commit_files_loading {
+                    .child(div().flex_1().min_w_0().truncate().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text_muted).child(if self.commit_files_loading {
                         "Loading files…".to_string()
                     } else {
                         format!("{} changed file{}", self.commit_files.len(), if self.commit_files.len() == 1 { "" } else { "s" })

@@ -254,7 +254,7 @@ impl AudioState {
                         }
                     })),
             )
-            .child(div().text_xs().text_color(theme.muted_foreground).child(format!("{} / {}", format_time(pos), format_time(duration))))
+            .child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.muted_foreground).child(format!("{} / {}", format_time(pos), format_time(duration))))
             .child(div().flex_1())
             .child(
                 Button::new("audio-speed")
@@ -295,7 +295,7 @@ impl AudioState {
                         }
                     })),
             )
-            .child(div().min_w(px(34.)).text_center().text_xs().text_color(theme.muted_foreground).child(format!("{vol_pct}%")))
+            .child(div().min_w(px(34.)).text_center().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.muted_foreground).child(format!("{vol_pct}%")))
             .child(
                 Button::new("audio-vol-up")
                     .ghost()
@@ -320,10 +320,10 @@ impl AudioState {
             .border_1()
             .border_color(theme.border)
             .rounded(ui::kit::tokens::radius_2xl())
-            .child(div().text_sm().font_semibold().text_color(theme.foreground).truncate().child(file_name))
+            .child(div().text_size(ui::kit::tokens::text_ui(cx)).font_semibold().text_color(theme.foreground).truncate().child(file_name))
             .child(waveform)
             .child(controls)
-            .children(err_msg.map(|err| div().text_xs().text_color(theme.danger).child(err)));
+            .children(err_msg.map(|err| div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.danger).child(err)));
 
         v_flex().flex_1().min_h_0().items_center().justify_center().p_6().child(card).into_any_element()
     }

@@ -52,7 +52,7 @@ pub(crate) fn render_ai_prompt(prompt: &AiPromptBox, cx: &App) -> AnyElement {
         .border_color(theme.border)
         .bg(theme.popover)
         .shadow_md()
-        .child(div().text_xs().text_color(theme.muted_foreground).child("Edit selection with AI: Enter to run, Esc to cancel"))
+        .child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.muted_foreground).child("Edit selection with AI: Enter to run, Esc to cancel"))
         .child(Input::new(&prompt.input));
     match anchor {
         Some(bounds) => deferred(anchored().anchor(Anchor::TopLeft).position(point(bounds.left(), bounds.bottom() + px(4.))).child(card)).into_any_element(),

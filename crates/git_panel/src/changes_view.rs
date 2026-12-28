@@ -35,7 +35,7 @@ pub fn line_counts_label(counts: LineCounts, cx: &App) -> impl IntoElement + use
     h_flex()
         .flex_none()
         .gap_1()
-        .text_xs()
+        .text_size(ui::kit::tokens::text_ui_sm(cx))
         .font_family(theme::CODE_FONT)
         .child(div().text_color(palette.green).child(format!("+{}", counts.added)))
         .child(div().text_color(palette.red).child(format!("\u{2212}{}", counts.removed)))
@@ -83,7 +83,7 @@ impl GitPanel {
             .items_center()
             .border_b_1()
             .border_color(palette.line)
-            .child(div().flex_1().text_xs().text_color(palette.text_muted).child(label))
+            .child(div().flex_1().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text_muted).child(label))
             .child(
                 Button::new("git-stage-all")
                     .ghost()
@@ -123,7 +123,7 @@ impl GitPanel {
             .gap_1()
             .on_click(cx.listener(move |this, _, _, cx| this.toggle_section_collapsed(section, cx)))
             .child(ui::mirai_icon(if collapsed { "chevron-right" } else { "chevron-down" }).xsmall().text_color(muted))
-            .child(div().flex_1().text_xs().text_color(muted).child(section.title()))
+            .child(div().flex_1().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(muted).child(section.title()))
             .child(meta_text(count.to_string(), cx))
             .child(
                 Checkbox::new(("git-section-check", index))
@@ -206,7 +206,7 @@ impl GitPanel {
             .gap_2()
             .items_center()
             .child(ui::mirai_icon("commit").small().text_color(palette.green))
-            .child(div().flex_1().min_w_0().truncate().text_xs().text_color(palette.text_muted).child(summary))
+            .child(div().flex_1().min_w_0().truncate().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.text_muted).child(summary))
             .child(
                 Button::new("git-undo-commit")
                     .ghost()
@@ -231,7 +231,7 @@ fn render_folder_row(label: &str, depth: usize, cx: &App) -> impl IntoElement + 
         .items_center()
         .children(indent_guides(depth, palette.line))
         .child(ui::mirai_icon("folder-open").small().text_color(palette.text_muted))
-        .child(div().flex_1().min_w_0().truncate().text_sm().text_color(palette.text_muted).child(label.to_string()))
+        .child(div().flex_1().min_w_0().truncate().text_size(ui::kit::tokens::text_ui(cx)).text_color(palette.text_muted).child(label.to_string()))
 }
 
 fn file_menu(popup: gpui_kit::component::menu::PopupMenu, panel: &Entity<GitPanel>, file: &ChangedFile) -> gpui_kit::component::menu::PopupMenu {

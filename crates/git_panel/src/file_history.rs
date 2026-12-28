@@ -86,7 +86,7 @@ impl GitPanel {
                 .border_b_1()
                 .border_color(palette.line)
                 .child(ui::mirai_icon("commit").small().text_color(palette.text_muted))
-                .child(div().flex_1().min_w_0().truncate().text_sm().child(history.path.clone()))
+                .child(div().flex_1().min_w_0().truncate().text_size(ui::kit::tokens::text_ui(cx)).child(history.path.clone()))
                 .child(meta_text(count, cx))
                 .child(small_icon_button("git-file-history-close", "close", cx).tooltip("Show every commit").on_click(cx.listener(|this, _, _, cx| this.close_file_history(cx))))
                 .into_any_element(),

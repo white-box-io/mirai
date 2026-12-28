@@ -13,7 +13,7 @@ pub fn wrap(textarea: impl IntoElement, composer: &Entity<TextareaState>, id: &'
     div()
         .id(id)
         .w_full()
-        .rounded_md()
+        .rounded(ui::kit::tokens::radius_md())
         .capture_key_down(move |event: &KeyDownEvent, window, cx| {
             if !is_paste(event) {
                 return;

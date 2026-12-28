@@ -122,7 +122,7 @@ impl ExtHost {
                 .h_full()
                 .flex()
                 .items_center()
-                .text_xs()
+                .text_size(ui::kit::tokens::text_ui_sm(cx))
                 .text_color(muted)
                 .when(command.is_some(), |row| row.cursor_pointer().hover(|row| row.bg(ui::kit::tokens::row_hover(cx))))
                 .child(item.text.clone())
