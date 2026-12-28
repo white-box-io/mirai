@@ -206,7 +206,7 @@ impl HexState {
                 .items_center()
                 .justify_center()
                 .gap_2()
-                .child(ui::spinner(theme.primary))
+                .child(ui::spinner(theme.ring))
                 .child(div().text_xs().text_color(theme.muted_foreground).child("Reading bytes\u{2026}"))
                 .into_any_element(),
             Some(Err(err)) => v_flex()

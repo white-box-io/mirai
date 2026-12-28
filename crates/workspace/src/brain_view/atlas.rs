@@ -61,7 +61,7 @@ impl BrainView {
                 let mut scale = h_flex().flex_none().gap_0p5().items_center();
                 for step in 0..5 {
                     let heat = step as f32 / 4.;
-                    let fill = if step == 0 { theme.foreground.opacity(0.05) } else { theme.primary.opacity(0.10 + 0.45 * heat) };
+                    let fill = if step == 0 { theme.foreground.opacity(0.05) } else { theme.ring.opacity(0.10 + 0.45 * heat) };
                     scale = scale.child(div().w(px(16.)).h(px(9.)).rounded(ui::kit::tokens::radius_xs()).bg(fill));
                 }
                 row = row
@@ -77,7 +77,7 @@ impl BrainView {
                     .gap_1()
                     .items_center()
                     .text_color(theme.muted_foreground)
-                    .child(div().size(px(7.)).rounded_full().bg(theme.primary))
+                    .child(div().size(px(7.)).rounded_full().bg(theme.ring))
                     .child("agent actions today"),
             )
             .child(
@@ -86,7 +86,7 @@ impl BrainView {
                     .gap_1()
                     .items_center()
                     .text_color(theme.muted_foreground)
-                    .child(div().size(px(9.)).rounded(ui::kit::tokens::radius_xs()).border_1().border_color(theme.primary))
+                    .child(div().size(px(9.)).rounded(ui::kit::tokens::radius_xs()).border_1().border_color(theme.ring))
                     .child("last 2 min"),
             )
             .child(
@@ -153,7 +153,7 @@ impl BrainView {
             .map(|(inner, rect)| self.render_box(inner, rect, inner_busiest, lens, &child.path, cx))
             .collect();
         let fresh = child.last_time > 0 && lens.now - child.last_time < JUST_NOW_MILLIS;
-        let border = if fresh { theme.primary.opacity(0.85) } else { accent.opacity(0.45) };
+        let border = if fresh { theme.ring.opacity(0.85) } else { accent.opacity(0.45) };
         let detail = format!("{} \u{b7} {} lines", plural(child.files, "file"), thousands(child.lines));
         let path = child.path.clone();
         let tip = tooltip_text(child, lens);
@@ -170,7 +170,7 @@ impl BrainView {
             .border_color(border)
             .bg(fill)
             .cursor_pointer()
-            .hover(|style| style.border_color(theme.primary.opacity(0.7)))
+            .hover(|style| style.border_color(theme.ring.opacity(0.7)))
             .child(
                 h_flex()
                     .absolute()
@@ -202,9 +202,9 @@ impl BrainView {
         let fresh = child.last_time > 0 && lens.now - child.last_time < JUST_NOW_MILLIS;
         let selected = !child.folder && lens.selected == Some(child.path.as_str());
         let border = if selected {
-            theme.primary
+            theme.ring
         } else if fresh {
-            theme.primary.opacity(0.85)
+            theme.ring.opacity(0.85)
         } else {
             theme.border.opacity(0.7)
         };
@@ -235,7 +235,7 @@ impl BrainView {
             .border_color(border)
             .bg(fill)
             .when(stripe, |tile| tile.child(div().absolute().left_0().top_0().bottom_0().w(px(3.)).bg(accent.opacity(if folder { 0.55 } else { 0.9 }))))
-            .when(!rest, |tile| tile.cursor_pointer().hover(|style| style.border_color(theme.primary.opacity(0.7))))
+            .when(!rest, |tile| tile.cursor_pointer().hover(|style| style.border_color(theme.ring.opacity(0.7))))
             .when(show_name, |tile| {
                 tile.child(
                     v_flex()
@@ -289,7 +289,7 @@ fn box_colors(child: &Child, heat: f32, color_by: ColorBy, holds_boxes: bool, th
             };
             (base.opacity(strength), base)
         }
-        ColorBy::Activity if child.activity() > 0 => (theme.primary.opacity(if holds_boxes { 0.05 + 0.12 * heat } else { 0.10 + 0.45 * heat }), theme.primary),
+        ColorBy::Activity if child.activity() > 0 => (theme.ring.opacity(if holds_boxes { 0.05 + 0.12 * heat } else { 0.10 + 0.45 * heat }), theme.ring),
         ColorBy::Activity => (theme.foreground.opacity(if holds_boxes { 0.025 } else { 0.045 }), theme.muted_foreground),
     }
 }
@@ -303,8 +303,8 @@ fn activity_badge(activity: u32, with_count: bool, theme: &gpui_kit::component::
         .px_1()
         .rounded_full()
         .when(with_count, |badge| badge.bg(theme.background.opacity(0.85)))
-        .child(div().size(px(6.)).rounded_full().bg(theme.primary))
-        .when(with_count, |badge| badge.child(div().text_xs().font_weight(FontWeight::MEDIUM).text_color(theme.primary).child(activity.to_string())))
+        .child(div().size(px(6.)).rounded_full().bg(theme.ring))
+        .when(with_count, |badge| badge.child(div().text_xs().font_weight(FontWeight::MEDIUM).text_color(theme.ring).child(activity.to_string())))
 }
 
 fn tooltip_text(child: &Child, lens: &Lens) -> String {

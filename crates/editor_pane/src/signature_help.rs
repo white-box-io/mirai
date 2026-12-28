@@ -117,7 +117,7 @@ impl EditorPane {
             Some(active) if view.label.is_char_boundary(active.start) && view.label.is_char_boundary(active.end) => {
                 label = label
                     .child(view.label[..active.start].to_string())
-                    .child(div().font_weight(FontWeight::BOLD).text_color(theme.primary).child(view.label[active.clone()].to_string()))
+                    .child(div().font_weight(FontWeight::BOLD).text_color(theme.ring).child(view.label[active.clone()].to_string()))
                     .child(view.label[active.end..].to_string());
             }
             _ => label = label.child(view.label.clone()),

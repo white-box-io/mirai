@@ -24,7 +24,7 @@ fn recent_projects(hub: &hub::HubHandle) -> Vec<(String, String)> {
 fn project_row(name: String, folder: String, current: bool, cx: &App) -> impl IntoElement + use<> {
     let icon = row_icon("folder", cx);
     picker_row(cx)
-        .child(if current { icon.text_color(cx.theme().primary) } else { icon })
+        .child(if current { icon.text_color(cx.theme().ring) } else { icon })
         .child(div().flex_none().child(name))
         .child(row_detail(folder, cx))
 }

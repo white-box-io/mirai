@@ -43,7 +43,7 @@ impl MiraiWindow {
             .rounded_full()
             .bg(tokens::field_fill(cx))
             .border_1()
-            .border_color(if focused { theme.primary } else { tokens::border_light(cx) })
+            .border_color(if focused { theme.ring } else { tokens::border_light(cx) })
             .when(secure, |field| field.child(ui::mirai_icon("lock").size(px(14.)).text_color(theme.muted_foreground)))
             .child(body)
             .into_any_element()

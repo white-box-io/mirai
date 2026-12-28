@@ -25,7 +25,7 @@ pub fn wrap(textarea: impl IntoElement, composer: &Entity<TextareaState>, id: &'
                 cx.stop_propagation();
             }
         })
-        .drag_over::<ExternalPaths>(|style, _, _, cx| style.bg(cx.theme().primary.opacity(0.08)))
+        .drag_over::<ExternalPaths>(|style, _, _, cx| style.bg(cx.theme().ring.opacity(0.08)))
         .on_drop(move |paths: &ExternalPaths, window, cx| {
             let text = references_for(paths.paths());
             if text.is_empty() {

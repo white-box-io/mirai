@@ -82,7 +82,7 @@ impl MiraiWindow {
     pub(crate) fn upload_mark(&self, index: usize, path: &Path, cx: &App) -> Option<AnyElement> {
         let theme = cx.theme();
         let (element, tooltip): (AnyElement, String) = match self.thread_uploads.progress.get(path) {
-            Some(UploadProgress::Waiting) => (Spinner::new().xsmall().color(theme.primary).into_any_element(), "Uploading...".into()),
+            Some(UploadProgress::Waiting) => (Spinner::new().xsmall().color(theme.ring).into_any_element(), "Uploading...".into()),
             Some(UploadProgress::Done) => (ui::mirai_icon("check").xsmall().text_color(theme.success).into_any_element(), "Uploaded and verified".into()),
             Some(UploadProgress::Failed(note)) => (ui::mirai_icon("x-circle").xsmall().text_color(theme.danger).into_any_element(), note.clone()),
             None if self.thread_uploads.pending.contains(path) => {

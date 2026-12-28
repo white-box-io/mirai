@@ -50,7 +50,7 @@ impl MiraiWindow {
             return None;
         }
         let zone = |id: &'static str, label: &'static str, place: ExtPlace, cx: &mut Context<Self>| {
-            let accent = cx.theme().primary;
+            let accent = cx.theme().ring;
             let border = cx.theme().border;
             div()
                 .id(id)

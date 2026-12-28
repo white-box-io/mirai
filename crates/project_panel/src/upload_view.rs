@@ -121,7 +121,7 @@ impl ProjectPanel {
     fn render_progress(&self, index: usize, path: &Path, uploading_now: bool, cx: &App) -> Option<AnyElement> {
         let theme = cx.theme();
         let (icon, color, tooltip) = match self.upload_progress.get(path)? {
-            UploadProgress::Waiting if uploading_now => (ui::mirai_icon("loader"), theme.primary, "Uploading...".to_string()),
+            UploadProgress::Waiting if uploading_now => (ui::mirai_icon("loader"), theme.ring, "Uploading...".to_string()),
             UploadProgress::Waiting => (ui::mirai_icon("clock"), theme.muted_foreground, "Waiting".to_string()),
             UploadProgress::Done => (ui::mirai_icon("check"), theme.success, "Uploaded and verified".to_string()),
             UploadProgress::Failed(note) => (ui::mirai_icon("x-circle"), theme.danger, note.clone()),

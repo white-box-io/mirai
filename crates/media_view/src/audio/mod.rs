@@ -194,7 +194,7 @@ impl AudioState {
             _ => vec![0.15; player::WAVEFORM_BARS],
         };
 
-        let primary = theme.primary;
+        let primary = theme.ring;
         let muted_bar = theme.muted_foreground.opacity(0.35);
         let bounds_cell = self.wave_bounds.clone();
         let waveform = div()

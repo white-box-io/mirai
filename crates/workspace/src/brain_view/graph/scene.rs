@@ -28,8 +28,8 @@ impl BrainView {
                 let learned = (link.learned / strongest_learned).sqrt();
                 let width = (1.2 + 3.2 * learned) * camera.zoom.sqrt().clamp(0.5, 1.6);
                 let alpha = if dim { 0.06 } else { 0.35 + 0.5 * learned };
-                scene.lines.push(SceneLine { from: (ax, ay), to: (bx, by), width: width * 3.2, color: theme.primary.opacity(alpha * 0.18), dashed: false });
-                scene.lines.push(SceneLine { from: (ax, ay), to: (bx, by), width, color: theme.primary.opacity(alpha), dashed: false });
+                scene.lines.push(SceneLine { from: (ax, ay), to: (bx, by), width: width * 3.2, color: theme.ring.opacity(alpha * 0.18), dashed: false });
+                scene.lines.push(SceneLine { from: (ax, ay), to: (bx, by), width, color: theme.ring.opacity(alpha), dashed: false });
                 if !dim && (firing(link.a) || firing(link.b)) {
                     let phase = ((now % 1400) as f32 / 1400. + (link.a % 7) as f32 / 7.) % 1.;
                     let (from, to) = if firing(link.a) { ((ax, ay), (bx, by)) } else { ((bx, by), (ax, ay)) };
@@ -40,7 +40,7 @@ impl BrainView {
                 scene.lines.push(SceneLine { from: (ax, ay), to: (bx, by), width: (0.7 + 1.6 * norm) * camera.zoom.sqrt().clamp(0.5, 1.4), color: theme.foreground.opacity(alpha), dashed: false });
             } else {
                 let alpha = if dim { 0.04 } else if touches { 0.8 } else { 0.18 + 0.3 * norm };
-                scene.lines.push(SceneLine { from: (ax, ay), to: (bx, by), width: 1., color: theme.primary.opacity(alpha), dashed: true });
+                scene.lines.push(SceneLine { from: (ax, ay), to: (bx, by), width: 1., color: theme.ring.opacity(alpha), dashed: true });
             }
         }
         let mut order: Vec<usize> = (0..net.nodes.len()).collect();
@@ -56,24 +56,24 @@ impl BrainView {
             let activity = node.seed.activity();
             let base = match self.color_by {
                 ColorBy::Kind => palette::kind_color(&node.seed.lang),
-                ColorBy::Activity if activity > 0 => theme.primary,
+                ColorBy::Activity if activity > 0 => theme.ring,
                 ColorBy::Activity => theme.muted_foreground,
             };
             let heat = (activity as f32 / busiest as f32).sqrt();
             if !dim && (activity > 0 || node.seed.has_notes) {
-                let glow = if activity > 0 { theme.primary.opacity(0.10 + 0.22 * heat) } else { base.opacity(0.16) };
+                let glow = if activity > 0 { theme.ring.opacity(0.10 + 0.22 * heat) } else { base.opacity(0.16) };
                 scene.discs.push(((x, y), radius * (1.9 + heat * 0.8), glow));
             }
             let age = now - node.seed.last_time;
             if node.seed.last_time > 0 && age < RIPPLE_MILLIS {
                 let progress = age as f32 / RIPPLE_MILLIS as f32;
-                scene.rings.push(((x, y), radius + 4. + progress * 26., theme.primary.opacity(0.7 * (1. - progress))));
+                scene.rings.push(((x, y), radius + 4. + progress * 26., theme.ring.opacity(0.7 * (1. - progress))));
             }
             let selected = !node.seed.folder && self.selected.as_deref() == Some(node.seed.key.as_str());
             if selected || hovered == Some(at) {
                 scene.discs.push(((x, y), radius + 2.5, theme.foreground.opacity(0.9)));
             }
-            let core = if dim { base.opacity(0.18) } else if self.color_by == ColorBy::Activity && activity > 0 { theme.primary.opacity(0.45 + 0.55 * heat) } else { base.opacity(0.95) };
+            let core = if dim { base.opacity(0.18) } else if self.color_by == ColorBy::Activity && activity > 0 { theme.ring.opacity(0.45 + 0.55 * heat) } else { base.opacity(0.95) };
             scene.discs.push(((x, y), radius, core));
             if radius > 4. && !dim {
                 scene.discs.push(((x - radius * 0.25, y - radius * 0.25), radius * 0.38, gpui_kit::white().opacity(0.22)));
@@ -145,8 +145,8 @@ impl Scene {
                 }
             }
             for (center, radius) in &self.pulses {
-                disc(window, spot(*center), *radius * 2.2, cx.theme().primary.opacity(0.22));
-                disc(window, spot(*center), *radius, cx.theme().primary);
+                disc(window, spot(*center), *radius * 2.2, cx.theme().ring.opacity(0.22));
+                disc(window, spot(*center), *radius, cx.theme().ring);
             }
             for (center, radius, color) in &self.discs {
                 disc(window, spot(*center), *radius, *color);

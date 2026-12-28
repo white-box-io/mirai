@@ -246,7 +246,7 @@ impl MiraiWindow {
             NoticeTopic::ReplyDone => theme.success,
             NoticeTopic::ApprovalNeeded => theme.warning,
             NoticeTopic::Error => theme.danger,
-            NoticeTopic::Upload | NoticeTopic::Download => theme.primary,
+            NoticeTopic::Upload | NoticeTopic::Download => theme.ring,
             NoticeTopic::Info => theme.muted_foreground,
         };
         let message = entry.message.clone();

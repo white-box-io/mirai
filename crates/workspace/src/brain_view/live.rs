@@ -82,7 +82,7 @@ impl BrainView {
             .gap_3()
             .child(card("Reads, last hour", reads.to_string(), "first look at a file".into(), theme.foreground))
             .child(card("Re-reads, last hour", rereads.to_string(), reread_note, if rereads > 0 { theme.warning } else { theme.foreground }))
-            .child(card("Edits, last hour", edits.to_string(), "changes agents made".into(), theme.primary))
+            .child(card("Edits, last hour", edits.to_string(), "changes agents made".into(), theme.ring))
             .child(card("Agents at work", agents.len().to_string(), "in the last hour".into(), theme.foreground))
     }
 
@@ -230,7 +230,7 @@ impl BrainView {
             let name = path.rsplit('/').next().unwrap_or(&path).to_string();
             let folder = super::layout::folder_of(&path);
             let (kind_color, tint) = match event.kind.as_str() {
-                "edit" => (theme.primary, None),
+                "edit" => (theme.ring, None),
                 "reread" => (theme.warning, Some(theme.warning.opacity(0.07))),
                 _ => (theme.muted_foreground, None),
             };

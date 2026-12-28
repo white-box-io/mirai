@@ -351,7 +351,7 @@ pub fn list_header(columns: &[&str], cx: &App) -> AnyElement {
 /// "Global default" (grey) or "This project" (accent tint).
 pub fn source_chip(is_project: bool, cx: &App) -> Div {
     let theme = cx.theme();
-    let (label, text_color, fill) = if is_project { ("This project", theme.foreground, theme.primary.opacity(0.18)) } else { ("Global default", theme.muted_foreground, theme.muted_foreground.opacity(0.12)) };
+    let (label, text_color, fill) = if is_project { ("This project", theme.foreground, theme.ring.opacity(0.18)) } else { ("Global default", theme.muted_foreground, theme.muted_foreground.opacity(0.12)) };
     div().flex_none().px(space(1.5)).h(px(20.)).flex().items_center().rounded(radius_sm()).bg(fill).text_size(text_ui_sm(cx)).text_color(text_color).child(label)
 }
 

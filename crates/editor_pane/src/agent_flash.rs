@@ -116,14 +116,14 @@ impl EditorPane {
             .top(top)
             .w(px(2.))
             .h(bounds.size.height)
-            .bg(theme.primary);
+            .bg(theme.ring);
         let label = div()
             .absolute()
             .left(left)
             .top(top - px(18.))
             .px_1p5()
             .rounded(ui::kit::tokens::radius_md())
-            .bg(theme.primary)
+            .bg(theme.ring)
             .text_color(theme.primary_foreground)
             .text_xs()
             .child(format!("{} edited", caption.agent));

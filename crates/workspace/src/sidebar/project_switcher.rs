@@ -29,7 +29,7 @@ fn project_menu_item(project: &SwitcherProject, view: &Entity<MiraiWindow>) -> P
     let view = view.clone();
     PopupMenuItem::element(move |_, cx| {
         let theme = cx.theme();
-        let status_color = if attention { theme.primary } else { theme.muted_foreground };
+        let status_color = if attention { theme.ring } else { theme.muted_foreground };
         h_flex()
             .w_full()
             .gap_3()

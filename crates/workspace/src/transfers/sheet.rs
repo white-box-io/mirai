@@ -71,13 +71,13 @@ pub(super) fn state_color(state: &ItemState, theme: &gpui_kit::component::Theme)
         ItemState::Done => theme.success,
         ItemState::Failed(_) => theme.danger,
         ItemState::Blocked => theme.warning,
-        ItemState::Active => theme.primary,
+        ItemState::Active => theme.ring,
         ItemState::Queued | ItemState::Skipped => theme.muted_foreground,
     }
 }
 
 pub(super) fn thin_bar(share: f32, theme: &gpui_kit::component::Theme) -> Div {
-    div().h(px(2.)).w_full().bg(theme.muted).child(div().h_full().bg(theme.primary).w(relative(share)))
+    div().h(px(2.)).w_full().bg(theme.muted).child(div().h_full().bg(theme.ring).w(relative(share)))
 }
 
 pub(super) fn render_item_row(view: &Entity<MiraiWindow>, transfer: &Transfer, item_index: usize, cx: &App) -> AnyElement {
@@ -101,7 +101,7 @@ pub(super) fn render_item_row(view: &Entity<MiraiWindow>, transfer: &Transfer, i
     if let Some(cancel) = target.download_cancel.clone() {
         actions = actions.child(cancel_button(("transfer-cancel", key), view, cancel));
     }
-    let state_label = h_flex().gap_1().flex_none().items_center().text_size(small).text_color(state_color(&item.state, theme)).when(active, |label| label.child(ui::spinner(theme.primary))).child(state_text(&item.state, item.finished_at));
+    let state_label = h_flex().gap_1().flex_none().items_center().text_size(small).text_color(state_color(&item.state, theme)).when(active, |label| label.child(ui::spinner(theme.ring))).child(state_text(&item.state, item.finished_at));
     h_flex()
         .id(("transfer-item", key))
         .group(group)
@@ -140,7 +140,7 @@ pub(super) fn render_group_header(label: &str, cx: &App) -> AnyElement {
 pub(super) fn render_transfer_header(view: &Entity<MiraiWindow>, transfer: &Transfer, cx: &App) -> AnyElement {
     let theme = cx.theme();
     let cancel = (!transfer.finished && !transfer.cancelled() && transfer.kind == TransferKind::Download).then(|| cancel_button(("transfer-cancel-all", transfer.id as usize), view, transfer.cancel.clone()));
-    let bar_color = if transfer.error.is_some() || transfer.failed > 0 { theme.danger } else if transfer.finished { theme.success } else { theme.primary };
+    let bar_color = if transfer.error.is_some() || transfer.failed > 0 { theme.danger } else if transfer.finished { theme.success } else { theme.ring };
     v_flex()
         .px_3()
         .py_1()

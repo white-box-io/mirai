@@ -136,7 +136,7 @@ impl MiraiWindow {
         match (facts.used_tokens, facts.window_tokens) {
             (Some(used), Some(window)) if window > 0 => {
                 let share = (used as f32 / window as f32).clamp(0., 1.);
-                let bar_color = if share > 0.85 { theme.danger } else if share > 0.6 { theme.warning } else { theme.primary };
+                let bar_color = if share > 0.85 { theme.danger } else if share > 0.6 { theme.warning } else { theme.ring };
                 context = context
                     .child(fact_row(&format!("{}% used", (share * 100.).round()), format!("{} / {}", tokens_label(used), tokens_label(window)), cx))
                     .child(div().h(px(4.)).w_full().rounded_full().bg(theme.muted).child(div().h_full().rounded_full().bg(bar_color).w(relative(share))));

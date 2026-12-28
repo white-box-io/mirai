@@ -141,7 +141,7 @@ impl MiraiWindow {
         if !loading {
             return bar.into_any_element();
         }
-        let color = cx.theme().primary;
+        let color = cx.theme().ring;
         let slider = div().h_full().w(relative(0.3)).bg(color);
         bar.child(ui::animation_gate::animate_while_active(slider, ("browser-load-bar", id), 1200, |slider, progress| slider.ml(relative(progress * 0.7))))
             .into_any_element()

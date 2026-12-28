@@ -76,7 +76,7 @@ pub fn project_running_badge(count: usize, spinner: AnyElement, theme: &Theme, c
         .gap_1()
         .items_center()
         .child(spinner)
-        .child(div().text_size(synara::ui_xs_size(cx)).text_color(theme.primary).child(format!("{count} running")))
+        .child(div().text_size(synara::ui_xs_size(cx)).text_color(theme.ring).child(format!("{count} running")))
         .into_any_element()
 }
 

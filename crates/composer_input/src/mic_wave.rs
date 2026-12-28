@@ -61,7 +61,7 @@ pub fn listening_bars(theme: &Theme) -> AnyElement {
 
 /// A wave travelling across the bars while the words are being worked out.
 pub fn transcribing_bars(theme: &Theme) -> AnyElement {
-    let color = theme.primary;
+    let color = theme.ring;
     let bars = (0..BAR_COUNT).map(move |index| {
         ui::animation_gate::animate_while_active(bar(LOWEST_BAR, color), ElementId::NamedInteger("mic-wave".into(), index as u64), WAVE_CYCLE_MS, move |bar, delta| {
             let phase = (delta - index as f32 / BAR_COUNT as f32) * std::f32::consts::TAU;

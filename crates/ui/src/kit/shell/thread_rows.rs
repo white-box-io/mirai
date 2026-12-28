@@ -52,7 +52,7 @@ pub fn thread_meta(meta: ThreadMeta, thread_id: &str, running_label: bool, theme
     let small_text = synara::ui_xs_size(cx);
     match meta {
         ThreadMeta::NeedsYou => div().flex_none().text_size(small_text).text_color(theme::palette(cx).amber).child("Needs you").into_any_element(),
-        ThreadMeta::Running if !running_label => running_spinner(thread_id, theme.primary, cx),
+        ThreadMeta::Running if !running_label => running_spinner(thread_id, theme.ring, cx),
         ThreadMeta::Running => div().flex_none().text_size(small_text).text_color(theme.muted_foreground).child("Running").into_any_element(),
         ThreadMeta::Idle(since) => div().flex_none().font_family(theme.mono_font_family.clone()).text_size(px(12.)).text_color(theme.muted_foreground).child(since).into_any_element(),
     }
