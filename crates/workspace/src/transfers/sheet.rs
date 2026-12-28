@@ -88,7 +88,9 @@ pub(super) fn render_item_row(view: &Entity<MiraiWindow>, transfer: &Transfer, i
     let target = RowTarget { transfer_id: transfer.id, path: item.path.clone(), upload: transfer.kind == TransferKind::Upload, download_cancel: (transfer.kind == TransferKind::Download && !transfer.finished).then(|| transfer.cancel.clone()) };
     let active = item.state == ItemState::Active;
     let failed = matches!(item.state, ItemState::Failed(_));
-    let mut actions = h_flex().gap_1().absolute().right_1().top_1().px_1().bg(theme.background).invisible().group_hover(group.clone(), |style| style.visible());
+    let palette = ::theme::palette(cx);
+    let (row_hover, small) = (palette.hover, ui::kit::tokens::text_ui_sm(cx));
+    let mut actions = h_flex().gap_1().absolute().right_1().top_1().px_1().rounded(ui::kit::tokens::radius_md()).bg(palette.raised).invisible().group_hover(group.clone(), |style| style.visible());
     if target.upload && failed {
         actions = actions.child(upload_button(("transfer-retry", key), "Retry", false, view, &target));
     }
@@ -99,17 +101,18 @@ pub(super) fn render_item_row(view: &Entity<MiraiWindow>, transfer: &Transfer, i
     if let Some(cancel) = target.download_cancel.clone() {
         actions = actions.child(cancel_button(("transfer-cancel", key), view, cancel));
     }
-    let state_label = h_flex().gap_1().flex_none().items_center().text_xs().text_color(state_color(&item.state, theme)).when(active, |label| label.child(ui::spinner(theme.primary))).child(state_text(&item.state, item.finished_at));
+    let state_label = h_flex().gap_1().flex_none().items_center().text_size(small).text_color(state_color(&item.state, theme)).when(active, |label| label.child(ui::spinner(theme.primary))).child(state_text(&item.state, item.finished_at));
     h_flex()
         .id(("transfer-item", key))
         .group(group)
         .relative()
         .gap_2()
-        .px_3()
+        .mx_1()
+        .px_2()
         .py_2()
         .items_start()
-        .border_b_1()
-        .border_color(ui::kit::tokens::border(cx))
+        .rounded(ui::kit::tokens::radius_lg())
+        .hover(move |row| row.bg(row_hover))
         .child(
             v_flex()
                 .flex_1()
@@ -119,10 +122,10 @@ pub(super) fn render_item_row(view: &Entity<MiraiWindow>, transfer: &Transfer, i
                     h_flex()
                         .gap_2()
                         .items_baseline()
-                        .child(div().min_w_0().text_sm().font_weight(FontWeight::MEDIUM).truncate().child(item.name.clone()))
-                        .children(item.size.map(|size| div().flex_none().text_xs().text_color(theme.muted_foreground).child(format_size(size)))),
+                        .child(div().min_w_0().text_size(ui::kit::tokens::text_ui(cx)).font_weight(FontWeight::MEDIUM).truncate().child(item.name.clone()))
+                        .children(item.size.map(|size| div().flex_none().text_size(small).text_color(theme.muted_foreground).child(format_size(size)))),
                 )
-                .child(div().text_xs().text_color(theme.muted_foreground).truncate().child(truncate_middle(&item.relative, PATH_CHARS)))
+                .child(div().text_size(small).text_color(theme.muted_foreground).truncate().child(truncate_middle(&item.relative, PATH_CHARS)))
                 .when(active, |column| column.child(div().pt_1().child(thin_bar(transfer.share(), theme)))),
         )
         .child(state_label)
@@ -142,9 +145,9 @@ pub(super) fn render_transfer_header(view: &Entity<MiraiWindow>, transfer: &Tran
         .px_3()
         .py_1()
         .gap_1()
-        .child(h_flex().gap_2().items_center().child(div().flex_1().min_w_0().text_sm().truncate().child(transfer.summary())).children(cancel))
+        .child(h_flex().gap_2().items_center().child(div().flex_1().min_w_0().text_size(ui::kit::tokens::text_ui(cx)).truncate().child(transfer.summary())).children(cancel))
         .child(div().h(px(2.)).w_full().bg(theme.muted).child(div().h_full().bg(bar_color).w(relative(transfer.share()))))
-        .when_some(transfer.error.clone(), |column, error| column.child(div().text_xs().text_color(theme.danger).child(error)))
+        .when_some(transfer.error.clone(), |column, error| column.child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.danger).child(error)))
         .into_any_element()
 }
 
@@ -160,7 +163,7 @@ pub(super) fn render_blocked_callout(view: &Entity<MiraiWindow>, transfers: &[Tr
                     .gap_2()
                     .items_center()
                     .flex_wrap()
-                    .child(div().flex_1().min_w(px(120.)).text_sm().truncate().child(truncate_middle(&item.relative, PATH_CHARS)))
+                    .child(div().flex_1().min_w(px(120.)).text_size(ui::kit::tokens::text_ui(cx)).truncate().child(truncate_middle(&item.relative, PATH_CHARS)))
                     .child(compare_button(("blocked-compare", key), view, &target))
                     .child(upload_button(("blocked-anyway", key), "Upload anyway", true, view, &target))
                     .child(skip_button(("blocked-skip", key), view, &target)),
@@ -178,7 +181,7 @@ pub(super) fn render_blocked_callout(view: &Entity<MiraiWindow>, transfers: &[Tr
             .rounded(ui::kit::tokens::radius_xl())
             .border_1()
             .border_color(::theme::palette(cx).line)
-            .child(div().text_sm().font_weight(FontWeight::MEDIUM).text_color(theme.warning).child("Blocked: the live copy changed since your last pull"))
+            .child(div().text_size(ui::kit::tokens::text_ui(cx)).font_weight(FontWeight::MEDIUM).text_color(theme.warning).child("Blocked: the live copy changed since your last pull"))
             .children(rows)
             .into_any_element(),
     )
@@ -237,7 +240,7 @@ pub(super) fn render_sheet_header(view: &Entity<MiraiWindow>, transfers: &Transf
         .items_center()
         .border_b_1()
         .border_color(ui::kit::tokens::border(cx))
-        .child(div().flex_1().min_w_0().text_xs().text_color(theme.muted_foreground).truncate().child(transfers.summary_line()))
+        .child(div().flex_1().min_w_0().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.muted_foreground).truncate().child(transfers.summary_line()))
         .children(retry)
         .child(clear)
 }
@@ -250,8 +253,11 @@ pub(super) fn fill_sheet(sheet: Sheet, view: &Entity<MiraiWindow>, cx: &App) -> 
         return sheet.title("Transfers").size(SHEET_WIDTH).child(v_flex().child(header).child(empty));
     }
     let (children, first_active) = render_list(view, transfers, cx);
-    if let Some(index) = first_active {
-        transfers.scroll.scroll_to_item(index);
+    if first_active.is_some() && transfers.followed.get() != first_active {
+        transfers.followed.set(first_active);
+        if let Some(index) = first_active {
+            transfers.scroll.scroll_to_item(index);
+        }
     }
     let rows = v_flex().id("transfers-scroll").size_full().overflow_y_scroll().track_scroll(&transfers.scroll).children(children);
     let list = div().relative().flex_1().min_h_0().child(rows).vertical_scrollbar(&transfers.scroll);

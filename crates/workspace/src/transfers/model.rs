@@ -155,6 +155,8 @@ pub(crate) struct Transfers {
     pub(super) list: Vec<Transfer>,
     pub(super) next_id: u64,
     pub(super) scroll: ScrollHandle,
+    /// The row the list last scrolled to; it follows the active file only when that changes, so you can still scroll.
+    pub(super) followed: std::cell::Cell<Option<usize>>,
 }
 
 impl Transfers {
