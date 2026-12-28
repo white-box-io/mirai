@@ -370,7 +370,6 @@ impl ChatList {
             }));
         let mut group = v_flex().w_full().child(h_flex().w_full().min_w_0().child(header));
         if open {
-            let mut body = v_flex().w_full().min_w_0().pt_1();
             let notices: Vec<&str> = steps
                 .iter()
                 .filter_map(|&index| match items.get(index) {
@@ -378,16 +377,19 @@ impl ChatList {
                     _ => None,
                 })
                 .collect();
+            // Every step on the shared rail; thinking and in-between text sit right of the rail too.
+            let mut rail_steps: Vec<AnyElement> = Vec::new();
             for &index in steps {
                 if let Some(item) = items.get(index).filter(|item| !matches!(item, ChatItem::Note(_))) {
                     let chat_row = if matches!(item, ChatItem::Tool { .. }) {
                         self.tool_item(index, item, thread_id, row, of, cx)
                     } else {
-                        ui::chat_item(index, item, None, thread_id, &self.open_path, Vec::new(), cx)
+                        h_flex().w_full().min_w_0().items_start().child(div().w(ui::chat::steps::STEP_MARK_WIDTH).flex_none()).child(div().flex_1().min_w_0().px(px(4.)).py(px(4.)).child(ui::chat_item(index, item, None, thread_id, &self.open_path, Vec::new(), cx))).into_any_element()
                     };
-                    body = body.child(div().w_full().min_w_0().child(chat_row));
+                    rail_steps.push(chat_row);
                 }
             }
+            let mut body = v_flex().w_full().min_w_0().pt_1().child(ui::chat::steps::step_rail(rail_steps, cx));
             for (text, count) in count_duplicates(&notices) {
                 body = body.child(ui::notice_line(text, count, cx));
             }

@@ -1,8 +1,7 @@
 //! The chat's plain rows: your message in a raised box with its time, the answer as reading text, errors and
 //! notes, and the IN/OUT and diff boxes a step opens into.
 
-use agent::changes::{DiffLineKind, FileChange};
-use agent::thread::{ChatItem, ToolDetails};
+use agent::thread::ChatItem;
 use gpui_kit::component::text::TextView;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -11,11 +10,6 @@ use gpui_kit::*;
 use super::gutter_row;
 use super::row_data::PromptData;
 use crate::look;
-
-/// Lines an opened IN or OUT shows before "N more lines".
-const OPEN_IO_LINES: usize = 40;
-/// Changed lines an opened diff shows.
-const OPEN_DIFF_LINES: usize = 80;
 
 pub(crate) fn markdown(id: String, text: &str, size: Pixels) -> TextView {
     TextView::markdown(SharedString::from(id), text.to_string())
@@ -32,7 +26,8 @@ pub fn reading_text(thread_id: &str, index: usize, text: &str, _: &App) -> Div {
 }
 
 pub fn prompt_row(prompt: &PromptData, cx: &App) -> Div {
-    let words = look::card(cx).min_w_0().px(px(12.)).py(px(8.)).border_color(look::box_edge(cx)).text_size(look::TEXT_READING).line_height(px(22.)).text_color(look::ink(cx)).child(prompt.words.clone());
+    // The same bubble as the main chat.
+    let words = ui::user_bubble(cx).text_size(look::TEXT_READING).line_height(px(22.)).child(prompt.words.clone());
     let joined = prompt.steered.then(|| look::number("picked up mid-turn", look::muted(cx), cx).pt(px(5.)));
     let pictures = (!prompt.pictures.is_empty()).then(|| h_flex().flex_wrap().gap(px(8.)).children(prompt.pictures.iter().map(|path| crate::composer::thumb(path, cx))));
     let content = v_flex().gap(px(8.)).child(h_flex().items_start().gap(px(12.)).child(words).children(joined)).children(pictures);
@@ -59,65 +54,4 @@ pub fn plain_item(thread_id: &str, index: usize, item: &ChatItem, cx: &App) -> A
 
 pub fn note_line(text: &str, cx: &App) -> Div {
     look::small(text.to_string(), cx).pb(px(8.))
-}
-
-/// The first `count` lines and how many more there are.
-fn first_lines(text: &str, count: usize) -> (String, usize) {
-    let mut lines = text.trim().lines();
-    let shown = lines.by_ref().take(count).collect::<Vec<_>>().join("\n");
-    (shown, lines.count())
-}
-
-fn more_line(more: usize, cx: &App) -> Option<Div> {
-    (more > 0).then(|| look::number(format!("{more} more lines"), look::muted(cx), cx).px(px(12.)).pb(px(8.)))
-}
-
-/// IN and OUT of a call.
-pub fn io_box(details: &ToolDetails, cx: &App) -> Div {
-    let section = |label: &'static str, text: &str| {
-        let (shown, more) = first_lines(text, OPEN_IO_LINES);
-        let line = h_flex().items_start().gap(px(12.)).px(px(12.)).py(px(8.)).child(look::number(label, look::muted(cx), cx).w(px(26.)).pt(px(1.))).child(look::code(shown, look::ink(cx), cx).flex_1().min_w_0());
-        v_flex().child(line).children(more_line(more, cx))
-    };
-    let (has_input, has_output) = (!details.input.trim().is_empty(), !details.output.trim().is_empty());
-    look::card(cx)
-        .flex()
-        .flex_col()
-        .overflow_hidden()
-        .bg(look::soft_fill(cx))
-        .when(has_input, |column| column.child(section("IN", &details.input)))
-        .when(has_input && has_output, |column| column.child(div().h(px(1.)).bg(look::hairline(cx))))
-        .when(has_output, |column| column.child(section("OUT", &details.output)))
-}
-
-/// The changed lines of an edit: `−` rows red, `+` rows green.
-pub fn diff_box(change: &FileChange, cx: &App) -> Div {
-    let changed = || change.lines.iter().filter(|(kind, _)| matches!(kind, DiffLineKind::Added | DiffLineKind::Removed));
-    let more = changed().count().saturating_sub(OPEN_DIFF_LINES);
-    let line = |(kind, text): &(DiffLineKind, String)| {
-        let palette = theme::palette(cx);
-        let (sign, color, fill) = if *kind == DiffLineKind::Added { ("+", palette.green, palette.added_fill) } else { ("−", palette.red, palette.removed_fill) };
-        let sign = div().w(px(8.)).flex_none().text_color(color).child(sign);
-        h_flex().px(px(12.)).py(px(1.)).gap(px(12.)).bg(fill).child(sign).child(div().min_w_0().truncate().child(text.trim_end().to_string()))
-    };
-    look::card(cx)
-        .flex()
-        .flex_col()
-        .overflow_hidden()
-        .bg(look::soft_fill(cx))
-        .font_family(look::mono(cx))
-        .text_size(look::TEXT_CODE)
-        .children(changed().take(OPEN_DIFF_LINES).map(line))
-        .children(more_line(more, cx).map(|line| line.pt(px(6.))))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::first_lines;
-
-    #[::core::prelude::v1::test]
-    fn long_text_is_cut_and_counted() {
-        assert_eq!(first_lines("a\nb\nc\nd", 3), ("a\nb\nc".to_string(), 1));
-        assert_eq!(first_lines("a", 3), ("a".to_string(), 0));
-    }
 }

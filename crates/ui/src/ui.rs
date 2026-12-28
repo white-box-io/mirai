@@ -5,7 +5,7 @@ pub mod animation_gate;
 pub mod app_assets;
 pub mod app_setup;
 pub mod brand;
-mod chat;
+pub mod chat;
 mod code_copy;
 pub mod mermaid_block;
 pub mod kit;
@@ -14,7 +14,7 @@ pub mod synara;
 pub mod working_animation;
 
 pub use brand::brand_icon;
-pub use chat::{chat_card, chat_item, live_tool_parts, plan, tool_row, working_line, working_row};
+pub use chat::{chat_card, chat_item, live_tool_parts, plan, tool_row, tool_step, user_bubble, working_line, working_row};
 pub use code_copy::code_block_bar;
 pub use working_animation::{drive_loader, working_loader};
 

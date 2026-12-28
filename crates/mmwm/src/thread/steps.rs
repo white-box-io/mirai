@@ -5,22 +5,21 @@
 use agent::changes::FileChange;
 use agent::thread::{ChatItem, ToolDetails};
 use gpui_kit::component::{h_flex, v_flex};
-use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use super::rows::{diff_box, io_box, markdown, note_line};
+use super::rows::{markdown, note_line};
+use ui::chat::steps::{OnStepClick, STEP_MARK_WIDTH, StepLine, StepState, step_body, step_line as shared_step_line, step_rail};
 use crate::MmwmWindow;
 use crate::kit::{Sound, play, plural};
 use crate::look;
 use crate::window::regions::Region;
 
-const VERB_WIDTH: Pixels = px(72.);
 /// Steps a running turn shows until you ask for all.
 const NEWEST_STEPS: usize = 6;
 
 /// One step, copied out of the hub.
 pub enum StepData {
-    Tool { id: String, verb: String, target: String, status: String, details: ToolDetails, change: Option<FileChange> },
+    Tool { id: String, kind: String, verb: String, target: String, status: String, details: ToolDetails, change: Option<FileChange> },
     Thought(String),
     Text(usize, String),
     Note(String),
@@ -93,7 +92,7 @@ pub fn step_of(item: &ChatItem, index: usize, changes: &[FileChange]) -> Option<
         ChatItem::Tool { id, title, kind, status, details } => {
             let edits = matches!(kind.as_str(), "edit" | "delete" | "move");
             let change = edits.then(|| change_for_tool(changes, details, title).cloned()).flatten();
-            StepData::Tool { id: id.clone(), verb: verb(kind, title), target: target(title, details), status: status.clone(), details: details.clone(), change }
+            StepData::Tool { id: id.clone(), kind: kind.clone(), verb: verb(kind, title), target: target(title, details), status: status.clone(), details: details.clone(), change }
         }
         ChatItem::Thought(text) => StepData::Thought(text.clone()),
         ChatItem::Agent(text) => StepData::Text(index, text.clone()),
@@ -117,18 +116,9 @@ fn left_out(shown: Shown, count: usize) -> usize {
     }
 }
 
-/// A step's line: the verb column, then what it acted on.
-fn step_line(id: String, verb: &str, opens: bool, cx: &App) -> Stateful<Div> {
-    let hover = look::hover_fill(cx);
-    h_flex()
-        .id(SharedString::from(id))
-        .min_h(look::ROW_HEIGHT)
-        .w_full()
-        .items_center()
-        .gap(px(8.))
-        .rounded(ui::kit::tokens::radius_md())
-        .when(opens, |line| line.cursor_pointer().hover(move |style| style.bg(hover)))
-        .child(div().w(VERB_WIDTH).flex_none().text_color(look::muted(cx)).child(verb.to_string()))
+/// Text between the steps (a note, a few words of the agent), right of the rail.
+fn beside_rail(content: impl IntoElement) -> AnyElement {
+    h_flex().w_full().min_w_0().items_start().child(div().w(STEP_MARK_WIDTH).flex_none()).child(div().flex_1().min_w_0().px(px(4.)).child(content)).into_any_element()
 }
 
 impl MmwmWindow {
@@ -170,7 +160,8 @@ impl MmwmWindow {
         let head = (!group.answered && (skipped > 0 || !group.running || shown == Shown::All)).then(|| self.group_head(thread_id, row, &group, shown, skipped, cx));
         let key = group.key;
         let steps: Vec<AnyElement> = group.steps.into_iter().enumerate().skip(skipped).map(|(position, step)| self.render_step(thread_id, row, key, position, step, cx)).collect();
-        let list = v_flex().children(steps);
+        // The same rail as the main window's chat.
+        let list = step_rail(steps, cx);
         let list = match group.running {
             true => list.into_any_element(),
             false => ui::motion::pop_enter(list, SharedString::from(format!("mmwm-steps-{thread_id}-{key}"))),
@@ -197,45 +188,55 @@ impl MmwmWindow {
     fn render_step(&self, thread_id: &str, row: usize, key: usize, position: usize, step: StepData, cx: &mut Context<Self>) -> AnyElement {
         let line_id = format!("mmwm-step-{key}-{position}");
         match step {
-            StepData::Tool { id, verb, target, status, details, change } => {
+            StepData::Tool { id, kind, verb, target, status, details, change } => {
                 let opens = change.is_some() || !details.is_empty();
-                let line = tool_line(line_id, &verb, &target, &status, &details, change.as_ref(), opens, cx);
-                let body = (opens && self.open_steps.contains(&id)).then(|| match &change {
-                    Some(change) => diff_box(change, cx),
-                    None => io_box(&details, cx),
-                });
-                let line = if opens { line.on_click(cx.listener(move |this, _, _, cx| this.toggle_step(&id, row, cx))) } else { line };
-                v_flex().child(line).children(body.map(|body| body.mt(px(2.)).mb(px(8.)))).into_any_element()
+                let open = opens && self.open_steps.contains(&id);
+                let failed = status == "failed";
+                let body = if open { step_body(&kind, "", &details, change.as_ref(), failed, cx) } else { None };
+                let on_click: Option<OnStepClick> = opens.then(|| -> OnStepClick { Box::new(cx.listener(move |this, _: &ClickEvent, _, cx| this.toggle_step(&id, row, cx))) });
+                tool_line(line_id, &verb, &target, &status, &details, change.as_ref(), open, on_click, body, cx).into_any_element()
             }
             StepData::Thought(text) => {
                 let id = format!("thought-{thread_id}-{key}-{position}");
                 let first = text.lines().map(str::trim).find(|line| !line.is_empty()).unwrap_or("Thinking").to_string();
-                let body = self.open_steps.contains(&id).then(|| div().pl(VERB_WIDTH + px(8.)).pb(px(8.)).text_color(look::muted(cx)).child(markdown(format!("mmwm-{id}"), &text, look::TEXT_UI)));
-                let line = step_line(line_id, "Thought", true, cx).child(div().min_w_0().truncate().text_color(look::muted(cx)).child(first));
-                v_flex().child(line.on_click(cx.listener(move |this, _, _, cx| this.toggle_step(&id, row, cx)))).children(body).into_any_element()
+                let open = self.open_steps.contains(&id);
+                let body = open.then(|| div().text_color(look::muted(cx)).child(markdown(format!("mmwm-{id}"), &text, look::TEXT_UI)).into_any_element());
+                let line = StepLine { state: StepState::Done, verb: "Thought".into(), object: first.into(), detail: None, meta: None, tag: None, on_object: None };
+                let on_click: OnStepClick = Box::new(cx.listener(move |this, _: &ClickEvent, _, cx| this.toggle_step(&id, row, cx)));
+                shared_step_line(SharedString::from(line_id), line, open, Some(on_click), body, cx).into_any_element()
             }
-            StepData::Text(index, text) => div().py(px(4.)).child(markdown(format!("mmwm-{thread_id}-{index}"), &text, look::TEXT_UI)).into_any_element(),
-            StepData::Note(text) => note_line(&text, cx).into_any_element(),
+            StepData::Text(index, text) => beside_rail(div().py(px(4.)).child(markdown(format!("mmwm-{thread_id}-{index}"), &text, look::TEXT_UI))),
+            StepData::Note(text) => beside_rail(note_line(&text, cx)),
         }
     }
 }
 
 #[allow(clippy::too_many_arguments)]
-fn tool_line(line_id: String, verb: &str, target: &str, status: &str, details: &ToolDetails, change: Option<&FileChange>, opens: bool, cx: &App) -> Stateful<Div> {
+fn tool_line(line_id: String, verb: &str, target: &str, status: &str, details: &ToolDetails, change: Option<&FileChange>, open: bool, on_click: Option<OnStepClick>, body: Option<AnyElement>, cx: &App) -> Div {
     let (name, folder) = split_path(target);
     let is_path = folder.is_some() && !matches!(verb, "Ran" | "Searched" | "Fetched");
     let (name, folder) = if is_path { (name, folder) } else { (target.to_string(), None) };
-    let state = match status {
-        "failed" => Some(look::number("failed", look::red(cx), cx)),
-        "completed" => output_size(verb, details).map(|size| look::number(size, look::muted(cx), cx)),
-        _ => Some(look::number("now", look::working(cx), cx)),
+    let state = StepState::from_status(status);
+    // An edit shows "+15 −6"; a read or search how much came back.
+    let meta = match change {
+        Some(change) => Some(ui::chat::steps::plus_minus(change.added, change.removed, cx).into_any_element()),
+        None if state == StepState::Done => output_size(verb, details).map(|size| div().child(size).into_any_element()),
+        None => None,
     };
-    step_line(line_id, verb, opens, cx)
-        .child(look::code(name, look::ink(cx), cx).when(is_path, |name| name.flex_none()).max_w(relative(0.7)).truncate())
-        .children(folder.map(|folder| look::code(folder, look::muted(cx), cx).min_w_0().truncate()))
-        .child(div().flex_1())
-        .children(change.map(|change| look::plus_minus(change.added, change.removed, cx)))
-        .children(state)
+    let on_object: Option<OnStepClick> = is_path.then(|| -> OnStepClick {
+        let path = target.to_string();
+        Box::new(move |_, window, cx| ui::open_in_mirai(&path, window, cx))
+    });
+    let line = StepLine {
+        state,
+        verb: verb.to_string().into(),
+        object: name.into(),
+        detail: folder.map(SharedString::from),
+        meta,
+        tag: (state == StepState::Failed).then(|| SharedString::from("Failed")),
+        on_object,
+    };
+    shared_step_line(SharedString::from(line_id), line, open, on_click, body, cx)
 }
 
 #[cfg(test)]

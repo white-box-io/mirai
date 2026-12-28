@@ -17,18 +17,10 @@ pub(crate) fn reply_text_style(cx: &App) -> TextViewStyle {
     TextViewStyle { inline_code: HighlightStyle { color: Some(palette.text), background_color: Some(palette.raised), ..Default::default() }, ..Default::default() }
 }
 
-/// The raised bubble of a message you sent.
-pub(crate) fn user_bubble(cx: &App) -> Div {
+/// The raised bubble of a message you sent: a soft fill, no edge (the "Thread chat, shared" design).
+pub fn user_bubble(cx: &App) -> Div {
     let palette = theme::palette(cx);
-    div()
-        .min_w_0()
-        .px(px(12.))
-        .py(px(8.))
-        .bg(palette.raised)
-        .border_1()
-        .border_color(palette.line_strong)
-        .rounded(tokens::radius_2xl())
-        .text_color(palette.text)
+    div().min_w_0().px(px(12.)).py(px(8.)).bg(palette.raised).rounded(tokens::radius_2xl()).text_color(palette.text)
 }
 
 fn markdown(id: String, text: &str, cx: &App) -> TextView {

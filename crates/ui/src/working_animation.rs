@@ -11,7 +11,8 @@ const DRIVE_CYCLE_MS: f32 = 650.;
 const DRIVE_STEP_MS: f32 = 90.;
 
 const BLOOM_CYCLE_MS: u64 = 1600;
-const BLOOM_SIZE: f32 = 16.;
+/// The approved design's working mark: 22 px.
+const BLOOM_SIZE: f32 = 22.;
 const BLOOM_DIM_OPACITY: f32 = 0.25;
 /// Share of the cycle one sparkle stays lit.
 const BLOOM_LIT_SHARE: f32 = 0.3;
