@@ -110,7 +110,7 @@ impl PromptsView {
             .bg(::theme::palette(cx).raised)
             .child(Input::new(&form.title).h(CONTROL_HEIGHT))
             .child(Textarea::new(&form.text))
-            .child(div().text_xs().text_color(theme.muted_foreground).child("Placeholders: {file} {selection} {error} {branch}. Model, mode and effort apply when picked from Presets."))
+            .child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.muted_foreground).child("{file} {selection} {error} {branch}"))
             .child(h_flex().gap_2().child(div().flex_1().min_w_0().child(Input::new(&form.model).h(CONTROL_HEIGHT))).child(div().flex_1().min_w_0().child(Input::new(&form.mode).h(CONTROL_HEIGHT))).child(div().flex_1().min_w_0().child(Input::new(&form.effort).h(CONTROL_HEIGHT))))
             .child(
                 h_flex()
@@ -128,6 +128,8 @@ impl PromptsView {
         let theme = cx.theme();
         let row_key = (scope == PromptScope::Global) as usize * 1000 + index;
         let confirming = self.confirm_delete.as_ref().is_some_and(|(confirm_scope, id)| *confirm_scope == scope && *id == prompt.id);
+        let row_group = SharedString::from(format!("prompt-row-{row_key}"));
+        let hover = ::theme::palette(cx).hover;
         let actions = if confirming {
             h_flex()
                 .gap_1()
@@ -139,9 +141,12 @@ impl PromptsView {
                 })))
         } else {
             let (up_id, down_id, edit_prompt, delete_id) = (prompt.id.clone(), prompt.id.clone(), prompt.clone(), prompt.id.clone());
+            // Row tools show on hover only, so the list reads as titles first.
             h_flex()
                 .gap_0p5()
                 .flex_none()
+                .invisible()
+                .group_hover(row_group.clone(), |tools| tools.visible())
                 .child(small_icon_button(("prompt-up", row_key), "chevron-up", cx).tooltip("Move up").on_click(cx.listener(move |this, _, _, cx| this.move_item(scope, &up_id, -1, cx))))
                 .child(small_icon_button(("prompt-down", row_key), "chevron-down", cx).tooltip("Move down").on_click(cx.listener(move |this, _, _, cx| this.move_item(scope, &down_id, 1, cx))))
                 .child(small_icon_button(("prompt-edit", row_key), "pencil", cx).tooltip("Edit").on_click(cx.listener(move |this, _, window, cx| this.start_edit(scope, Some(&edit_prompt), window, cx))))
@@ -150,22 +155,25 @@ impl PromptsView {
                     cx.notify();
                 })))
         };
-        h_flex()
+        let row = h_flex()
+            .id(row_group.clone())
+            .group(row_group.clone())
             .gap_2()
             .px_3()
             .py_2()
             .items_center()
             .rounded(ui::kit::tokens::radius_lg())
-            .bg(::theme::palette(cx).raised)
+            .hover(move |row| row.bg(hover))
             .child(
                 v_flex()
                     .flex_1()
                     .min_w_0()
-                    .child(div().truncate().text_sm().font_weight(FontWeight::MEDIUM).child(prompt.title.clone()))
-                    .child(div().truncate().text_xs().text_color(theme.muted_foreground).child(first_line(&prompt.text))),
+                    .gap_0p5()
+                    .child(div().truncate().text_size(ui::kit::tokens::text_ui(cx)).font_weight(FontWeight::MEDIUM).child(prompt.title.clone()))
+                    .child(div().truncate().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(theme.muted_foreground).child(first_line(&prompt.text))),
             )
-            .child(actions)
-            .into_any_element()
+            .child(actions);
+        ui::motion::row_enter(row, SharedString::from(format!("prompt-enter-{}", prompt.id)))
     }
 
     fn render_group(&self, scope: PromptScope, heading: &'static str, cx: &mut Context<Self>) -> impl IntoElement + use<> {
@@ -181,10 +189,10 @@ impl PromptsView {
                 .child(Button::new(button_id).ghost().h(CONTROL_HEIGHT).icon(ui::mirai_icon("plus")).label("New prompt").disabled(no_project).on_click(cx.listener(move |this, _, window, cx| this.start_edit(scope, None, window, cx)))),
         );
         if no_project {
-            return group.child(div().text_xs().text_color(muted).child("Open a project to keep prompts for it."));
+            return group.child(div().px_3().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(muted).child("Open a project first"));
         }
         if prompts.is_empty() && adding_here.is_none() {
-            group = group.child(div().text_xs().text_color(muted).child("No prompts yet."));
+            group = group.child(div().px_3().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(muted).child("No prompts yet"));
         }
         for (index, prompt) in prompts.iter().enumerate() {
             group = group.child(self.render_row(scope, index, prompt, cx));
