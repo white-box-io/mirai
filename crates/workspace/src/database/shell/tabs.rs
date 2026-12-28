@@ -1,5 +1,5 @@
 use crate::database::prelude::*;
-use ui::kit::shell::icon_button::small_icon_button;
+use ui::kit::shell::icon_button::{icon_button, small_icon_button};
 use ui::kit::shell::tabs::{CloseTab, close_button, close_slot, tab_label, tab_row, tab_shell, tab_strip_row};
 
 impl MiraiWindow {
@@ -20,9 +20,10 @@ impl MiraiWindow {
                 h_flex()
                     .gap_1()
                     .flex_none()
-                    .child(Button::new("db-open-compare").ghost().h(px(26.)).icon(ui::mirai_icon("compare")).label("Compare").selected(compare_on).on_click(cx.listener(|this, _, _, cx| this.open_singleton_tab(DatabaseTab::Compare, cx))))
-                    .child(Button::new("db-open-pull").ghost().h(px(26.)).icon(ui::mirai_icon("download")).label("Pull to local").selected(pull_on).on_click(cx.listener(|this, _, _, cx| this.open_singleton_tab(DatabaseTab::Pull, cx))))
-                    .child(Button::new("db-open-activity").ghost().h(px(26.)).icon(ui::mirai_icon("clock")).label("Activity").selected(activity_on).on_click(cx.listener(|this, _, _, cx| this.open_singleton_tab(DatabaseTab::Activity, cx)))),
+                    // Icons only, names on hover: the tab row stays for the tabs.
+                    .child(icon_button("db-open-compare", "compare", compare_on, cx).tooltip("Compare").on_click(cx.listener(|this, _, _, cx| this.open_singleton_tab(DatabaseTab::Compare, cx))))
+                    .child(icon_button("db-open-pull", "download", pull_on, cx).tooltip("Pull to local").on_click(cx.listener(|this, _, _, cx| this.open_singleton_tab(DatabaseTab::Pull, cx))))
+                    .child(icon_button("db-open-activity", "clock", activity_on, cx).tooltip("Activity").on_click(cx.listener(|this, _, _, cx| this.open_singleton_tab(DatabaseTab::Activity, cx)))),
             )
     }
 

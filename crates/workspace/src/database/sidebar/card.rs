@@ -35,12 +35,11 @@ impl MiraiWindow {
                     this.drop_panel_card(dragged.index, &drop_id, cx);
                 }
             }))
-            .rounded(ui::kit::tokens::radius_2xl())
-            .border_1()
+            // Flat sections split by a hairline, like every v2 panel (no boxed cards).
+            .border_b_1()
             .border_color(palette.line)
-            .bg(palette.raised)
             .child(header)
-            .when_some(body, |card, body| card.child(div().border_t_1().border_color(palette.line).child(body)))
+            .when_some(body, |card, body| card.child(ui::motion::row_enter(div().pb_1().child(body), SharedString::from(format!("db-panel-body-{id}")))))
             .into_any_element()
     }
 

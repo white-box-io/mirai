@@ -29,7 +29,7 @@ impl MiraiWindow {
         let mut header = h_flex().w(width).h(px(28.)).items_center().bg(palette.raised).border_b_1().border_color(palette.line).child(div().w(GRID_INDEX_WIDTH).flex_none().px_2().child(all_box));
         header = header.child(column_spacer(columns.start));
         for name in result.visible_names().into_iter().skip(columns.start).take(columns.len()) {
-            header = header.child(div().w(GRID_COLUMN_WIDTH).flex_none().px_2().truncate().font_weight(FontWeight::MEDIUM).child(name));
+            header = header.child(div().w(GRID_COLUMN_WIDTH).flex_none().px_2().truncate().font_weight(FontWeight::MEDIUM).text_color(palette.text_soft).child(name));
         }
         header
     }
@@ -62,6 +62,11 @@ impl MiraiWindow {
             .h(px(GRID_ROW_HEIGHT))
             .items_center()
             .when(position % 2 == 1, |line| line.bg(palette.recess.opacity(0.5)))
+            .when(tick_checked, |line| line.bg(palette.accent.opacity(0.10)))
+            .hover({
+                let hover = palette.hover;
+                move |line| line.bg(hover)
+            })
             .child(h_flex().w(GRID_INDEX_WIDTH).flex_none().px_2().gap_1().items_center().child(tick).child(self.row_number_cell(result, index, cx)));
         line = line.child(column_spacer(columns.start));
         for column in &result.visible[columns] {
@@ -88,6 +93,7 @@ impl MiraiWindow {
             .w_full()
             .min_w_0()
             .overflow_hidden()
+            .rounded(ui::kit::tokens::radius_lg())
             .border_1()
             .border_color(palette.line)
             .font_family(::theme::CODE_FONT)

@@ -18,9 +18,9 @@ impl MiraiWindow {
                 .py_3()
                 .gap_3()
                 .when(no_connections, |page| {
-                    page.child(h_flex().justify_center().child(Button::new("db-add-connection").outline().icon(ui::mirai_icon("plus")).label("Add a connection in Settings → MySQL").on_click(cx.listener(|this, _, _, cx| this.open_settings(crate::SettingsTab::Mysql, cx)))))
+                    page.child(h_flex().justify_center().child(Button::new("db-add-connection").outline().icon(ui::mirai_icon("plus")).label("Add a connection").on_click(cx.listener(|this, _, _, cx| this.open_settings(crate::SettingsTab::Mysql, cx)))))
                 })
-                .child(body)
+                .child(ui::motion::page_enter(div().w_full().child(body), SharedString::from(format!("db-tab-enter-{}", self.mysql.page.active))))
                 .when(!self.mysql.tool_output.is_empty(), |page| page.child(mono_box(&self.mysql.tool_output, "db-output", cx))),
         )
     }

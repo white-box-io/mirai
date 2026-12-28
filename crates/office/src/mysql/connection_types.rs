@@ -69,13 +69,25 @@ pub fn mysql_target(id: &str) -> String {
     format!("mirai:mysql:{id}")
 }
 
+type ConnectionsCache = Option<(Option<std::time::SystemTime>, Vec<MysqlConnection>)>;
+
+static CONNECTIONS_CACHE: std::sync::Mutex<ConnectionsCache> = std::sync::Mutex::new(None);
+
+/// The saved connections. The Database page asks for them while it draws, so the file is parsed again only when
+/// its modified time changes (a stat, not a read, when nothing changed).
 pub fn load() -> Vec<MysqlConnection> {
     let path = paths::mysql_connections_file();
-    let text = match std::fs::read_to_string(&path) {
-        Ok(text) => text,
-        Err(_) => return Vec::new(),
-    };
-    serde_json::from_str(&text).unwrap_or_default()
+    let modified = std::fs::metadata(&path).and_then(|meta| meta.modified()).ok();
+    let mut cache = CONNECTIONS_CACHE.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    if let Some((seen, connections)) = cache.as_ref()
+        && *seen == modified
+        && modified.is_some()
+    {
+        return connections.clone();
+    }
+    let connections: Vec<MysqlConnection> = std::fs::read_to_string(&path).ok().and_then(|text| serde_json::from_str(&text).ok()).unwrap_or_default();
+    *cache = Some((modified, connections.clone()));
+    connections
 }
 
 pub fn save(connections: &[MysqlConnection]) -> Result<()> {
@@ -84,5 +96,7 @@ pub fn save(connections: &[MysqlConnection]) -> Result<()> {
     let temporary = path.with_extension("json.tmp");
     std::fs::write(&temporary, serde_json::to_vec_pretty(connections)?)?;
     std::fs::rename(temporary, path)?;
+    // Same-second saves can keep the old modified time, so drop the cache outright.
+    *CONNECTIONS_CACHE.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = None;
     Ok(())
 }
