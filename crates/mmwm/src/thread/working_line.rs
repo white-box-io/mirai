@@ -6,7 +6,6 @@ use gpui_kit::*;
 
 use super::row_data::duration_label;
 use crate::MmwmWindow;
-use crate::kit::drive_mark;
 use crate::look;
 
 impl MmwmWindow {
@@ -15,7 +14,8 @@ impl MmwmWindow {
         let line = h_flex()
             .h(px(36.))
             .items_center()
-            .child(div().w(look::GUTTER_WIDTH).flex_none().child(drive_mark(self.frame, cx)))
+            // The same loader as the main window's chat, in the style picked in Settings.
+            .child(div().w(look::GUTTER_WIDTH).flex_none().child(ui::working_loader(agent::store::working_animation(), look::ink(cx))))
             .child(div().flex_1().min_w_0().truncate().text_color(look::muted(cx)).child(working.label.clone()))
             .child(look::number(duration_label(working.since.elapsed().as_secs()), look::muted(cx), cx));
         Some(line.into_any_element())

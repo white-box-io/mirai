@@ -78,7 +78,7 @@ pub(super) fn working_animation_picker(cx: &App) -> impl IntoElement {
     let options = [(WorkingAnimation::Drive, "Drive", "working-animation-drive"), (WorkingAnimation::Bloom, "Bloom", "working-animation-bloom")];
     let tiles = options.into_iter().map(|(animation, label, id)| {
         segment(id, animation == chosen, cx)
-            .child(div().w(px(16.)).flex().justify_center().child(ui::working_loader(animation, cx.theme().ring)))
+            .child(div().w(px(24.)).flex().justify_center().child(ui::working_loader(animation, cx.theme().ring)))
             .child(label)
             .on_click(move |_, _, cx| choose_working_animation(animation, cx))
     });
