@@ -9,6 +9,11 @@ use team::{RoomPost, Team};
 use super::RoomTab;
 use crate::MiraiWindow;
 
+thread_local! {
+    /// Whether the feed was scrolled up at the last scroll event (the jump pill shows then).
+    static ROOM_SCROLLED_UP: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 /// The room column: 560 wide in the design, centred like the chat.
 pub(super) fn room_column() -> Div {
     v_flex().w_full().max_w(ui::synara::CHAT_MAX_WIDTH).mx_auto().px(px(20.)).pt(px(16.)).pb(px(20.))
@@ -45,7 +50,10 @@ impl MiraiWindow {
             if Some(post.id) == self.team_ui.unread_from {
                 feed.push(self.render_unread_line(team, post.id, cx));
             }
-            feed.push(self.render_room_post(team, post, cx));
+            let row = self.render_room_post(team, post, cx);
+            // The newest post rises in as it arrives; older ones stay still.
+            let newest = post.id + 1 >= team.next_post_id;
+            feed.push(if newest { ui::motion::row_enter(div().w_full().child(row), SharedString::from(format!("team-post-enter-{}", post.id))) } else { row });
             if team.replies_to(post.id).next().is_some() {
                 feed.push(self.render_replies(team, post, cx));
             }
@@ -62,7 +70,13 @@ impl MiraiWindow {
                     .size_full()
                     .overflow_y_scroll()
                     .track_scroll(&self.team_room_scroll)
-                    .on_scroll(cx.listener(|_, _, _, cx| cx.notify()))
+                    // Redraw the window only when the jump pill should appear or go, not on every scroll step.
+                    .on_scroll(cx.listener(|this, _, _, cx| {
+                        let up = this.room_scrolled_up();
+                        if ROOM_SCROLLED_UP.with(|last| last.replace(up)) != up {
+                            cx.notify();
+                        }
+                    }))
                     .child(column),
             )
             .vertical_scrollbar(&self.team_room_scroll)
