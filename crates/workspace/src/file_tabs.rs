@@ -79,7 +79,7 @@ impl MiraiWindow {
             let (view_for_save, view_for_discard) = (view.clone(), view.clone());
             dialog
                 .title(format!("Save changes to {file_name}?"))
-                .child(div().text_sm().text_color(cx.theme().muted_foreground).child("Your changes are lost if you don't save them."))
+                .child(div().text_size(ui::kit::tokens::text_ui(cx)).text_color(cx.theme().muted_foreground).child("Your changes are lost if you don't save them."))
                 .footer(
                     DialogFooter::new()
                         .child(DialogClose::new().child(Button::new("close-file-cancel").label("Cancel").outline()))

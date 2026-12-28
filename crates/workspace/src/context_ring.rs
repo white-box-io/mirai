@@ -73,7 +73,7 @@ impl Render for RingCard {
             .p_3()
             .gap_2()
             .min_w(px(200.))
-            .child(div().text_sm().text_color(theme.foreground).child(format!("{} / {} tokens", thousands(self.used), thousands(self.window_tokens))))
+            .child(div().text_size(ui::kit::tokens::text_ui(cx)).text_color(theme.foreground).child(format!("{} / {} tokens", thousands(self.used), thousands(self.window_tokens))))
             .child(div().text_xs().text_color(::theme::palette(cx).text_soft).child(format!("{percent:.0}% of the context window used")))
             .children(self.can_compact.then(|| h_flex().child(Button::new("context-compact").outline().label("Compact").h(px(28.)).on_click(move |_, _, _| hub.send(HubCall::CompactThread { thread_id: thread_id.clone() })))))
     }

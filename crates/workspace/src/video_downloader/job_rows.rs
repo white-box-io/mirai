@@ -34,7 +34,7 @@ pub(super) fn job_row(job: &Job, cx: &mut Context<VideoDownloader>) -> AnyElemen
     let theme = cx.theme();
     let (muted, danger) = (theme.muted_foreground, theme.danger);
     let id = job.id;
-    let title = div().text_sm().font_weight(FontWeight::MEDIUM).truncate().child(job.title.clone());
+    let title = div().text_size(ui::kit::tokens::text_ui(cx)).font_weight(FontWeight::MEDIUM).truncate().child(job.title.clone());
     let body = match &job.state {
         JobState::Running => v_flex()
             .gap_1()
@@ -66,7 +66,7 @@ pub(super) fn history_rows(history: &[HistoryEntry], cx: &mut Context<VideoDownl
             h_flex()
                 .gap_2()
                 .items_center()
-                .child(v_flex().flex_1().min_w_0().child(div().text_sm().truncate().child(entry.title.clone())).child(div().text_xs().text_color(muted).child(entry.when.clone())))
+                .child(v_flex().flex_1().min_w_0().child(div().text_size(ui::kit::tokens::text_ui(cx)).truncate().child(entry.title.clone())).child(div().text_xs().text_color(muted).child(entry.when.clone())))
                 .child(file_buttons(SharedString::from(format!("video-dl-recent-{index}")), path)),
         );
     }

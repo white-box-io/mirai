@@ -70,7 +70,7 @@ impl MiraiWindow {
             h_flex()
                 .gap_2()
                 .items_center()
-                .text_sm()
+                .text_size(ui::kit::tokens::text_ui(cx))
                 .child(ui::mirai_icon("git-pull-request").text_color(palette.text_muted))
                 .child(div().font_weight(FontWeight::MEDIUM).text_color(palette.text).child(format!("#{}", link.number)))
                 .child(div().flex_1().min_w_0().truncate().text_color(palette.text_muted).child(link.branch.clone())),
@@ -88,7 +88,7 @@ impl MiraiWindow {
                 h_flex()
                     .gap_2()
                     .items_center()
-                    .text_sm()
+                    .text_size(ui::kit::tokens::text_ui(cx))
                     .child(ui::mirai_icon("close").text_color(palette.red))
                     .child(div().flex_1().min_w_0().truncate().child(check.name.clone())),
             );

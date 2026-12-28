@@ -21,7 +21,7 @@ impl MiraiWindow {
             let name = template.name.clone();
             list = list.child(
                 line_button(id, palette.hover)
-                    .child(div().flex_1().min_w_0().truncate().text_sm().child(name))
+                    .child(div().flex_1().min_w_0().truncate().text_size(ui::kit::tokens::text_ui(cx)).child(name))
                     .child(div().text_xs().text_color(palette.text_muted).child(key))
                     .on_click(cx.listener(move |this, _, window, cx| this.use_template(template.clone(), window, cx))),
             );
@@ -70,7 +70,7 @@ impl MiraiWindow {
                     .px_2()
                     .gap_2()
                     .items_center()
-                    .text_sm()
+                    .text_size(ui::kit::tokens::text_ui(cx))
                     .child(div().flex_1().min_w_0().truncate().child(column.name.clone()))
                     .child(div().text_xs().text_color(palette.text_muted).font_family(::theme::CODE_FONT).child(column.column_type.clone())),
             );

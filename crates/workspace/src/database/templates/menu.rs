@@ -19,7 +19,7 @@ pub(crate) fn template_row(template: &DbTemplate, on_click: impl Fn(&mut Window,
                 v_flex()
                     .flex_1()
                     .min_w_0()
-                    .child(div().text_sm().truncate().child(name.clone()))
+                    .child(div().text_size(ui::kit::tokens::text_ui(cx)).truncate().child(name.clone()))
                     .child(div().text_xs().truncate().font_family(::theme::CODE_FONT).text_color(muted).child(preview.clone())),
             )
             .when_some(key, |row, key| row.child(div().text_xs().text_color(muted).child(key.to_string())))

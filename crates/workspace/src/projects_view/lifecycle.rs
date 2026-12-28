@@ -16,7 +16,7 @@ impl MiraiWindow {
                 .child(
                     v_flex()
                         .gap_2()
-                        .child(div().text_sm().child("Folder"))
+                        .child(div().text_size(ui::kit::tokens::text_ui(cx)).child("Folder"))
                         .child(Input::new(&path).h(CONTROL_HEIGHT))
                         .child(crate::dialogs::body_text("Full path. The folder is made if it does not exist yet (its parent must exist).", cx)),
                 )
@@ -83,7 +83,7 @@ impl MiraiWindow {
                 .child(
                     v_flex()
                         .gap_2()
-                        .child(div().text_sm().child(folder.clone()))
+                        .child(div().text_size(ui::kit::tokens::text_ui(cx)).child(folder.clone()))
                         .child(crate::dialogs::body_text("Only the list entry goes. The folder, its files and its threads are kept.", cx)),
                 )
                 .footer(

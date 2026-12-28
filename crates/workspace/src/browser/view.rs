@@ -116,7 +116,7 @@ impl MiraiWindow {
         let background = cx.theme().muted;
         let Some(browser) = self.browsers.get(&id) else { return div().flex_1().into_any_element() };
         if let Some(message) = &browser.start_error {
-            return div().flex_1().min_h_0().p_4().bg(background).text_sm().text_color(cx.theme().danger).child(message.clone()).into_any_element();
+            return div().flex_1().min_h_0().p_4().bg(background).text_size(ui::kit::tokens::text_ui(cx)).text_color(cx.theme().danger).child(message.clone()).into_any_element();
         }
         let load_error = browser.load_error.clone();
         let engine = browser.engine.clone();
@@ -153,7 +153,7 @@ impl MiraiWindow {
             .p_6()
             .bg(theme.background)
             .child(div().text_base().font_weight(FontWeight::MEDIUM).text_color(theme.foreground).child("Can't open this page"))
-            .child(div().max_w(px(420.)).text_sm().text_center().text_color(theme.muted_foreground).child(reason))
+            .child(div().max_w(px(420.)).text_size(ui::kit::tokens::text_ui(cx)).text_center().text_color(theme.muted_foreground).child(reason))
             .when(!url.is_empty(), |page| page.child(div().max_w(px(420.)).truncate().text_xs().text_color(theme.muted_foreground).child(url)))
             .child(
                 h_flex()

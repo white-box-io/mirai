@@ -38,7 +38,7 @@ fn section_card(rows: Vec<AnyElement>, cx: &App) -> Div {
 impl MiraiWindow {
     pub(crate) fn render_identity_section(&self, row: &AccountRow, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let (title, _) = row.title_and_identity();
-        let name = div().max_w(px(240.)).truncate().text_sm().child(title);
+        let name = div().max_w(px(240.)).truncate().text_size(ui::kit::tokens::text_ui(cx)).child(title);
         let default_id = row.id.clone();
         let is_default = row.is_default;
         let default_switch = Switch::new("account-default").checked(is_default).disabled(is_default).on_click(cx.listener(move |this, _, _, _| {

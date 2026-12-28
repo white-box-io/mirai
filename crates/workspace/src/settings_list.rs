@@ -127,7 +127,7 @@ impl MiraiWindow {
             let mut list = v_flex().id("assign-list").gap_1().max_h(px(320.)).overflow_y_scrollbar();
             let picks = state.read(cx).picks.clone();
             if picks.is_empty() {
-                list = list.child(div().text_sm().text_color(theme.muted_foreground).child("No projects yet."));
+                list = list.child(div().text_size(ui::kit::tokens::text_ui(cx)).text_color(theme.muted_foreground).child("No projects yet."));
             }
             for (index, pick) in picks.iter().enumerate() {
                 let state = state.clone();
@@ -135,7 +135,7 @@ impl MiraiWindow {
                     h_flex().gap_2().items_center().child(Checkbox::new(("assign-check", index)).checked(pick.selected).on_click(move |checked, window, cx| {
                         state.update(cx, |state, _| state.picks[index].selected = *checked);
                         window.refresh();
-                    })).child(div().text_sm().min_w_0().truncate().child(pick.name.clone())),
+                    })).child(div().text_size(ui::kit::tokens::text_ui(cx)).min_w_0().truncate().child(pick.name.clone())),
                 );
             }
             let (state, view, apply) = (state.clone(), view.clone(), apply.clone());

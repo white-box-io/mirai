@@ -101,7 +101,7 @@ impl DocsWindow {
                     .px_2()
                     .py_1()
                     .rounded(theme.radius)
-                    .text_sm()
+                    .text_size(ui::kit::tokens::text_ui(cx))
                     .cursor_pointer()
                     .truncate()
                     .when(active, |row| row.bg(theme.accent).text_color(theme.accent_foreground))
@@ -124,7 +124,7 @@ impl DocsWindow {
                     .w_full()
                     .max_w(PAGE_MAX_WIDTH)
                     .pb_4()
-                    .child(TextView::markdown(SharedString::from(format!("docs-{}-{index}", self.active)), section.markdown.clone()).selectable(true).text_sm())
+                    .child(TextView::markdown(SharedString::from(format!("docs-{}-{index}", self.active)), section.markdown.clone()).selectable(true).text_size(ui::kit::tokens::text_ui(cx)))
                     .into_any_element()
             })
             .collect();
@@ -169,7 +169,7 @@ impl Render for DocsWindow {
             .size_full()
             .bg(cx.theme().background)
             .text_color(cx.theme().foreground)
-            .child(TitleBar::new().child(div().px_2().text_sm().font_weight(FontWeight::MEDIUM).child("Mirai docs")))
+            .child(TitleBar::new().child(div().px_2().text_size(ui::kit::tokens::text_ui(cx)).font_weight(FontWeight::MEDIUM).child("Mirai docs")))
             .child(h_flex().flex_1().min_h_0().child(self.render_nav(cx)).child(self.render_page(cx)).child(self.render_toc(cx)))
     }
 }

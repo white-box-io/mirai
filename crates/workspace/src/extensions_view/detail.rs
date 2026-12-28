@@ -80,7 +80,7 @@ impl ExtensionsView {
         let facts = h_flex()
             .gap_3()
             .items_center()
-            .text_sm()
+            .text_size(ui::kit::tokens::text_ui(cx))
             .text_color(palette.text_muted)
             .child(h_flex().gap_1().items_center().child(div().text_color(palette.text).child(header.publisher.clone())).when(header.verified, |line| line.child(div().text_color(palette.text_soft).child("✓"))))
             .when_some(header.downloads, |line, downloads| line.child(div().child("|")).child(format!("⤓ {}", format_count(downloads))))
@@ -106,7 +106,7 @@ impl ExtensionsView {
                             .when(!header.version.is_empty(), |line| line.child(meta_text(format!("v{}", header.version), cx))),
                     )
                     .child(facts)
-                    .child(div().text_sm().text_color(palette.text_soft).child(header.description.clone()))
+                    .child(div().text_size(ui::kit::tokens::text_ui(cx)).text_color(palette.text_soft).child(header.description.clone()))
                     .child(self.render_detail_buttons(&header.id, cx)),
             )
             .into_any_element()
@@ -181,7 +181,7 @@ impl ExtensionsView {
                     let count = group.items.len();
                     v_flex()
                         .gap_1()
-                        .child(h_flex().gap_2().items_center().child(div().text_sm().font_weight(FontWeight::MEDIUM).text_color(palette.text).child(group.title)).child(meta_text(count.to_string(), cx)))
+                        .child(h_flex().gap_2().items_center().child(div().text_size(ui::kit::tokens::text_ui(cx)).font_weight(FontWeight::MEDIUM).text_color(palette.text).child(group.title)).child(meta_text(count.to_string(), cx)))
                         .child(
                             card(cx).children(group.items.into_iter().take(200).enumerate().map(|(position, (name, about))| {
                                 h_flex()

@@ -189,7 +189,7 @@ pub(crate) fn page_row(label: &str, description: &str, control: impl IntoElement
 }
 
 fn value_text(text: impl Into<SharedString>, cx: &App) -> Div {
-    div().text_sm().text_color(cx.theme().muted_foreground).max_w(px(320.)).truncate().child(text.into())
+    div().text_size(ui::kit::tokens::text_ui(cx)).text_color(cx.theme().muted_foreground).max_w(px(320.)).truncate().child(text.into())
 }
 
 mod actions;

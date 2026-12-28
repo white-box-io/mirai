@@ -267,7 +267,7 @@ impl MiraiWindow {
             Some(snapshot) => img(snapshot.clone()).size_full().object_fit(ObjectFit::Fill).into_any_element(),
             None => {
                 let title = browser.page_label().unwrap_or_else(|| "Page".to_string());
-                div().size_full().flex().items_center().justify_center().text_sm().text_color(theme.muted_foreground).child(title).into_any_element()
+                div().size_full().flex().items_center().justify_center().text_size(ui::kit::tokens::text_ui(cx)).text_color(theme.muted_foreground).child(title).into_any_element()
             }
         };
         let page_box = div().h_full().w_full().when_some(device_width, |this, width| this.max_w(px(width))).child(page);

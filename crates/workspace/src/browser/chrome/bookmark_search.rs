@@ -43,7 +43,7 @@ impl MiraiWindow {
                         .rounded(ui::kit::tokens::radius_md())
                         .cursor_pointer()
                         .hover(move |row| row.bg(hover_fill))
-                        .child(div().truncate().text_sm().text_color(theme.foreground).child(label))
+                        .child(div().truncate().text_size(ui::kit::tokens::text_ui(cx)).text_color(theme.foreground).child(label))
                         .child(div().truncate().text_xs().text_color(theme.muted_foreground).child(bookmark.url))
                         .on_click(move |_, window, cx| {
                             window.close_dialog(cx);
@@ -54,7 +54,7 @@ impl MiraiWindow {
                         .into_any_element()
                 })
                 .collect();
-            let empty = rows.is_empty().then(|| div().px_2().py_1().text_sm().text_color(theme.muted_foreground).child("No bookmarks found"));
+            let empty = rows.is_empty().then(|| div().px_2().py_1().text_size(ui::kit::tokens::text_ui(cx)).text_color(theme.muted_foreground).child("No bookmarks found"));
             dialog.title("Search bookmarks").w(px(420.)).child(Input::new(&input).h(px(28.))).child(v_flex().mt_2().max_h(px(360.)).overflow_hidden().children(rows).children(empty))
         });
     }

@@ -208,8 +208,8 @@ impl MiraiWindow {
             .gap_2()
             .child(crate::mirai_mark::mirai_mark(px(44.), cx).opacity(0.8))
             .child(div().text_lg().font_weight(FontWeight::SEMIBOLD).child("Mirai"))
-            .child(div().text_sm().text_color(theme.muted_foreground).child("Save memory. Work more."))
-            .child(div().text_sm().text_color(theme.muted_foreground).child(match agent_name {
+            .child(div().text_size(ui::kit::tokens::text_ui(cx)).text_color(theme.muted_foreground).child("Save memory. Work more."))
+            .child(div().text_size(ui::kit::tokens::text_ui(cx)).text_color(theme.muted_foreground).child(match agent_name {
                 Some(agent_name) => format!("Type below to start a thread on {agent_name} in {}.", short_folder_name(&folder)),
                 None => "No agent accounts yet. Add one in Settings → Accounts.".to_string(),
             }))

@@ -182,7 +182,7 @@ fn file_row(picks: &Entity<Picks>, index: usize, file: &RestoreFile, cx: &App) -
             picks.update(cx, |picks, _| picks.files[index].picked = *checked);
             window.refresh();
         }))
-        .child(div().flex_1().min_w_0().truncate().text_sm().font_family(theme.mono_font_family.clone()).child(file.path.clone()))
+        .child(div().flex_1().min_w_0().truncate().text_size(ui::kit::tokens::text_ui(cx)).font_family(theme.mono_font_family.clone()).child(file.path.clone()))
         .child(div().flex_none().text_xs().text_color(word_color).child(what_happens(file)))
         .into_any_element()
 }

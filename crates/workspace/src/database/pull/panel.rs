@@ -48,7 +48,7 @@ fn job_row(title: String, subtitle: String, cx: &App) -> Div {
         .gap_1()
         .border_t_1()
         .border_color(palette.line)
-        .child(div().text_sm().font_weight(FontWeight::MEDIUM).truncate().child(title))
+        .child(div().text_size(ui::kit::tokens::text_ui(cx)).font_weight(FontWeight::MEDIUM).truncate().child(title))
         .child(div().text_xs().text_color(palette.text_muted).truncate().child(subtitle))
 }
 

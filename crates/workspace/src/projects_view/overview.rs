@@ -181,7 +181,7 @@ impl MiraiWindow {
                     .min_w_0()
                     .gap_1()
                     .child(h_flex().gap_2().items_center().child(self.render_project_page_switcher(rows, row, cx)).children(row.workspace.as_ref().map(|name| small_chip(name, cx))))
-                    .child(div().px_1().text_sm().text_color(theme.muted_foreground).truncate().child(row.folder.clone()))
+                    .child(div().px_1().text_size(ui::kit::tokens::text_ui(cx)).text_color(theme.muted_foreground).truncate().child(row.folder.clone()))
                     .child(div().px_1().text_xs().text_color(theme.muted_foreground).child(threads)),
             )
             .child(

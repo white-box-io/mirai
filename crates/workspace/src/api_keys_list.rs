@@ -62,7 +62,7 @@ fn service_heading(service: &str, name: &'static str, summary: String, cx: &App)
         .gap_2()
         .items_center()
         .child(service_logo(service, px(18.), cx))
-        .child(div().text_sm().font_weight(FontWeight::MEDIUM).child(name))
+        .child(div().text_size(ui::kit::tokens::text_ui(cx)).font_weight(FontWeight::MEDIUM).child(name))
         .child(div().min_w_0().truncate().text_xs().text_color(cx.theme().muted_foreground).child(summary))
 }
 

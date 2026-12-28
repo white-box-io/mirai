@@ -82,7 +82,7 @@ impl UploadCheckView {
             .items_center()
             .border_b_1()
             .border_color(theme.border)
-            .child(div().flex_1().min_w_0().truncate().text_sm().child(row.relative.clone()))
+            .child(div().flex_1().min_w_0().truncate().text_size(ui::kit::tokens::text_ui(cx)).child(row.relative.clone()))
             .when(row.live_changed, |line| line.child(div().flex_none().text_xs().text_color(theme.warning).child("live changed")))
             .when(row.is_new, |line| line.child(div().flex_none().text_xs().text_color(theme.success).child("new")))
             .child(div().flex_none().text_xs().text_color(theme.success).child(format!("+{}", row.added)))
@@ -96,7 +96,7 @@ impl Render for UploadCheckView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme().clone();
         let summary_color = if self.blocked() { theme.warning } else { theme.muted_foreground };
-        let mut body = v_flex().w_full().child(div().px_4().py_2().text_sm().text_color(summary_color).child(self.summary()));
+        let mut body = v_flex().w_full().child(div().px_4().py_2().text_size(ui::kit::tokens::text_ui(cx)).text_color(summary_color).child(self.summary()));
         for index in 0..self.rows.len() {
             body = body.child(self.render_row(index, cx));
         }

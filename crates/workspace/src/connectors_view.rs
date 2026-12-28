@@ -205,19 +205,19 @@ fn fill_connector_sheet(sheet: Sheet, view: &Entity<MiraiWindow>, cx: &App) -> S
     let works: Vec<AnyElement> = capabilities(&form.protocol)
         .into_iter()
         .map(|(label, ok)| {
-            let answer = div().text_sm().font_weight(FontWeight::MEDIUM).text_color(if ok { theme.foreground } else { theme.muted_foreground }).child(if ok { "Yes" } else { "SSH only" });
+            let answer = div().text_size(ui::kit::tokens::text_ui(cx)).font_weight(FontWeight::MEDIUM).text_color(if ok { theme.foreground } else { theme.muted_foreground }).child(if ok { "Yes" } else { "SSH only" });
             settings_row(label, "", answer, cx).into_any_element()
         })
         .collect();
     let result = form.result.clone().map(|(ok, text)| {
         let color = if ok { theme.muted_foreground } else { theme.danger };
-        div().px_3().py_2().rounded(theme.radius).bg(color.opacity(0.1)).text_sm().text_color(color).child(text)
+        div().px_3().py_2().rounded(theme.radius).bg(color.opacity(0.1)).text_size(ui::kit::tokens::text_ui(cx)).text_color(color).child(text)
     });
     let protocol_label = PROTOCOLS.iter().find(|(value, _)| *value == form.protocol).map(|(_, label)| *label).unwrap_or("SSH");
     let body = v_flex()
         .gap_6()
         .pb_4()
-        .when(!used_by.is_empty(), |body| body.child(div().text_sm().text_color(theme.muted_foreground).child(format!("Used by {}", used_by.join(", ")))))
+        .when(!used_by.is_empty(), |body| body.child(div().text_size(ui::kit::tokens::text_ui(cx)).text_color(theme.muted_foreground).child(format!("Used by {}", used_by.join(", ")))))
         .child(settings_section("Connection", "", connection, cx))
         .child(settings_section("Login", "", settings_card(login_rows, cx), cx))
         .child(settings_section(format!("What works over {protocol_label}"), "", settings_card(works, cx), cx))

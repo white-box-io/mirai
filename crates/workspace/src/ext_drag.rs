@@ -63,7 +63,7 @@ impl MiraiWindow {
                 .border_dashed()
                 .border_color(border)
                 .bg(cx.theme().background.opacity(0.55))
-                .text_sm()
+                .text_size(ui::kit::tokens::text_ui(cx))
                 .text_color(cx.theme().muted_foreground)
                 .drag_over::<ExtContainerDrag>(move |style, _, _, _| style.bg(accent.opacity(0.18)).border_color(accent))
                 .on_drop(cx.listener(move |this, drag: &ExtContainerDrag, _, cx| {

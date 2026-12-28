@@ -96,7 +96,7 @@ impl MiraiWindow {
             let muted = cx.theme().muted_foreground;
             let body = match code.as_ref() {
                 Ok(code) => v_flex().gap_3().items_center().child(qr_picture(code)).into_any_element(),
-                Err(message) => div().text_sm().text_color(muted).child(message.clone()).into_any_element(),
+                Err(message) => div().text_size(ui::kit::tokens::text_ui(cx)).text_color(muted).child(message.clone()).into_any_element(),
             };
             let copied_url = url.clone();
             let copy = Button::new("qr-copy-url").label("Copy URL").outline().h(px(28.)).on_click(move |_, _, cx| cx.write_to_clipboard(ClipboardItem::new_string(copied_url.clone())));

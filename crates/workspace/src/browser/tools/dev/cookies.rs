@@ -137,7 +137,7 @@ impl CookiesView {
 
     fn entry_row(&self, index: usize, entry: &Entry, cx: &mut Context<Self>) -> Div {
         let muted = cx.theme().muted_foreground;
-        let label = v_flex().w(px(170.)).flex_none().min_w_0().child(div().text_sm().truncate().child(entry.name.clone())).child(div().text_xs().text_color(muted).truncate().child(entry.detail.clone()));
+        let label = v_flex().w(px(170.)).flex_none().min_w_0().child(div().text_size(ui::kit::tokens::text_ui(cx)).truncate().child(entry.name.clone())).child(div().text_xs().text_color(muted).truncate().child(entry.detail.clone()));
         h_flex()
             .gap_2()
             .items_center()
@@ -163,7 +163,7 @@ impl Render for CookiesView {
             list = list.child(self.entry_row(index, entry, cx));
         }
         if self.entries.is_empty() {
-            list = list.child(div().py_4().text_sm().text_color(muted).child("No cookies or storage for this site"));
+            list = list.child(div().py_4().text_size(ui::kit::tokens::text_ui(cx)).text_color(muted).child("No cookies or storage for this site"));
         }
         div().id("cookies-list").max_h(px(420.)).overflow_y_scroll().child(list)
     }

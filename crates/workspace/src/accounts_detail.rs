@@ -87,9 +87,9 @@ impl MiraiWindow {
                     .flex_1()
                     .min_w_0()
                     .gap_1()
-                    .child(div().text_sm().child(status_sentence(row, keeps_warm)))
+                    .child(div().text_size(ui::kit::tokens::text_ui(cx)).child(status_sentence(row, keeps_warm)))
                     .child(mono(facts.join(" · "), theme.muted_foreground, cx).truncate())
-                    .when_some(row.limited.then(|| row.limit_message.clone()).flatten(), |column, reason| column.child(div().text_sm().text_color(theme.warning).child(reason))),
+                    .when_some(row.limited.then(|| row.limit_message.clone()).flatten(), |column, reason| column.child(div().text_size(ui::kit::tokens::text_ui(cx)).text_color(theme.warning).child(reason))),
             );
         v_flex().w_full().gap_3().child(settings_page_header(title, "", actions, cx)).child(about)
     }

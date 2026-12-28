@@ -281,7 +281,7 @@ fn service_tile(choice: &'static ServiceChoice, selected: bool, view: &Entity<Mi
         .when(selected, |tile| tile.border_color(palette.line_strong).bg(palette.active))
         .when(!selected, |tile| tile.border_color(palette.line).hover(move |style| style.bg(palette.hover)))
         .gap_1p5()
-        .child(h_flex().gap_2().items_center().child(if choice.id == CUSTOM { ui::mirai_icon("key").small().text_color(theme.muted_foreground).into_any_element() } else { ui::brand_icon(choice.id, px(16.), theme) }).child(div().text_sm().font_weight(FontWeight::MEDIUM).child(choice.name)))
+        .child(h_flex().gap_2().items_center().child(if choice.id == CUSTOM { ui::mirai_icon("key").small().text_color(theme.muted_foreground).into_any_element() } else { ui::brand_icon(choice.id, px(16.), theme) }).child(div().text_size(ui::kit::tokens::text_ui(cx)).font_weight(FontWeight::MEDIUM).child(choice.name)))
         .child(div().text_xs().text_color(theme.muted_foreground).truncate().child(choice.note))
         .on_click(move |_, _, cx| {
             view.update(cx, |this, cx| {
@@ -295,7 +295,7 @@ fn labelled(label: &str, hint: &str, control: impl IntoElement, cx: &App) -> Div
     let theme = cx.theme();
     v_flex()
         .gap_1p5()
-        .child(h_flex().gap_2().items_baseline().child(div().text_sm().font_weight(FontWeight::MEDIUM).child(label.to_string())).when(!hint.is_empty(), |row| row.child(div().text_xs().text_color(theme.muted_foreground).child(hint.to_string()))))
+        .child(h_flex().gap_2().items_baseline().child(div().text_size(ui::kit::tokens::text_ui(cx)).font_weight(FontWeight::MEDIUM).child(label.to_string())).when(!hint.is_empty(), |row| row.child(div().text_xs().text_color(theme.muted_foreground).child(hint.to_string()))))
         .child(control)
 }
 
@@ -321,7 +321,7 @@ fn fill_add_key_sheet(sheet: Sheet, view: &Entity<MiraiWindow>, cx: &App) -> She
         let mut box_ = v_flex().gap_1().px_3().py_2().rounded(theme.radius).bg(theme.secondary);
         for (saved, line) in &page.add_results {
             let color = if *saved { theme.muted_foreground } else { theme.danger };
-            box_ = box_.child(h_flex().gap_2().items_center().text_sm().child((if *saved { ui::mirai_icon("check") } else { ui::mirai_icon("x-circle") }).xsmall().text_color(color)).child(div().min_w_0().truncate().child(line.clone())));
+            box_ = box_.child(h_flex().gap_2().items_center().text_size(ui::kit::tokens::text_ui(cx)).child((if *saved { ui::mirai_icon("check") } else { ui::mirai_icon("x-circle") }).xsmall().text_color(color)).child(div().min_w_0().truncate().child(line.clone())));
         }
         box_
     });

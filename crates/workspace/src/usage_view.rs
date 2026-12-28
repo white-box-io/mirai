@@ -240,7 +240,7 @@ impl MiraiWindow {
             .w_full()
             .min_w_0()
             .gap_2()
-            .child(div().text_sm().font_weight(FontWeight::MEDIUM).child(if show_cost { "Daily cost" } else { "Daily tokens" }))
+            .child(div().text_size(ui::kit::tokens::text_ui(cx)).font_weight(FontWeight::MEDIUM).child(if show_cost { "Daily cost" } else { "Daily tokens" }))
             .child(bars)
             .child(h_flex().text_xs().text_color(palette.text_muted).child(div().flex_1().child(first_day)).child(last_day));
 
@@ -260,7 +260,7 @@ impl MiraiWindow {
             .gap_6()
             .child(v_flex().gap_4().child(summary).child(chart))
             .child(workers)
-            .child(v_flex().gap_2().child(div().text_sm().font_weight(FontWeight::MEDIUM).child("Totals")).child(totals))
+            .child(v_flex().gap_2().child(div().text_size(ui::kit::tokens::text_ui(cx)).font_weight(FontWeight::MEDIUM).child("Totals")).child(totals))
             .child(ui::muted_row(format!("Tokens saved by output shortening: {} in Mirai tools", compress::stats::snapshot().tokens_saved()), cx))
             .child(ui::muted_row(shell_savings_line(), cx))
             .child(self.render_usage_breakdown(&report, cx))
@@ -300,7 +300,7 @@ impl MiraiWindow {
                 .child(div().truncate().child(provider_label(&provider.provider).to_string()));
             let last_used = if provider.last_day.is_empty() { "-".to_string() } else { provider.last_day.clone() };
             let total = if show_cost { format_usd(totals.cost) } else { format_tokens(totals.tokens()) };
-            let mut line = h_flex().gap_3().py_2().items_center().text_sm().border_b_1().border_color(palette.line).child(name);
+            let mut line = h_flex().gap_3().py_2().items_center().text_size(ui::kit::tokens::text_ui(cx)).border_b_1().border_color(palette.line).child(name);
             if !narrow {
                 line = line
                     .child(cell(70., totals.requests.to_string()))
@@ -310,7 +310,7 @@ impl MiraiWindow {
             }
             table = table.child(line.child(cell(80., total).font_weight(FontWeight::MEDIUM)));
         }
-        v_flex().gap_2().child(div().text_sm().font_weight(FontWeight::MEDIUM).child("Workers")).child(card(cx).px(px(12.)).py(px(4.)).child(table))
+        v_flex().gap_2().child(div().text_size(ui::kit::tokens::text_ui(cx)).font_weight(FontWeight::MEDIUM).child("Workers")).child(card(cx).px(px(12.)).py(px(4.)).child(table))
     }
 
     fn render_usage_breakdown(&self, report: &Report, cx: &mut Context<Self>) -> impl IntoElement + use<> {
@@ -320,7 +320,7 @@ impl MiraiWindow {
         let header = h_flex()
             .gap_2()
             .items_center()
-            .child(div().flex_1().text_sm().font_weight(FontWeight::MEDIUM).child("Breakdown"))
+            .child(div().flex_1().text_size(ui::kit::tokens::text_ui(cx)).font_weight(FontWeight::MEDIUM).child("Breakdown"))
             .child(
                 segment_track(cx)
                     .child(segment("usage-by-model", by_model, cx).child("Model").on_click(cx.listener(|this, _, _, cx| {
@@ -333,7 +333,7 @@ impl MiraiWindow {
                     }))),
             );
         let row = |cells: Vec<AnyElement>| {
-            let mut line = h_flex().gap_4().py_2().items_center().border_b_1().border_color(palette.line).text_sm();
+            let mut line = h_flex().gap_4().py_2().items_center().border_b_1().border_color(palette.line).text_size(ui::kit::tokens::text_ui(cx));
             for cell in cells {
                 line = line.child(cell);
             }

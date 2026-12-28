@@ -86,7 +86,7 @@ impl ImportForm {
         h_flex().gap_2().items_center().child(Checkbox::new(id).checked(checked).on_click(cx.listener(move |form, _, _, cx| {
             toggle(form);
             cx.notify();
-        }))).child(div().text_sm().child(label))
+        }))).child(div().text_size(ui::kit::tokens::text_ui(cx)).child(label))
     }
 
     fn existing_menu(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {

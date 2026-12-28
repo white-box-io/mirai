@@ -57,7 +57,7 @@ impl MiraiWindow {
         let theme = cx.theme().clone();
         let address = address.clone();
         let (host, rest) = split_address(text);
-        let label = h_flex().min_w_0().overflow_hidden().text_sm().whitespace_nowrap();
+        let label = h_flex().min_w_0().overflow_hidden().text_size(ui::kit::tokens::text_ui(cx)).whitespace_nowrap();
         let label = if text.is_empty() {
             label.text_color(tokens::placeholder(cx)).child("Search or type a url")
         } else {

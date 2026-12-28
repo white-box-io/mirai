@@ -39,7 +39,7 @@ fn bookmark_row(view: &Entity<MiraiWindow>, path: EntryPath, bookmark: &Bookmark
     let text = v_flex()
         .flex_1()
         .min_w_0()
-        .child(div().truncate().text_sm().text_color(theme.foreground).child(link_label(bookmark)))
+        .child(div().truncate().text_size(ui::kit::tokens::text_ui(cx)).text_color(theme.foreground).child(link_label(bookmark)))
         .child(div().truncate().text_xs().text_color(theme.muted_foreground).child(bookmark.url.clone()));
     let move_button = Button::new(("bookmark-move", key))
         .outline()
@@ -115,7 +115,7 @@ impl MiraiWindow {
             let rows = organiser_rows(&view, &entries, cx);
             let new_folder_view = view.clone();
             let body = if rows.is_empty() {
-                div().px_2().py_1().text_sm().text_color(cx.theme().muted_foreground).child("No bookmarks yet. Press Ctrl+D on a page to bookmark it.").into_any_element()
+                div().px_2().py_1().text_size(ui::kit::tokens::text_ui(cx)).text_color(cx.theme().muted_foreground).child("No bookmarks yet. Press Ctrl+D on a page to bookmark it.").into_any_element()
             } else {
                 v_flex().id("bookmark-organiser-list").max_h(px(420.)).overflow_y_scroll().children(rows).into_any_element()
             };

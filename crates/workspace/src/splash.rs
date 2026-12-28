@@ -66,7 +66,7 @@ impl MiraiWindow {
                 .occlude()
                 .child(crate::mirai_mark::mirai_mark(px(72.), cx))
                 .children(crate::status_bar::app_version().map(|version| div().text_xs().text_color(palette.text_muted).child(format!("v{version}"))))
-                .child(div().mt_4().text_sm().text_color(palette.text_muted).child(status.unwrap_or_else(|| "Starting…".into())))
+                .child(div().mt_4().text_size(ui::kit::tokens::text_ui(cx)).text_color(palette.text_muted).child(status.unwrap_or_else(|| "Starting…".into())))
                 .into_any_element(),
         )
     }

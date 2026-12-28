@@ -87,7 +87,7 @@ impl MiraiWindow {
                 let body = if view.webview {
                     host.update(cx, |host, cx| host.render_view_body(&view.id, &view.name, window, cx))
                 } else {
-                    div().p_3().text_sm().text_color(muted).child(format!("{} (tree views come later)", view.name)).into_any_element()
+                    div().p_3().text_size(ui::kit::tokens::text_ui(cx)).text_color(muted).child(format!("{} (tree views come later)", view.name)).into_any_element()
                 };
                 div().flex_1().min_h_0().w_full().child(body).into_any_element()
             })

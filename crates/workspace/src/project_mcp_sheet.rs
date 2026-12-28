@@ -23,7 +23,7 @@ fn pick_row(id: impl Into<ElementId>, label: String, detail: String, chosen: boo
         .items_center()
         .rounded(ui::kit::tokens::radius_md())
         .cursor_pointer()
-        .text_sm()
+        .text_size(ui::kit::tokens::text_ui(cx))
         .hover(move |style| style.bg(hover_fill))
         .child(div().size_4().flex_none().when(chosen, |slot| slot.child(ui::mirai_icon("check"))))
         .child(div().flex_1().min_w_0().truncate().child(label))
@@ -83,7 +83,7 @@ fn fill_sheet(sheet: Sheet, folder: &str, view: &Entity<MiraiWindow>, cx: &App) 
         }))
         .child(div().pt_3().pb_1().text_xs().font_weight(FontWeight::MEDIUM).text_color(theme.muted_foreground).child("Servers"));
     if library.is_empty() {
-        body = body.child(div().px_2().text_sm().text_color(theme.muted_foreground).child("No servers in ~/.mirai/mcp.json yet (Settings → MCP servers)."));
+        body = body.child(div().px_2().text_size(ui::kit::tokens::text_ui(cx)).text_color(theme.muted_foreground).child("No servers in ~/.mirai/mcp.json yet (Settings → MCP servers)."));
     }
     for (index, entry) in library.iter().enumerate() {
         let folder = folder.to_string();

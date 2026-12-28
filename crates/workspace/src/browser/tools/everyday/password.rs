@@ -57,7 +57,7 @@ impl PasswordView {
         h_flex().gap_2().items_center().child(Checkbox::new(id).checked(checked).on_click(cx.listener(move |this, _, _, cx| {
             toggle(&mut this.options);
             this.regenerate(cx);
-        }))).child(div().text_sm().child(label))
+        }))).child(div().text_size(ui::kit::tokens::text_ui(cx)).child(label))
     }
 }
 
@@ -69,9 +69,9 @@ impl Render for PasswordView {
         let length_row = h_flex()
             .gap_2()
             .items_center()
-            .child(div().text_sm().child("Length"))
+            .child(div().text_size(ui::kit::tokens::text_ui(cx)).child("Length"))
             .child(Button::new("password-shorter").label("-").outline().h(px(28.)).on_click(cx.listener(|this, _, _, cx| this.change_length(-1, cx))))
-            .child(div().w(px(32.)).text_center().text_sm().child(options.length.to_string()))
+            .child(div().w(px(32.)).text_center().text_size(ui::kit::tokens::text_ui(cx)).child(options.length.to_string()))
             .child(Button::new("password-longer").label("+").outline().h(px(28.)).on_click(cx.listener(|this, _, _, cx| this.change_length(1, cx))))
             .child(div().text_xs().text_color(muted).child(format!("{MIN_LENGTH} to {MAX_LENGTH}")));
         let kinds = h_flex()

@@ -36,7 +36,7 @@ fn difference_row(position: usize, difference: &Difference, cx: &App) -> Div {
         .py_2()
         .gap_0p5()
         .when(position > 0, |row| row.border_t_1().border_color(palette.line))
-        .child(h_flex().gap_2().items_center().child(div().flex_1().min_w_0().truncate().text_sm().child(subject(difference))).child(settings_kit::status_badge(kind_label(difference.kind), settings_kit::Tone::Warn, cx)))
+        .child(h_flex().gap_2().items_center().child(div().flex_1().min_w_0().truncate().text_size(ui::kit::tokens::text_ui(cx)).child(subject(difference))).child(settings_kit::status_badge(kind_label(difference.kind), settings_kit::Tone::Warn, cx)))
         .child(div().text_xs().text_color(palette.text_muted).font_family(::theme::CODE_FONT).child(values_line(difference)))
 }
 
@@ -47,7 +47,7 @@ impl MiraiWindow {
         let Some(row) = row else {
             return v_flex().flex_1().min_w_0().child(settings_kit::table(cx).child(state_note("database", "Pick a database in the list to see its differences.", None, cx)));
         };
-        let heading = div().text_sm().font_weight(FontWeight::MEDIUM).child(format!("{} · {} differences", row.database, row.difference_count()));
+        let heading = div().text_size(ui::kit::tokens::text_ui(cx)).font_weight(FontWeight::MEDIUM).child(format!("{} · {} differences", row.database, row.difference_count()));
         let body = match &row.outcome {
             Err(error) => settings_kit::table(cx).child(div().p_3().text_xs().text_color(palette.red).child(error.clone())),
             Ok(found) if found.is_empty() => settings_kit::table(cx).child(state_note("check-circle", "In sync with the reference.", None, cx)),

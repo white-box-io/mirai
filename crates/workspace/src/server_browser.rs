@@ -377,7 +377,7 @@ impl Render for ServerBrowser {
             )
             .child(Input::new(&self.search))
             .child(self.render_toolbar(cx))
-            .when_some(error_line, |column, line| column.child(div().p_2().text_sm().text_color(palette.red).child(line)))
+            .when_some(error_line, |column, line| column.child(div().p_2().text_size(ui::kit::tokens::text_ui(cx)).text_color(palette.red).child(line)))
             .child(body)
     }
 }

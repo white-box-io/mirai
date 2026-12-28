@@ -98,7 +98,7 @@ impl MiraiWindow {
             .gap_2()
             .items_center()
             .bg(theme.warning.opacity(0.12))
-            .child(div().flex_1().min_w_0().truncate().text_sm().child("Live copy is newer"))
+            .child(div().flex_1().min_w_0().truncate().text_size(ui::kit::tokens::text_ui(cx)).child("Live copy is newer"))
             .child(Button::new("live-compare").ghost().label("Compare").on_click(cx.listener(move |this, _, window, cx| this.diff_with_server(compare_path.clone(), window, cx))))
             .child(Button::new("live-use").ghost().label("Use live").on_click(cx.listener(move |this, _, window, cx| this.use_live_copy(use_path.clone(), window, cx))))
             .child(Button::new("live-keep").ghost().label("Keep mine").on_click(cx.listener(move |_, _, _, cx| {

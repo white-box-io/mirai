@@ -105,7 +105,7 @@ impl ExtensionsView {
                             .gap_2()
                             .min_w_0()
                             .justify_between()
-                            .child(div().min_w_0().truncate().text_sm().font_weight(if selected { FontWeight::MEDIUM } else { FontWeight::NORMAL }).text_color(palette.text).child(row.name.clone()))
+                            .child(div().min_w_0().truncate().text_size(ui::kit::tokens::text_ui(cx)).font_weight(if selected { FontWeight::MEDIUM } else { FontWeight::NORMAL }).text_color(palette.text).child(row.name.clone()))
                             .child(meta),
                     )
                     .child(div().truncate().text_xs().text_color(palette.text_soft).child(row.description.clone()))

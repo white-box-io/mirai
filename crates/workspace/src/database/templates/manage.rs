@@ -17,7 +17,7 @@ impl MiraiWindow {
             let palette = ::theme::palette(cx);
             let mut list = v_flex().gap_1().max_h(px(420.)).overflow_hidden();
             if templates.is_empty() {
-                list = list.child(div().text_sm().text_color(palette.text_muted).child("No templates yet."));
+                list = list.child(div().text_size(ui::kit::tokens::text_ui(cx)).text_color(palette.text_muted).child("No templates yet."));
             }
             for template in &templates {
                 list = list.child(manage_row(template, &view, cx));
@@ -38,7 +38,7 @@ fn manage_row(template: &DbTemplate, view: &Entity<MiraiWindow>, cx: &App) -> im
             v_flex()
                 .flex_1()
                 .min_w_0()
-                .child(div().text_sm().truncate().child(template.name.clone()))
+                .child(div().text_size(ui::kit::tokens::text_ui(cx)).truncate().child(template.name.clone()))
                 .child(div().text_xs().truncate().font_family(::theme::CODE_FONT).text_color(muted).child(first_line(&template.sql))),
         )
         .child(small_icon_button(SharedString::from(format!("template-edit-{}", template.id)), "file-text", cx).tooltip("Edit").on_click(move |_, window, cx| {

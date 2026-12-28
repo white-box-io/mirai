@@ -60,7 +60,7 @@ impl MiraiWindow {
                         .child(
                             v_flex()
                                 .gap_2()
-                                .child(div().text_sm().child(format!("This uploads all {} file(s) in the folder. Each server copy is backed up first.", count)))
+                                .child(div().text_size(ui::kit::tokens::text_ui(cx)).child(format!("This uploads all {} file(s) in the folder. Each server copy is backed up first.", count)))
                                 .child(div().p_2().rounded(cx.theme().radius).bg(cx.theme().background).font_family(cx.theme().mono_font_family.clone()).text_xs().child(destination.clone())),
                         )
                         .footer(
@@ -147,7 +147,7 @@ impl MiraiWindow {
                 .child(
                     v_flex()
                         .gap_2()
-                        .child(div().text_sm().child("Replaces the server copy even if it changed on the server. The server copy is backed up first."))
+                        .child(div().text_size(ui::kit::tokens::text_ui(cx)).child("Replaces the server copy even if it changed on the server. The server copy is backed up first."))
                         .child(div().p_2().rounded(cx.theme().radius).bg(cx.theme().background).font_family(cx.theme().mono_font_family.clone()).text_xs().child(destination.clone())),
                 )
                 .footer(

@@ -57,7 +57,7 @@ fn section(title: &'static str, cx: &App) -> Div {
 }
 
 fn fact_row(label: &str, value: String, cx: &App) -> Div {
-    h_flex().gap_2().text_sm().child(div().flex_1().text_color(cx.theme().muted_foreground).child(label.to_string())).child(value)
+    h_flex().gap_2().text_size(ui::kit::tokens::text_ui(cx)).child(div().flex_1().text_color(cx.theme().muted_foreground).child(label.to_string())).child(value)
 }
 
 impl MiraiWindow {
@@ -142,7 +142,7 @@ impl MiraiWindow {
                     .child(div().h(px(4.)).w_full().rounded_full().bg(theme.muted).child(div().h_full().rounded_full().bg(bar_color).w(relative(share))));
             }
             (Some(used), _) => context = context.child(fact_row("Used", format!("{} tokens", tokens_label(used)), cx)),
-            _ => context = context.child(div().text_sm().text_color(theme.muted_foreground).child("This agent does not report context use.")),
+            _ => context = context.child(div().text_size(ui::kit::tokens::text_ui(cx)).text_color(theme.muted_foreground).child("This agent does not report context use.")),
         }
         if let Some(cost) = &facts.cost {
             context = context.child(fact_row("Cost", cost.clone(), cx));
@@ -196,7 +196,7 @@ impl MiraiWindow {
         let theme = cx.theme().clone();
         let mut files = self.render_files_header(&thread.id, !facts.files_touched.is_empty(), cx);
         if facts.files_touched.is_empty() {
-            return files.child(div().text_sm().text_color(theme.muted_foreground).child("No files changed yet."));
+            return files.child(div().text_size(ui::kit::tokens::text_ui(cx)).text_color(theme.muted_foreground).child("No files changed yet."));
         }
         let mirai = cx.entity().downgrade();
         let linked = self.thread_uploads.linked;
@@ -214,7 +214,7 @@ impl MiraiWindow {
                     .gap_2()
                     .items_center()
                     .rounded(ui::kit::tokens::radius_md())
-                    .text_sm()
+                    .text_size(ui::kit::tokens::text_ui(cx))
                     .cursor_pointer()
                     .hover(|style| style.bg(theme.list_hover))
                     .child(ui::mirai_icon("file-code").text_color(theme.muted_foreground))
@@ -249,7 +249,7 @@ fn render_checks_section(facts: &ThreadFacts, cx: &App) -> Div {
             h_flex()
                 .gap_2()
                 .items_center()
-                .text_sm()
+                .text_size(ui::kit::tokens::text_ui(cx))
                 .child((if *ok { ui::mirai_icon("check") } else { ui::mirai_icon("close") }).xsmall().text_color(if *ok { theme.success } else { theme.danger }))
                 .child(div().flex_1().min_w_0().truncate().child(name)),
         );

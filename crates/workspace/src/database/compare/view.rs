@@ -100,7 +100,7 @@ impl MiraiWindow {
                 v_flex()
                     .flex_1()
                     .min_w_0()
-                    .child(div().text_sm().truncate().child(row.database.clone()))
+                    .child(div().text_size(ui::kit::tokens::text_ui(cx)).truncate().child(row.database.clone()))
                     .child(div().text_xs().text_color(palette.text_muted).truncate().child(format!("copy {age}"))),
             )
             .child(settings_kit::status_badge(summary, tone, cx))
@@ -129,7 +129,7 @@ impl MiraiWindow {
                 }
                 cx.notify();
             })))
-            .child(div().text_sm().truncate().child(name.to_string()))
+            .child(div().text_size(ui::kit::tokens::text_ui(cx)).truncate().child(name.to_string()))
     }
 
     fn render_compare_list(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {

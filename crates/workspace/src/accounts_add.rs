@@ -48,7 +48,7 @@ impl MiraiWindow {
                         .px(px(24.))
                         .py(px(18.))
                         .gap(px(6.))
-                        .child(div().text_sm().font_weight(FontWeight::MEDIUM).child("Email"))
+                        .child(div().text_size(ui::kit::tokens::text_ui(cx)).font_weight(FontWeight::MEDIUM).child("Email"))
                         .child(Input::new(&email).h(CONTROL_HEIGHT))
                         .child(crate::accounts_sign_in_methods::method_picker(&view, method, cx))
                         .children(install)
@@ -126,7 +126,7 @@ fn provider_tile(view: &Entity<MiraiWindow>, provider: &'static str, chosen: boo
         .child(
             v_flex()
                 .gap(px(3.))
-                .child(div().truncate().text_sm().font_weight(FontWeight::MEDIUM).child(provider_label(provider).to_string()))
+                .child(div().truncate().text_size(ui::kit::tokens::text_ui(cx)).font_weight(FontWeight::MEDIUM).child(provider_label(provider).to_string()))
                 .child(mono(provider_command(provider), theme.muted_foreground, cx).truncate()),
         )
         .on_click(move |_, _, cx| {

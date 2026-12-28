@@ -180,7 +180,7 @@ impl MiraiWindow {
             let warning = if used_count > 0 { format!("Used by {}. They will lose their database link.", settings_list::plural_projects(used_count)) } else { "Not used by any project.".to_string() };
             dialog
                 .title(format!("Delete {}?", connection.name))
-                .child(div().text_sm().text_color(palette.text_muted).child(warning))
+                .child(div().text_size(ui::kit::tokens::text_ui(cx)).text_color(palette.text_muted).child(warning))
                 .footer(
                     h_flex()
                         .gap_2()

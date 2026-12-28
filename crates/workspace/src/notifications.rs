@@ -222,7 +222,7 @@ impl MiraiWindow {
                     .items_center()
                     .border_b_1()
                     .border_color(theme::palette(cx).line)
-                    .child(div().flex_1().text_sm().font_weight(FontWeight::MEDIUM).child("Notifications"))
+                    .child(div().flex_1().text_size(ui::kit::tokens::text_ui(cx)).font_weight(FontWeight::MEDIUM).child("Notifications"))
                     .when(center.unread() > 0, |header| {
                         header.child(Button::new("notifications-read").ghost().h(px(26.)).label("Mark all read").on_click(cx.listener(|this, _, _, cx| this.mark_notifications_read(cx))))
                     })
@@ -273,7 +273,7 @@ impl MiraiWindow {
                 None => cx.write_to_clipboard(ClipboardItem::new_string(message.clone())),
             }))
             .child(div().mt(px(5.)).flex_none().size(px(8.)).rounded_full().bg(dot_color))
-            .child(div().flex_1().min_w_0().text_sm().child(entry.message.clone()))
+            .child(div().flex_1().min_w_0().text_size(ui::kit::tokens::text_ui(cx)).child(entry.message.clone()))
             .child(div().flex_none().text_xs().text_color(theme.muted_foreground).child(relative_time(entry.at.elapsed().as_secs())))
     }
 }

@@ -74,7 +74,7 @@ pub(crate) fn tool_chip(id: SharedString, name: String, description: String, blo
 }
 
 pub(crate) fn group_row(label: &'static str, chips: Div, cx: &App) -> Div {
-    h_flex().w_full().items_start().gap_4().child(div().w(GROUP_LABEL_WIDTH).flex_none().pt_0p5().text_sm().text_color(cx.theme().foreground).child(label)).child(chips)
+    h_flex().w_full().items_start().gap_4().child(div().w(GROUP_LABEL_WIDTH).flex_none().pt_0p5().text_size(ui::kit::tokens::text_ui(cx)).text_color(cx.theme().foreground).child(label)).child(chips)
 }
 
 /// Projects that use an added server: all of them when it is on by default, else those that picked it.
@@ -246,7 +246,7 @@ impl MiraiWindow {
             let (view, name) = (view.clone(), name.clone());
             dialog
                 .title(format!("Remove {name}?"))
-                .child(div().text_sm().text_color(theme.muted_foreground).child("It is removed from ~/.mirai/mcp.json for every project."))
+                .child(div().text_size(ui::kit::tokens::text_ui(cx)).text_color(theme.muted_foreground).child("It is removed from ~/.mirai/mcp.json for every project."))
                 .footer(
                     h_flex()
                         .gap_2()
@@ -316,13 +316,13 @@ fn fill_mcp_sheet(sheet: Sheet, form_entity: &Entity<McpForm>, view: &Entity<Mir
             .w_full()
             .py_2()
             .gap_1p5()
-            .child(div().text_sm().font_weight(FontWeight::MEDIUM).child(if form.is_url { "Headers" } else { "Environment variables" }))
+            .child(div().text_size(ui::kit::tokens::text_ui(cx)).font_weight(FontWeight::MEDIUM).child(if form.is_url { "Headers" } else { "Environment variables" }))
             .child(div().text_xs().text_color(theme.muted_foreground).child("One KEY=value per line. Use secret:<name> to read a saved key."))
             .child(Textarea::new(&form.env))
             .into_any_element(),
     );
     rows.push(settings_row("Scope", if form.global { "On for every project." } else { "Off by default. Turn it on per project." }, scope_buttons(form_entity, cx), cx).into_any_element());
-    let error = form.error.clone().map(|text| div().px_3().py_2().rounded(theme.radius).bg(theme.danger.opacity(0.1)).text_sm().text_color(theme.danger).child(text));
+    let error = form.error.clone().map(|text| div().px_3().py_2().rounded(theme.radius).bg(theme.danger.opacity(0.1)).text_size(ui::kit::tokens::text_ui(cx)).text_color(theme.danger).child(text));
     let body = v_flex().gap_6().pb_4().child(settings_section("Server", "", settings_card(rows, cx), cx)).children(error);
     let (save_form, save_view) = (form_entity.clone(), view.clone());
     let footer = h_flex()

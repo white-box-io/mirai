@@ -71,7 +71,7 @@ impl BrainView {
                     .gap_2()
                     .items_center()
                     .child(div().flex_none().size(px(9.)).rounded(ui::kit::tokens::radius_xs()).bg(palette::kind_color(&file.lang)))
-                    .child(div().flex_1().min_w_0().truncate().text_sm().font_weight(FontWeight::MEDIUM).text_color(colors.text).child(name))
+                    .child(div().flex_1().min_w_0().truncate().text_size(ui::kit::tokens::text_ui(cx)).font_weight(FontWeight::MEDIUM).text_color(colors.text).child(name))
                     .child(small_icon_button("brain-clear", "close", cx).tooltip("Back to the busiest files").on_click(cx.listener(|this, _, _, cx| this.clear_selection(cx)))),
             )
             .when(!folder.is_empty(), |card| card.child(div().text_xs().truncate().text_color(colors.text_muted).child(folder)))

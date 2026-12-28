@@ -86,7 +86,7 @@ impl MiraiWindow {
                     .cursor_pointer()
                     .hover(|row| row.bg(theme.secondary_hover))
                     .child(ui::mirai_icon(if suggestion.bookmarked { "star" } else { "clock" }).text_color(theme.muted_foreground))
-                    .child(div().flex_none().max_w(px(260.)).truncate().text_sm().text_color(theme.foreground).child(if suggestion.title.is_empty() { suggestion.url.clone() } else { suggestion.title.clone() }))
+                    .child(div().flex_none().max_w(px(260.)).truncate().text_size(ui::kit::tokens::text_ui(cx)).text_color(theme.foreground).child(if suggestion.title.is_empty() { suggestion.url.clone() } else { suggestion.title.clone() }))
                     .child(div().flex_1().min_w_0().truncate().text_xs().text_color(theme.muted_foreground).child(suggestion.url))
                     .on_mouse_down(MouseButton::Left, cx.listener(move |this, _, _, cx| {
                         cx.stop_propagation();

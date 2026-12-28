@@ -55,7 +55,7 @@ fn rules_row(which: Rules, index: usize, name: &str, note: &str, tokens: usize, 
                 .flex_1()
                 .min_w_0()
                 .gap_0p5()
-                .child(div().text_sm().font_weight(FontWeight::MEDIUM).truncate().child(name.to_string()))
+                .child(div().text_size(ui::kit::tokens::text_ui(cx)).font_weight(FontWeight::MEDIUM).truncate().child(name.to_string()))
                 .child(div().text_xs().text_color(theme.muted_foreground).truncate().child(note.to_string())),
         )
         .child(div().flex_none().text_xs().text_color(theme.muted_foreground).when(empty, |text| text.opacity(0.7)).child(if empty { "empty".to_string() } else { format!("{} tok", tokens_label(tokens)) }))

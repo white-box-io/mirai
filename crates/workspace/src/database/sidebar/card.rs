@@ -23,7 +23,7 @@ impl MiraiWindow {
             .cursor_pointer()
             .child(ui::mirai_icon(chevron).small().text_color(palette.text_muted))
             .child(ui::mirai_icon(panel_icon(&id)).small())
-            .child(div().truncate().text_sm().font_weight(FontWeight::MEDIUM).child(panel_title(&id)))
+            .child(div().truncate().text_size(ui::kit::tokens::text_ui(cx)).font_weight(FontWeight::MEDIUM).child(panel_title(&id)))
             .on_click(cx.listener(move |this, _, _, cx| this.toggle_panel_open(&toggle_id, cx)));
         let title_part = ui::draggable_tab(title_part, CARD_STRIP, position, panel_title(&id));
         let header = h_flex().h(px(32.)).pl_2().pr_1().items_center().child(title_part).child(self.render_panel_menu(&id, cx));

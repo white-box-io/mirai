@@ -28,7 +28,7 @@ pub(crate) fn method_picker(view: &Entity<MiraiWindow>, chosen: LoginMethod, cx:
     v_flex()
         .gap(px(6.))
         .py(px(10.))
-        .child(div().text_sm().font_weight(FontWeight::MEDIUM).child("Sign-in method"))
+        .child(div().text_size(ui::kit::tokens::text_ui(cx)).font_weight(FontWeight::MEDIUM).child("Sign-in method"))
         .child(buttons)
         .child(mono(chosen.hint(), theme.muted_foreground, cx))
 }
@@ -56,7 +56,7 @@ pub(crate) fn install_row(provider: &str, cx: &App) -> Option<Div> {
     Some(
         v_flex()
             .gap(px(4.))
-            .child(div().text_sm().font_weight(FontWeight::MEDIUM).child("Install"))
+            .child(div().text_size(ui::kit::tokens::text_ui(cx)).font_weight(FontWeight::MEDIUM).child("Install"))
             .child(h_flex().gap(px(8.)).child(mono(command, theme.foreground, cx).flex_1()).child(copy))
             .child(mono("Any version works; Mirai only runs its login command.", theme.muted_foreground, cx)),
     )
