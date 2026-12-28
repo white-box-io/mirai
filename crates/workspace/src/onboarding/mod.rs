@@ -211,7 +211,15 @@ impl MiraiWindow {
         let background = ::theme::palette(cx).panel;
         let header = header::render_header(&number, &step_total(&steps), cx);
         let landscape = backdrop::landscape(self.onboarding.artwork.backdrop(dark), dark, window);
-        let body = div().relative().flex().flex_col().flex_1().min_h_0().child(render_screen(screen, window, cx));
+        // Each step settles in with a short fade and rise as you move through the tour.
+        let step_key = match step {
+            Step::Welcome => "onboarding-step-welcome",
+            Step::Agents => "onboarding-step-agents",
+            Step::Import => "onboarding-step-import",
+            Step::Appearance => "onboarding-step-appearance",
+            Step::Ready => "onboarding-step-ready",
+        };
+        let body = ui::motion::page_enter(div().relative().flex().flex_col().flex_1().min_h_0().child(render_screen(screen, window, cx)), step_key);
         Some(
             div()
                 .id("onboarding")

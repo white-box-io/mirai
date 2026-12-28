@@ -73,7 +73,7 @@ impl EventEmitter<ServerBrowserEvent> for ServerBrowser {}
 
 impl ServerBrowser {
     fn new(connection: Connection, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let search = cx.new(|cx| InputState::new(window, cx).placeholder("Search code files by name"));
+        let search = cx.new(|cx| InputState::new(window, cx).placeholder("Search files"));
         let subscription = cx.subscribe(&search, |this, input, event: &InputEvent, cx| {
             if let InputEvent::Change = event {
                 this.run_search(input.read(cx).value().to_string(), cx);
