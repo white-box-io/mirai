@@ -69,6 +69,7 @@ const UI_METHODS: &[(&str, &str)] = &[
     ("MainThreadTerminalService", "$hide"),
     ("MainThreadTerminalService", "$sendText"),
     ("MainThreadTerminalService", "$dispose"),
+    ("MainThreadTerminalService", "$setEnvironmentVariableCollection"),
 ];
 
 /// Whether `proxy.method` is the UI's to answer.

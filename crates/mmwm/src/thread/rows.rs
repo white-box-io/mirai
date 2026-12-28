@@ -21,6 +21,8 @@ pub(crate) fn markdown(id: String, text: &str, size: Pixels) -> TextView {
     TextView::markdown(SharedString::from(id), text.to_string())
         .selectable(true)
         .text_size(size)
+        // Links and file paths open inside Mirai: files in its editor, web pages in its browser tab.
+        .on_link_click(|url, _, window, cx| ui::open_in_mirai(url, window, cx))
         .code_block_actions(|block, window, cx| ui::mermaid_block::code_block_actions(block.lang(), &block.code(), window, cx))
         .code_block_view(|block, window, cx| ui::mermaid_block::view(block.lang(), &block.code(), window, cx))
 }

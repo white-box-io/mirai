@@ -6,6 +6,8 @@
 #[cfg(windows)]
 mod bundled_conpty;
 mod colors;
+mod ext_env;
+pub use ext_env::{EnvChange, EnvRule, set_extension_env};
 mod find;
 mod job;
 mod keys;
@@ -336,7 +338,8 @@ impl TerminalView {
         if layout.columns == 0 {
             return;
         }
-        let Some((command, listener)) = self.pending.take() else { return };
+        let Some((mut command, listener)) = self.pending.take() else { return };
+        ext_env::apply(&mut command.env);
         self.term.lock().resize(GridSize { columns: layout.columns, lines: layout.lines });
         let program_name = command.program.clone();
         let command = shell_marks::with_integration(command);

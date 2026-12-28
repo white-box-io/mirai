@@ -65,7 +65,7 @@ impl MiraiWindow {
             return Some(column.child(title.child(button)));
         };
         let url = link.url.clone();
-        let open = Button::new("thread-pr-open").ghost().small().icon(ui::mirai_icon("external-link")).tooltip("Open on GitHub").on_click(move |_, _, cx| cx.open_url(&url));
+        let open = Button::new("thread-pr-open").ghost().small().icon(ui::mirai_icon("external-link")).tooltip("Open on GitHub").on_click(move |_, window, cx| ui::open_in_mirai(&url, window, cx));
         let mut column = column.child(title.child(open)).child(
             h_flex()
                 .gap_2()

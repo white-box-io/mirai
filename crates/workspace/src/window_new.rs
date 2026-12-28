@@ -53,6 +53,7 @@ impl MiraiWindow {
                 window_handle.update(cx, |this, cx| this.open_reference(target, window, cx)).ok();
             })
         };
+        ui::set_main_opener(open_path.clone());
         let messages = chat_list::ChatList::new(hub.clone(), open_path, "thread", true, cx);
         let terminal_page = terminal_thread_view::TerminalThreadPage::default();
         let terminal_threads = terminal_thread_rows::TerminalThreadList::load();

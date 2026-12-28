@@ -46,6 +46,12 @@ fn is_external(raw: &str) -> bool {
     lower.starts_with("mailto:") || lower.contains("://")
 }
 
+/// http and https pages, which Mirai's built-in browser can show.
+pub(crate) fn is_web_page(url: &str) -> bool {
+    let lower = url.trim().to_ascii_lowercase();
+    lower.starts_with("http://") || lower.starts_with("https://")
+}
+
 /// `file:///F:/a/b` -> `F:/a/b`, `file:///home/a` -> `/home/a`.
 fn strip_file_scheme(raw: &str) -> String {
     let Some(rest) = raw.get(..5).filter(|scheme| scheme.eq_ignore_ascii_case("file:")).map(|_| &raw[5..]) else {
@@ -110,6 +116,8 @@ impl MiraiWindow {
     /// A link or path clicked in a thread: web links go to the browser, files to the editor, folders to the project panel.
     pub(crate) fn open_reference(&mut self, raw: &str, window: &mut Window, cx: &mut Context<Self>) {
         match resolve_link(raw, &self.selected_thread_folder()) {
+            // Web pages open in Mirai's own browser tab; mailto and other schemes still go to the system.
+            LinkTarget::External(url) if is_web_page(&url) => self.new_browser_tab(Some(url), window, cx),
             LinkTarget::External(url) => cx.open_url(&url),
             LinkTarget::File { path, line } => self.open_file_at(path, line, window, cx),
             LinkTarget::Folder(folder) => self.project_panel.update(cx, |panel, cx| panel.reveal(&folder, cx)),

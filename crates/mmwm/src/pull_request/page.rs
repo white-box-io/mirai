@@ -130,7 +130,7 @@ impl MmwmWindow {
         };
         let (title, line) = item_lines(feedback, item);
         let url = feedback.url.clone();
-        let open = outline_button("mmwm-pr-open", "Open on GitHub", cx).on_click(move |_, _, cx| cx.open_url(&url));
+        let open = outline_button("mmwm-pr-open", "Open on GitHub", cx).on_click(move |_, window, cx| ui::open_in_mirai(&url, window, cx));
         let body = match item {
             FeedbackItem::Check(index) => {
                 let log = look::code(feedback.failed[index].1.clone(), look::ink(cx), cx);

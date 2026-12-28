@@ -48,6 +48,24 @@ pub const PLAN_TITLE: &str = "Plan";
 /// Called with a link target or file path the user clicked in a thread.
 pub type OpenPath = Arc<dyn Fn(&str, &mut Window, &mut App) + Send + Sync>;
 
+static MAIN_OPENER: std::sync::Mutex<Option<OpenPath>> = std::sync::Mutex::new(None);
+
+/// The main window registers how it opens a link or path (files in the editor, web pages in its browser tab).
+pub fn set_main_opener(open: OpenPath) {
+    if let Ok(mut slot) = MAIN_OPENER.lock() {
+        *slot = Some(open);
+    }
+}
+
+/// Opens a link or path clicked anywhere (another window too) inside Mirai; the system only when no main window is up.
+pub fn open_in_mirai(target: &str, window: &mut Window, cx: &mut App) {
+    let open = MAIN_OPENER.lock().ok().and_then(|slot| slot.clone());
+    match open {
+        Some(open) => open(target, window, cx),
+        None => cx.open_url(target),
+    }
+}
+
 /// "Checks: php lint ✓ / cargo check ✗": each name with a check or cross icon, no dots.
 pub fn checks_line(results: &[(String, bool)], skipped: &[String], cx: &App) -> impl IntoElement {
     let theme = cx.theme();

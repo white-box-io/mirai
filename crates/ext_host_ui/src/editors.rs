@@ -58,6 +58,12 @@ impl ExtHost {
                 cx.emit(ExtHostEvent::TerminalSendText { id: terminal_id(&request.json(0)), text: request.str(1), execute: request.json(2) != false });
                 Value::Null
             }
+            // `environmentVariableCollection`: what the extension adds to every new terminal. The Claude Code
+            // extension puts CLAUDE_CODE_SSE_PORT there, so `claude` in a Mirai terminal opens files in Mirai.
+            ("MainThreadTerminalService", "$setEnvironmentVariableCollection") => {
+                terminal::set_extension_env(&request.str(0), env_rules(&request.json(2)));
+                Value::Null
+            }
             ("MainThreadTerminalService", "$show") => {
                 cx.emit(ExtHostEvent::TerminalShow(terminal_id(&request.json(0))));
                 Value::Null
@@ -120,6 +126,26 @@ fn provided_text(linked: &vscode_exthost::app_host::Linked, provider: u32, uri: 
         CallResult::Ok(Reply::Json(Value::String(text))) => Some(text),
         _ => None,
     }
+}
+
+/// The host's serialised collection: `[[variable, { value, type }], ...]`, type 1 replace, 2 append, 3 prepend.
+fn env_rules(collection: &Value) -> Vec<terminal::EnvRule> {
+    collection
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|entry| {
+            let variable = entry.get(0)?.as_str()?.to_owned();
+            let mutator = entry.get(1)?;
+            let value = mutator["value"].as_str()?.to_owned();
+            let change = match mutator["type"].as_u64() {
+                Some(2) => terminal::EnvChange::Append,
+                Some(3) => terminal::EnvChange::Prepend,
+                _ => terminal::EnvChange::Replace,
+            };
+            Some(terminal::EnvRule { variable, value, change })
+        })
+        .collect()
 }
 
 /// A terminal's id as the host sends it: its own string id, or a number once the window gave it one.
