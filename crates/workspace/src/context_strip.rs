@@ -36,11 +36,14 @@ fn folder_items(menu: PopupMenu, view: &Entity<MiraiWindow>, linked_to_server: b
 impl MiraiWindow {
     pub(crate) fn render_context_strip(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let changed = self.git_panel.read(cx).changed_count();
+        // A team leader's thread shows its team room on the strip.
+        let team = self.selected_thread.as_deref().and_then(|thread_id| self.team_summary(thread_id)).map(|summary| self.render_team_strip_item(&summary, cx));
         composer_kit::context_row()
             .child(self.render_folder_chip(cx))
             .children(self.git_branch.clone().map(|branch| self.render_branch_chip(branch, cx)))
             .child(div().flex_1())
             .children((changed > 0).then(|| self.render_changed_note(changed, cx)))
+            .children(team)
     }
 
     fn render_folder_chip(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
