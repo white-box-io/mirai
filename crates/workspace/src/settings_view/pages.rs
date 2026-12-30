@@ -11,8 +11,9 @@ impl MiraiWindow {
         let mode_text = crate::update_status::mode_name(mode);
         let mut description = crate::update_status::event_label(&status).to_string();
         if let Some(updater::UpdateEvent::Failed { reason }) = status { description = reason; }
+        let version = crate::status_bar::app_version().unwrap_or_default();
         let rows = vec![
-            setting_row("Current version", env!("CARGO_PKG_VERSION"), div().text_color(cx.theme().muted_foreground).child(env!("CARGO_PKG_VERSION")), cx),
+            setting_row("Current version", version, div().text_color(cx.theme().muted_foreground).child(version), cx),
             setting_row(
                 "Made by",
                 "Mirai by WhiteBox. Open source under GPL-3.0: each release's source is at github.com/white-box-io/mirai.",
