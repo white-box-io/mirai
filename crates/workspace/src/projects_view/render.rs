@@ -155,7 +155,7 @@ impl MiraiWindow {
             .child(server_row)
             .child(page_row("Remote root", "", input(&filters.remote_root), false, cx))
             .child(page_row("Backup folder", "", input(&filters.backup_root), false, cx))
-            .child(page_row("Ignore", "Names or paths, comma separated. Compare and folder download skip them.", input(&filters.ignore), false, cx))
+            .child(page_row("Ignore", "Names or paths, comma separated. Never uploaded or pulled. Start with / for the project root only (/index.php).", input(&filters.ignore), false, cx))
             .child(page_row(
                 "Back up before each task",
                 "Copies a worker's owned files before it starts.",

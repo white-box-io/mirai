@@ -102,6 +102,17 @@ fn kill_process_by_id(process_id: u32) {
     let _ = std::process::Command::new("kill").args(["-9", &process_id.to_string()]).output();
 }
 
+/// MariaDB dumps start with `/*!999999\- enable the sandbox mode */`, which MySQL's own client refuses.
+fn without_sandbox_line(first_chunk: &[u8]) -> &[u8] {
+    if !first_chunk.starts_with(b"/*!999999\\-") && !first_chunk.starts_with(b"/*M!999999\\-") {
+        return first_chunk;
+    }
+    match first_chunk.iter().position(|byte| *byte == b'\n') {
+        Some(line_end) => &first_chunk[line_end + 1..],
+        None => first_chunk,
+    }
+}
+
 /// Returns whether a write to the client failed.
 fn copy_into_stdin(
     mut stdin: std::process::ChildStdin,
@@ -114,6 +125,7 @@ fn copy_into_stdin(
     let mut buffer = vec![0u8; CHUNK_BYTES];
     let mut remaining = limit;
     let mut write_failed = false;
+    let mut is_first_chunk = true;
     loop {
         if cancel.load(Ordering::Relaxed) {
             return Err(cancelled_error());
@@ -132,6 +144,7 @@ fn copy_into_stdin(
         }
         let chunk = &buffer[..read];
         on_chunk(chunk);
+        let chunk = if std::mem::take(&mut is_first_chunk) { without_sandbox_line(chunk) } else { chunk };
         let written = match filter.as_deref_mut() {
             Some(line_filter) => stdin.write_all(&line_filter.feed(chunk)),
             None => stdin.write_all(chunk),
@@ -146,4 +159,16 @@ fn copy_into_stdin(
     }
     drop(stdin);
     Ok(write_failed)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mariadb_sandbox_line_is_dropped() {
+        assert_eq!(without_sandbox_line(b"/*!999999\\- enable the sandbox mode */ \nCREATE"), b"CREATE");
+        assert_eq!(without_sandbox_line(b"/*M!999999\\- enable the sandbox mode */\nCREATE"), b"CREATE");
+        assert_eq!(without_sandbox_line(b"-- MySQL dump 10.13\nCREATE"), b"-- MySQL dump 10.13\nCREATE");
+    }
 }

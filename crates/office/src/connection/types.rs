@@ -70,7 +70,7 @@ pub struct ProjectLink {
     /// mirai_mysql connection id this project's database lives on (empty = none).
     #[serde(default)]
     pub mysql_connection: String,
-    /// Names or project paths that compare, folder download and the server browser skip.
+    /// Names or project paths that are never uploaded or pulled, and that compare and the server browser skip.
     #[serde(default)]
     pub ignore: Vec<String>,
     /// Upload a linked file after each save in this project. None = follow the global setting.
@@ -157,11 +157,13 @@ impl Connection {
     }
 
     /// True when the project's ignore list covers this project path (`a/b/c.php`): an entry matches any one
-    /// name in the path, or the path itself and everything under it.
+    /// name in the path, or the path itself and everything under it. `/index.php` means the project root's only.
     pub fn is_ignored(&self, relative_path: &str) -> bool {
         let path = relative_path.replace('\\', "/");
-        self.ignore.iter().map(|entry| entry.trim().trim_matches('/')).filter(|entry| !entry.is_empty()).any(|entry| {
-            if entry.contains('/') { path == entry || path.starts_with(&format!("{entry}/")) } else { path.split('/').any(|name| name == entry) }
+        self.ignore.iter().map(|entry| entry.trim().trim_end_matches('/')).filter(|entry| !entry.is_empty()).any(|entry| {
+            let from_root = entry.starts_with('/');
+            let entry = entry.trim_start_matches('/');
+            if from_root || entry.contains('/') { path == entry || path.starts_with(&format!("{entry}/")) } else { path.split('/').any(|name| name == entry) }
         })
     }
 

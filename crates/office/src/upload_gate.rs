@@ -120,7 +120,11 @@ pub fn prepare(connection: &Connection, files: &[String], include_new: bool) -> 
         let local_hash = remote::local_md5(&local);
         let last_seen = seen::last_seen(connection, remote_path).or_else(|| crate::git_checkpoints::server_baseline(&local).map(|bytes| md5_hex(&bytes)));
         let has_backup = !backup::list_backups(connection, file).unwrap_or_default().is_empty();
-        let (action, reason) = decide(local.is_file(), server_hashes.get(remote_path), last_seen.as_ref(), local_hash.as_ref(), has_backup, include_new);
+        let (action, reason) = if connection.is_ignored(file) {
+            (PlanAction::Skip, remote::IGNORED_NOTE)
+        } else {
+            decide(local.is_file(), server_hashes.get(remote_path), last_seen.as_ref(), local_hash.as_ref(), has_backup, include_new)
+        };
         rows.push(PlanRow { file: file.clone(), action, reason: reason.to_string() });
     }
     let destination = format!("{}@{}:{}", connection.user, connection.host, connection.remote_root);

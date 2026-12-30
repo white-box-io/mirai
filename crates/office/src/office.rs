@@ -34,6 +34,7 @@ mod ftp_transport;
 mod key_ssh;
 mod known_hosts;
 mod libssh_transport;
+mod site_owner;
 
 pub use db::{export as db_export, foreign_keys as db_foreign_keys, job_history as db_job_history, jobs as db_jobs, prefs as db_prefs, templates as db_templates};
 pub use connection::{Connection, Connector, ProjectLink, connection_for, import_from_vscode};

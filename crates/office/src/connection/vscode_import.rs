@@ -82,7 +82,7 @@ pub(super) fn sftp_ignore_list(sftp_config: &Option<serde_json::Value>) -> Vec<S
     let mut names: Vec<String> = entries
         .iter()
         .filter_map(|entry| entry.as_str())
-        .map(|entry| entry.replace("**/", "").replace("/**", "").trim_matches('/').to_string())
+        .map(|entry| entry.replace("**/", "").replace("/**", "").trim_end_matches('/').to_string())
         .filter(|entry| !entry.is_empty() && !entry.contains('*'))
         .collect();
     names.dedup();

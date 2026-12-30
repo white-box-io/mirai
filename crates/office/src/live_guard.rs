@@ -17,6 +17,8 @@ pub enum OpenAction {
     PullSilently,
     /// Live differs and local has edits: nothing is overwritten, the user chooses.
     LiveIsNewer,
+    /// On the project's ignore list: the live copy is not looked at.
+    Ignored,
 }
 
 /// `baseline`: the live hash Mirai last saw. A local file that is not the baseline has edits of its own.
@@ -41,6 +43,9 @@ fn baseline_hash(connection: &Connection, remote_path: &str, local: &std::path::
 
 /// Background only. Backs up whatever differs, pulls when local has no edits of its own.
 pub fn pull_on_open(connection: &Connection, file: &str, buffer_dirty: bool) -> Result<OpenAction> {
+    if connection.is_ignored(&connection.relative_path(file)?) {
+        return Ok(OpenAction::Ignored);
+    }
     let remote_path = connection.remote_path(file)?;
     let local_path = connection.local_path(file);
     let transport = transport::open(connection)?;
@@ -59,7 +64,7 @@ pub fn pull_on_open(connection: &Connection, file: &str, buffer_dirty: bool) -> 
         OpenAction::LiveIsNewer => {
             crate::backup::backup_files(connection, &[file.to_string()])?;
         }
-        OpenAction::NotOnServer => {}
+        OpenAction::NotOnServer | OpenAction::Ignored => {}
     }
     Ok(action)
 }

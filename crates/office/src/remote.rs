@@ -52,6 +52,8 @@ pub struct UploadResult {
     pub note: String,
 }
 
+pub const IGNORED_NOTE: &str = "on this project's ignore list; skipped";
+
 /// 'text' for a POSIX shell.
 pub fn shell_quote(text: &str) -> String {
     format!("'{}'", text.replace('\'', "'\\''"))
@@ -198,12 +200,36 @@ fn in_parallel<T: Sync, R: Send>(connection: &Connection, items: &[T], work: imp
     Ok(())
 }
 
+/// Splits off files on the project's ignore list: they are reported, never downloaded over the local copy.
+fn without_ignored(connection: &Connection, files: &[String]) -> (Vec<String>, Vec<PullResult>) {
+    let is_ignored = |file: &String| connection.relative_path(file).is_ok_and(|path| connection.is_ignored(&path));
+    let (ignored, wanted): (Vec<String>, Vec<String>) = files.iter().cloned().partition(is_ignored);
+    let skipped = ignored
+        .into_iter()
+        .map(|file| {
+            let status = if connection.local_path(&file).is_file() { FileStatus::LocalOnly } else { FileStatus::MissingBoth };
+            PullResult { file, status, downloaded: false, backed_up_to: None, note: IGNORED_NOTE.into() }
+        })
+        .collect();
+    (wanted, skipped)
+}
+
 /// Same as `pull_files`, handing over each file's result as soon as it is done.
 /// SSH checks every file in one `md5sum` first and downloads only the stale ones. SFTP/FTP download each file
 /// once and compare it locally, so nothing travels twice. Downloads run in parallel. `on_done` returns false to
 /// stop (cancel).
 pub fn pull_files_each(connection: &Connection, files: &[String], mut on_done: impl FnMut(PullResult) -> bool) -> Result<()> {
     let backup_folder = connection.backup_root().join(&connection.name).join(timestamp_folder());
+    let (files, skipped) = without_ignored(connection, files);
+    for result in skipped {
+        if !on_done(result) {
+            return Ok(());
+        }
+    }
+    if files.is_empty() {
+        return Ok(());
+    }
+    let files = files.as_slice();
     let mut now_like_server = Vec::new();
     let finish = |result: PullResult| {
         if result.downloaded || result.status == FileStatus::Same {
@@ -388,6 +414,10 @@ fn upload_one(connection: &Connection, transport: &dyn Transport, server_backup_
         result.note = "no local file; skipped".into();
         return Ok(result);
     }
+    if connection.is_ignored(&connection.relative_path(file)?) {
+        result.note = IGNORED_NOTE.into();
+        return Ok(result);
+    }
     let remote_path = connection.remote_path(file)?;
     let server_now = transport.md5(std::slice::from_ref(&remote_path))?.remove(&remote_path);
     // Mirai's own record first; else the file's last server checkpoint in git (pulled with another tool, say).
@@ -404,14 +434,18 @@ fn upload_one(connection: &Connection, transport: &dyn Transport, server_backup_
     transport.mkdir_all(&remote_folder)?;
     let bytes = std::fs::read(&local)?;
     transport.write_file(&remote_path, &bytes)?;
-    let _ = transport.chown_like_root(&remote_root, &owned_paths(&remote_path, &remote_folder, &remote_root));
+    let owner_set = transport.chown_like_root(&remote_root, &owned_paths(&remote_path, &remote_folder, &remote_root));
     let landed = transport.md5(std::slice::from_ref(&remote_path))?;
     result.uploaded = landed.get(&remote_path) == local_md5(&local).as_ref();
     if let (true, Some(hash)) = (result.uploaded, landed.get(&remote_path)) {
         seen::remember(connection, &[(remote_path.clone(), hash.clone())]);
         crate::upload_list::remember_uploaded(&local, hash);
     }
-    result.note = if result.uploaded { "uploaded and verified".into() } else { "VERIFY FAILED: server copy does not match".into() };
+    result.note = match (result.uploaded, owner_set) {
+        (true, Ok(())) => "uploaded and verified".into(),
+        (true, Err(error)) => format!("uploaded and verified, but the file owner could not be set: {error:#}"),
+        (false, _) => "VERIFY FAILED: server copy does not match".into(),
+    };
     Ok(result)
 }
 

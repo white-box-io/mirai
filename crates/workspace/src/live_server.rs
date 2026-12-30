@@ -76,7 +76,7 @@ impl MiraiWindow {
                 self.editor_pane.update(cx, |pane, cx| pane.reload_path(path, window, cx));
             }
             Ok(OpenAction::PullSilently | OpenAction::LiveIsNewer) => set_note(path, LiveNote::LiveIsNewer),
-            Ok(OpenAction::InSync | OpenAction::NotOnServer) | Err(_) => return,
+            Ok(OpenAction::InSync | OpenAction::NotOnServer | OpenAction::Ignored) | Err(_) => return,
         }
         crate::editor_header::invalidate_server_state();
         cx.notify();

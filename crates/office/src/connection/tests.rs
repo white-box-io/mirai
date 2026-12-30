@@ -28,9 +28,18 @@ fn ignore_list_matches_names_and_paths() {
 }
 
 #[test]
+fn ignore_entry_with_a_leading_slash_is_the_root_only() {
+    let connection = Connection { ignore: vec!["/index.php".into(), "/logs/".into(), "/".into()], ..Default::default() };
+    assert!(connection.is_ignored("index.php"));
+    assert!(connection.is_ignored("logs\\today.log"));
+    assert!(!connection.is_ignored("admin/index.php"));
+    assert!(!connection.is_ignored("admin/logs/today.log"));
+}
+
+#[test]
 fn sftp_json_ignore_globs_become_names() {
     let config = Some(serde_json::json!({ "ignore": ["**/.vscode/**", "**/.git/**", "/node_modules", "*.log"] }));
-    assert_eq!(sftp_ignore_list(&config), vec![".vscode", ".git", "node_modules"]);
+    assert_eq!(sftp_ignore_list(&config), vec![".vscode", ".git", "/node_modules"]);
 }
 
 #[test]

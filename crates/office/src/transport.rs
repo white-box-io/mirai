@@ -10,6 +10,7 @@ use crate::ftp_transport::Ftp;
 use crate::key_ssh::KeySsh;
 use crate::libssh_transport::{PasswordSsh, Sftp};
 use crate::remote::{parse_md5sum, shell_quote};
+use crate::site_owner::chown_script;
 
 pub trait Transport {
     /// Runs one shell command: (exit ok, stdout, stderr). Only ssh-capable transports can.
@@ -55,10 +56,12 @@ pub trait Transport {
         Ok(())
     }
 
-    /// Gives the paths the owner of `reference_root`. Shell transports only; others do nothing.
+    /// Gives the paths the site's owner (see `site_owner`). Shell transports only; others do nothing.
     fn chown_like_root(&self, reference_root: &str, remote_paths: &[String]) -> Result<()> {
-        let quoted: Vec<String> = remote_paths.iter().map(|path| shell_quote(path)).collect();
-        self.run(&format!("chown --reference={} {}", shell_quote(reference_root), quoted.join(" ")), None)?;
+        let (ok, _, stderr) = self.run(&chown_script(reference_root, remote_paths), None)?;
+        if !ok {
+            bail!("{}", if stderr.is_empty() { "the server refused" } else { &stderr });
+        }
         Ok(())
     }
 
