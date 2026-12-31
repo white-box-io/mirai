@@ -430,7 +430,7 @@ impl Hub {
                 self.notice = None;
                 json!({ "ok": true })
             }
-            HubCall::TeamStart { task, cwd, leader_agent, leader_model, members, growth, max_size } => self.team_start(task, cwd, leader_agent, leader_model, members, growth, max_size),
+            HubCall::TeamStart { task, cwd, leader_agent, leader_model, leader_effort, members, growth, max_size } => self.team_start(task, cwd, leader_agent, leader_model, leader_effort, members, growth, max_size),
             HubCall::TeamPost { team_id, caller_thread, text, reply_to } => self.team_post(team_id, caller_thread, text, reply_to),
             HubCall::TeamNoteAdd { team_id, caller_thread, kind, text, owner } => self.team_note_add(team_id, caller_thread, kind, text, owner),
             HubCall::TeamNoteDone { team_id, caller_thread, note_id, done } => self.team_note_done(team_id, caller_thread, note_id, done),

@@ -66,6 +66,8 @@ pub(crate) struct ModelPicker {
     shown_model_ids: Vec<String>,
     scroll: ScrollHandle,
     close_popover: Option<Box<dyn Fn(&mut Window, &mut App)>>,
+    /// New team rows: a "Best free" row above the agents picks no account at all.
+    best_free: bool,
     _hub_watch: Task<()>,
 }
 
@@ -105,7 +107,16 @@ fn picker_size(window_width: f32, window_height: f32) -> (f32, f32) {
 
 /// A pill that opens the picker for this thread, or for a new thread's choice. The pill is the trigger.
 pub(crate) fn model_picker_popover(id: &'static str, trigger: gpui_kit::component::button::Button, hub: HubHandle, target: Target) -> Popover {
-    Popover::new(id)
+    picker_popover(id.into(), trigger, hub, target, false)
+}
+
+/// The same picker for a New team role: a "Best free" row on top, and the id can be built at run time.
+pub(crate) fn team_role_picker_popover(id: SharedString, trigger: gpui_kit::component::button::Button, hub: HubHandle, choice: DraftChoice, on_pick: OnDraftPick) -> Popover {
+    picker_popover(id, trigger, hub, Target::Draft { choice, on_pick }, true)
+}
+
+fn picker_popover(id: SharedString, trigger: gpui_kit::component::button::Button, hub: HubHandle, target: Target, best_free: bool) -> Popover {
+    Popover::new(id.clone())
         .anchor(Anchor::BottomRight)
         .offset(px(8.))
         .appearance(false)
@@ -114,6 +125,7 @@ pub(crate) fn model_picker_popover(id: &'static str, trigger: gpui_kit::componen
             let picker = window.use_keyed_state(SharedString::from(format!("{id}-state")), cx, |window, cx| ModelPicker::new(hub.clone(), target.clone(), window, cx));
             let popover_handle = cx.entity().downgrade();
             picker.update(cx, |picker, _| {
+                picker.best_free = best_free;
                 picker.follow_target(&target);
                 picker.close_popover = Some(Box::new(move |window, cx| {
                     let _ = popover_handle.update(cx, |popover, cx| popover.dismiss(window, cx));
@@ -154,6 +166,7 @@ impl ModelPicker {
             shown_model_ids: Vec::new(),
             scroll: ScrollHandle::new(),
             close_popover: None,
+            best_free: false,
             _hub_watch: watch,
         }
     }

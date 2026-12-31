@@ -85,6 +85,7 @@ fn spec_from(arguments: &Value) -> ::team::MemberSpec {
         role: text_of("role").unwrap_or_default(),
         agent_id: text_of("agent_id"),
         model: text_of("model"),
+        effort: text_of("effort"),
         task: text_of("task").unwrap_or_default(),
     }
 }

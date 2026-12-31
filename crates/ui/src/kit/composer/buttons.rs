@@ -25,6 +25,23 @@ pub fn send_button(id: impl Into<ElementId>, running: bool, has_text: bool, cx: 
         .tooltip(tooltip)
 }
 
+/// The one main action of a form or page footer (Start team): the same blue as Send, white text.
+pub fn accent_button(id: impl Into<ElementId>, label: impl Into<SharedString>, cx: &App) -> Button {
+    let palette = theme::palette(cx);
+    let shadow = |color: Hsla, offset_y: f32, sigma: f32, inset: bool| BoxShadow { color, offset: point(px(0.), px(offset_y)), blur_radius: px(sigma), spread_radius: px(0.), inset };
+    Button::new(id)
+        .ghost()
+        .h(px(32.))
+        .px(px(14.))
+        .rounded(tokens::radius_lg())
+        .bg(linear_gradient(180., linear_color_stop(palette.send_top, 0.), linear_color_stop(palette.send_bottom, 1.)))
+        .shadow(vec![shadow(palette.send_glow, 1., 2., false), shadow(white().opacity(0.25), 1., 0., true)])
+        .text_color(white())
+        .font_weight(FontWeight::MEDIUM)
+        .hover(|button| button.opacity(0.92))
+        .label(label.into())
+}
+
 /// The attach button, as tall as the chips beside it.
 pub fn add_button(id: impl Into<ElementId>, cx: &App) -> Button {
     let palette = theme::palette(cx);

@@ -138,7 +138,7 @@ pub enum HubCall {
     DropChain { chain_id: String },
     ClearNotice,
     /// A new agent team: a leader thread on `leader_agent` (None = default) with the first members as its workers.
-    TeamStart { task: String, cwd: Option<String>, leader_agent: Option<String>, leader_model: Option<String>, members: Vec<team::MemberSpec>, growth: team::Growth, max_size: usize },
+    TeamStart { task: String, cwd: Option<String>, leader_agent: Option<String>, leader_model: Option<String>, leader_effort: Option<String>, members: Vec<team::MemberSpec>, growth: team::Growth, max_size: usize },
     /// A post in the team room. `caller_thread` None = you, then `team_id` (or the leader thread id) names the team.
     /// `reply_to` hangs it under that post's thread.
     TeamPost { team_id: Option<String>, caller_thread: Option<String>, text: String, reply_to: Option<u64> },

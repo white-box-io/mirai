@@ -34,6 +34,8 @@ pub(super) struct RoleRow {
     pub agent_id: String,
     /// "" = the account's default model.
     pub model: String,
+    /// "" = the account's default thinking level.
+    pub effort: String,
 }
 
 pub(crate) struct NewTeamPage {
@@ -65,7 +67,7 @@ fn input(value: &str, placeholder: &'static str, window: &mut Window, cx: &mut C
 impl NewTeamPage {
     fn new(mirai: WeakEntity<MiraiWindow>, hub: HubHandle, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let (growth, max_size) = saved_growth_and_size();
-        let leader = RoleRow { name: input("Leader", "Name", window, cx), role: input("Leader", "Role", window, cx), agent_id: String::new(), model: String::new() };
+        let leader = RoleRow { name: input("Leader", "Name", window, cx), role: input("Leader", "Role", window, cx), agent_id: String::new(), model: String::new(), effort: String::new() };
         let mut page = Self { mirai, hub, templates: hub::team_templates(), picked: None, leader, helpers: Vec::new(), growth, max_size, template_name: None };
         page.pick_template(Some(0), window, cx);
         page
@@ -87,6 +89,7 @@ impl NewTeamPage {
             role: input(&helper.role, "Role, e.g. Backend", window, cx),
             agent_id: helper.agent_id.clone().unwrap_or_default(),
             model: helper.model.clone().unwrap_or_default(),
+            effort: String::new(),
         }
     }
 
@@ -113,16 +116,32 @@ impl NewTeamPage {
     }
 
     fn start(&mut self, cx: &mut Context<Self>) {
+        // Same order and filter as helper_specs, so each spec takes its own row's thinking level.
+        let efforts: Vec<String> = self
+            .helpers
+            .iter()
+            .filter(|row| !row.name.read(cx).value().trim().is_empty() || !row.role.read(cx).value().trim().is_empty())
+            .map(|row| row.effort.clone())
+            .collect();
         let members: Vec<MemberSpec> = self
             .helper_specs(cx)
             .into_iter()
-            .map(|role| MemberSpec { name: if role.name.is_empty() { role.role.clone() } else { role.name }, role: role.role, agent_id: role.agent_id, model: role.model, task: String::new() })
+            .zip(efforts)
+            .map(|(role, effort)| MemberSpec {
+                name: if role.name.is_empty() { role.role.clone() } else { role.name },
+                role: role.role,
+                agent_id: role.agent_id,
+                model: role.model,
+                effort: Some(effort).filter(|effort| !effort.is_empty()),
+                task: String::new(),
+            })
             .collect();
         let call = HubCall::TeamStart {
             task: String::new(),
             cwd: None,
             leader_agent: Some(self.leader.agent_id.clone()).filter(|id| !id.is_empty()),
             leader_model: Some(self.leader.model.clone()).filter(|model| !model.is_empty()),
+            leader_effort: Some(self.leader.effort.clone()).filter(|effort| !effort.is_empty()),
             members,
             growth: self.growth,
             max_size: self.max_size,
@@ -206,7 +225,7 @@ impl NewTeamPage {
                     .child(Button::new("team-cancel").outline().label("Cancel").on_click(move |_, _, cx| {
                         let _ = mirai.update(cx, |mirai, cx| mirai.close_thread_tab(NEW_TEAM_TAB, cx));
                     }))
-                    .child(Button::new("team-start").primary().icon(ui::mirai_icon("users")).label("Start team").on_click(cx.listener(|this, _, _, cx| this.start(cx)))),
+                    .child(ui::kit::composer::accent_button("team-start", "Start team", cx).on_click(cx.listener(|this, _, _, cx| this.start(cx)))),
             )
     }
 }

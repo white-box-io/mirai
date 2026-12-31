@@ -58,6 +58,9 @@ pub struct MemberSpec {
     pub agent_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
+    /// Thinking level; None = the account's default.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub effort: Option<String>,
     /// The member's part of the work.
     pub task: String,
 }
@@ -244,7 +247,7 @@ impl Team {
         if *status != RequestStatus::Waiting {
             return Err("that request was already answered".into());
         }
-        let spec = MemberSpec { name: name.clone(), role: role.clone(), agent_id: agent_id.clone(), model: model.clone(), task: task.clone() };
+        let spec = MemberSpec { name: name.clone(), role: role.clone(), agent_id: agent_id.clone(), model: model.clone(), effort: None, task: task.clone() };
         let starts = approve && !full;
         *status = if starts { RequestStatus::Approved } else { RequestStatus::Declined };
         self.you_posted();

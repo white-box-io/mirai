@@ -29,7 +29,31 @@ impl ModelPicker {
     pub(super) fn render_agents(&self, groups: &[AgentGroup], shown_provider: &str, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let theme = cx.theme().clone();
         let palette = ::theme::palette(cx);
-        let rows: Vec<AnyElement> = groups
+        let best_free = self.best_free.then(|| {
+            let picked = matches!(&self.target, super::Target::Draft { choice, .. } if choice.agent_id.is_none());
+            h_flex()
+                .id("picker-best-free")
+                .h(px(38.))
+                .flex_none()
+                .px(px(10.))
+                .gap(px(10.))
+                .items_center()
+                .rounded(corner(9.))
+                .cursor_pointer()
+                .text_color(if picked { palette.text } else { palette.text_muted })
+                .when(picked, |row| row.bg(palette.menu_selected).font_weight(FontWeight::MEDIUM))
+                .when(!picked, |row| row.hover(|style| style.bg(palette.menu_hover)))
+                .child(ui::mirai_icon("cpu").text_color(palette.text_muted))
+                .child(div().flex_1().min_w_0().truncate().child("Best free"))
+                .on_click(cx.listener(|this, _, window, cx| {
+                    play(Sound::Select);
+                    this.change_draft(|_| mmwm::data::draft_choice::DraftChoice::default(), cx);
+                    this.close(window, cx);
+                    cx.notify();
+                }))
+                .into_any_element()
+        });
+        let rows: Vec<AnyElement> = best_free.into_iter().chain(groups
             .iter()
             .map(|group| {
                 let shown = group.provider == shown_provider;
@@ -56,7 +80,7 @@ impl ModelPicker {
                         cx.notify();
                     }))
                     .into_any_element()
-            })
+            }))
             .collect();
         v_flex().id("picker-agents").w(AGENTS_WIDTH).h_full().flex_none().p(px(6.)).gap(px(2.)).overflow_y_scroll().border_r_1().border_color(palette.menu_line).children(rows)
     }

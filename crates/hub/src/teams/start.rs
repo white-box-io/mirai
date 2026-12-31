@@ -26,7 +26,7 @@ fn short_title(task: &str) -> String {
 impl Hub {
     #[allow(clippy::too_many_arguments)]
     /// With an empty `task` the team waits: the leader and the helpers start on your first message in the room.
-    pub(crate) fn team_start(&mut self, task: String, cwd: Option<String>, leader_agent: Option<String>, leader_model: Option<String>, members: Vec<MemberSpec>, growth: Growth, max_size: usize) -> Value {
+    pub(crate) fn team_start(&mut self, task: String, cwd: Option<String>, leader_agent: Option<String>, leader_model: Option<String>, leader_effort: Option<String>, members: Vec<MemberSpec>, growth: Growth, max_size: usize) -> Value {
         let waits = task.trim().is_empty();
         let agent_index = match leader_agent.filter(|id| !id.is_empty()) {
             Some(agent_id) => match self.agent_by_id_or_pick(&agent_id) {
@@ -45,6 +45,9 @@ impl Hub {
         let thread_index = self.new_thread_in(agent_index, cwd);
         if leader_model.is_some() {
             self.threads[thread_index].wanted_model = leader_model.clone();
+        }
+        if leader_effort.is_some() {
+            self.threads[thread_index].wanted_effort = leader_effort;
         }
         self.threads[thread_index].title = if waits { WAITING_TITLE.to_string() } else { short_title(&task) };
         let leader_thread_id = self.threads[thread_index].id.clone();
@@ -129,6 +132,9 @@ impl Hub {
         let role = self.teams[team_index].member_by_name(&name).map(|member| member.role.clone()).unwrap_or_default();
         if let Some(thread_index) = self.thread_index_of(&thread_id) {
             self.threads[thread_index].title = format!("{name} · {role}");
+            if spec.effort.is_some() {
+                self.threads[thread_index].wanted_effort = spec.effort.clone();
+            }
         }
         let join_text = if spec.task.trim().is_empty() { format!("{name} joined as {role}.") } else { format!("{name} joined as {role}: {}", spec.task.trim()) };
         self.teams[team_index].push(RoomPost::new(name.clone(), join_text, PostKind::Join, now()));

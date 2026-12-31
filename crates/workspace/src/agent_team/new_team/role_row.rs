@@ -3,7 +3,7 @@
 
 use gpui_kit::component::button::Button;
 use gpui_kit::component::input::Input;
-use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
+use gpui_kit::component::button::ButtonVariants as _;
 use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::*;
 use ui::kit::team_avatar::{member_colors, team_avatar as avatar};
@@ -11,7 +11,8 @@ use ui::kit::team_pieces::team_tones;
 
 use super::NewTeamPage;
 use crate::agent_team::icon;
-use crate::todo_agent::{agent_options, all_model_options, model_options};
+use crate::todo_agent::{agent_options, model_options};
+use mmwm::data::draft_choice::DraftChoice;
 
 impl NewTeamPage {
     /// `helper` None = the leader row.
@@ -76,35 +77,31 @@ impl NewTeamPage {
         } else {
             model_options(&self.hub, &row.agent_id).into_iter().find(|(model_id, _)| *model_id == row.model).map(|(_, model)| model).unwrap_or_else(|| row.model.clone())
         };
-        let (view, picked, hub) = (cx.entity(), (row.agent_id.clone(), row.model.clone()), self.hub.clone());
-        let id = SharedString::from(format!("team-role-model-{}", helper.map_or("leader".to_string(), |index| index.to_string())));
-        Button::new(id).outline().small().label(label).dropdown_menu(move |menu, _, _| {
-            let pick = |label: String, agent_id: String, model: String| {
-                let view = view.clone();
-                let checked = picked == (agent_id.clone(), model.clone());
-                PopupMenuItem::new(label).checked(checked).on_click(move |_, _, cx| {
-                    view.update(cx, |this, cx| {
-                        let row = match helper {
-                            Some(index) => this.helpers.get_mut(index),
-                            None => Some(&mut this.leader),
-                        };
-                        if let Some(row) = row {
-                            row.agent_id = agent_id.clone();
-                            row.model = model.clone();
-                        }
-                        cx.notify();
-                    })
-                })
-            };
-            let mut menu = ui::picker_menu(menu).item(pick("Best free account".into(), String::new(), String::new()));
-            for (agent_id, account, models) in all_model_options(&hub) {
-                menu = menu.item(pick(format!("{account} · default"), agent_id.clone(), String::new()));
-                for (model_id, model) in models {
-                    menu = menu.item(pick(format!("{account} · {model}"), agent_id.clone(), model_id));
+        // Provider, account, model and thinking level, in the same picker as the message box.
+        let label = if row.effort.is_empty() { label } else { format!("{label} · {}", crate::chat_pickers::capitalized(&row.effort)) };
+        let choice = DraftChoice {
+            agent_id: Some(row.agent_id.clone()).filter(|id| !id.is_empty()),
+            model: Some(row.model.clone()).filter(|model| !model.is_empty()),
+            effort: Some(row.effort.clone()).filter(|effort| !effort.is_empty()),
+        };
+        let view = cx.entity();
+        let on_pick: mmwm::OnDraftPick = std::rc::Rc::new(move |choice: DraftChoice, cx: &mut App| {
+            view.update(cx, |this, cx| {
+                let row = match helper {
+                    Some(index) => this.helpers.get_mut(index),
+                    None => Some(&mut this.leader),
+                };
+                if let Some(row) = row {
+                    row.agent_id = choice.agent_id.clone().unwrap_or_default();
+                    row.model = choice.model.clone().unwrap_or_default();
+                    row.effort = choice.effort.clone().unwrap_or_default();
                 }
-            }
-            menu
-        })
+                cx.notify();
+            })
+        });
+        let key = helper.map_or("leader".to_string(), |index| index.to_string());
+        let trigger = Button::new(SharedString::from(format!("team-role-model-{key}"))).ghost().small().label(label).icon(ui::mirai_icon("chevron-down").size(ui::kit::tokens::ICON_14));
+        crate::model_picker::team_role_picker_popover(SharedString::from(format!("team-role-picker-{key}")), trigger, self.hub.clone(), choice, on_pick)
     }
 }
 
