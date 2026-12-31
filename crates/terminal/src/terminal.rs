@@ -191,6 +191,8 @@ impl ScrollbarHandle for ScrollbackHandle {
 pub enum TerminalEvent {
     TitleChanged,
     Exited,
+    /// Ask or Fix was pressed: the window puts this in the chat box; nothing is sent until the user sends it.
+    AskAgent(AskAgent),
 }
 
 impl EventEmitter<TerminalEvent> for TerminalView {}
@@ -221,6 +223,10 @@ pub struct TerminalView {
     jump_from: Option<usize>,
     /// A short note in the corner, like "Copied output".
     notice: Option<SharedString>,
+    /// The failed command (by its prompt line) whose Fix strip the user closed.
+    dismissed_failure: Option<usize>,
+    /// The failed command's strip text (prompt line, command, where it failed), read once per failure.
+    failure_label: Option<(usize, SharedString, SharedString)>,
     _notice_timer: Option<Task<()>>,
     _events: Task<()>,
     font_generation: u64,
@@ -263,12 +269,13 @@ impl TerminalView {
                             TermEvent::Wakeup => {
                                 redraw = true;
                                 if !marks.is_empty() {
-                                    let cursor_line = {
+                                    let (cursor_line, cursor_column) = {
                                         let term = term.lock();
-                                        term.grid().history_size() + term.grid().cursor.point.line.0.max(0) as usize
+                                        let cursor = term.grid().cursor.point;
+                                        (term.grid().history_size() + cursor.line.0.max(0) as usize, cursor.column.0)
                                     };
                                     let found = std::mem::take(&mut marks);
-                                    let _ = this.update(cx, |this, _| this.shell.apply(found, cursor_line));
+                                    let _ = this.update(cx, |this, _| this.shell.apply(found, cursor_line, cursor_column));
                                 }
                             }
                             TermEvent::PtyWrite(text) => write_bytes(&notifier, text.into_bytes()),
@@ -324,6 +331,8 @@ impl TerminalView {
             shell: ShellState::default(),
             jump_from: None,
             notice: None,
+            dismissed_failure: None,
+            failure_label: None,
             _notice_timer: None,
             _events: events_task,
             font_generation,
@@ -427,7 +436,9 @@ impl TerminalView {
 
 }
 
+mod term_ask;
 mod term_input;
 mod term_paint;
 mod term_shell;
+pub use term_ask::AskAgent;
 use term_paint::*;

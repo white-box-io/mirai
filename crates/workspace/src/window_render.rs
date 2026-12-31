@@ -12,6 +12,7 @@ impl Render for MiraiWindow {
         self.tick_project_focus();
         self.ensure_bottom_terminal(cx);
         self.toast_new_notice(window, cx);
+        self.flush_pending_ask(window, cx);
         self.check_team_mentions();
         let theme = cx.theme().clone();
         let sidebar = self.render_side_bar(window, cx);

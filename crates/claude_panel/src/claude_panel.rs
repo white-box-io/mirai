@@ -37,13 +37,25 @@ pub enum LeaderTab {
     Terminal,
 }
 
-/// Sent when the launcher started a terminal that is stored as a thread, or when a bottom panel's last shell closed.
+/// Sent when the launcher started a terminal that is stored as a thread, when a bottom panel's last shell closed,
+/// or when Ask or Fix was pressed in one of the panel's terminals.
 pub enum ClaudePanelEvent {
     TerminalThreadStarted(terminal_threads::TerminalThread),
     ShellPanelEmpty,
+    AskAgent(terminal::AskAgent),
 }
 
 impl EventEmitter<ClaudePanelEvent> for ClaudePanel {}
+
+/// Redraws the panel when a terminal changes, and passes its Ask and Fix on to the window.
+pub(crate) fn watch_terminal(view: &Entity<terminal::TerminalView>, cx: &mut Context<ClaudePanel>) -> Subscription {
+    cx.subscribe(view, |_, _, event: &terminal::TerminalEvent, cx| {
+        if let terminal::TerminalEvent::AskAgent(ask) = event {
+            cx.emit(ClaudePanelEvent::AskAgent(ask.clone()));
+        }
+        cx.notify();
+    })
+}
 
 pub struct ClaudePanel {
     /// The terminal thread (raw id) the workspace shows as a page; the dock does not draw it then.

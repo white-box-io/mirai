@@ -241,6 +241,10 @@ impl MiraiWindow {
     }
 
     pub(crate) fn on_claude_panel_event(&mut self, event: &ClaudePanelEvent, cx: &mut Context<Self>) {
+        if let ClaudePanelEvent::AskAgent(ask) = event {
+            self.queue_terminal_ask(ask, cx);
+            return;
+        }
         let ClaudePanelEvent::TerminalThreadStarted(thread) = event else { return };
         let thread_tab_id = tab_id(&thread.id);
         self.terminal_threads.add(thread.clone());

@@ -181,6 +181,8 @@ impl<S: Fn(Mark) + Send + 'static> OnResize for MarkedPty<S> {
 pub struct CommandBlock {
     pub top: usize,
     pub input: usize,
+    /// The column on the input line where the prompt ended and the typed command starts.
+    pub column: usize,
     /// None while it runs, or when the shell didn't say.
     pub exit: Option<i32>,
 }
@@ -193,8 +195,9 @@ pub struct ShellState {
 }
 
 impl ShellState {
-    /// Applies marks whose output alacritty has now parsed; `cursor_line` is the cursor's absolute line.
-    pub fn apply(&mut self, marks: impl IntoIterator<Item = Mark>, cursor_line: usize) {
+    /// Applies marks whose output alacritty has now parsed; `cursor_line` is the cursor's absolute line and
+    /// `cursor_column` its column, which is where the typed command starts right after a prompt.
+    pub fn apply(&mut self, marks: impl IntoIterator<Item = Mark>, cursor_line: usize, cursor_column: usize) {
         for mark in marks {
             match mark {
                 Mark::Finished(code) => {
@@ -207,7 +210,7 @@ impl ShellState {
                 Mark::PromptEnd { prompt_lines } => {
                     // A cleared screen or a redrawn prompt can land at or above older blocks; they are gone.
                     self.blocks.retain(|block| block.input < cursor_line);
-                    self.blocks.push(CommandBlock { top: cursor_line.saturating_sub(prompt_lines), input: cursor_line, exit: None });
+                    self.blocks.push(CommandBlock { top: cursor_line.saturating_sub(prompt_lines), input: cursor_line, column: cursor_column, exit: None });
                 }
             }
         }
@@ -345,16 +348,16 @@ mod tests {
     #[::core::prelude::v1::test]
     fn commands_get_their_exit_codes_and_a_clear_drops_old_ones() {
         let mut shell = ShellState::default();
-        shell.apply([Mark::PromptStart, Mark::PromptEnd { prompt_lines: 1 }], 1);
-        shell.apply([Mark::Finished(Some(1)), Mark::Cwd("C:\\a".into()), Mark::PromptStart, Mark::PromptEnd { prompt_lines: 1 }], 6);
-        assert_eq!(shell.blocks, [CommandBlock { top: 0, input: 1, exit: Some(1) }, CommandBlock { top: 5, input: 6, exit: None }]);
+        shell.apply([Mark::PromptStart, Mark::PromptEnd { prompt_lines: 1 }], 1, 2);
+        shell.apply([Mark::Finished(Some(1)), Mark::Cwd("C:\\a".into()), Mark::PromptStart, Mark::PromptEnd { prompt_lines: 1 }], 6, 2);
+        assert_eq!(shell.blocks, [CommandBlock { top: 0, input: 1, column: 2, exit: Some(1) }, CommandBlock { top: 5, input: 6, column: 2, exit: None }]);
         assert_eq!(shell.output_lines(0, 9), Some(2..5));
         assert_eq!(shell.output_lines(1, 9), None);
         assert_eq!(shell.neighbour(6, true).map(|block| block.top), Some(5));
         assert_eq!(shell.neighbour(5, true).map(|block| block.top), Some(0));
         assert_eq!(shell.cwd.as_deref(), Some(Path::new("C:\\a")));
-        shell.apply([Mark::Finished(Some(0)), Mark::PromptStart, Mark::PromptEnd { prompt_lines: 0 }], 1);
-        assert_eq!(shell.blocks, [CommandBlock { top: 1, input: 1, exit: None }]);
+        shell.apply([Mark::Finished(Some(0)), Mark::PromptStart, Mark::PromptEnd { prompt_lines: 0 }], 1, 2);
+        assert_eq!(shell.blocks, [CommandBlock { top: 1, input: 1, column: 2, exit: None }]);
     }
 
     #[::core::prelude::v1::test]

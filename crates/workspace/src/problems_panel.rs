@@ -3,6 +3,7 @@
 use editor_pane::{FileProblems, Problem, ProblemSeverity};
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenu, PopupMenuItem};
 use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::*;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -59,6 +60,20 @@ fn project_files_from(rows: &[office::check_problems::ProjectProblem], root: &st
         }
     }
     files
+}
+
+/// Right click on a problem: ask about it, fix it, copy it, or go to it.
+fn problem_menu(menu: PopupMenu, view: &Entity<MiraiWindow>, path: &Path, problem: &Problem) -> PopupMenu {
+    let line = problem.line + 1;
+    let (ask_view, fix_view, go_view) = (view.clone(), view.clone(), view.clone());
+    let (ask_path, fix_path, go_path) = (path.to_path_buf(), path.to_path_buf(), path.to_path_buf());
+    let (ask_problem, fix_problem) = (problem.clone(), problem.clone());
+    let message = problem.message.clone();
+    menu.item(PopupMenuItem::new("Ask about this").on_click(move |_, window, cx| ask_view.update(cx, |this, cx| this.ask_about_problem(&ask_path, &ask_problem, window, cx))))
+        .item(PopupMenuItem::new("Fix").on_click(move |_, window, cx| fix_view.update(cx, |this, cx| this.fix_problem(&fix_path, &fix_problem, window, cx))))
+        .separator()
+        .item(PopupMenuItem::new("Copy message").on_click(move |_, _, cx| cx.write_to_clipboard(ClipboardItem::new_string(message.clone()))))
+        .item(PopupMenuItem::new(format!("Go to line {line}")).on_click(move |_, window, cx| go_view.update(cx, |this, cx| this.open_file_at(go_path.clone(), Some(line), window, cx))))
 }
 
 fn counts(files: &[FileProblems]) -> (usize, usize) {
@@ -211,6 +226,10 @@ impl MiraiWindow {
         };
         let all_items: usize = files.iter().map(|file| file.problems.len()).sum();
         let notes = all_items.saturating_sub(errors + warnings);
+        let fix_all = (all_items > 0).then(|| {
+            let fix_files = files.clone();
+            Button::new("problems-fix-all").ghost().small().label("Fix all").on_click(cx.listener(move |this, _, window, cx| this.fix_all_problems(&fix_files, window, cx)))
+        });
         let body = if !project && self.task_runs.show_output && self.task_runs.log.is_some() {
             self.render_task_output(cx)
         } else if files.is_empty() {
@@ -249,6 +268,7 @@ impl MiraiWindow {
                     .text_size(ui::kit::tokens::text_ui_sm(cx))
                     .text_color(::theme::palette(cx).text_muted)
                     .child(div().flex_1().child(summary(errors, warnings, notes)))
+                    .children(fix_all)
                     .when(!project, |row| row.child(self.render_task_controls(cx))),
             )
             .child(
@@ -299,12 +319,33 @@ impl MiraiWindow {
             ProblemSeverity::Info => (ui::mirai_icon("info"), palette.text_muted),
         };
         let (path, line) = (path.to_path_buf(), problem.line + 1);
+        let group = SharedString::from(format!("problem-row-{file_index}-{index}"));
+        let (fix_path, fix_problem) = (path.clone(), problem.clone());
+        let (menu_view, menu_path, menu_problem) = (cx.entity(), path.clone(), problem.clone());
+        // Hover swaps the line and column for Fix, which fills the chat box; nothing runs until Send.
+        let fix = Button::new(SharedString::from(format!("problem-fix-{file_index}-{index}")))
+            .outline()
+            .small()
+            .label("Fix")
+            .on_click(cx.listener(move |this, _, window, cx| {
+                cx.stop_propagation();
+                this.fix_problem(&fix_path, &fix_problem, window, cx);
+            }));
+        let place = div()
+            .relative()
+            .flex_none()
+            .flex()
+            .items_center()
+            .child(meta_text(format!("Ln {}, Col {}", line, problem.column + 1), cx).group_hover(group.clone(), |style| style.invisible()))
+            .child(div().absolute().right_0().pl(px(8.)).bg(palette.hover).invisible().group_hover(group.clone(), |style| style.visible()).child(fix));
         list_row(SharedString::from(format!("problem-{file_index}-{index}")), false, cx)
+            .group(group)
             .pl(px(30.))
             .child(icon.text_color(color))
             .child(div().flex_1().min_w_0().truncate().child(problem.message.clone()))
-            .child(meta_text(format!("Ln {}, Col {}", line, problem.column + 1), cx))
+            .child(place)
             .on_click(cx.listener(move |this, _, window, cx| this.open_file_at(path.clone(), Some(line), window, cx)))
+            .context_menu(move |menu, _, _| problem_menu(menu, &menu_view, &menu_path, &menu_problem))
     }
 }
 

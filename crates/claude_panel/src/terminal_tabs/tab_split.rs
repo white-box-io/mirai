@@ -32,7 +32,7 @@ impl ClaudePanel {
         }
         let Some(command) = self.split_command(tab, cx) else { return };
         let view = cx.new(|cx| terminal::TerminalView::new(command, cx));
-        let subscription = cx.subscribe(&view, |_, _, _: &terminal::TerminalEvent, cx| cx.notify());
+        let subscription = crate::watch_terminal(&view, cx);
         let focus_handle = view.read(cx).focus_handle(cx);
         self.terminal_tabs[self.active_terminal_tab].split = Some(TabSplit { view, down, _subscription: subscription });
         window.focus(&focus_handle, cx);

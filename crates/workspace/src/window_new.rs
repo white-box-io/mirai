@@ -284,6 +284,7 @@ impl MiraiWindow {
             team_room_newest: std::cell::Cell::new(0),
             team_ui: Default::default(),
             pending_revert: None,
+            pending_ask: None,
             change_lines_shown: Default::default(),
             messages,
             terminal_threads,

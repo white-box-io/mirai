@@ -9,7 +9,7 @@ impl TerminalView {
         term.grid().history_size().saturating_sub(term.grid().display_offset())
     }
 
-    fn cursor_line(term: &Term<Listener>) -> usize {
+    pub(super) fn cursor_line(term: &Term<Listener>) -> usize {
         term.grid().history_size() + term.grid().cursor.point.line.0.max(0) as usize
     }
 
@@ -76,7 +76,7 @@ impl TerminalView {
 }
 
 /// The text on these absolute lines, with soft-wrapped lines joined and trailing blank lines dropped.
-fn output_text(term: &Term<Listener>, lines: std::ops::Range<usize>) -> String {
+pub(super) fn output_text(term: &Term<Listener>, lines: std::ops::Range<usize>) -> String {
     let grid = term.grid();
     let history = grid.history_size() as i32;
     let last_screen_line = grid.screen_lines() as i32 - 1;

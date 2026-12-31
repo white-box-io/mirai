@@ -167,6 +167,9 @@ impl MiraiWindow {
                 let id = tab.id;
                 // The panel's last shell closed: close its tab too.
                 cx.subscribe(&panel, move |this, _, event: &ClaudePanelEvent, cx| {
+                    if let ClaudePanelEvent::AskAgent(ask) = event {
+                        this.queue_terminal_ask(ask, cx);
+                    }
                     if matches!(event, ClaudePanelEvent::ShellPanelEmpty) {
                         if let Some(index) = this.dock.tabs.iter().position(|tab| tab.pane == DockPane::Terminal && tab.id == id) {
                             this.close_dock_tab(index, cx);

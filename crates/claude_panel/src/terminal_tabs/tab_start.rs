@@ -41,7 +41,7 @@ impl ClaudePanel {
         if let Some(custom) = &tab.custom {
             let command = custom.command.clone();
             let view = cx.new(|cx| terminal::TerminalView::new(command, cx));
-            let subscription = cx.subscribe(&view, |_, _, _: &terminal::TerminalEvent, cx| cx.notify());
+            let subscription = crate::watch_terminal(&view, cx);
             let tab = &mut self.terminal_tabs[index];
             tab.view = Some(view);
             tab._subscription = Some(subscription);
@@ -105,7 +105,7 @@ impl ClaudePanel {
         match adapter::leader_cli_command(&launch) {
             Ok(command) => {
                 let view = cx.new(|cx| terminal::TerminalView::new(command, cx));
-                let subscription = cx.subscribe(&view, |_, _, _: &terminal::TerminalEvent, cx| cx.notify());
+                let subscription = crate::watch_terminal(&view, cx);
                 let resumed = launch.resume && cline_session.is_some();
                 let tab = &mut self.terminal_tabs[index];
                 tab.view = Some(view);

@@ -76,6 +76,9 @@ impl Render for TerminalView {
                 .text_sm()
                 .child(text)
         });
+        let strip_space = self.strip_space();
+        let failure_strip = self.render_failure_strip(cx);
+        let selection_bar = self.render_selection_bar(focused, cx);
         let find_bar = self.find_bar_text().map(|text| {
             div()
                 .absolute()
@@ -101,7 +104,7 @@ impl Render for TerminalView {
             .bg(palette.background())
             .px(px(16.))
             .pt(px(6.))
-            .pb(px(10.))
+            .pb(px(10.) + strip_space)
             .on_key_down(cx.listener(Self::on_key_down))
             .on_mouse_down(MouseButton::Left, cx.listener(Self::on_mouse_down))
             .on_mouse_down(MouseButton::Right, cx.listener(Self::on_right_click))
@@ -150,6 +153,8 @@ impl Render for TerminalView {
             .vertical_scrollbar(&scrollback)
             .children(find_bar)
             .children(notice)
+            .children(failure_strip)
+            .children(selection_bar)
     }
 }
 

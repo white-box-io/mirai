@@ -152,7 +152,18 @@ impl MiraiWindow {
                     .disabled(running)
                     .on_click(cx.listener(|this, _, _, cx| this.refresh_tests(cx))),
             );
-        let summary = div().flex_none().px(px(14.)).pb_1().truncate().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(muted).child(summary_text(counts, self.testing.discovering));
+        // Fix all fills the chat box with every failure; nothing runs until Send.
+        let fix_all = (counts.failed > 1 && !running)
+            .then(|| Button::new("tests-fix-all").ghost().small().label("Fix all").on_click(cx.listener(|this, _, window, cx| this.fix_all_failed_tests(window, cx))));
+        let summary = h_flex()
+            .flex_none()
+            .min_h(px(28.))
+            .pl(px(14.))
+            .pr(px(8.))
+            .gap_2()
+            .items_center()
+            .child(div().flex_1().min_w_0().truncate().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(muted).child(summary_text(counts, self.testing.discovering)))
+            .children(fix_all);
         v_flex().flex_none().child(header).child(summary).into_any_element()
     }
 
@@ -202,12 +213,21 @@ impl MiraiWindow {
         rows.push(self.render_test_row(node, depth, cx));
         if has_failure_message(node) && !self.testing.collapsed_failures.contains(&node.id) {
             if let Some(failure) = &node.failure {
+                let fix_node = node.clone();
+                let fix = Button::new(SharedString::from(format!("test-fix-{}", node.id)))
+                    .outline()
+                    .small()
+                    .label("Fix")
+                    .disabled(self.testing.running)
+                    .on_click(cx.listener(move |this, _, window, cx| this.fix_failed_test(&fix_node, window, cx)));
                 rows.push(
-                    div()
+                    v_flex()
                         .pl(px(8. + depth as f32 * INDENT + 18.))
                         .pr_3()
                         .pb_1()
+                        .gap_1()
                         .child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(palette.red).child(failure.message.clone()))
+                        .child(h_flex().justify_end().child(fix))
                         .into_any_element(),
                 );
             }

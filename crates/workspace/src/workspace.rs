@@ -12,6 +12,7 @@ mod accounts_view;
 mod auto_save;
 mod command_line_open;
 mod hot_exit_restore;
+mod ask_agent;
 mod editor_ai;
 mod inline_ai_edit;
 mod history_view;
@@ -363,6 +364,8 @@ pub struct MiraiWindow {
     team_ui: agent_team::RoomUi,
     /// File whose Revert was clicked once; a second click reverts it.
     pending_revert: Option<String>,
+    /// A terminal's Ask or Fix waiting for the next frame to go into the chat box.
+    pending_ask: Option<String>,
     /// Diff lines shown in a card of the Changes view after "Show more", by thread and path.
     change_lines_shown: std::collections::HashMap<String, usize>,
     /// The open thread's conversation as a virtual list.
