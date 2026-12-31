@@ -133,7 +133,8 @@ pub fn v2_light() -> Palette {
         panel: hex(0xf4f4f6),
         raised: hex(0xfbfbfc),
         field: hex(0xfbfbfc),
-        hover: hex(0xe9eaee),
+        // The owner's pick for every hovered row in light mode.
+        hover: hex(0xf2f2f2),
         active: hex(0xe1e2e8),
         line: hex(0xdfe0e5),
         line_strong: hex(0xd2d4db),
@@ -146,7 +147,7 @@ pub fn v2_light() -> Palette {
         accent: hex(0x3866e6),
         link: hex(0x2f5bd6),
         menu: hex(0xfbfbfc),
-        menu_hover: black().opacity(0.045),
+        menu_hover: hex(0xf2f2f2),
         menu_selected: black().opacity(0.065),
         menu_line: black().opacity(0.08),
         menu_shine: white().opacity(0.9),

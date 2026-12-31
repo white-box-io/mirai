@@ -135,8 +135,10 @@ impl RenderOnce for MenuItemElement {
                 // Mirai patch: the pointer's row is a lighter tint than the selected one, so two rows never look
                 // selected at once (a key moves the selection while the mouse rests on another row).
                 let ink = cx.theme().foreground;
+                // Mirai patch: in light mode the hovered row takes the theme's list hover (#f2f2f2).
+                let hover_fill = if cx.theme().mode.is_dark() { ink.opacity(0.03) } else { cx.theme().list_hover };
                 this.when(!self.selected, |this| {
-                    this.hover(|this| this.bg(ink.opacity(0.03)))
+                    this.hover(move |this| this.bg(hover_fill))
                 })
                 .when(self.selected, |this| this.bg(ink.opacity(0.06)).text_color(ink))
                 .when_some(self.on_click, |this, on_click| {
