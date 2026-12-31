@@ -21,12 +21,8 @@ use tokio::net::{TcpListener, TcpStream};
 
 pub use tools::{run_tool, tool_list};
 
-pub const INSTRUCTIONS: &str = "Mirai runs warm coding agents in workspaces, projects and threads. \
-agent_pick or agents_list -> task_start / task_batch (owns = files each worker may change) -> thread_wait -> \
-thread_read (checks, outsideOwnedFiles, fallbacks) -> review_list / thread_diff -> review_fix if something is wrong. \
-scorecard shows which workers do well. \
-projects_* and workspace manage the sidebar. settings_* change Mirai itself. \
-Workers you start report back to you: read them, then review_fix. Ask the user or the thread that started you when unsure.";
+pub const INSTRUCTIONS: &str = "Mirai's tools. Hand work to worker agents: agent_pick -> task_start (owns = files it may change) -> \
+thread_wait -> thread_diff -> review_fix. projects_* and settings_* manage Mirai. Ask the user when unsure.";
 
 /// For a thread another thread started: only what it needs to start, wait and report.
 const CHILD_INSTRUCTIONS: &str = "Mirai tools. Sub-tasks: task_start -> thread_wait -> thread_read / thread_diff -> review_fix. \

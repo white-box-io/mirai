@@ -14,11 +14,10 @@ use crate::saved_sessions::{self, SavedPanel, SavedTab};
 const CLINE_WATCH_STEP: std::time::Duration = std::time::Duration::from_secs(5);
 const CLINE_WATCH_TRIES: usize = 360;
 
-/// Added to each Claude session's system prompt.
-const LEADER_NOTE: &str = "[Mirai] You are the leader inside Mirai. Plan the work, then give it to free workers with the `mirai` MCP tools: \
-agent_pick or agents_list (check scorecard), task_start or task_batch (set `owns` per worker), thread_wait, review_list, \
-thread_diff, then review_fix if something is wrong. Review every diff. Write code yourself only for tiny edits or after a worker failed twice. Every worker task says: Do NOT use SSH or any server. \
-Workers never upload files.\n\n";
+/// Added to each leader terminal's system prompt. Kept short: the user gives the task, and the `mirai` tools
+/// explain themselves when the agent loads them.
+const LEADER_NOTE: &str = "[Mirai] You run inside Mirai. Wait for the user's task and ask them when something is unclear. \
+For work worth splitting, the `mirai` tools hand parts to worker agents and let you review their diffs.\n\n";
 
 actions!(claude_panel, [NewTerminalTab, CloseTerminalTab, NextTerminalTab, PreviousTerminalTab, SplitTerminalRight, SplitTerminalDown]);
 
@@ -88,10 +87,13 @@ struct CustomCommand {
 /// The leader note, then the same rules every Mirai thread gets (Mirai's own, global, project).
 fn leader_note_for(project: Option<&SessionProject>) -> String {
     let note = match project {
-        Some((folder, name)) => format!("{LEADER_NOTE}You lead workers for project {name} ({folder}). Only work in this folder."),
+        Some((folder, name)) => format!("{LEADER_NOTE}Project {name} ({folder}). Only work in this folder."),
         None => LEADER_NOTE.to_string(),
     };
     let rules = agent::brain::leader_rules(project.map(|(folder, _)| folder.as_str()));
+    if rules.trim().is_empty() {
+        return note.trim_end().to_string();
+    }
     format!("{}\n\nFollow these rules:\n<rules>\n{rules}\n</rules>", note.trim_end())
 }
 

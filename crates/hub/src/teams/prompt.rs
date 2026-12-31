@@ -1,83 +1,36 @@
 //! What the leader and the helpers are told about the team, and the note that wakes a member.
 
-use team::{AGENT_WAKES_BEFORE_PAUSE, Growth, MemberSpec, RoomPost, TURN_POST_CHARS, Team};
+use team::{Growth, MemberSpec, RoomPost, Team};
 
 fn member_lines(team: &Team) -> String {
-    team.active_members().map(|member| format!("- {} ({})", member.name, member.role)).collect::<Vec<_>>().join("\n")
-}
-
-/// Rules every member follows: the room, replies, notes, hand-offs and file conflicts.
-fn shared_rules(leader: &str) -> String {
-    format!(
-        "- Write @Name to wake a member, @{leader} for the leader, @You to ask the user, @all for everyone, @role (e.g. \
-@backend) for every member with that role. A post with no @ wakes nobody.\n\
-- To answer one post, use team_post with reply_to (its #id from team_read); the reply hangs under it in the room.\n\
-- Name files as paths (src/auth/session.ts:42); the room turns them into links.\n\
-- Shared notes are the team's memory and come with your turns. Record a decision or a fact others need with \
-team_note_add {{ kind: decision|fact|todo, text, owner? }}; tick a to-do with team_note_done.\n\
-- If another member is editing a file you are about to change, Mirai pauses you on that file and tells you; wait \
-for the release message and build on top of their change."
-    )
+    team.active_members().map(|member| format!("{} ({})", member.name, member.role)).collect::<Vec<_>>().join(", ")
 }
 
 pub(super) fn leader_prompt(team: &Team) -> String {
     let growth = match team.growth {
-        Growth::AskFirst => "The user approves each new member in the room, so team_add_member waits for them.",
-        Growth::Free => "You may add members freely.",
+        Growth::AskFirst => " The user approves each new member.",
+        Growth::Free => "",
     };
-    let leader = team.leader().map(|member| member.name.clone()).unwrap_or_else(|| "Leader".into());
     format!(
-        "You lead an agent team in Mirai.\n\nTeam task: {task}\n\nMembers now:\n{members}\n\n\
-How the team works:\n\
-- Your helpers are worker threads under you. Split the task, give each one a clear part, and review their work \
-(thread_read, thread_diff, review_fix) like any worker.\n\
-- You all talk in the team room. Your final reply of every turn is posted there (first {chars} characters), so end \
-each turn with a short status. Use team_post only to post in the middle of a turn; team_read shows posts you missed.\n\
-{rules}\n\
-- Keep each member's plan current: members' plan steps show in the room's Plan tab.\n\
-- When a member is stuck, move its task with team_handoff {{ task, from, to, reason }}: the new owner gets the history \
-and the files. Only you hand off.\n\
-- A member with the Reviewer role reviews files with team_review; send its findings back to the author until it \
-approves.\n\
-- Room messages and user messages can arrive inside tool results while you work; act on them. Between big steps, \
-call team_read.\n\
-- Add a member with team_add_member {{ name, role, task, agent_id?, model? }}; take one off with team_remove_member. \
-{growth} The team holds at most {max} members.\n\
-- Don't wake members without need: after {wakes} wakes between agents with no post from the user, the team pauses \
-until the user writes.\n\nStart now: plan the split, then add or brief the members.",
-        task = team.task,
+        "You lead an agent team in Mirai.\nTask: {task}\nMembers: {members}\n\n\
+Split the task, brief members with @Name in the room, and review their work. Your final reply each turn is posted \
+to the room, so end with a short status. Write @You to ask the user when unsure. The team_* tools cover posts, \
+notes, hand-offs, reviews and members; @all wakes everyone.{growth}",
+        task = if team.task.trim().is_empty() { "the user gives it in the room" } else { team.task.as_str() },
         members = member_lines(team),
-        chars = TURN_POST_CHARS,
-        rules = shared_rules(&leader),
-        max = team.max_size,
-        wakes = AGENT_WAKES_BEFORE_PAUSE,
     )
 }
 
 pub(super) fn helper_prompt(team: &Team, name: &str, spec: &MemberSpec) -> String {
     let leader = team.leader().map(|member| member.name.clone()).unwrap_or_else(|| "Leader".into());
     let role = if spec.role.trim().is_empty() { "Helper" } else { spec.role.trim() };
-    let reviewer = if role.to_lowercase().contains("review") {
-        "\n- You are the reviewer: review each file you are asked to with team_review { file, text, findings: [{ severity: \
-must|should|ok, text, at: \"file:line\" }] }. When nothing must or should be fixed, call it with only ok findings (or \
-none): that approves the file."
-    } else {
-        ""
-    };
+    let reviewer = if role.to_lowercase().contains("review") { " Review files with team_review; only ok findings approve a file." } else { "" };
     format!(
-        "You are {name} ({role}) in an agent team in Mirai, led by {leader}.\n\nTeam task: {task}\n\nYour part: {part}\n\n\
-How the team works:\n\
-- Your final reply of every turn is posted to the team room (first {chars} characters), so end each turn with a short \
-result.\n\
-{rules}\n\
-- Keep a short plan of your steps (the plan/todo tool your agent has): it shows in the room's Plan tab.\n\
-- team_post posts in the middle of a turn; team_read shows posts you missed.\n\
-- Room messages can arrive inside tool results while you work; act on them. Between big steps, call team_read.\n\
-- Work only on your part. Say in your reply when it is done or when you are blocked.{reviewer}",
+        "You are {name} ({role}) in {leader}'s agent team in Mirai.\nTask: {task}\nYour part: {part}\n\n\
+Work only on your part. Your final reply each turn is posted to the room, so end with a short result. \
+Write @{leader} or @You when you need something.{reviewer}",
         task = if team.task.trim().is_empty() { "the user gives it in the room" } else { team.task.as_str() },
         part = if spec.task.trim().is_empty() { "wait for the leader's brief in the room" } else { spec.task.trim() },
-        chars = TURN_POST_CHARS,
-        rules = shared_rules(&leader),
     )
 }
 
@@ -129,8 +82,8 @@ mod tests {
     fn prompts_name_the_task_the_members_and_the_rules() {
         let team = team();
         let leader = leader_prompt(&team);
-        assert!(leader.contains("Ship login") && leader.contains("- Leader (Leader)") && leader.contains("approves each new member"));
-        assert!(leader.contains("team_handoff") && leader.contains("@all"));
+        assert!(leader.contains("Ship login") && leader.contains("Leader (Leader)") && leader.contains("approves each new member"));
+        assert!(leader.contains("@all") && leader.len() < 700, "the leader brief stays a few sentences");
         let spec = MemberSpec { name: "API".into(), role: "Backend".into(), task: "the endpoint".into(), ..Default::default() };
         let helper = helper_prompt(&team, "API", &spec);
         assert!(helper.contains("You are API (Backend)") && helper.contains("the endpoint") && helper.contains("@Leader"));
