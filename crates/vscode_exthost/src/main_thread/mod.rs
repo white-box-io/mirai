@@ -5,6 +5,7 @@ pub mod commands;
 pub mod configuration;
 mod dispatch;
 pub mod secrets;
+pub mod services;
 pub mod storage;
 pub mod ui;
 pub mod file_search;

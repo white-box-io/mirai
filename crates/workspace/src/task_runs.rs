@@ -227,10 +227,15 @@ impl MiraiWindow {
         cx.notify();
     }
 
-    /// Runs the task with this label and the tasks it depends on, one after another.
+    /// Runs the task with this label and the tasks it depends on, one after another. Tasks extensions provide are
+    /// found too, and a tasks.json entry that configures one (`"type": "npm"`) runs that task with its settings.
     pub(crate) fn run_task_labelled(&mut self, label: &str, window: &mut Window, cx: &mut Context<Self>) {
         let folder = PathBuf::from(&self.project_root);
-        let (tasks, problems) = runner::load_tasks(&folder);
+        let (configured, problems) = runner::load_tasks(&folder);
+        let provided = crate::extension_tasks::provided();
+        let mut tasks: Vec<TaskConfig> = configured.iter().map(|task| crate::extension_tasks::resolved(task, &provided)).collect();
+        let more: Vec<TaskConfig> = provided.iter().filter(|task| !tasks.iter().any(|known| known.label == task.label)).cloned().collect();
+        tasks.extend(more);
         let Some(task) = tasks.iter().find(|task| task.label == label) else {
             window.push_notification(problems.first().cloned().unwrap_or_else(|| format!("No task named \"{label}\" in .vscode/tasks.json")), cx);
             return;
@@ -242,16 +247,27 @@ impl MiraiWindow {
                 return;
             }
         };
+        self.run_task_plan(label.to_string(), plan, window, cx);
+    }
+
+    /// Runs `plan` in order, as the run called `label`. Extensions hear when each task starts and ends.
+    pub(crate) fn run_task_plan(&mut self, label: String, plan: Vec<TaskConfig>, window: &mut Window, cx: &mut Context<Self>) {
+        let folder = PathBuf::from(&self.project_root);
         let file = self.editor_pane.read(cx).active_file_path().map(Path::to_path_buf);
         let variables = Variables { workspace_folder: folder, file };
+        if let [only] = plan.as_slice()
+            && runner::command_for(only, &variables).is_none()
+        {
+            self.explain_unrunnable_task(only, window, cx);
+            return;
+        }
         self.stop_task(cx);
         let runs = &mut self.task_runs;
         let generation = runs.generation;
-        runs.state = Some(RunState::Running(label.to_string()));
+        runs.state = Some(RunState::Running(label.clone()));
         runs.log = Some(OutputLog::new(LOG_LINES));
         runs.show_output = true;
         self.set_problems_open(true, cx);
-        let label = label.to_string();
         self.task_runs._run = Some(cx.spawn(async move |this, cx| {
             let registry = runner::registry();
             let last = plan.len().saturating_sub(1);
@@ -273,9 +289,12 @@ impl MiraiWindow {
                     cx.notify();
                     match RunningTask::start(&spec) {
                         Ok((process, events)) => {
+                            let process_id = process.id();
                             let process = Arc::new(Mutex::new(process));
                             runs.processes.push(process.clone());
-                            Some(Ok((process, events, OutputWatcher::new(matchers, &runs.problems))))
+                            let watcher = OutputWatcher::new(matchers, &runs.problems);
+                            this.report_task_started(task, process_id, cx);
+                            Some(Ok((process, events, watcher)))
                         }
                         Err(error) => Some(Err(format!("{}: {error}", spec.program))),
                     }
@@ -346,6 +365,7 @@ impl MiraiWindow {
                             None => format!("* The task \"{}\" ended.", task.label),
                         });
                     }
+                    this.report_task_ended(task, exit, cx);
                     cx.notify();
                     exit.is_none_or(|code| code == 0) || index == last
                 });

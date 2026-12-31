@@ -18,6 +18,7 @@ mod quick_input;
 mod quick_input_view;
 mod render;
 mod status_bar;
+pub mod tasks;
 mod webviews;
 pub mod when;
 mod workspace_edit;
@@ -61,6 +62,13 @@ pub enum ExtHostEvent {
     /// `workspace.applyEdit`: file operations are done; apply the text edits of `edit` (a WorkspaceEditDto)
     /// and answer with `ExtHost::answer_workspace_edit`.
     ApplyTextEdits { req: Option<u32>, edit: Value },
+    /// `tasks.fetchTasks`: answer `req` with `ExtHost::answer` and the `ITaskDTO`s (only of type `kind` when set).
+    FetchTasks { req: Option<u32>, kind: Option<String> },
+    /// `tasks.executeTask`: run `task` (an `ITaskDTO` or a `{ id, workspaceFolder }` handle), answer `req` with
+    /// `tasks::execution_dto`.
+    RunTask { req: Option<u32>, task: Value },
+    /// `TaskExecution.terminate`: stop the task with this id, then answer `req`.
+    StopTask { req: Option<u32>, id: String },
     /// Anything drawn changed (containers, status bar, notices): redraw.
     Changed,
 }
@@ -353,6 +361,7 @@ impl ExtHost {
             "MainThreadCommands" => self.handle_command_request(request, cx),
             "MainThreadBulkEdits" => self.handle_workspace_edit(request, cx),
             "MainThreadFileSystemEventService" => self.handle_file_watch_request(request, cx),
+            "MainThreadTask" => self.handle_task_request(request, cx),
             "MainThreadTextEditors" | "MainThreadDocuments" | "MainThreadWindow" | "MainThreadTerminalService" => self.handle_editor_request(request, cx),
             _ => self.reply(request.req, Value::Null),
         }

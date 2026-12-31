@@ -96,6 +96,7 @@ impl Session {
                 empty
             }
             ("MainThreadDiagnostics", _) => empty,
+            _ if super::services::handles(proxy) => self.handle_service(req, proxy, method, args),
             _ if goes_to_ui(proxy, method) => Some(self.forward_to_ui(req, proxy, method, args)),
             _ => None,
         }
@@ -120,7 +121,7 @@ impl Session {
         self.forward_to_ui(req, "MainThreadCommands", "$executeCommand", &forwarded)
     }
 
-    fn forward_to_ui(&mut self, req: u32, proxy: &'static str, method: &str, args: &[Arg]) -> Handled {
+    pub(crate) fn forward_to_ui(&mut self, req: u32, proxy: &'static str, method: &str, args: &[Arg]) -> Handled {
         let Some(sink) = self.main.ui.clone() else {
             // No window (the probe): every UI call answers `undefined`.
             return Handled::Reply(Reply::Empty);

@@ -17,6 +17,8 @@ pub struct ExtensionState {
     pub config: HashMap<String, Value>,
     /// `$registerTextContentProvider(handle, scheme)`: scheme by handle.
     pub content_providers: HashMap<u32, String>,
+    /// File systems, task providers and the other services extensions registered (`services/`).
+    pub services: super::services::Services,
     /// Bumped on every change, so the UI knows when to read again.
     pub version: u64,
 }
@@ -72,6 +74,7 @@ impl ExtensionState {
         self.commands.clear();
         self.context.clear();
         self.content_providers.clear();
+        self.services = Default::default();
         self.changed();
     }
 }

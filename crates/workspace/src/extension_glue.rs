@@ -182,7 +182,7 @@ impl MiraiWindow {
     }
 
     pub(crate) fn on_ext_host_event(&mut self, host: &Entity<ExtHost>, event: &ExtHostEvent, window: &mut Window, cx: &mut Context<Self>) {
-        if self.on_ext_terminal_event(event, window, cx) {
+        if self.on_ext_terminal_event(event, window, cx) || self.on_ext_task_event(host, event, window, cx) {
             return;
         }
         match event {
@@ -214,12 +214,14 @@ impl MiraiWindow {
                 }
             }
             ExtHostEvent::CreateTerminal { .. } | ExtHostEvent::TerminalSendText { .. } | ExtHostEvent::TerminalShow(_) | ExtHostEvent::TerminalDispose(_) => {}
+            ExtHostEvent::FetchTasks { .. } | ExtHostEvent::RunTask { .. } | ExtHostEvent::StopTask { .. } => {}
             ExtHostEvent::ApplyTextEdits { req, edit } => {
                 let applied = self.editor_pane.update(cx, |pane, cx| pane.apply_extension_edit(edit, window, cx));
                 host.read(cx).answer_workspace_edit(*req, applied);
             }
             ExtHostEvent::Changed => {
                 self.run_ext_test_hooks(cx);
+                self.refresh_extension_tasks_if_new(cx);
                 cx.notify();
             }
         }

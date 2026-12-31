@@ -25,8 +25,10 @@ impl MiraiWindow {
         self.open_quick_open(":", window, cx);
     }
 
-    /// "Run task…": the quick open box over the project's tasks.json tasks.
+    /// "Run task…": the quick open box over the project's tasks.json tasks and the tasks extensions provide (asked
+    /// for again now; the box lists what they gave last time).
     pub(crate) fn open_task_picker(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.refresh_extension_tasks(cx);
         self.open_quick_open(TASK_PREFIX, window, cx);
     }
 

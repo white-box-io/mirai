@@ -42,7 +42,14 @@ impl FileFinder {
         };
         let (tasks, problems) = vscode_tasks::run::load_tasks(root);
         self.task_problem = problems.into_iter().next();
-        let rows = vscode_tasks::run::picker_rows(&tasks).into_iter().map(|(label, detail, default_build)| TaskRow { label, detail, default_build }).collect();
+        let mut rows: Vec<TaskRow> = vscode_tasks::run::picker_rows(&tasks).into_iter().map(|(label, detail, default_build)| TaskRow { label, detail, default_build }).collect();
+        // Tasks extensions provide (npm, Maven, ...), after the project's own; a tasks.json entry that configures one
+        // already stands for it.
+        let provided = crate::extension_tasks::provided();
+        let provided: Vec<_> = provided.into_iter().filter(|task| !tasks.iter().any(|known| known.label == task.label || known.configures_task(task))).collect();
+        for (label, detail, _) in vscode_tasks::run::picker_rows(&provided) {
+            rows.push(TaskRow { label, detail, default_build: false });
+        }
         self.tasks = Some(rows);
     }
 
