@@ -15,7 +15,7 @@ pub const INSTRUCTIONS: &str = "mirai-brain knows this project: every file, what
 what uses it, what changes with it, and what other agents learned about it. It stays up to date while agents work. \
 Use it to save steps, never to add them, and ask in batches (queries, names, paths) so one call answers several questions: brain_find instead of grep or glob, brain_code instead of reading a whole file \
 for one definition, brain_file for a big or unfamiliar file, brain_related before you change something others depend on. \
-The first message usually holds the overview already, so call brain_overview only if it is missing. If a tool lacks the \
+Call brain_overview once when you need the big picture of an unfamiliar project. If a tool lacks the \
 answer, carry on with your own tools. When you learn something another agent would want (what a file is for, a trap, a rule of this \
 code), save it with brain_note: one line, in your own words.";
 
@@ -39,7 +39,7 @@ pub fn schemas() -> Vec<Value> {
     vec![
         tool(
             "brain_overview",
-            "The project at a glance: size, languages, every package or main folder with what it is for, files agents are working on this week and their newest notes. Your first message usually holds it already; call it only if not, instead of listing folders or reading READMEs.",
+            "The project at a glance: size, languages, every package or main folder with what it is for, files agents are working on this week and their newest notes. Call it once when the project is new to you, instead of listing folders or reading READMEs.",
             &[],
             json!({ "folder": folder(), "budget": number("Size in tokens (default 2500, 300 to 8000)") }),
         ),

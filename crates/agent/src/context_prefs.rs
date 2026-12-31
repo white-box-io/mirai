@@ -7,8 +7,9 @@ pub const MIN_REPO_MAP_BUDGET: u32 = 500;
 pub const MAX_REPO_MAP_BUDGET: u32 = 4000;
 pub const DEFAULT_TOOL_OUTPUT_TOKENS: u32 = 2000;
 
+/// Off by default: the overview cost about 1,500 tokens on every new thread, and agents can ask for it.
 pub fn repo_map_enabled() -> bool {
-    !load_preferences().repo_map_off
+    load_preferences().repo_map_on
 }
 
 pub fn repo_map_budget() -> u32 {
@@ -85,7 +86,7 @@ pub fn set_brain_side_open(open: bool) {
 
 pub fn set_repo_map_enabled(enabled: bool) {
     let mut preferences = load_preferences();
-    preferences.repo_map_off = !enabled;
+    preferences.repo_map_on = enabled;
     save_preferences(&preferences);
 }
 

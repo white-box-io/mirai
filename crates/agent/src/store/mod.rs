@@ -100,9 +100,12 @@ pub struct Preferences {
     /// Keep agents ready is on unless this is set (a new default-on switch).
     #[serde(default)]
     pub keep_agents_ready_off: bool,
-    /// "Attach project outline to new threads" is on unless this is set.
+    /// Older switch, no longer read: the outline used to be on by default.
     #[serde(default)]
     pub repo_map_off: bool,
+    /// "Attach project outline to new threads": off unless set, since agents call brain_overview when they need it.
+    #[serde(default)]
+    pub repo_map_on: bool,
     /// Re-attached files go out in full (no diffs) when set.
     #[serde(default)]
     pub delta_off: bool,
