@@ -2,38 +2,54 @@
 //! A starter fills the message box and focuses it; it never sends.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::v_flex;
+use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::*;
 use ui::kit::tokens;
 
 use crate::MiraiWindow;
 
-const STARTERS: [(&str, &str); 4] = [
-    ("Explain this project", "Explain this project: what it does, how it is structured, and where to start reading."),
-    ("Find bugs in the open file", "Read the file I have open in the editor and look for bugs. Explain each one and suggest a fix."),
-    ("Write tests", "Write tests for the code I am working on. Cover the normal case and the edge cases."),
-    ("Review my changes", "Review my uncommitted changes. Point out bugs, risks and missing tests."),
+const STARTERS: [(&str, &str, &str); 4] = [
+    ("file-code", "Explain this project", "Explain this project: what it does, how it is structured, and where to start reading."),
+    ("search", "Find bugs in the open file", "Read the file I have open in the editor and look for bugs. Explain each one and suggest a fix."),
+    ("check", "Write tests", "Write tests for the code I am working on. Cover the normal case and the edge cases."),
+    ("pull-request", "Review my changes", "Review my uncommitted changes. Point out bugs, risks and missing tests."),
 ];
 
 impl MiraiWindow {
+    /// The starter prompts as a 2 x 2 grid of equal buttons, each with its icon.
     pub(crate) fn render_starter_chips(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let palette = ::theme::palette(cx);
-        let chips = STARTERS.iter().enumerate().map(|(index, (label, prompt))| {
-            let prompt = *prompt;
-            Button::new(SharedString::from(format!("starter-chip-{index}")))
-                .ghost()
-                .w_full()
-                .h(px(30.))
-                .rounded(tokens::radius_md())
-                .bg(palette.raised)
-                .border_1()
-                .border_color(palette.line)
-                .text_color(palette.text_soft)
-                .hover(move |chip| chip.bg(palette.hover).text_color(palette.text))
-                .label(*label)
-                .on_click(cx.listener(move |this, _, window, cx| this.set_composer_text(prompt.to_string(), window, cx)))
-        });
-        v_flex().w_full().max_w(px(320.)).gap(px(4.)).children(chips)
+        let mut chips: Vec<AnyElement> = STARTERS
+            .iter()
+            .enumerate()
+            .map(|(index, (icon, label, prompt))| {
+                let prompt = *prompt;
+                Button::new(SharedString::from(format!("starter-chip-{index}")))
+                    .ghost()
+                    .flex_1()
+                    .min_w_0()
+                    .h(px(40.))
+                    .px(px(12.))
+                    .justify_start()
+                    .rounded(tokens::radius_lg())
+                    .bg(palette.raised)
+                    .border_1()
+                    .border_color(palette.line)
+                    .text_color(palette.text_soft)
+                    .hover(move |chip| chip.bg(palette.hover).text_color(palette.text))
+                    .icon(ui::mirai_icon(icon))
+                    .label(*label)
+                    .on_click(cx.listener(move |this, _, window, cx| this.set_composer_text(prompt.to_string(), window, cx)))
+                    .into_any_element()
+            })
+            .collect();
+        let second = chips.split_off(2);
+        v_flex()
+            .w_full()
+            .max_w(px(460.))
+            .gap(px(8.))
+            .child(h_flex().w_full().gap(px(8.)).children(chips))
+            .child(h_flex().w_full().gap(px(8.)).children(second))
     }
 
     /// Title, one muted line, and the starter prompts.

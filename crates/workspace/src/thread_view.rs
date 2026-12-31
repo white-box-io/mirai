@@ -7,7 +7,7 @@ use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
 use gpui_kit::*;
 use ui::kit::shell::tabs::tab_row;
 
-use crate::{MiraiWindow, short_folder_name};
+use crate::MiraiWindow;
 
 #[path = "thread_changes.rs"]
 mod thread_changes;
@@ -194,10 +194,9 @@ impl MiraiWindow {
     }
 
     fn render_welcome(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let (agent_name, folder) = {
+        let has_agent = {
             let hub = self.hub.read();
-            let agent_name = (hub.default_agent < hub.pool.agent_count()).then(|| hub.agent_name(hub.default_agent));
-            (agent_name, hub.working_folder.clone())
+            hub.default_agent < hub.pool.agent_count()
         };
         let backdrop_settings = crate::empty_chat_backdrop::BackdropSettings::load();
         let backdrop = backdrop_settings.empty_enabled.then(|| crate::empty_chat_backdrop::empty_chat_backdrop_with(backdrop_settings, cx));
@@ -208,12 +207,10 @@ impl MiraiWindow {
             .gap_2()
             .child(crate::mirai_mark::mirai_mark(px(44.), cx).opacity(0.8))
             .child(div().text_size(ui::kit::tokens::text_ui_xl(cx)).font_weight(FontWeight::SEMIBOLD).child("Mirai"))
-            .child(div().text_size(ui::kit::tokens::text_ui(cx)).text_color(theme.muted_foreground).child("Save memory. Work more."))
-            .child(div().text_size(ui::kit::tokens::text_ui(cx)).text_color(theme.muted_foreground).child(match agent_name {
-                Some(agent_name) => format!("Type below to start a thread on {agent_name} in {}.", short_folder_name(&folder)),
-                None => "No agent accounts yet. Add one in Settings → Accounts.".to_string(),
-            }))
-            .child(div().pt_2().child(starter_chips));
+            .child(div().text_size(ui::kit::tokens::text_ui(cx)).text_color(theme.muted_foreground).child("Agents that remember your project."))
+            // The message box already shows the model and the project, so only the no-account case needs a line.
+            .children((!has_agent).then(|| div().text_size(ui::kit::tokens::text_ui(cx)).text_color(theme.muted_foreground).child("No agent accounts yet. Add one in Settings → Accounts.")))
+            .child(div().pt(px(16.)).w_full().flex().justify_center().child(starter_chips));
         v_flex()
             .relative()
             .flex_1()
