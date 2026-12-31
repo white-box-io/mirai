@@ -117,6 +117,8 @@ impl ExtHost {
     fn run_built_in(&mut self, id: &str, args: &[Value], cx: &mut Context<Self>) {
         let arg = |index: usize| args.get(index).cloned().unwrap_or(Value::Null);
         match id {
+            // `vscode.openWith(uri, viewType)`: a custom editor an extension brings (a flow designer, an image editor).
+            "vscode.openWith" if self.open_with_custom_editor(&arg(0), &arg(1), cx) => {}
             "vscode.open" | "vscode.openWith" => self.open_uri(&arg(0), false, cx),
             "revealFileInOS" => {
                 if let Some(path) = file_path(&arg(0)) {

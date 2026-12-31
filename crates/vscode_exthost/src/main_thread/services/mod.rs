@@ -2,6 +2,7 @@
 //! files beside this one). The session thread keeps what they register in `Services`, which the window reads through
 //! `ExtensionState::services`; calls only the window can answer go to the UI sink.
 
+pub mod custom_editors;
 pub mod debug;
 pub mod file_system;
 pub mod tasks;
@@ -33,6 +34,10 @@ pub struct Services {
     pub debug_adapter_factories: BTreeMap<u32, String>,
     /// Test controllers, their tests and the results of their runs.
     pub tests: testing::TestModel,
+    /// `registerCustomEditorProvider`: the provider by view type.
+    pub custom_editors: custom_editors::Providers,
+    /// Custom documents with unsaved edits (`custom_editors::document_key`).
+    pub custom_editor_dirty: custom_editors::Dirty,
 }
 
 impl Services {
@@ -44,7 +49,7 @@ impl Services {
 
 /// The proxies whose calls `Session::handle_service` takes.
 pub fn handles(proxy: &str) -> bool {
-    matches!(proxy, "MainThreadFileSystem" | "MainThreadTask" | "MainThreadDebugService" | "MainThreadTesting")
+    matches!(proxy, "MainThreadFileSystem" | "MainThreadTask" | "MainThreadDebugService" | "MainThreadTesting" | "MainThreadCustomEditors")
 }
 
 impl Session {
@@ -55,6 +60,7 @@ impl Session {
             "MainThreadTask" => self.handle_task(req, method, args),
             "MainThreadDebugService" => self.handle_debug(req, method, args),
             "MainThreadTesting" => self.handle_testing(req, method, args),
+            "MainThreadCustomEditors" => self.handle_custom_editors(req, method, args),
             _ => None,
         }
     }

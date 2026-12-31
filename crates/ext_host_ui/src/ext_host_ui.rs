@@ -9,6 +9,7 @@
 mod commands;
 pub mod config;
 pub mod contributions;
+pub mod custom_editors;
 pub mod debug;
 mod editors;
 mod file_watch;
