@@ -69,10 +69,10 @@ const FONTS: [&[u8]; 8] = [
 ];
 pub const UI_FONT: &str = "Onest";
 pub const CODE_FONT: &str = "JetBrains Mono";
-/// Editor text size.
-pub const CODE_FONT_SIZE: f32 = 13.;
-/// Editor line height as a multiple of the text size: 22 px at 13.
-pub const CODE_LINE_HEIGHT: f32 = 22. / 13.;
+/// Editor text size until one is chosen in Settings: 15, like the owner's VS Code.
+pub const CODE_FONT_SIZE: f32 = 15.;
+/// Editor line height as a multiple of the text size: 1.4, 21 px at 15, like the owner's VS Code.
+pub const CODE_LINE_HEIGHT: f32 = 1.4;
 
 /// Themes change colours only; these never come from a theme file.
 const BASE_FONT_SIZE: f32 = 13.;
