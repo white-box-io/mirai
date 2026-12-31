@@ -11,7 +11,7 @@ use ui::kit::team_pieces::team_tones;
 
 use super::NewTeamPage;
 use crate::agent_team::icon;
-use crate::todo_agent::{agent_options, model_options};
+use crate::todo_agent::{agent_options, all_model_options, model_options};
 
 impl NewTeamPage {
     /// `helper` None = the leader row.
@@ -68,20 +68,15 @@ impl NewTeamPage {
             Some(index) => &self.helpers[index],
             None => &self.leader,
         };
-        let accounts = agent_options(&self.hub);
-        let choices: Vec<(String, String, String)> = accounts
-            .iter()
-            .flat_map(|(agent_id, account)| {
-                let models = model_options(&self.hub, agent_id);
-                std::iter::once((agent_id.clone(), String::new(), format!("{account} · default"))).chain(models.into_iter().map(move |(model_id, model)| (agent_id.clone(), model_id, format!("{account} · {model}"))))
-            })
-            .collect();
-        let label = if row.model.is_empty() {
-            accounts.iter().find(|(agent_id, _)| *agent_id == row.agent_id).map(|(_, account)| account.clone()).unwrap_or_else(|| "Best free".into())
+        // Only the label is worked out on every draw; the full list is built when the menu opens.
+        let label = if row.agent_id.is_empty() {
+            "Best free".to_string()
+        } else if row.model.is_empty() {
+            agent_options(&self.hub).into_iter().find(|(agent_id, _)| *agent_id == row.agent_id).map(|(_, account)| account).unwrap_or_else(|| "Best free".into())
         } else {
             model_options(&self.hub, &row.agent_id).into_iter().find(|(model_id, _)| *model_id == row.model).map(|(_, model)| model).unwrap_or_else(|| row.model.clone())
         };
-        let (view, picked) = (cx.entity(), (row.agent_id.clone(), row.model.clone()));
+        let (view, picked, hub) = (cx.entity(), (row.agent_id.clone(), row.model.clone()), self.hub.clone());
         let id = SharedString::from(format!("team-role-model-{}", helper.map_or("leader".to_string(), |index| index.to_string())));
         Button::new(id).outline().small().label(label).dropdown_menu(move |menu, _, _| {
             let pick = |label: String, agent_id: String, model: String| {
@@ -102,8 +97,11 @@ impl NewTeamPage {
                 })
             };
             let mut menu = ui::picker_menu(menu).item(pick("Best free account".into(), String::new(), String::new()));
-            for (agent_id, model, label) in &choices {
-                menu = menu.item(pick(label.clone(), agent_id.clone(), model.clone()));
+            for (agent_id, account, models) in all_model_options(&hub) {
+                menu = menu.item(pick(format!("{account} · default"), agent_id.clone(), String::new()));
+                for (model_id, model) in models {
+                    menu = menu.item(pick(format!("{account} · {model}"), agent_id.clone(), model_id));
+                }
             }
             menu
         })

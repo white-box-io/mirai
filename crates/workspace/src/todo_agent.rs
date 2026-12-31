@@ -42,6 +42,31 @@ pub(crate) fn model_options(hub: &HubHandle, agent_id: &str) -> Vec<(String, Str
     models
 }
 
+/// Every account's models in one pass over the threads, in account order: (agent id, account, [(model id, model)]).
+pub(crate) fn all_model_options(hub: &HubHandle) -> Vec<(String, String, Vec<(String, String)>)> {
+    let accounts = agent_options(hub);
+    let hub = hub.read();
+    let mut by_agent: std::collections::HashMap<String, Vec<(String, String)>> = std::collections::HashMap::new();
+    for thread in hub.threads.iter() {
+        if thread.models.is_empty() {
+            continue;
+        }
+        let models = by_agent.entry(hub.pool.agent(thread.agent_index).spec.id.clone()).or_default();
+        for model in &thread.models {
+            if !models.iter().any(|(id, _)| *id == model.0) {
+                models.push(model.clone());
+            }
+        }
+    }
+    accounts
+        .into_iter()
+        .map(|(agent_id, account)| {
+            let models = by_agent.remove(&agent_id).unwrap_or_default();
+            (agent_id, account, models)
+        })
+        .collect()
+}
+
 impl TodoView {
     fn save_choice(&mut self, choice: TodoAgentChoice, cx: &mut Context<Self>) {
         let mut preferences = agent::store::load_preferences();
