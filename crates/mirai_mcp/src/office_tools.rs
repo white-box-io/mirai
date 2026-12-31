@@ -243,10 +243,18 @@ fn run_blocking(name: &str, arguments: &Value) -> Result<Value> {
             let token = text_argument("token").context("token is required")?;
             let asked_by = text_argument("asked_by").unwrap_or_else(|| "An agent".into());
             let ask_user = !agent::store::load_preferences().upload_without_asking;
-            let (connection, to_upload) = office::upload_gate::request(&connection, &token, &files(arguments), &asked_by, ask_user)?;
-            let results = office::remote::upload_files(&connection, &to_upload)?;
-            office::upload_gate::log_upload(&connection, &asked_by, if ask_user { "approved by you" } else { "sent without asking (your setting)" }, &results);
-            Ok(json!({ "project": connection.name, "files": results }))
+            let thread = text_argument("asked_by_thread");
+            let approved = office::upload_gate::request(&connection, &token, &files(arguments), &asked_by, thread.as_deref(), ask_user)?;
+            let mut results = Vec::new();
+            // Each file reaches the chat card as soon as it is done.
+            let sent = office::remote::upload_files_each(&approved.connection, &approved.files, false, |result| {
+                office::upload_gate::file_done(approved.id, &result);
+                results.push(result);
+            });
+            office::upload_gate::finished(approved.id);
+            office::upload_gate::log_upload(&approved.connection, &asked_by, if ask_user { "approved by you" } else { "sent without asking (your setting)" }, &results);
+            sent?;
+            Ok(json!({ "project": approved.connection.name, "files": results }))
         }
         "office_upload_queue" => Ok(json!({ "project": connection.name, "queued": office::upload_list::queue_add(&connection, &files(arguments))? })),
         "office_diff" => {

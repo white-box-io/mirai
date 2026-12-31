@@ -139,6 +139,11 @@ async fn handle_connection(mut stream: TcpStream, hub: HubHandle) -> Result<()> 
     if let Some(arguments) = params.get_mut("arguments").and_then(Value::as_object_mut).filter(|_| is_upload) {
         let asked_by = if access.parentless { "A thread you started" } else { "A worker thread" };
         arguments.insert("asked_by".into(), json!(asked_by));
+        // The asking thread's chat shows the plan as a card. Set here, never taken from the agent.
+        match caller_thread.as_deref() {
+            Some(thread) => arguments.insert("asked_by_thread".into(), json!(thread)),
+            None => arguments.remove("asked_by_thread"),
+        };
     }
     let reply = match method {
         "initialize" => {

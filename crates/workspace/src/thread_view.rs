@@ -17,6 +17,8 @@ mod thread_edit_card;
 mod thread_empty_state;
 #[path = "thread_snapshot_cache.rs"]
 mod thread_snapshot_cache;
+#[path = "upload_card.rs"]
+mod upload_card;
 
 /// Everything the view needs from the thread, copied out of the hub.
 pub(crate) struct ThreadSnapshot {

@@ -1,4 +1,5 @@
-//! An agent's upload waits here for the user: each new plan from `office::upload_gate` opens one dialog.
+//! An agent's upload waits for the user. A plan from a known thread is a card in that thread's chat
+//! (`thread_view::upload_card`); only a plan with no thread opens this dialog.
 //! Upload approves it; Cancel, Escape or closing refuses it (the agent is told nothing was sent).
 
 use gpui_kit::component::button::ButtonVariants as _;
@@ -33,11 +34,25 @@ fn plan_row(row: &PlanRow, cx: &App) -> Div {
 }
 
 impl MiraiWindow {
-    /// Opens a dialog for every plan not shown yet. Called on each hub change (at least twice a second).
+    /// A new plan from a known thread is a card in that thread's chat (`upload_card`); when that thread is not the
+    /// open one, a notice says where it waits. A plan with no thread gets this dialog. Called on each hub change
+    /// (at least twice a second).
     pub(crate) fn show_upload_approvals(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         for plan in office::upload_gate::waiting() {
-            if self.shown_upload_approvals.insert(plan.id) {
-                open_approval_dialog(plan, window, cx);
+            if !self.shown_upload_approvals.insert(plan.id) {
+                continue;
+            }
+            let thread_title = plan.thread.as_deref().and_then(|thread_id| self.hub.read().thread(thread_id).map(|thread| thread.title.clone()));
+            let card_in_view = plan.thread.as_deref() == self.selected_thread.as_deref() && self.page == crate::Page::Thread;
+            match (thread_title, card_in_view) {
+                (Some(_), true) => agent::sounds::play(agent::sounds::Sound::ApprovalNeeded),
+                (Some(title), false) => {
+                    agent::sounds::play(agent::sounds::Sound::ApprovalNeeded);
+                    let files = plan.rows.iter().filter(|row| row.action != PlanAction::Skip).count();
+                    self.hub.read_notice(format!("Upload of {files} file(s) waits for your OK in {title}"));
+                    cx.notify();
+                }
+                (None, _) => open_approval_dialog(plan, window, cx),
             }
         }
     }

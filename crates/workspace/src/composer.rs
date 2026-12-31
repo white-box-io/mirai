@@ -57,6 +57,8 @@ impl MiraiWindow {
         let commands = self.matching_commands(cx);
         let permission = thread.and_then(|thread| Some((thread.pending_permission.as_ref()?, mmwm::data::projects::project_name(&self.hub.read(), &thread.cwd))));
         let permission = permission.map(|(request, project)| thread_extras::render_permission(request, &project, Self::answer_permission, Self::allow_always, cx));
+        // An agent's upload asks here, like a permission: a card, not a dialog.
+        let upload_cards = thread.map(|thread| self.render_upload_cards(thread, cx)).unwrap_or_default();
         let has_text = !self.composer.read(cx).value().trim().is_empty();
         let routing_state = thread.map(|thread| (thread.id.clone(), thread.smart_routing));
         let send = composer_kit::send_button("send-or-stop", running, has_text, cx).on_click(cx.listener(move |this, _, window, cx| match (running, thread_id.clone()) {
@@ -104,6 +106,7 @@ impl MiraiWindow {
                 .max_w(ui::synara::CHAT_MAX_WIDTH)
                 .mx_auto()
                 .gap_1()
+                .children(upload_cards)
                 .children(permission)
                 .children(went_back)
                 .children(paused_chains)

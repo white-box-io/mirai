@@ -10,6 +10,10 @@ use crate::thread_extras;
 
 impl MiraiWindow {
     pub(crate) fn on_composer_enter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // Empty box and an upload waiting in this thread: Enter uploads, as the card's key hint says.
+        if self.answer_upload_by_key(true, cx) {
+            return;
+        }
         let commands = self.matching_commands(cx);
         let text = self.composer.read(cx).value().to_string();
         match thread_extras::completion_text(&commands, self.command_highlight, &text) {
@@ -28,7 +32,8 @@ impl MiraiWindow {
         let recalled = match key {
             "up" => composer_drafts::recall_older(&thread_key, &text),
             "down" => composer_drafts::recall_newer(&thread_key, &text),
-            "escape" => return self.stop_running_reply(&text),
+            // Esc refuses a waiting upload before it would stop the reply (the agent waits on that answer).
+            "escape" => return self.answer_upload_by_key(false, cx) || self.stop_running_reply(&text),
             _ => return false,
         };
         let Some(recalled) = recalled else { return false };
