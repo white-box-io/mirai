@@ -5,6 +5,7 @@
 pub mod debug;
 pub mod file_system;
 pub mod tasks;
+pub mod testing;
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -30,6 +31,8 @@ pub struct Services {
     pub debug_config_providers: BTreeMap<u32, debug::DebugConfigProvider>,
     /// `registerDebugAdapterDescriptorFactory`: the debug type by the factory's handle.
     pub debug_adapter_factories: BTreeMap<u32, String>,
+    /// Test controllers, their tests and the results of their runs.
+    pub tests: testing::TestModel,
 }
 
 impl Services {
@@ -41,7 +44,7 @@ impl Services {
 
 /// The proxies whose calls `Session::handle_service` takes.
 pub fn handles(proxy: &str) -> bool {
-    matches!(proxy, "MainThreadFileSystem" | "MainThreadTask" | "MainThreadDebugService")
+    matches!(proxy, "MainThreadFileSystem" | "MainThreadTask" | "MainThreadDebugService" | "MainThreadTesting")
 }
 
 impl Session {
@@ -51,6 +54,7 @@ impl Session {
             "MainThreadFileSystem" => self.handle_file_system(req, method, args),
             "MainThreadTask" => self.handle_task(req, method, args),
             "MainThreadDebugService" => self.handle_debug(req, method, args),
+            "MainThreadTesting" => self.handle_testing(req, method, args),
             _ => None,
         }
     }

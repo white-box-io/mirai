@@ -89,7 +89,7 @@ fn format_duration(ms: u64) -> String {
 }
 
 fn run_target_for(node: &TestNode) -> RunTarget {
-    if node.kind == TestKind::Test || node.id.starts_with("rust-suite:") || node.file.is_empty() {
+    if node.kind == TestKind::Test || node.id.starts_with("rust-suite:") || node.id.starts_with("ext:") || node.file.is_empty() {
         RunTarget::Test(node.id.clone())
     } else {
         RunTarget::File(node.file.clone())

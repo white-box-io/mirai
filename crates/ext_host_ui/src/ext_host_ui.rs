@@ -20,6 +20,7 @@ mod quick_input_view;
 mod render;
 mod status_bar;
 pub mod tasks;
+pub mod testing;
 mod webviews;
 pub mod when;
 mod workspace_edit;

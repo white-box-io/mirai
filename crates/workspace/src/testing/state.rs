@@ -273,10 +273,12 @@ impl MiraiWindow {
         if self.testing.running {
             return;
         }
+        self.ext_host.read(cx).refresh_extension_tests();
         self.start_discover(true, cx);
     }
 
     pub(crate) fn stop_tests(&mut self, cx: &mut Context<Self>) {
+        self.stop_extension_tests(cx);
         if self.testing.stop() {
             cx.notify();
         }
@@ -307,6 +309,7 @@ impl MiraiWindow {
                 this.testing.nodes = discovery.nodes;
                 this.testing.problems = discovery.problems;
                 this.testing.collapsed_failures.clear();
+                this.remerge_extension_tests(cx);
                 this.refresh_test_marks(cx);
                 cx.notify();
             });
@@ -314,6 +317,9 @@ impl MiraiWindow {
     }
 
     pub(crate) fn start_run(&mut self, target: RunTarget, cx: &mut Context<Self>) {
+        if self.run_extension_tests_for(&target, cx) {
+            return;
+        }
         if self.testing.running {
             return;
         }

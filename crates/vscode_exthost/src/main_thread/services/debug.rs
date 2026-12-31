@@ -168,14 +168,15 @@ pub fn start_adapter(linked: &Linked, config: &Value, folder: &Path, on_event: R
     };
     let mut config = config.clone();
     for (handle, _) in providers.iter().filter(|(_, provider)| provider.resolves) {
-        config = match call(linked, "ExtHostDebugService", "$resolveDebugConfiguration", json!([handle, folder_uri, config, null]), RESOLVE_TIMEOUT)? {
+        // The host adds the cancellation token itself (a call is cancellable).
+        config = match call(linked, "ExtHostDebugService", "$resolveDebugConfiguration", json!([handle, folder_uri, config]), RESOLVE_TIMEOUT)? {
             Value::Null => return Ok(None),
             resolved => resolved,
         };
     }
     config = call(linked, "ExtHostDebugService", "$substituteVariables", json!([folder_uri, config]), RESOLVE_TIMEOUT)?;
     for (handle, _) in providers.iter().filter(|(_, provider)| provider.resolves_substituted) {
-        config = match call(linked, "ExtHostDebugService", "$resolveDebugConfigurationWithSubstitutedVariables", json!([handle, folder_uri, config, null]), RESOLVE_TIMEOUT)? {
+        config = match call(linked, "ExtHostDebugService", "$resolveDebugConfigurationWithSubstitutedVariables", json!([handle, folder_uri, config]), RESOLVE_TIMEOUT)? {
             Value::Null => return Ok(None),
             resolved => resolved,
         };

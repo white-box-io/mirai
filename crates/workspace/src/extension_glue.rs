@@ -223,6 +223,7 @@ impl MiraiWindow {
             ExtHostEvent::Changed => {
                 self.run_ext_test_hooks(cx);
                 self.refresh_extension_tasks_if_new(cx);
+                self.merge_extension_tests(cx);
                 cx.notify();
             }
         }
