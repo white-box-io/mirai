@@ -96,21 +96,15 @@ pub fn workspace_data(folders: &[PathBuf]) -> Value {
     data
 }
 
-/// `getSingleFolderWorkspaceIdentifier`: MD5 of the path and the folder's birth time in milliseconds, so a folder
-/// created again gets new workspace storage. Several folders: MD5 of their paths, one per line.
+/// `getSingleFolderWorkspaceIdentifier` of the first folder (the open project): MD5 of the path and the folder's
+/// birth time in milliseconds, so a folder created again gets new workspace storage. The other folders are projects
+/// where agents and terminals work (`paths::ide`); they come and go, so they must not move the project's storage.
 pub fn workspace_id(folders: &[PathBuf]) -> String {
     use md5::Digest;
-    let digest = match folders {
-        [folder] => {
-            let birth_time = std::fs::metadata(folder).and_then(|metadata| metadata.created()).ok();
-            let millis = birth_time.and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok()).map(|age| age.as_millis().to_string());
-            md5::Md5::new().chain_update(folder.to_string_lossy().as_bytes()).chain_update(millis.unwrap_or_default()).finalize()
-        }
-        folders => {
-            let joined: Vec<String> = folders.iter().map(|folder| folder.to_string_lossy().to_lowercase()).collect();
-            md5::Md5::new().chain_update(joined.join("\n").as_bytes()).finalize()
-        }
-    };
+    let Some(folder) = folders.first() else { return String::new() };
+    let birth_time = std::fs::metadata(folder).and_then(|metadata| metadata.created()).ok();
+    let millis = birth_time.and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok()).map(|age| age.as_millis().to_string());
+    let digest = md5::Md5::new().chain_update(folder.to_string_lossy().as_bytes()).chain_update(millis.unwrap_or_default()).finalize();
     digest.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
@@ -135,9 +129,9 @@ mod tests {
     }
 
     #[test]
-    fn several_folders_have_a_stable_id() {
-        let folders = [PathBuf::from("A"), PathBuf::from("b")];
-        assert_eq!(workspace_id(&folders), workspace_id(&[PathBuf::from("a"), PathBuf::from("B")]));
+    fn extra_folders_keep_the_project_id() {
+        let project = std::env::temp_dir();
+        assert_eq!(workspace_id(&[project.clone(), PathBuf::from("other")]), workspace_id(&[project]));
     }
 
     #[test]

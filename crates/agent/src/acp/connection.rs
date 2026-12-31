@@ -98,6 +98,8 @@ pub(super) fn start_process(spec: &AgentSpec) -> Result<(u32, AgentInput, AgentO
     let mut command = Command::new(&spec.command);
     command
         .args(&spec.args)
+        // A Claude this agent runs connects to Mirai's editor, not a VS Code that happens to be open (`paths::ide`).
+        .envs(paths::ide::agent_env())
         .envs(spec.environment.iter().cloned())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -323,6 +325,7 @@ impl AcpConnection {
         }
         let mcp_servers = self.session_mcp_servers(cwd, caller);
         let params = json!({ "sessionId": session_id, "cwd": cwd, "mcpServers": mcp_servers, "_meta": only_mirai_mcp_servers() });
+        paths::ide::note_folder(cwd);
         let reply = self.request_within("session/load", params, Some(OPEN_SESSION_TIMEOUT)).await?;
         let mut info = acp_session_info(&reply);
         info.session_id = session_id.to_string();
@@ -332,6 +335,8 @@ impl AcpConnection {
 
     /// Like `new_session`, with the MCP server list given (ACP `mcpServers` shape).
     pub async fn new_session_with_servers(&self, cwd: &str, mcp_servers: Value, caller: &MiraiCaller) -> Result<SessionInfo> {
+        // Before the agent starts Claude: the window adds this project to the folders Claude matches editors by.
+        paths::ide::note_folder(cwd);
         match self.protocol {
             Protocol::Acp => {
                 let params = json!({ "cwd": cwd, "mcpServers": mcp_servers, "_meta": only_mirai_mcp_servers() });
@@ -521,6 +526,7 @@ impl AcpConnection {
         if self.protocol != Protocol::Acp {
             return Err(anyhow!("resume is only supported over ACP"));
         }
+        paths::ide::note_folder(cwd);
         let resume = self.request("session/resume", json!({ "sessionId": session_id, "cwd": cwd }));
         let reply = tokio::time::timeout(RESUME_TIMEOUT, resume).await.map_err(|_| anyhow!("the agent did not resume the session within 60 s"))??;
         self.remember_session_folder(session_id, cwd);

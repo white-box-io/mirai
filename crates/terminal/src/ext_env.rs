@@ -31,6 +31,9 @@ pub fn set_extension_env(extension: &str, rules: Vec<EnvRule>) {
     } else {
         map.insert(extension.to_string(), rules);
     }
+    // Agents are not terminals, but a Claude they run should find Mirai the same way (`paths::ide`).
+    let port = map.values().flatten().find(|rule| rule.variable == paths::ide::SSE_PORT && rule.change == EnvChange::Replace).map(|rule| rule.value.clone());
+    paths::ide::set_sse_port(port);
 }
 
 /// Applies every extension's rules on top of `env` (a variable missing from `env` starts from Mirai's own).

@@ -4,6 +4,7 @@
 use std::path::PathBuf;
 use std::sync::OnceLock;
 
+pub mod ide;
 pub mod mirai_servers;
 pub mod old_folder;
 pub mod open_request;

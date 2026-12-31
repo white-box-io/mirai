@@ -1,17 +1,53 @@
 //! VS Code extensions in the window (see the `ext_host_ui` crate): an activity bar icon per contributed view
 //! container, its webview views in the side bar, webview panels as tabs, and what extensions ask the window to do.
 
+use std::cell::RefCell;
 use std::path::PathBuf;
 
-use ext_host_ui::{ExtHost, ExtHostEvent, ViewContainer};
+use ext_host_ui::{ExtHost, ExtHostEvent, HostStatus, ViewContainer};
 use gpui_kit::*;
 
 use crate::drawer::{loading_note, side_header, state_note};
 use crate::{MiraiWindow, Page};
 
+thread_local! {
+    /// (noted version, first folder, folders) per first folder (the window's project, each dock tab's): worked out
+    /// again only when the noted folders change, not every frame.
+    static IDE_FOLDERS: RefCell<Vec<(u64, String, Vec<PathBuf>)>> = const { RefCell::new(Vec::new()) };
+}
+
+/// `first`, then each project where Mirai's agents and terminals work (`paths::ide`), newest first.
+/// The Claude Code extension lists these folders in its lock file, and a `claude` working in one of them then opens
+/// files in Mirai instead of a VS Code that has the project open. Folders of no known project (a home folder, a
+/// drive) stay out, because extensions index every workspace folder.
+fn folders_with_agent_projects(hub: &hub::HubHandle, first: &str) -> Vec<PathBuf> {
+    let (version, noted) = paths::ide::noted_folders();
+    IDE_FOLDERS.with(|cache| {
+        if let Some((_, _, folders)) = cache.borrow().iter().find(|(cached_version, cached_first, _)| *cached_version == version && cached_first == first) {
+            return folders.clone();
+        }
+        let mut projects: Vec<String> = vec![first.to_string()];
+        {
+            let hub = hub.read();
+            for folder in &noted {
+                let Some((project, _)) = hub.project_for_folder(&folder.to_string_lossy()) else { continue };
+                if !projects.iter().any(|known| agent::projects::same_folder(known, &project)) {
+                    projects.push(project);
+                }
+            }
+        }
+        let folders: Vec<PathBuf> = projects.into_iter().map(PathBuf::from).collect();
+        let mut cache = cache.borrow_mut();
+        cache.retain(|(cached_version, cached_first, _)| *cached_version == version && cached_first != first);
+        cache.push((version, first.to_string(), folders.clone()));
+        folders
+    })
+}
+
 impl MiraiWindow {
+    /// The open project first: it names the workspace and keeps the extensions' storage (`workspace_id`).
     fn project_folders(&self) -> Vec<PathBuf> {
-        if self.project_root.is_empty() { Vec::new() } else { vec![PathBuf::from(&self.project_root)] }
+        if self.project_root.is_empty() { Vec::new() } else { folders_with_agent_projects(&self.hub, &self.project_root) }
     }
 
     /// Each render: the shared host runs for the open project, and only the webviews in sight show, of every host.
@@ -30,6 +66,11 @@ impl MiraiWindow {
         let dock_shows = self.visible_panels().contains(&crate::PanelKind::Dock);
         for tab in &self.dock_ext_tabs {
             let Some(host) = &tab.host else { continue };
+            // A tab's host (the Claude Code panel) writes a lock file too: it gets the agents' projects after its own.
+            if !tab.folder.is_empty() && matches!(host.read(cx).status, HostStatus::Running | HostStatus::Starting) {
+                let folders = folders_with_agent_projects(&self.hub, &tab.folder);
+                host.update(cx, |host_state, cx| host_state.ensure_started(folders, cx));
+            }
             let in_sight = dock_shows && self.dock_ext == Some(tab.id);
             let container = host.read(cx).contributions.containers.iter().find(|container| in_sight && container.id == tab.container).cloned();
             let views = container.map(|container| shown_view_ids(host, &container, cx)).unwrap_or_default();

@@ -340,6 +340,8 @@ impl TerminalView {
         }
         let Some((mut command, listener)) = self.pending.take() else { return };
         ext_env::apply(&mut command.env);
+        // A `claude` typed here looks for an editor whose folders hold this folder; Mirai adds it (`paths::ide`).
+        paths::ide::note_folder(&command.cwd);
         self.term.lock().resize(GridSize { columns: layout.columns, lines: layout.lines });
         let program_name = command.program.clone();
         let command = shell_marks::with_integration(command);
