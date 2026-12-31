@@ -128,6 +128,7 @@ mod thread_view;
 mod terminal_thread_rows;
 mod terminal_thread_view;
 mod new_menu;
+mod thread_history;
 mod server_browser;
 mod server_files;
 mod server_terminal;

@@ -17,7 +17,6 @@ use crate::terminal_thread_rows::tab_id;
 use crate::thread_tabs::is_placeholder_tab;
 
 const AGENT_MENU_WIDTH: Pixels = px(250.);
-const HISTORY_SHOWN: usize = 30;
 
 /// What the ⋯ menu needs from the open thread, read when the menu opens.
 struct MenuThread {
@@ -193,27 +192,6 @@ fn agent_menu(menu: PopupMenu, view: &Entity<MiraiWindow>, window: &mut Window, 
     add_end_items(menu, view, tab, thread.as_ref(), cx)
 }
 
-fn history_menu(menu: PopupMenu, view: &Entity<MiraiWindow>, cx: &App) -> PopupMenu {
-    let selected = view.read(cx).selected_thread.clone();
-    let recent: Vec<(String, String)> = {
-        let hub = view.read(cx).hub.read();
-        hub.recent_threads()
-            .into_iter()
-            .filter_map(|id| hub.thread(&id).filter(|thread| !thread.archived).map(|thread| (id.clone(), thread.title.clone())))
-            .take(HISTORY_SHOWN)
-            .collect()
-    };
-    let menu = ui::picker_menu(menu);
-    if recent.is_empty() {
-        return menu.item(PopupMenuItem::new("No recent threads").disabled(true));
-    }
-    recent.into_iter().fold(menu, |menu, (id, title)| {
-        let view = view.clone();
-        let checked = selected.as_deref() == Some(id.as_str());
-        menu.item(PopupMenuItem::new(title).checked(checked).on_click(move |_, _, cx| view.update(cx, |this, cx| this.open_thread(id.clone(), cx))))
-    })
-}
-
 impl MiraiWindow {
     /// The thread tab the panel shows; none while an extension tab is in front.
     fn thread_in_front(&self) -> Option<String> {
@@ -248,16 +226,13 @@ impl MiraiWindow {
 
     /// The head's buttons: thread history and ⋯. Every header of the panel ends with them.
     pub(crate) fn render_new_thread_button(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let (history_view, menu_view) = (cx.entity(), cx.entity());
+        let menu_view = cx.entity();
+        let history_trigger = ui::kit::shell::icon_button::icon_button("thread-history", "clock", false, cx).tooltip("Thread history");
         h_flex()
             .flex_none()
             .gap(px(2.))
             .items_center()
-            .child(
-                ui::kit::shell::icon_button::icon_button("thread-history", "clock", false, cx)
-                    .tooltip("Thread history")
-                    .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, cx| history_menu(menu, &history_view, cx)),
-            )
+            .child(crate::thread_history::thread_history_popover(history_trigger, cx.entity(), self.hub.clone()))
             .child(
                 ui::kit::shell::icon_button::icon_button("thread-menu", "more", false, cx)
                     .tooltip("More")
