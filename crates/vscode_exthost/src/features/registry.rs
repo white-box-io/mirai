@@ -12,7 +12,7 @@ use crate::rpc::Arg;
 pub type SharedRegistry = Arc<Mutex<FormatterRegistry>>;
 
 /// Every MainThreadLanguageFeatures method `apply_host_call` takes.
-const HOST_METHODS: [&str; 12] = [
+const HOST_METHODS: [&str; 18] = [
     "$registerDocumentFormattingSupport",
     "$registerRangeFormattingSupport",
     "$registerCompletionsProvider",
@@ -24,6 +24,13 @@ const HOST_METHODS: [&str; 12] = [
     "$registerCodeActionSupport",
     "$registerQuickFixSupport",
     "$registerInlineCompletionsSupport",
+    "$registerCodeLensSupport",
+    "$registerInlayHintsProvider",
+    "$registerDocumentSymbolProvider",
+    "$registerDocumentHighlightProvider",
+    // An extension's code lenses or inlay hints changed: `$emit...Event(eventHandle)`.
+    "$emitCodeLensEvent",
+    "$emitInlayHintsEvent",
     "$unregister",
 ];
 
@@ -80,6 +87,13 @@ pub enum ProviderKind {
     CodeActions,
     /// Ghost text after the caret (Windsurf / Codeium, Copilot-style AI extensions).
     InlineCompletion,
+    /// Lines such as "3 references" or "Run test".
+    CodeLens,
+    InlayHints,
+    /// The outline of a file.
+    DocumentSymbols,
+    /// The other uses of the symbol under the caret.
+    DocumentHighlights,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -98,6 +112,8 @@ pub struct FormatterRegistry {
     providers: Vec<LanguageProvider>,
     /// Goes up on every registration change, so readers can skip work when nothing changed.
     version: u64,
+    /// Goes up when an extension says its code lenses or inlay hints changed.
+    hint_events: u64,
 }
 
 impl FormatterRegistry {
@@ -110,6 +126,10 @@ impl FormatterRegistry {
         self.version
     }
 
+    pub fn hint_events(&self) -> u64 {
+        self.hint_events
+    }
+
     /// Takes a `$register...` or `$unregister` call from the host; other methods are ignored.
     pub fn apply_host_call(&mut self, method: &str, args: &[Arg]) {
         if !Self::handles(method) {
@@ -120,6 +140,10 @@ impl FormatterRegistry {
             Some(Arg::Json(value)) => value.clone(),
             _ => Value::Null,
         };
+        if method.starts_with("$emit") {
+            self.hint_events += 1;
+            return;
+        }
         let Some(handle) = json(0).as_u64() else { return };
         let provider = match method {
             // `$registerCompletionsProvider(handle, selector, triggerCharacters, supportsResolve, extensionId)`
@@ -136,6 +160,13 @@ impl FormatterRegistry {
             "$registerCodeActionSupport" | "$registerQuickFixSupport" => Some((ProviderKind::CodeActions, json(4))),
             // `$registerInlineCompletionsSupport(handle, selector, supportsHandleEvents, extensionId, extensionVersion, ...)`
             "$registerInlineCompletionsSupport" => Some((ProviderKind::InlineCompletion, json(3))),
+            // `$registerCodeLensSupport(handle, selector, eventHandle)`, `$registerInlayHintsProvider(handle, selector,
+            // supportsResolve, eventHandle, displayName)`, `$registerDocumentSymbolProvider(handle, selector, displayName)`,
+            // `$registerDocumentHighlightProvider(handle, selector)`.
+            "$registerCodeLensSupport" => Some((ProviderKind::CodeLens, Value::Null)),
+            "$registerInlayHintsProvider" => Some((ProviderKind::InlayHints, Value::Null)),
+            "$registerDocumentSymbolProvider" => Some((ProviderKind::DocumentSymbols, Value::Null)),
+            "$registerDocumentHighlightProvider" => Some((ProviderKind::DocumentHighlights, Value::Null)),
             _ => None,
         };
         if let Some((kind, extension_id)) = provider {
@@ -300,11 +331,16 @@ mod tests {
         call(&mut registry, "$registerInlineCompletionsSupport", vec![json!(15), json!([{ "scheme": "file" }]), json!(false), json!("codeium.codeium"), json!("1.0.0")]);
         let inline = registry.providers_for(ProviderKind::InlineCompletion, "rust", "file", "/a.rs");
         assert_eq!((inline[0].handle, inline[0].extension_id.as_str()), (15, "codeium.codeium"));
+        call(&mut registry, "$registerCodeLensSupport", vec![json!(16), json!([{ "language": "php" }]), json!(17)]);
+        assert_eq!(registry.providers_for(ProviderKind::CodeLens, "php", "file", "/a.php")[0].handle, 16);
+        call(&mut registry, "$emitCodeLensEvent", vec![json!(17)]);
+        assert_eq!(registry.hint_events(), 1);
+        assert_eq!(registry.providers_for(ProviderKind::CodeLens, "php", "file", "/a.php").len(), 1);
     }
 
     #[test]
     fn every_handled_method_changes_the_registry() {
-        for method in HOST_METHODS.iter().filter(|method| **method != "$unregister") {
+        for method in HOST_METHODS.iter().filter(|method| **method != "$unregister" && !method.starts_with("$emit")) {
             let mut registry = FormatterRegistry::default();
             call(&mut registry, method, vec![json!(1), json!(["php"]), json!({}), json!("Name"), json!("a.b")]);
             assert!(registry.has_any_providers() || registry.get(1).is_some(), "{method} stored nothing");

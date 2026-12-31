@@ -1,6 +1,8 @@
 //! VS Code's occurrence and selection highlights (`editor.occurrencesHighlight`, `editor.selectionHighlight`):
 //! a soft fill on every other use of the word under the caret, or of the selected text. Worked out a short
 //! moment after the caret stops, by plain text matching (whole words, same case), so it costs no server call.
+//! When a VS Code extension highlights symbols for the file (`registerDocumentHighlightProvider`), its uses of the
+//! symbol under the caret are shown instead; the text match stays the fallback.
 
 use std::ops::Range;
 use std::time::Duration;
@@ -98,19 +100,28 @@ impl EditorPane {
         if file.occurrences.key.as_ref() == Some(&key) {
             return;
         }
+        // Only a caret (no selection) asks the extension, as in VS Code.
+        let host = (key.1.is_empty() && file.host_doc.is_some() && crate::host_hints::host_serves(&file.path, vscode_exthost::features::registry::ProviderKind::DocumentHighlights))
+            .then(|| (file.path.clone(), file.editor.read(cx).text().clone(), key.0));
         file.occurrences.key = Some(key);
         file.occurrences.task = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(DELAY).await;
-            this.update(cx, |pane, cx| pane.show_occurrences(editor_id, cx)).ok();
+            let from_host = match host {
+                Some((path, text, cursor)) => cx.background_executor().spawn(async move { host_occurrences(&path, &text, cursor) }).await,
+                None => None,
+            };
+            this.update(cx, |pane, cx| pane.show_occurrences(editor_id, from_host, cx)).ok();
         }));
     }
 
-    fn show_occurrences(&mut self, editor_id: EntityId, cx: &mut Context<Self>) {
+    /// `from_host`: the extension's ranges for this caret, used in place of the text match.
+    fn show_occurrences(&mut self, editor_id: EntityId, from_host: Option<Vec<Range<usize>>>, cx: &mut Context<Self>) {
         let color = cx.theme().selection.opacity(0.35);
         let Some(file) = self.files.iter_mut().find(|file| file.editor.entity_id() == editor_id) else { return };
         let Some((cursor, selection, _)) = file.occurrences.key.clone() else { return };
         let text = file.editor.read(cx).value();
-        let marks: Vec<RangeDecoration> = occurrences(&text, cursor, &selection)
+        let found = from_host.filter(|ranges| ranges.len() > 1).unwrap_or_else(|| occurrences(&text, cursor, &selection));
+        let marks: Vec<RangeDecoration> = found
             .into_iter()
             .filter(|range| *range != selection)
             .map(|range| RangeDecoration::new(range).with_style(RangeDecorationStyle::Fill).with_color(color))
@@ -123,6 +134,15 @@ impl EditorPane {
             }
         }
     }
+}
+
+/// The extension's highlights for the symbol at `cursor`, as byte ranges, or None when it gave none.
+fn host_occurrences(path: &std::path::Path, text: &gpui_component::input::Rope, cursor: usize) -> Option<Vec<Range<usize>>> {
+    use crate::text_edits::{offset_to_position_rope, position_to_offset_rope};
+    let ranges = crate::host_hints::host_document_highlights(path, offset_to_position_rope(text, cursor))?;
+    let mut found: Vec<Range<usize>> = ranges.into_iter().map(|range| position_to_offset_rope(text, range.start)..position_to_offset_rope(text, range.end)).filter(|range| !range.is_empty()).collect();
+    found.sort_by_key(|range| range.start);
+    (found.len() <= MAX_MATCHES).then_some(found)
 }
 
 #[cfg(test)]

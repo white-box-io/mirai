@@ -1,4 +1,5 @@
-//! Inlay hints (inferred types shown at line end) requested from the language server after typing settles.
+//! Inlay hints (inferred types shown at line end) and code lenses requested from the language server, and from
+//! VS Code extensions that give them (see host_hints), after typing settles.
 
 use super::*;
 use crate::text_edits::{offset_to_position, position_to_offset};
@@ -20,9 +21,11 @@ fn should_retry(attempt: usize, got_hints: bool) -> bool {
 
 /// Everything needed to fetch a file's hints off the UI thread.
 pub struct InlayRequest {
-    client: Arc<LspClient>,
+    client: Option<Arc<LspClient>>,
     server_path: PathBuf,
     text: Rope,
+    /// The file, when an extension gives it hints or lenses.
+    host_path: Option<PathBuf>,
 }
 
 impl InlayRequest {
@@ -30,32 +33,40 @@ impl InlayRequest {
     fn run(self) -> (usize, Vec<InlayHint>, Vec<InlayHint>) {
         let text = self.text.to_string();
         let length = text.len();
-        self.client.sync_document(&self.server_path, &text);
-        let hints = if self.client.has_inlay_hints() {
-            let range = hint_range(&text);
-            self.client.inlay_hints(&self.server_path, range).unwrap_or_default()
-        } else {
-            Vec::new()
-        };
-        let lenses = if self.client.has_code_lens() { self.code_lenses() } else { Vec::new() };
-        (length, editor_hints(&text, &hints), lens_hints(&text, &lenses))
-    }
-
-    /// The file's code lenses, with titles filled in for the ones the server sent without.
-    fn code_lenses(&self) -> Vec<lsp_types::CodeLens> {
-        let mut lenses = self.client.code_lenses(&self.server_path).unwrap_or_default();
-        let mut resolved = 0;
-        for lens in lenses.iter_mut().filter(|lens| lens.command.is_none()) {
-            if resolved == MAX_LENS_RESOLVES {
-                break;
+        let range = hint_range(&text);
+        let (mut hints, mut lenses) = (Vec::new(), Vec::new());
+        if let Some(client) = &self.client {
+            client.sync_document(&self.server_path, &text);
+            if client.has_inlay_hints() {
+                hints = client.inlay_hints(&self.server_path, range).unwrap_or_default();
             }
-            resolved += 1;
-            if let Ok(full) = self.client.resolve_code_lens(lens) {
-                *lens = full;
+            if client.has_code_lens() {
+                lenses = code_lenses(client, &self.server_path);
             }
         }
-        lenses
+        if let Some(path) = &self.host_path {
+            let (more_hints, more_lenses) = crate::host_hints::host_hints_and_lenses(path, range);
+            hints.extend(more_hints);
+            lenses.extend(more_lenses);
+        }
+        (length, editor_hints(&text, &hints), lens_hints(&text, &lenses))
     }
+}
+
+/// The file's code lenses, with titles filled in for the ones the server sent without.
+fn code_lenses(client: &LspClient, server_path: &Path) -> Vec<lsp_types::CodeLens> {
+    let mut lenses = client.code_lenses(server_path).unwrap_or_default();
+    let mut resolved = 0;
+    for lens in lenses.iter_mut().filter(|lens| lens.command.is_none()) {
+        if resolved == MAX_LENS_RESOLVES {
+            break;
+        }
+        resolved += 1;
+        if let Ok(full) = client.resolve_code_lens(lens) {
+            *lens = full;
+        }
+    }
+    lenses
 }
 
 /// The whole document, or the first 5000 lines when it is longer.
@@ -118,7 +129,7 @@ impl EditorPane {
     /// Waits for typing to settle, then asks the server for hints. Each call replaces the wait.
     pub(crate) fn schedule_inlay_hints(&mut self, editor_id: EntityId, cx: &mut Context<Self>) {
         let Some(file) = self.files.iter_mut().find(|file| file.editor.entity_id() == editor_id) else { return };
-        if file.server.is_none() {
+        if file.server.is_none() && !crate::host_hints::host_gives_hints(&file.path) {
             return;
         }
         file.inlay_task = cx.spawn(async move |this, cx| {
@@ -154,8 +165,12 @@ impl EditorPane {
 
     fn inlay_request(&self, editor_id: EntityId, cx: &gpui_kit::App) -> Option<InlayRequest> {
         let file = self.files.iter().find(|file| file.editor.entity_id() == editor_id)?;
-        let server = file.server.as_ref().filter(|server| server.client.is_alive() && (server.client.has_inlay_hints() || server.client.has_code_lens()))?;
-        Some(InlayRequest { client: server.client.clone(), server_path: file.server_path.borrow().clone(), text: file.editor.read(cx).text().clone() })
+        let client = file.server.as_ref().filter(|server| server.client.is_alive() && (server.client.has_inlay_hints() || server.client.has_code_lens())).map(|server| server.client.clone());
+        let host_path = (file.host_doc.is_some() && crate::host_hints::host_gives_hints(&file.path)).then(|| file.path.clone());
+        if client.is_none() && host_path.is_none() {
+            return None;
+        }
+        Some(InlayRequest { client, server_path: file.server_path.borrow().clone(), text: file.editor.read(cx).text().clone(), host_path })
     }
 
     /// Shows the hints only when the text still has the length they were asked for.

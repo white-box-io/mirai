@@ -52,6 +52,13 @@ impl SymbolJob {
                 }
             }
         }
+        // An extension's outline (PHP Tools, Intelephense, MuleSoft, ...) before Mirai's own tree-sitter one.
+        if let Some(nested) = crate::host_hints::host_document_symbols(&self.path) {
+            let symbols = from_response(DocumentSymbolResponse::Nested(nested));
+            if !symbols.is_empty() {
+                return symbols;
+            }
+        }
         crate::tree_symbols::list(&self.path, &self.text).unwrap_or_else(|| scan_text(&self.path, &self.text))
     }
 }

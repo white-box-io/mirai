@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use gpui_component::input::{Rope, RopeExt as _};
+use gpui_component::input::Rope;
 use lsp_types::{Command, InlineCompletionItem, Position};
 use serde_json::{Value, json};
 use vscode_exthost::app_host::app_host;
@@ -16,6 +16,7 @@ use vscode_exthost::features::language::LanguageFeatures;
 use vscode_exthost::features::registry::ProviderKind;
 
 use crate::host_edits::{doc_uri, host_language_id};
+use crate::text_edits::{offset_to_position_rope, position_to_offset_rope};
 
 /// AI extensions answer over the network, so they get a little longer than hover or definition.
 const WAIT: Duration = Duration::from_secs(4);
@@ -74,7 +75,8 @@ pub(crate) fn host_inline_completion(path: &PathBuf, text: &Rope, offset: usize,
     if handles.is_empty() {
         return None;
     }
-    let position = text.offset_to_position(offset);
+    // The host counts columns in UTF-16 units, as LSP does.
+    let position = offset_to_position_rope(text, offset);
     let receivers: Vec<_> = handles.into_iter().map(|handle| (handle, linked.language.inline_completions(handle, &uri, position.line, position.character))).collect();
     let deadline = Instant::now() + WAIT;
     let mut found = None;
@@ -111,7 +113,7 @@ fn ghost_item(item: &Value, text: &Rope, offset: usize) -> Option<InlineCompleti
     let insert = item["insertText"].as_str()?;
     let (before, after) = match host_range(&item["range"]) {
         Some((start, end)) => {
-            let (start, end) = (text.position_to_offset(&start), text.position_to_offset(&end));
+            let (start, end) = (position_to_offset_rope(text, start), position_to_offset_rope(text, end));
             if start > offset || end < offset {
                 return None;
             }
@@ -160,7 +162,7 @@ mod tests {
     #[::core::prelude::v1::test]
     fn items_read_the_range_and_command() {
         let text = Rope::from("fn main() {\n    let to\n}\n");
-        let offset = text.position_to_offset(&Position::new(1, 10));
+        let offset = position_to_offset_rope(&text, Position::new(1, 10));
         let item = json!({
             "insertText": "let total = 1;",
             "range": { "startLineNumber": 2, "startColumn": 5, "endLineNumber": 2, "endColumn": 11 },

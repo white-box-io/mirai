@@ -93,9 +93,50 @@ impl LanguageFeatures {
 
     /// `$freeInlineCompletionsList(handle, pid, reason)`: the host forgets a list it returned. No answer is awaited.
     pub fn free_inline_completions(&self, handle: u64, pid: u64) {
+        self.notify("$freeInlineCompletionsList", json!([handle, pid, { "kind": "other" }]));
+    }
+
+    /// `$provideCodeLenses(handle, resource)`: `{ cacheId, lenses: [{ cacheId, range, command? }] }`.
+    pub fn code_lenses(&self, handle: u64, uri: &DocUri) -> FeatureReply {
+        self.call(uri, "$provideCodeLenses", json!([handle, uri_json(uri)]))
+    }
+
+    /// `$resolveCodeLens(handle, lens)`: the lens with its command (title), or nothing.
+    pub fn resolve_code_lens(&self, handle: u64, uri: &DocUri, lens: &Value) -> FeatureReply {
+        self.call(uri, "$resolveCodeLens", json!([handle, lens]))
+    }
+
+    /// `$releaseCodeLenses(handle, cacheId)`: the host forgets a list of lenses. No answer is awaited.
+    pub fn release_code_lenses(&self, handle: u64, cache_id: u64) {
+        self.notify("$releaseCodeLenses", json!([handle, cache_id]));
+    }
+
+    /// `$provideInlayHints(handle, resource, range)`: `{ cacheId, hints: [{ label, position, kind? }] }`. Lines and
+    /// characters are zero-based, the end exclusive.
+    pub fn inlay_hints(&self, handle: u64, uri: &DocUri, start: (u32, u32), end: (u32, u32)) -> FeatureReply {
+        let range = json!({ "startLineNumber": start.0 + 1, "startColumn": start.1 + 1, "endLineNumber": end.0 + 1, "endColumn": end.1 + 1 });
+        self.call(uri, "$provideInlayHints", json!([handle, uri_json(uri), range]))
+    }
+
+    /// `$releaseInlayHints(handle, cacheId)`. No answer is awaited.
+    pub fn release_inlay_hints(&self, handle: u64, cache_id: u64) {
+        self.notify("$releaseInlayHints", json!([handle, cache_id]));
+    }
+
+    /// `$provideDocumentSymbols(handle, resource)`: `[{ name, detail, kind, range, selectionRange, children }]`.
+    pub fn document_symbols(&self, handle: u64, uri: &DocUri) -> FeatureReply {
+        self.call(uri, "$provideDocumentSymbols", json!([handle, uri_json(uri)]))
+    }
+
+    /// `$provideDocumentHighlights(handle, resource, position)`: `[{ range, kind }]`.
+    pub fn document_highlights(&self, handle: u64, uri: &DocUri, line: u32, character: u32) -> FeatureReply {
+        self.call(uri, "$provideDocumentHighlights", json!([handle, uri_json(uri), position(line, character)]))
+    }
+
+    /// A call whose answer nobody waits for.
+    fn notify(&self, method: &'static str, args: Value) {
         let id = self.host.allocate_call_id();
-        let args = json!([handle, pid, { "kind": "other" }]);
-        self.host.send_call(id, "ExtHostLanguageFeatures", "$freeInlineCompletionsList", serde_json::to_vec(&args).unwrap_or_default(), FEATURE_TIMEOUT, Box::new(|_| {}));
+        self.host.send_call(id, "ExtHostLanguageFeatures", method, serde_json::to_vec(&args).unwrap_or_default(), FEATURE_TIMEOUT, Box::new(|_| {}));
     }
 
     fn call(&self, uri: &DocUri, method: &'static str, args: Value) -> FeatureReply {

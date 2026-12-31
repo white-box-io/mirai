@@ -133,6 +133,7 @@ impl EditorPane {
         // Extensions report problems and register providers on their own time too.
         self.sync_host_documents(cx);
         self.install_host_language_providers(cx);
+        self.refresh_host_hints(cx);
         let any_host_problems = vscode_exthost::features::diagnostics::revision() != 0;
         let mut changed = false;
         for file in &mut self.files {
