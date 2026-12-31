@@ -52,6 +52,7 @@ impl MiraiWindow {
             return service;
         }
         let root = self.project_root.clone();
+        crate::extension_debug::install_extension_debuggers();
         let service = Arc::new(DebugService::new(PathBuf::from(&root)));
         self.debugger.service = Some(service.clone());
         self.debugger.event_task = Some(event_pump::start(service.clone(), cx));
@@ -104,7 +105,7 @@ impl MiraiWindow {
     }
 
     pub(crate) fn debug_start(&mut self, cx: &mut Context<Self>) {
-        let service = self.debug_service(cx);
+        let _ = self.debug_service(cx);
         let load_configs = (!self.debugger.configs_loaded || self.debugger.launch_configs.is_empty()).then(|| {
             let root = PathBuf::from(&self.project_root);
             cx.background_spawn(async move { debug_service::configs::load(&root) })
@@ -136,33 +137,47 @@ impl MiraiWindow {
                 let _ = this.update(cx, |this, cx| set_error(this, "No launch configuration selected".to_string(), cx));
                 return;
             };
-            let Some(debug_type) = config.get("type").and_then(Value::as_str) else {
+            let _ = this.update(cx, |this, cx| this.debug_start_config(config, cx));
+        }).detach();
+        cx.notify();
+    }
+
+    /// Starts debugging `config`: Mirai installs its built-in adapters (PHP, JavaScript) first when needed; a type a
+    /// VS Code extension brings (Java, Python, MuleSoft, ...) starts through the extension host.
+    pub(crate) fn debug_start_config(&mut self, config: Value, cx: &mut Context<Self>) {
+        let service = self.debug_service(cx);
+        let debug_type = config.get("type").and_then(Value::as_str).unwrap_or_default().to_owned();
+        let by_extension = adapter_id_for_type(&debug_type).is_none() && self.ext_host.read(cx).handles_debug_type(&debug_type);
+        cx.spawn(async move |this, cx| {
+            if debug_type.is_empty() {
                 let _ = this.update(cx, |this, cx| set_error(this, "Launch configuration has no type".to_string(), cx));
                 return;
-            };
-            let Some(adapter_id) = adapter_id_for_type(debug_type) else {
-                let _ = this.update(cx, |this, cx| set_error(this, format!("Unsupported debugger type: {debug_type}"), cx));
-                return;
-            };
-            let label = adapter_label(adapter_id);
-            if this.update(cx, |this, cx| {
-                this.debugger.status = DebuggerStatus::Installing(label);
-                cx.notify();
-            }).is_err() { return; }
-            let adapter = cx.background_executor().spawn(async move {
-                vscode_ext::debug_adapters::ensure_adapter(adapter_id)
-            }).await;
-            let adapter = match adapter {
-                Ok(adapter) => adapter,
-                Err(error) => {
-                    let _ = this.update(cx, |this, cx| set_error(this, format!("Could not install debug adapter: {error:#}"), cx));
+            }
+            if !by_extension {
+                let Some(adapter_id) = adapter_id_for_type(&debug_type) else {
+                    let _ = this.update(cx, |this, cx| set_error(this, format!("No installed extension debugs \"{debug_type}\""), cx));
                     return;
-                }
-            };
-            for adapter_type in &adapter.debug_types {
-                if let Err(error) = await_request(service.set_adapter_main(adapter_type, adapter.program.clone())).await {
-                    let _ = this.update(cx, |this, cx| set_error(this, error, cx));
-                    return;
+                };
+                let label = adapter_label(adapter_id);
+                if this.update(cx, |this, cx| {
+                    this.debugger.status = DebuggerStatus::Installing(label);
+                    cx.notify();
+                }).is_err() { return; }
+                let adapter = cx.background_executor().spawn(async move {
+                    vscode_ext::debug_adapters::ensure_adapter(adapter_id)
+                }).await;
+                let adapter = match adapter {
+                    Ok(adapter) => adapter,
+                    Err(error) => {
+                        let _ = this.update(cx, |this, cx| set_error(this, format!("Could not install debug adapter: {error:#}"), cx));
+                        return;
+                    }
+                };
+                for adapter_type in &adapter.debug_types {
+                    if let Err(error) = await_request(service.set_adapter_main(adapter_type, adapter.program.clone())).await {
+                        let _ = this.update(cx, |this, cx| set_error(this, error, cx));
+                        return;
+                    }
                 }
             }
             if this.update(cx, |this, cx| {

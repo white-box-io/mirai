@@ -8,6 +8,7 @@
 pub mod adapters;
 pub mod breakpoints;
 pub mod configs;
+pub mod external;
 pub mod service;
 
 pub use events::{DebugEvent, Request, Scope, VerifiedBreakpoint, WatchResult};

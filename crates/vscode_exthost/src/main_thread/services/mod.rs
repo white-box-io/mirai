@@ -2,10 +2,11 @@
 //! files beside this one). The session thread keeps what they register in `Services`, which the window reads through
 //! `ExtensionState::services`; calls only the window can answer go to the UI sink.
 
+pub mod debug;
 pub mod file_system;
 pub mod tasks;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use base64::Engine as _;
 use serde_json::Value;
@@ -23,6 +24,12 @@ pub struct Services {
     pub task_providers: BTreeMap<u32, String>,
     /// `$registerSupportedExecutions`: custom, shell and process executions the host can make.
     pub task_executions: tasks::SupportedExecutions,
+    /// `$registerDebugTypes`: the debug types extensions contribute (`contributes.debuggers`).
+    pub debug_types: BTreeSet<String>,
+    /// `registerDebugConfigurationProvider`: the provider by its handle.
+    pub debug_config_providers: BTreeMap<u32, debug::DebugConfigProvider>,
+    /// `registerDebugAdapterDescriptorFactory`: the debug type by the factory's handle.
+    pub debug_adapter_factories: BTreeMap<u32, String>,
 }
 
 impl Services {
@@ -34,7 +41,7 @@ impl Services {
 
 /// The proxies whose calls `Session::handle_service` takes.
 pub fn handles(proxy: &str) -> bool {
-    matches!(proxy, "MainThreadFileSystem" | "MainThreadTask")
+    matches!(proxy, "MainThreadFileSystem" | "MainThreadTask" | "MainThreadDebugService")
 }
 
 impl Session {
@@ -43,6 +50,7 @@ impl Session {
         match proxy {
             "MainThreadFileSystem" => self.handle_file_system(req, method, args),
             "MainThreadTask" => self.handle_task(req, method, args),
+            "MainThreadDebugService" => self.handle_debug(req, method, args),
             _ => None,
         }
     }

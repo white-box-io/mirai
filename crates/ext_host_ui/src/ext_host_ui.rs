@@ -9,6 +9,7 @@
 mod commands;
 pub mod config;
 pub mod contributions;
+pub mod debug;
 mod editors;
 mod file_watch;
 mod messages;
@@ -69,6 +70,11 @@ pub enum ExtHostEvent {
     RunTask { req: Option<u32>, task: Value },
     /// `TaskExecution.terminate`: stop the task with this id, then answer `req`.
     StopTask { req: Option<u32>, id: String },
+    /// `vscode.debug.startDebugging`: start `config` (a launch.json name or a whole configuration), answer `req` with
+    /// whether it started.
+    StartDebugging { req: Option<u32>, config: Value },
+    /// `vscode.debug.stopDebugging`: stop the debug session, then answer `req`.
+    StopDebugging { req: Option<u32> },
     /// Anything drawn changed (containers, status bar, notices): redraw.
     Changed,
 }
@@ -362,6 +368,7 @@ impl ExtHost {
             "MainThreadBulkEdits" => self.handle_workspace_edit(request, cx),
             "MainThreadFileSystemEventService" => self.handle_file_watch_request(request, cx),
             "MainThreadTask" => self.handle_task_request(request, cx),
+            "MainThreadDebugService" => self.handle_debug_request(request, cx),
             "MainThreadTextEditors" | "MainThreadDocuments" | "MainThreadWindow" | "MainThreadTerminalService" => self.handle_editor_request(request, cx),
             _ => self.reply(request.req, Value::Null),
         }

@@ -219,6 +219,16 @@ impl Worker {
         }
     }
 
+    /// A VS Code extension's adapter for a type no built-in adapter takes (`crate::external`).
+    fn external_adapter(&self, config: &Value) -> Option<Result<crate::external::Started, String>> {
+        let kind = config["type"].as_str().unwrap_or_default();
+        let custom = config["debugAdapterPath"].as_str().is_some_and(|path| !path.is_empty());
+        if custom || adapters::is_registered(kind) {
+            return None;
+        }
+        crate::external::start(config, &self.project_root)
+    }
+
     fn resolve_adapter(&self, config: &Value) -> Result<AdapterLaunch, String> {
         let kind = config["type"].as_str().unwrap_or_default();
         let custom = config["debugAdapterPath"].as_str().is_some_and(|path| !path.is_empty());
@@ -237,8 +247,15 @@ impl Worker {
     }
 
     fn start_session(&mut self, config: Value) -> Result<(), String> {
-        let launch = self.resolve_adapter(&config)?;
-        let started = (self.launcher)(&launch, &self.project_root)?;
+        let (started, config) = match self.external_adapter(&config) {
+            Some(Ok(crate::external::Started::Adapter { start, config })) => (start, config),
+            Some(Ok(crate::external::Started::Cancelled)) => return Err("The debugger's extension cancelled this launch.".into()),
+            Some(Err(error)) => return Err(error),
+            None => {
+                let launch = self.resolve_adapter(&config)?;
+                ((self.launcher)(&launch, &self.project_root)?, config)
+            }
+        };
         let generation = self.start_pump(started.output)?;
         self.reset_model_for_session();
         let mut session = LiveSession::new(generation, config, started.connection, started.child_connector);

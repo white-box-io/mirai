@@ -100,6 +100,7 @@ mod ext_dock_tabs;
 mod ext_dock_tabs_saved;
 mod ext_places;
 mod ext_pins;
+mod extension_debug;
 mod extension_tasks;
 mod extension_terminals;
 mod extensions_view;
