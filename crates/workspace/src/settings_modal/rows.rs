@@ -120,7 +120,7 @@ mod tests {
 
     #[::core::prelude::v1::test]
     fn every_setting_has_row_text_or_is_left_to_a_page() {
-        let left_to_pages = ["editor.inlineBlame", "editor.minimap", "editor.previewTabs", "files.autoSave", "files.hotExit", "files.uploadOnSave", "files.pullOnOpen", "update.mode"];
+        let left_to_pages = ["editor.inlineBlame", "editor.minimap", "editor.previewTabs", "files.autoSave", "files.hotExit", "files.uploadOnSave", "files.uploadWithoutAsking", "files.pullOnOpen", "update.mode"];
         for definition in schema::all() {
             let known = ROW_TEXT.iter().any(|(key, _, _)| *key == definition.key) || left_to_pages.contains(&definition.key);
             assert!(known, "{} has no row", definition.key);

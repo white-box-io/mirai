@@ -84,6 +84,13 @@ impl MiraiWindow {
             agent::store::save_preferences(&preferences);
             cx.notify();
         }));
+        let upload_without_asking_switch = Switch::new("upload-without-asking").checked(preferences.upload_without_asking).on_click(cx.listener(|_, on: &bool, _, cx| {
+            agent::sounds::play(agent::sounds::Sound::Toggle);
+            let mut preferences = agent::store::load_preferences();
+            preferences.upload_without_asking = *on;
+            agent::store::save_preferences(&preferences);
+            cx.notify();
+        }));
         let pull_on_open_switch = Switch::new("pull-on-open").checked(!preferences.pull_on_open_off).on_click(cx.listener(|_, on: &bool, _, cx| {
             agent::sounds::play(agent::sounds::Sound::Toggle);
             let mut preferences = agent::store::load_preferences();
@@ -112,6 +119,7 @@ impl MiraiWindow {
             keyed_row("editor.wordWrap", "Word wrap", "Long lines wrap at the edge of the editor.", wrap_switch, cx),
             keyed_row("editor.formatOnSave", "Format on save", "Runs Prettier on Ctrl+S (project node_modules, else global npm).", format_switch, cx),
             keyed_row("files.uploadOnSave", "Upload on save", "After saving a server-linked file, upload it. Skips files whose server copy changed.", upload_on_save_switch, cx),
+            keyed_row("files.uploadWithoutAsking", "Upload without asking", "Agent uploads skip your approval. Server copies are still backed up; every upload is logged.", upload_without_asking_switch, cx),
             keyed_row("files.pullOnOpen", "Pull and back up server files when opened", "Opening a server-linked file pulls the live copy and backs up the old one. Files with your edits are never overwritten.", pull_on_open_switch, cx),
         ];
         behaviour_rows.push(self.auto_save_setting_row(cx));

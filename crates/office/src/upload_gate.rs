@@ -4,6 +4,8 @@
 //! 2. `request` takes the token and the same file list and puts the plan in front of the user. The window shows it
 //!    (`waiting`) and answers with `answer`; only an approved plan is uploaded, by the caller.
 //! New files (not on the server) go only when the agent asked with `include_new`.
+//! With "Upload without asking" on (off by default), step 2 skips the window and the plan goes at once. Every
+//! agent upload, asked or not, is written to `~/.mirai/logs/agent_uploads.log` (`log_upload`).
 
 use anyhow::{Context, Result, bail};
 use serde::Serialize;
@@ -138,9 +140,10 @@ pub fn prepare(connection: &Connection, files: &[String], include_new: bool) -> 
     Ok(StagedPlan { token, project: connection.name.clone(), destination, rows })
 }
 
-/// Step 2. Burns the token, then waits (blocking) for the user's answer in the window.
-/// Ok((connection, files to upload)) only when the user approved.
-pub fn request(connection: &Connection, token: &str, files: &[String], asked_by: &str) -> Result<(Connection, Vec<String>)> {
+/// Step 2. Burns the token, then waits (blocking) for the user's answer in the window, unless `ask_user` is
+/// false (the user turned on "Upload without asking"). Every file check of step 1 still applies either way.
+/// Ok((connection, files to upload)) only when the user approved or chose not to be asked.
+pub fn request(connection: &Connection, token: &str, files: &[String], asked_by: &str, ask_user: bool) -> Result<(Connection, Vec<String>)> {
     let staged = {
         let mut staged = STAGED.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let position = staged.iter().position(|plan| plan.token == token).context("unknown or used token: run office_prepare_upload again")?;
@@ -151,6 +154,10 @@ pub fn request(connection: &Connection, token: &str, files: &[String], asked_by:
     }
     if staged.connection.local_root != connection.local_root || staged.asked_files != file_set(connection, files)? {
         bail!("file list differs from the prepared plan: the plan is discarded, run office_prepare_upload again");
+    }
+    let to_upload: Vec<String> = staged.rows.iter().filter(|row| row.action != PlanAction::Skip).map(|row| row.file.clone()).collect();
+    if !ask_user {
+        return Ok((staged.connection, to_upload));
     }
     let (answer, answered) = mpsc::channel();
     let shown = Waiting {
@@ -167,8 +174,35 @@ pub fn request(connection: &Connection, token: &str, files: &[String], asked_by:
     if !approved {
         bail!("the user did not approve this upload; nothing was sent");
     }
-    let to_upload = staged.rows.iter().filter(|row| row.action != PlanAction::Skip).map(|row| row.file.clone()).collect();
     Ok((staged.connection, to_upload))
+}
+
+fn upload_log_file() -> std::path::PathBuf {
+    paths::mirai_dir().join("logs").join("agent_uploads.log")
+}
+
+/// One block per agent upload in `~/.mirai/logs/agent_uploads.log`: when, who asked, how it was approved, and
+/// each file's result. Kept for uploads that skipped the approval, so the user can always see what went.
+pub fn log_upload(connection: &Connection, asked_by: &str, approved: &str, results: &[remote::UploadResult]) {
+    use std::io::Write as _;
+    let mut text = format!(
+        "[{}] {asked_by} -> {} ({}@{}:{}), {approved}\n",
+        chrono::Local::now().format("%Y-%m-%d %H:%M:%S"),
+        connection.name,
+        connection.user,
+        connection.host,
+        connection.remote_root
+    );
+    for result in results {
+        text.push_str(&format!("  {} {}: {}\n", if result.uploaded { "sent" } else { "not sent" }, result.file, result.note));
+    }
+    let path = upload_log_file();
+    if let Some(folder) = path.parent() {
+        let _ = std::fs::create_dir_all(folder);
+    }
+    if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(&path) {
+        let _ = file.write_all(text.as_bytes());
+    }
 }
 
 /// Plans waiting for the user, oldest first.

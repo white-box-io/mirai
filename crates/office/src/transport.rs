@@ -105,6 +105,47 @@ pub fn md5_hex(bytes: &[u8]) -> String {
     format!("{:x}", Md5::digest(bytes))
 }
 
+/// What `put_file` left on the server.
+pub struct Landed {
+    /// md5 of the server copy right after the write (None when it could not be read).
+    pub md5: Option<String>,
+    /// Setting the site's owner (shell transports); Ok for SFTP/FTP, which have no owner step.
+    pub owner: Result<()>,
+}
+
+const WRITTEN_MARK: &str = "mirai-written";
+const OWNER_MARK: &str = "mirai-owner-ok";
+
+/// Creates the folder, writes the file (temp name, then moved into place), gives it the site's owner and reads
+/// back its md5. Shell transports do all of it in ONE command: with ssh.exe every command is a new login, so
+/// this used to cost four logins per file. SFTP/FTP use their own file calls.
+pub fn put_file(transport: &dyn Transport, remote_path: &str, remote_folder: &str, bytes: &[u8], owner_root: &str, owned_paths: &[String]) -> Result<Landed> {
+    if !transport.has_shell() {
+        transport.mkdir_all(remote_folder)?;
+        transport.write_file(remote_path, bytes)?;
+        let owner = transport.chown_like_root(owner_root, owned_paths);
+        let md5 = transport.md5(&[remote_path.to_string()])?.remove(remote_path);
+        return Ok(Landed { md5, owner });
+    }
+    let (path, temporary) = (shell_quote(remote_path), shell_quote(&format!("{remote_path}.mirai-upload")));
+    let script = format!(
+        "mkdir -p {folder} && cat > {temporary} && mv -f {temporary} {path} && echo {WRITTEN_MARK} || exit 1\nif ( {chown} ) >/dev/null; then echo {OWNER_MARK}; fi\nmd5sum {path} 2>/dev/null\n",
+        folder = shell_quote(remote_folder),
+        chown = chown_script(owner_root, owned_paths),
+    );
+    let (_, stdout, stderr) = transport.run(&script, Some(bytes))?;
+    let stdout = String::from_utf8_lossy(&stdout);
+    if !stdout.lines().any(|line| line.trim() == WRITTEN_MARK) {
+        bail!("upload failed: {}", if stderr.is_empty() { "the server gave no reason" } else { &stderr });
+    }
+    let owner = if stdout.lines().any(|line| line.trim() == OWNER_MARK) {
+        Ok(())
+    } else {
+        Err(anyhow::anyhow!("{}", if stderr.is_empty() { "the server refused" } else { &stderr }))
+    };
+    Ok(Landed { md5: parse_md5sum(&stdout).remove(remote_path), owner })
+}
+
 /// md5 of each path by reading it with `read` (for transports without a shell). Unreadable paths are left out.
 pub fn md5_by_download(remote_paths: &[String], read: impl Fn(&str) -> Option<Vec<u8>>) -> HashMap<String, String> {
     remote_paths.iter().filter_map(|path| Some((path.clone(), md5_hex(&read(path)?)))).collect()
@@ -179,11 +220,35 @@ pub fn open_kept(connection: &Connection) -> Result<Box<dyn Transport + Send>> {
         ("ftp", _) => Box::new(Ftp::connect(connection)?),
         ("sftp", _) => Box::new(Sftp::connect(connection)?),
         (_, true) => Box::new(PasswordSsh::connect(connection)?),
+        (_, false) if libssh2_refused_key(&connection.key_path) => Box::new(KeySsh::new(connection)?),
         (_, false) => match PasswordSsh::connect(connection) {
             Ok(session) => Box::new(session),
-            Err(_) => Box::new(KeySsh::new(connection)?),
+            Err(error) => {
+                if format!("{error:#}").contains(KEY_LOGIN_FAILED) {
+                    remember_libssh2_refused_key(&connection.key_path);
+                }
+                Box::new(KeySsh::new(connection)?)
+            }
         },
     })
+}
+
+/// Part of libssh2's error when it cannot use a key (for example the OpenSSH key format on Windows' crypto).
+pub(crate) const KEY_LOGIN_FAILED: &str = "login with the key failed";
+
+/// Keys libssh2 could not log in with in this run of Mirai. They go straight to ssh.exe: trying libssh2 first
+/// cost a whole extra handshake for every parallel worker of every upload.
+static LIBSSH2_REFUSED_KEYS: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+fn libssh2_refused_key(key_path: &str) -> bool {
+    LIBSSH2_REFUSED_KEYS.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).iter().any(|refused| refused == key_path)
+}
+
+fn remember_libssh2_refused_key(key_path: &str) {
+    let mut refused = LIBSSH2_REFUSED_KEYS.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    if !refused.iter().any(|known| known == key_path) {
+        refused.push(key_path.to_string());
+    }
 }
 
 #[cfg(test)]

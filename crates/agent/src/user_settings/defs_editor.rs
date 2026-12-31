@@ -66,6 +66,7 @@ pub fn files_defs() -> Vec<SettingDef> {
         switch_def("files.hotExit", |p| !p.hot_exit_off, |p, on| p.hot_exit_off = !on),
         switch_def("files.localHistory", |p| !p.local_history_off, |p, on| p.local_history_off = !on),
         switch_def("files.uploadOnSave", |p| p.upload_on_save, |p, on| p.upload_on_save = on),
+        switch_def("files.uploadWithoutAsking", |p| p.upload_without_asking, |p, on| p.upload_without_asking = on),
         switch_def("files.pullOnOpen", |p| !p.pull_on_open_off, |p, on| p.pull_on_open_off = !on),
     ]
 }

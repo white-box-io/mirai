@@ -41,7 +41,7 @@ pub fn tool_list() -> Vec<Value> {
         ),
         tool(
             "office_upload",
-            "Upload step 2 of 2: the token from office_prepare_upload and the SAME file list. Mirai shows the plan to the user and waits up to 5 minutes; only an approved plan is uploaded (server copy backed up first, md5 verified after). Refused or no answer = nothing sent.",
+            "Upload step 2 of 2: the token from office_prepare_upload and the SAME file list. Mirai shows the plan to the user and waits up to 5 minutes; only an approved plan is uploaded (server copy backed up first, md5 verified after). Refused or no answer = nothing sent. If the user turned on Upload without asking, the plan goes at once.",
             &["folder", "files", "token"],
             json!({ "folder": folder(), "files": files_property(), "token": text("Token from office_prepare_upload") }),
         ),
@@ -242,8 +242,10 @@ fn run_blocking(name: &str, arguments: &Value) -> Result<Value> {
         "office_upload" => {
             let token = text_argument("token").context("token is required")?;
             let asked_by = text_argument("asked_by").unwrap_or_else(|| "An agent".into());
-            let (connection, to_upload) = office::upload_gate::request(&connection, &token, &files(arguments), &asked_by)?;
+            let ask_user = !agent::store::load_preferences().upload_without_asking;
+            let (connection, to_upload) = office::upload_gate::request(&connection, &token, &files(arguments), &asked_by, ask_user)?;
             let results = office::remote::upload_files(&connection, &to_upload)?;
+            office::upload_gate::log_upload(&connection, &asked_by, if ask_user { "approved by you" } else { "sent without asking (your setting)" }, &results);
             Ok(json!({ "project": connection.name, "files": results }))
         }
         "office_upload_queue" => Ok(json!({ "project": connection.name, "queued": office::upload_list::queue_add(&connection, &files(arguments))? })),

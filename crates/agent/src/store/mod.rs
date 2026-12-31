@@ -258,6 +258,10 @@ pub struct Preferences {
     /// Editor: upload a server-linked file after each save (default off).
     #[serde(default)]
     pub upload_on_save: bool,
+    /// Agent uploads (office_upload) go without the approval step (default off: the user approves each one).
+    /// Every file check still applies, server copies are still backed up, and each upload is logged.
+    #[serde(default)]
+    pub upload_without_asking: bool,
     /// Editor: pull and back up a server-linked file when it is opened (default on; this flag switches it off).
     #[serde(default)]
     pub pull_on_open_off: bool,

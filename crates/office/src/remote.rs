@@ -419,27 +419,42 @@ fn upload_one(connection: &Connection, transport: &dyn Transport, server_backup_
         return Ok(result);
     }
     let remote_path = connection.remote_path(file)?;
-    let server_now = transport.md5(std::slice::from_ref(&remote_path))?.remove(&remote_path);
+    let bytes = std::fs::read(&local)?;
+    let local_hash = md5_hex(&bytes);
+    // One read gives the server's md5 now AND the backup copy (it used to be an md5 call plus a second download).
+    // A read that fails is either a new file or a real error: md5 tells them apart, as before.
+    let server_copy = transport.read_file(&remote_path).ok();
+    let server_now = match &server_copy {
+        Some(server_bytes) => Some(md5_hex(server_bytes)),
+        None => transport.md5(std::slice::from_ref(&remote_path))?.remove(&remote_path),
+    };
+    if server_now.as_ref() == Some(&local_hash) && !force {
+        seen::remember(connection, &[(remote_path.clone(), local_hash.clone())]);
+        crate::upload_list::remember_uploaded(&local, &local_hash);
+        result.uploaded = true;
+        result.note = "server already has these bytes; nothing sent".into();
+        return Ok(result);
+    }
     // Mirai's own record first; else the file's last server checkpoint in git (pulled with another tool, say).
     let last_seen = seen::last_seen(connection, &remote_path).or_else(|| crate::git_checkpoints::server_baseline(&local).map(|bytes| md5_hex(&bytes)));
-    if let Some(blocker) = seen::upload_blocker(last_seen.as_ref(), server_now.as_ref(), local_md5(&local).as_ref(), force) {
+    if let Some(blocker) = seen::upload_blocker(last_seen.as_ref(), server_now.as_ref(), Some(&local_hash), force) {
         result.note = blocker.into();
         return Ok(result);
     }
-    let backup_target = server_backup_folder.join(connection.relative_path(file)?);
-    if download(transport, &remote_path, &backup_target).is_ok() {
-        result.server_backup = Some(backup_target);
+    if let Some(server_bytes) = &server_copy {
+        let backup_target = server_backup_folder.join(connection.relative_path(file)?);
+        let saved = backup_target.parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|()| std::fs::write(&backup_target, server_bytes));
+        if saved.is_ok() {
+            result.server_backup = Some(backup_target);
+        }
     }
     let remote_folder = remote_path.rsplit_once('/').map(|(folder, _)| folder.to_string()).unwrap_or_else(|| remote_root.clone());
-    transport.mkdir_all(&remote_folder)?;
-    let bytes = std::fs::read(&local)?;
-    transport.write_file(&remote_path, &bytes)?;
-    let owner_set = transport.chown_like_root(&remote_root, &owned_paths(&remote_path, &remote_folder, &remote_root));
-    let landed = transport.md5(std::slice::from_ref(&remote_path))?;
-    result.uploaded = landed.get(&remote_path) == local_md5(&local).as_ref();
-    if let (true, Some(hash)) = (result.uploaded, landed.get(&remote_path)) {
-        seen::remember(connection, &[(remote_path.clone(), hash.clone())]);
-        crate::upload_list::remember_uploaded(&local, hash);
+    let landed = transport::put_file(transport, &remote_path, &remote_folder, &bytes, &remote_root, &owned_paths(&remote_path, &remote_folder, &remote_root))?;
+    let owner_set = landed.owner;
+    result.uploaded = landed.md5.as_ref() == Some(&local_hash);
+    if result.uploaded {
+        seen::remember(connection, &[(remote_path.clone(), local_hash.clone())]);
+        crate::upload_list::remember_uploaded(&local, &local_hash);
     }
     result.note = match (result.uploaded, owner_set) {
         (true, Ok(())) => "uploaded and verified".into(),
