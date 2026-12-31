@@ -61,7 +61,10 @@ impl Session {
             return self.deliver_uri(&id, uri);
         }
         let name = self.extension_display_name(&id);
-        self.ask_user(format!("Allow '{name}' to open a link in Mirai?"), &["Open", "Cancel"], Question::OpenUri { extension_id: id, uri });
+        // The link's own text stays out of the notice: it can carry a sign-in token.
+        let detail = format!("{URL_PROTOCOL}://{}", uri["authority"].as_str().unwrap_or_default());
+        let extension = id.clone();
+        self.ask_user(&extension, format!("Let {name} open this link?"), &detail, &["Open", "Cancel"], Question::OpenUri { extension_id: id, uri });
     }
 
     pub(super) fn deliver_uri(&mut self, id: &str, uri: Value) {
@@ -78,12 +81,16 @@ impl Session {
         self.notify("ExtHostUrls", "$handleExternalUri", vec![json!(handle), uri]);
     }
 
-    /// The name the user knows the extension by (`displayName`, unless it is a `%placeholder%`), else its id.
+    /// The name the user knows the extension by: `displayName` (unless a `%placeholder%`) up to its first `:` or
+    /// `(` (`Windsurf Plugin (formerly Codeium): AI…` is `Windsurf Plugin`), else its name, else its id.
     fn extension_display_name(&self, id: &str) -> String {
         let description = self.extensions.get(id);
         let display = description.and_then(|description| description["displayName"].as_str()).filter(|name| !name.starts_with('%'));
         let name = description.and_then(|description| description["name"].as_str());
-        display.or(name).unwrap_or(id).to_owned()
+        let full = display.or(name).unwrap_or(id);
+        let short = full.find([':', '(']).map_or(full, |at| &full[..at]).trim();
+        let chosen = if short.is_empty() { full.trim() } else { short };
+        chosen.to_owned()
     }
 }
 

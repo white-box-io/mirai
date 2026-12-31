@@ -3,14 +3,13 @@
 
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Instant;
 
-use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::component::button::Button;
-use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use serde_json::{Value, json};
 use vscode_exthost::main_thread::UiRequest;
 
+use crate::notice_card::NoticeSource;
 use crate::{ExtHost, ExtHostEvent};
 
 #[derive(Debug, Clone)]
@@ -25,6 +24,10 @@ pub struct Notice {
     pub req: Option<u32>,
     /// The progress handle of a cancellable `withProgress` notification: its button cancels that progress.
     pub progress: Option<u64>,
+    /// The extension it is from (name and icon), when known.
+    pub source: Option<NoticeSource>,
+    /// When it appeared, for its age label.
+    pub shown: Instant,
 }
 
 /// progress.ts `ProgressLocation.Notification`.
@@ -59,6 +62,7 @@ impl ExtHost {
                 // A cancellable notification (a sign-in waiting for the browser) needs its Cancel button: the
                 // extension may offer another way when it is pressed (Windsurf then asks for a token).
                 if options["location"].as_u64() == Some(NOTIFICATION_LOCATION) && options["cancellable"] == true {
+                    let source = self.notice_source(&request.str(2), None);
                     self.notices.list.push(Notice {
                         id: NEXT_NOTICE.fetch_add(1, Ordering::Relaxed),
                         severity: 1,
@@ -67,6 +71,8 @@ impl ExtHost {
                         buttons: vec![("Cancel".to_owned(), json!(0))],
                         req: None,
                         progress: Some(handle),
+                        source,
+                        shown: Instant::now(),
                     });
                     cx.notify();
                 }
@@ -114,6 +120,10 @@ impl ExtHost {
             .flatten()
             .map(|command| (command["title"].as_str().unwrap_or_default().to_owned(), command["handle"].clone()))
             .collect::<Vec<_>>();
+        // `source` is `{ identifier, label }`: the extension that showed it (ExtHostMessageService).
+        let source = &options["source"];
+        let source_id = source["identifier"]["value"].as_str().or(source["identifier"].as_str()).unwrap_or_default().to_owned();
+        let source = self.notice_source(&source_id, source["label"].as_str());
         let notice = Notice {
             id: NEXT_NOTICE.fetch_add(1, Ordering::Relaxed),
             severity: request.json(0).as_u64().unwrap_or(1) as u8,
@@ -122,6 +132,8 @@ impl ExtHost {
             buttons,
             req: request.req,
             progress: None,
+            source,
+            shown: Instant::now(),
         };
         // A notice without buttons answers at once; it stays until it is closed or 10 s pass.
         if notice.buttons.is_empty() {
@@ -176,51 +188,6 @@ impl ExtHost {
         self.notices.progress.values().filter(|text| !text.is_empty()).cloned().collect()
     }
 
-    /// This host's open notices as cards for `notice_stack`.
-    pub fn notice_cards(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let theme = cx.theme().clone();
-        let mut cards = Vec::new();
-        for notice in self.notices.list.iter().rev().take(4) {
-            let id = notice.id;
-            let (icon, color) = match notice.severity {
-                3 => ("x-circle", theme.danger),
-                2 => ("warning", theme.warning),
-                _ => ("info", theme.muted_foreground),
-            };
-            let secondary_text = ui::kit::tokens::foreground_secondary(cx);
-            let buttons = notice.buttons.iter().enumerate().map(|(index, (title, handle))| {
-                let handle = handle.clone();
-                Button::new(SharedString::from(format!("ext-notice-{id}-{index}")))
-                    .label(title.clone())
-                    .outline()
-                    .h(px(28.))
-                    .on_click(cx.listener(move |this, _, _, cx| this.dismiss_notice(id, Some(handle.clone()), cx)))
-            });
-            let close = div()
-                .id(SharedString::from(format!("ext-notice-close-{id}")))
-                .flex_none()
-                .cursor_pointer()
-                .child(ui::mirai_icon("close").text_color(theme.muted_foreground))
-                .on_click(cx.listener(move |this, _, _, cx| this.dismiss_notice(id, None, cx)));
-            let card = ui::kit::menu::popover_surface(cx)
-                .w(px(360.))
-                .p(px(12.))
-                .gap(px(8.))
-                .child(
-                    div()
-                        .flex()
-                        .gap(px(10.))
-                        .items_start()
-                        .child(ui::mirai_icon(icon).text_color(color).flex_none())
-                        .child(div().flex_1().min_w_0().text_size(ui::kit::tokens::text_ui(cx)).child(notice.text.clone()))
-                        .child(close),
-                )
-                .when(!notice.detail.is_empty(), |card| card.child(div().text_size(ui::kit::tokens::text_ui_sm(cx)).text_color(secondary_text).child(notice.detail.clone())))
-                .when(!notice.buttons.is_empty(), |card| card.child(div().flex().flex_wrap().gap(px(8.)).justify_end().children(buttons.collect::<Vec<_>>())));
-            cards.push(card.into_any_element());
-        }
-        cards
-    }
 }
 
 /// The notices of every host, drawn in the window's bottom right corner.

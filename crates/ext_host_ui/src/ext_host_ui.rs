@@ -14,6 +14,7 @@ pub mod debug;
 mod editors;
 mod file_watch;
 mod messages;
+mod notice_card;
 pub mod palette;
 mod process;
 mod quick_input;

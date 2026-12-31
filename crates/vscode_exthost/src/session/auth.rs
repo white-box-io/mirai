@@ -32,7 +32,6 @@ pub(super) struct SessionAsk {
     pub provider: String,
     pub scopes: Value,
     pub extension_id: String,
-    pub extension_name: String,
     pub options: Value,
 }
 
@@ -144,8 +143,8 @@ impl Session {
                     req,
                     provider: text(&arg(0)),
                     scopes: scopes_of(&arg(1)),
+                    // Argument 3, the extension's name, is not needed: the notice names it from its id.
                     extension_id: text(&arg(2)),
-                    extension_name: text(&arg(3)),
                     options: Some(arg(4)).filter(Value::is_object).unwrap_or(json!({})),
                 };
                 if self.auth.providers.contains_key(&ask.provider) {
@@ -272,14 +271,16 @@ impl Session {
                 return self.reply_later(ask.req, Ok(Reply::Json(session)));
             }
             if ask.may_create() {
-                let text = format!("The extension '{}' wants to access the {provider_label} account '{account}'.", ask.extension_name);
-                return self.ask_user(text, &["Allow", "Cancel"], Question::Access(ask, session));
+                let text = format!("Use your {provider_label} account {account}?");
+                let extension = ask.extension_id.clone();
+                return self.ask_user(&extension, text, "", &["Allow", "Cancel"], Question::Access(ask, session));
             }
             return self.reply_later(ask.req, Ok(Reply::Empty));
         }
         if ask.may_create() {
-            let text = format!("The extension '{}' wants to sign in using {provider_label}.", ask.extension_name);
-            return self.ask_user(text, &["Allow", "Cancel"], Question::SignIn(ask));
+            let text = format!("Sign in with {provider_label}?");
+            let extension = ask.extension_id.clone();
+            return self.ask_user(&extension, text, "Your browser may open to finish.", &["Sign in", "Cancel"], Question::SignIn(ask));
         }
         // Silent: VS Code would add a sign-in entry to its Accounts menu; Mirai has none, so just no session.
         self.reply_later(ask.req, Ok(Reply::Empty));
@@ -329,7 +330,7 @@ mod tests {
 
     #[test]
     fn create_if_none_and_force_new_take_true_or_options() {
-        let ask = |options: Value| SessionAsk { req: 1, provider: "p".into(), scopes: json!([]), extension_id: "a.b".into(), extension_name: "B".into(), options };
+        let ask = |options: Value| SessionAsk { req: 1, provider: "p".into(), scopes: json!([]), extension_id: "a.b".into(), options };
         assert!(ask(json!({ "createIfNone": true })).may_create());
         assert!(ask(json!({ "createIfNone": { "detail": "why" } })).may_create());
         assert!(ask(json!({ "forceNewSession": true })).wants_new());
@@ -339,7 +340,7 @@ mod tests {
 
     #[test]
     fn provider_options_keep_only_what_was_given() {
-        let ask = SessionAsk { req: 1, provider: "p".into(), scopes: json!([]), extension_id: "a.b".into(), extension_name: "B".into(), options: json!({ "createIfNone": true, "account": { "id": "x", "label": "X" } }) };
+        let ask = SessionAsk { req: 1, provider: "p".into(), scopes: json!([]), extension_id: "a.b".into(), options: json!({ "createIfNone": true, "account": { "id": "x", "label": "X" } }) };
         assert_eq!(ask.provider_options(), json!({ "account": { "id": "x", "label": "X" } }));
     }
 

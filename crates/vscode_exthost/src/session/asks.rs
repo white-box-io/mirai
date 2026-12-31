@@ -31,9 +31,9 @@ pub(super) struct Asks {
 }
 
 impl Session {
-    /// Shows `text` as a notice with `buttons`; the first button is the yes. Without a window (the probe) the
-    /// answer is no.
-    pub(super) fn ask_user(&mut self, text: String, buttons: &[&str], question: Question) {
+    /// Shows `text` (and `detail` under it) as a notice from `extension_id` with `buttons`; the first button is the
+    /// yes. Without a window (the probe) the answer is no.
+    pub(super) fn ask_user(&mut self, extension_id: &str, text: String, detail: &str, buttons: &[&str], question: Question) {
         let Some(sink) = self.main.ui.clone() else {
             return self.answer_question(question, false);
         };
@@ -41,7 +41,9 @@ impl Session {
         self.asks.next = (self.asks.next + 1) % 0x0FFF_FFFF;
         self.asks.open.insert(id, question);
         let commands: Vec<Value> = buttons.iter().enumerate().map(|(handle, title)| json!({ "title": title, "handle": handle, "isCloseAffordance": handle > 0 })).collect();
-        let args = vec![Arg::Json(json!(1)), Arg::Json(json!(text)), Arg::Json(json!({})), Arg::Json(Value::Array(commands))];
+        // The same `source` the host sends with an extension's own messages, so the notice names the extension.
+        let options = json!({ "detail": detail, "source": { "identifier": { "value": extension_id } } });
+        let args = vec![Arg::Json(json!(1)), Arg::Json(json!(text)), Arg::Json(options), Arg::Json(Value::Array(commands))];
         sink(UiRequest { req: Some(id), proxy: "MainThreadMessageService", method: "$showMessage".to_owned(), args });
     }
 
