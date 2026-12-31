@@ -32,6 +32,7 @@ mod host_actions;
 mod host_edits;
 mod host_editors;
 mod host_format;
+mod host_inline;
 mod host_language;
 mod host_language_convert;
 mod host_symbols;

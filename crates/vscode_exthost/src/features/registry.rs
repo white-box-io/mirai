@@ -12,7 +12,7 @@ use crate::rpc::Arg;
 pub type SharedRegistry = Arc<Mutex<FormatterRegistry>>;
 
 /// Every MainThreadLanguageFeatures method `apply_host_call` takes.
-const HOST_METHODS: [&str; 11] = [
+const HOST_METHODS: [&str; 12] = [
     "$registerDocumentFormattingSupport",
     "$registerRangeFormattingSupport",
     "$registerCompletionsProvider",
@@ -23,6 +23,7 @@ const HOST_METHODS: [&str; 11] = [
     "$registerSignatureHelpProvider",
     "$registerCodeActionSupport",
     "$registerQuickFixSupport",
+    "$registerInlineCompletionsSupport",
     "$unregister",
 ];
 
@@ -77,6 +78,8 @@ pub enum ProviderKind {
     Rename,
     SignatureHelp,
     CodeActions,
+    /// Ghost text after the caret (Windsurf / Codeium, Copilot-style AI extensions).
+    InlineCompletion,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -131,6 +134,8 @@ impl FormatterRegistry {
             // `$registerCodeActionSupport(handle, selector, metadata, displayName, extensionId, supportsResolve)`
             // (`$registerQuickFixSupport` in older hosts).
             "$registerCodeActionSupport" | "$registerQuickFixSupport" => Some((ProviderKind::CodeActions, json(4))),
+            // `$registerInlineCompletionsSupport(handle, selector, supportsHandleEvents, extensionId, extensionVersion, ...)`
+            "$registerInlineCompletionsSupport" => Some((ProviderKind::InlineCompletion, json(3))),
             _ => None,
         };
         if let Some((kind, extension_id)) = provider {
@@ -292,6 +297,9 @@ mod tests {
         call(&mut registry, "$registerQuickFixSupport", vec![json!(14), json!([{ "language": "php" }]), json!({}), json!("ESLint"), json!("dbaeumer.vscode-eslint"), json!(false)]);
         assert_eq!(registry.providers_for(ProviderKind::SignatureHelp, "php", "file", "/a.php")[0].handle, 13);
         assert_eq!(registry.providers_for(ProviderKind::CodeActions, "php", "file", "/a.php")[0].extension_id, "dbaeumer.vscode-eslint");
+        call(&mut registry, "$registerInlineCompletionsSupport", vec![json!(15), json!([{ "scheme": "file" }]), json!(false), json!("codeium.codeium"), json!("1.0.0")]);
+        let inline = registry.providers_for(ProviderKind::InlineCompletion, "rust", "file", "/a.rs");
+        assert_eq!((inline[0].handle, inline[0].extension_id.as_str()), (15, "codeium.codeium"));
     }
 
     #[test]

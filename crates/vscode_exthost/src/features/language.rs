@@ -74,6 +74,30 @@ impl LanguageFeatures {
         self.call(uri, "$provideCodeActions", json!([handle, uri_json(uri), range, { "trigger": 1 }]))
     }
 
+    /// `$provideInlineCompletions(handle, resource, position, context)`: `{ pid, items: [{ insertText, range?, command? }] }`.
+    /// The host keeps the list (and the commands its items carry) until `free_inline_completions`.
+    pub fn inline_completions(&self, handle: u64, uri: &DocUri, line: u32, character: u32) -> FeatureReply {
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|elapsed| elapsed.as_millis() as u64).unwrap_or(0);
+        // `InlineCompletionContext`: triggerKind 0 is Automatic (typing), 1 Explicit.
+        let context = json!({
+            "triggerKind": 0,
+            "selectedSuggestionInfo": null,
+            "includeInlineEdits": false,
+            "includeInlineCompletions": true,
+            "requestUuid": crate::generate_uuid(),
+            "requestIssuedDateTime": now,
+            "earliestShownDateTime": now,
+        });
+        self.call(uri, "$provideInlineCompletions", json!([handle, uri_json(uri), position(line, character), context]))
+    }
+
+    /// `$freeInlineCompletionsList(handle, pid, reason)`: the host forgets a list it returned. No answer is awaited.
+    pub fn free_inline_completions(&self, handle: u64, pid: u64) {
+        let id = self.host.allocate_call_id();
+        let args = json!([handle, pid, { "kind": "other" }]);
+        self.host.send_call(id, "ExtHostLanguageFeatures", "$freeInlineCompletionsList", serde_json::to_vec(&args).unwrap_or_default(), FEATURE_TIMEOUT, Box::new(|_| {}));
+    }
+
     fn call(&self, uri: &DocUri, method: &'static str, args: Value) -> FeatureReply {
         self.call_within(uri, method, args, FEATURE_TIMEOUT)
     }

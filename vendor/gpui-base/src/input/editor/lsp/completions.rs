@@ -185,6 +185,16 @@ pub trait CompletionProvider {
         Task::ready(Ok(InlineCompletionResponse::Array(vec![])))
     }
 
+    /// Mirai patch: runs after an inline completion was accepted (Tab), so the provider can run the item's
+    /// command. VS Code extensions count accepted suggestions this way.
+    fn inline_completion_accepted(
+        &self,
+        _item: &InlineCompletionItem,
+        _window: &mut Window,
+        _cx: &mut App,
+    ) {
+    }
+
     /// Returns the debounce duration for inline completions.
     ///
     /// Default: 300ms
@@ -554,8 +564,16 @@ impl InputBaseState<EditorMode> {
 
         let cursor = self.cursor();
         let range_utf16 = self.range_to_utf16(&(cursor..cursor));
-        let completion_text = completion_item.insert_text;
-        self.replace_text_in_range_silent(Some(range_utf16), &completion_text, window, cx);
+        self.replace_text_in_range_silent(
+            Some(range_utf16),
+            &completion_item.insert_text,
+            window,
+            cx,
+        );
+        // Mirai patch: tell the provider, which may run the item's command.
+        if let Some(provider) = self.extras.lsp.completion_provider.clone() {
+            provider.inline_completion_accepted(&completion_item, window, cx);
+        }
         true
     }
 }

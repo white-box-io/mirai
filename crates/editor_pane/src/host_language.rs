@@ -8,7 +8,7 @@ use std::sync::mpsc::RecvTimeoutError;
 
 use gpui_component::input::{CompletionProvider, DefinitionProvider, EditorState, HoverProvider, Rope, RopeExt as _};
 use gpui_kit::*;
-use lsp_types::{CompletionContext, CompletionResponse, Hover, HoverContents, LocationLink};
+use lsp_types::{CompletionContext, CompletionResponse, Hover, HoverContents, InlineCompletionContext, InlineCompletionItem, InlineCompletionResponse, LocationLink};
 use serde_json::Value;
 use vscode_exthost::app_host::app_host;
 use vscode_exthost::features::language::FeatureReply;
@@ -26,6 +26,8 @@ struct HostProvider {
     completion: Option<Rc<dyn CompletionProvider>>,
     hover: Option<Rc<dyn HoverProvider>>,
     definition: Option<Rc<dyn DefinitionProvider>>,
+    /// Inline completion lists the host keeps for this file (see host_inline).
+    inline: crate::host_inline::LiveLists,
 }
 
 /// Asks every extension provider of `kind` for the file; each answer that came back in time.
@@ -77,6 +79,29 @@ impl CompletionProvider for HostProvider {
             }
             Ok(CompletionResponse::Array(shown))
         })
+    }
+
+    /// Extensions' ghost text first (AI extensions), else the language server's.
+    fn inline_completion(&self, text: &Rope, offset: usize, trigger: InlineCompletionContext, window: &mut Window, cx: &mut App) -> Task<anyhow::Result<InlineCompletionResponse>> {
+        let inner = self.completion.as_ref().map(|inner| inner.inline_completion(text, offset, trigger, window, cx));
+        let (path, text, lists) = (self.path.clone(), text.clone(), self.inline.clone());
+        cx.background_spawn(async move {
+            if let Some(item) = crate::host_inline::host_inline_completion(&path, &text, offset, &lists) {
+                return Ok(InlineCompletionResponse::Array(vec![item]));
+            }
+            match inner {
+                Some(inner) => inner.await,
+                None => Ok(InlineCompletionResponse::Array(Vec::new())),
+            }
+        })
+    }
+
+    fn inline_completion_accepted(&self, item: &InlineCompletionItem, window: &mut Window, cx: &mut App) {
+        if !crate::host_inline::accepted(item, &self.inline)
+            && let Some(inner) = &self.completion
+        {
+            inner.inline_completion_accepted(item, window, cx);
+        }
     }
 
     fn is_completion_trigger(&self, offset: usize, new_text: &str, cx: &mut App) -> bool {
@@ -189,7 +214,7 @@ impl EditorPane {
                 // Installed once: the provider finds the running host on each request, so a restarted host needs no
                 // new one. The language server's providers stay under it.
                 lsp.code_action_providers.push(Rc::new(crate::host_actions::HostCodeActions { path: path.clone(), pane }));
-                let provider = Rc::new(HostProvider { path, completion: lsp.completion_provider.take(), hover: lsp.hover_provider.take(), definition: lsp.definition_provider.take() });
+                let provider = Rc::new(HostProvider { path, completion: lsp.completion_provider.take(), hover: lsp.hover_provider.take(), definition: lsp.definition_provider.take(), inline: Default::default() });
                 lsp.completion_provider = Some(provider.clone());
                 lsp.hover_provider = Some(provider.clone());
                 lsp.definition_provider = Some(provider);
