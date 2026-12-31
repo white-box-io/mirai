@@ -25,6 +25,7 @@ pub mod rpc;
 pub mod scan;
 pub mod session;
 pub mod supervisor;
+pub mod url_protocol;
 pub mod utc;
 
 use std::io::{Read, Write};

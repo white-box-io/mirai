@@ -166,6 +166,8 @@ fn command_line_target() -> Option<std::path::PathBuf> {
 
 fn run_app() -> Result<()> {
     let open_target = command_line_target();
+    // `mirai://<extension>/…`: Windows starts Mirai with this when a browser hands an extension's sign-in back.
+    let app_link = std::env::args().nth(1).and_then(|argument| paths::open_uri::app_link(&argument));
     match std::net::TcpListener::bind(("127.0.0.1", paths::mcp_port())) {
         Ok(_) => {}
         Err(error) if error.kind() == std::io::ErrorKind::PermissionDenied => {
@@ -178,12 +180,20 @@ fn run_app() -> Result<()> {
             {
                 eprintln!("mirai: could not hand {} to the running Mirai: {error}", target.display());
             }
+            if let Some(link) = &app_link
+                && let Err(error) = post_open(&format!("{{\"uri\":\"{}\"}}", json_escape(link)))
+            {
+                eprintln!("mirai: could not hand the link to the running Mirai: {error}");
+            }
             tell_already_running();
             return Ok(());
         }
     }
     if let Some(target) = open_target {
         paths::open_request::push(target);
+    }
+    if let Some(link) = app_link {
+        paths::open_uri::push(link);
     }
     #[cfg(windows)]
     terminal::use_bundled_conpty();
@@ -221,12 +231,16 @@ fn run_app() -> Result<()> {
 
 /// Hands a `mirai <path>` to the Mirai that already runs, through mirai-mcp's `POST /open`.
 fn send_to_running(target: &std::path::Path) -> std::io::Result<()> {
+    post_open(&format!("{{\"path\":\"{}\"}}", json_escape(&target.to_string_lossy())))
+}
+
+/// `POST /open` with a JSON `body` (`{"path": …}` or `{"uri": …}`) to the running Mirai.
+fn post_open(body: &str) -> std::io::Result<()> {
     use std::io::{Read, Write};
     let timeout = Some(std::time::Duration::from_secs(2));
     let mut stream = std::net::TcpStream::connect(("127.0.0.1", paths::mcp_port()))?;
     stream.set_read_timeout(timeout)?;
     stream.set_write_timeout(timeout)?;
-    let body = format!("{{\"path\":\"{}\"}}", json_escape(&target.to_string_lossy()));
     let request = format!(
         "POST /open HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
         body.len()

@@ -8,6 +8,7 @@ pub mod ide;
 pub mod mirai_servers;
 pub mod old_folder;
 pub mod open_request;
+pub mod open_uri;
 pub mod safe_file;
 pub mod scope;
 

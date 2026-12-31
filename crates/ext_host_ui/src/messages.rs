@@ -23,7 +23,12 @@ pub struct Notice {
     /// Title and handle of each button.
     pub buttons: Vec<(String, Value)>,
     pub req: Option<u32>,
+    /// The progress handle of a cancellable `withProgress` notification: its button cancels that progress.
+    pub progress: Option<u64>,
 }
+
+/// progress.ts `ProgressLocation.Notification`.
+const NOTIFICATION_LOCATION: u64 = 15;
 
 /// Notice ids are unique across hosts: the notices of all of them show in one stack.
 static NEXT_NOTICE: AtomicU64 = AtomicU64::new(1);
@@ -48,19 +53,43 @@ impl ExtHost {
             ("MainThreadDialogs", "$showOpenDialog") => return self.open_dialog(request, cx),
             ("MainThreadProgress", "$startProgress") => {
                 let handle = request.json(0).as_u64().unwrap_or_default();
-                self.notices.progress.insert(handle, request.json(1)["title"].as_str().unwrap_or_default().to_owned());
+                let options = request.json(1);
+                let title = options["title"].as_str().unwrap_or_default().to_owned();
+                self.notices.progress.insert(handle, title.clone());
+                // A cancellable notification (a sign-in waiting for the browser) needs its Cancel button: the
+                // extension may offer another way when it is pressed (Windsurf then asks for a token).
+                if options["location"].as_u64() == Some(NOTIFICATION_LOCATION) && options["cancellable"] == true {
+                    self.notices.list.push(Notice {
+                        id: NEXT_NOTICE.fetch_add(1, Ordering::Relaxed),
+                        severity: 1,
+                        text: if title.is_empty() { "Working…".to_owned() } else { title },
+                        detail: String::new(),
+                        buttons: vec![("Cancel".to_owned(), json!(0))],
+                        req: None,
+                        progress: Some(handle),
+                    });
+                    cx.notify();
+                }
                 cx.emit(ExtHostEvent::Changed);
             }
             ("MainThreadProgress", "$progressReport") => {
                 let handle = request.json(0).as_u64().unwrap_or_default();
-                if let (Some(entry), Some(message)) = (self.notices.progress.get_mut(&handle), request.json(1)["message"].as_str()) {
-                    *entry = message.to_owned();
+                if let Some(message) = request.json(1)["message"].as_str() {
+                    if let Some(entry) = self.notices.progress.get_mut(&handle) {
+                        *entry = message.to_owned();
+                    }
+                    if let Some(notice) = self.notices.list.iter_mut().find(|notice| notice.progress == Some(handle)) {
+                        notice.detail = message.to_owned();
+                    }
                 }
                 cx.emit(ExtHostEvent::Changed);
             }
             ("MainThreadProgress", "$progressEnd") => {
-                self.notices.progress.remove(&request.json(0).as_u64().unwrap_or_default());
+                let handle = request.json(0).as_u64().unwrap_or_default();
+                self.notices.progress.remove(&handle);
+                self.notices.list.retain(|notice| notice.progress != Some(handle));
                 cx.emit(ExtHostEvent::Changed);
+                cx.notify();
             }
             ("MainThreadOutputService", "$register") => {
                 self.notices.next_output += 1;
@@ -92,6 +121,7 @@ impl ExtHost {
             detail: options["detail"].as_str().unwrap_or_default().to_owned(),
             buttons,
             req: request.req,
+            progress: None,
         };
         // A notice without buttons answers at once; it stays until it is closed or 10 s pass.
         if notice.buttons.is_empty() {
@@ -112,6 +142,10 @@ impl ExtHost {
     pub fn dismiss_notice(&mut self, id: u64, answer: Option<Value>, cx: &mut Context<Self>) {
         let Some(index) = self.notices.list.iter().position(|notice| notice.id == id) else { return };
         let notice = self.notices.list.remove(index);
+        // Cancel on a progress notification: the extension's cancellation token fires (closing only hides it).
+        if let (Some(handle), Some(_)) = (notice.progress, &answer) {
+            self.send("ExtHostProgress", "$acceptProgressCanceled", vec![json!(handle)]);
+        }
         self.reply(notice.req, answer.unwrap_or(Value::Null));
         cx.emit(ExtHostEvent::Changed);
         cx.notify();

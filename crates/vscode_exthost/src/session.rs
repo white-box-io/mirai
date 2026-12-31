@@ -15,10 +15,14 @@ use crate::rpc::{self, Arg, Message, Reply};
 use crate::scan::ScannedExtension;
 use crate::{ExtensionHost, Incoming, proxy_id, proxy_name};
 
+mod asks;
+mod auth;
 mod host_requests;
 mod startup_data;
+mod urls;
 
 pub use host_requests::{app_uri, log_level_name};
+pub use urls::parse_app_uri;
 pub use startup_data::{SessionPaths, URL_PROTOCOL, init_data, window_logs_path, workspace_data, workspace_id, workspace_identity};
 
 /// workspace.ts `WorkbenchMode.Editor`.
@@ -89,6 +93,12 @@ pub struct Session {
     activations: PendingActivations,
     /// "Proxy.$method" calls already logged as not supported.
     unsupported: HashSet<String>,
+    /// Sign-in providers and the sessions extensions asked for (`auth.rs`).
+    auth: auth::Auth,
+    /// Extensions' `mirai://` link handlers (`urls.rs`).
+    urls: urls::Urls,
+    /// Questions to the user waiting for an answer (`asks.rs`).
+    asks: asks::Asks,
 }
 
 impl Session {
@@ -108,6 +118,9 @@ impl Session {
             relays: HashMap::new(),
             activations: PendingActivations::default(),
             unsupported: HashSet::new(),
+            auth: auth::Auth::default(),
+            urls: urls::Urls::default(),
+            asks: asks::Asks::default(),
         }
     }
 
@@ -118,6 +131,10 @@ impl Session {
 
     /// Answers a host request the UI (or a relay) took on: `Ok` with the value, `Err` with a serialized error.
     pub fn reply_later(&mut self, req: u32, result: Result<Reply, Value>) {
+        // The user's answer to a question of ours (a sign-in or a link), not a host request.
+        if self.take_ask_answer(req, &result) {
+            return;
+        }
         let message = match result {
             Ok(value) => Message::ReplyOk { req, value },
             Err(error) => Message::ReplyErr { req, error: Some(error) },
@@ -239,6 +256,7 @@ impl Session {
 
     /// Handles one incoming message, waiting up to `timeout`. Returns false once the host is gone.
     pub fn pump(&mut self, timeout: Duration) -> anyhow::Result<bool> {
+        self.expire_session_asks();
         let Some(incoming) = self.host.recv_timeout(timeout) else { return Ok(true) };
         let bytes = match incoming {
             Incoming::Message(bytes) => bytes,
@@ -253,9 +271,12 @@ impl Session {
                     eprintln!("host> {proxy}.{method} {args:?}");
                 }
                 *self.log.host_calls.entry(format!("{proxy}.{method}")).or_default() += 1;
-                let handled = match self.handle_main_thread(req, proxy, &method, &args) {
+                let handled = match self.handle_sign_in(req, proxy, &method, &args) {
                     Some(handled) => handled,
-                    None => Handled::Reply(self.handle_host_request(proxy, &method, &args)),
+                    None => match self.handle_main_thread(req, proxy, &method, &args) {
+                        Some(handled) => handled,
+                        None => Handled::Reply(self.handle_host_request(proxy, &method, &args)),
+                    },
                 };
                 match handled {
                     Handled::Reply(value) => self.host.send(rpc::encode(&Message::ReplyOk { req, value })),
@@ -265,6 +286,8 @@ impl Session {
             }
             Message::ReplyOk { req, value } => {
                 if self.activations.finish(req).is_some() {
+                } else if self.auth_waits_on(req) {
+                    self.take_auth_reply(req, Ok(value));
                 } else if let Some(waiting) = self.relays.remove(&req) {
                     self.reply_later(waiting, Ok(value));
                 } else if !self.unawaited.remove(&req) {
@@ -274,6 +297,8 @@ impl Session {
             Message::ReplyErr { req, error } => {
                 if let Some(event) = self.activations.finish(req) {
                     eprintln!("[exthost] activating {event} failed: {}", error.unwrap_or(Value::Null));
+                } else if self.auth_waits_on(req) {
+                    self.take_auth_reply(req, Err(error));
                 } else if let Some(waiting) = self.relays.remove(&req) {
                     self.host.send(rpc::encode(&Message::ReplyErr { req: waiting, error }));
                 } else if !self.unawaited.remove(&req) {

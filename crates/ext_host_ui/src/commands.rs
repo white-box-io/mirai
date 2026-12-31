@@ -97,7 +97,7 @@ impl ExtHost {
     fn show_command_error(&mut self, command: &str, message: &str, cx: &mut Context<Self>) {
         let id = NEXT_COMMAND_NOTICE.fetch_add(1, Ordering::Relaxed);
         let text = format!("Command {command} failed: {message}");
-        self.notices.list.push(Notice { id, severity: 3, text, detail: String::new(), buttons: Vec::new(), req: None });
+        self.notices.list.push(Notice { id, severity: 3, text, detail: String::new(), buttons: Vec::new(), req: None, progress: None });
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(Duration::from_secs(10)).await;
             this.update(cx, |this, cx| this.dismiss_notice(id, None, cx)).ok();

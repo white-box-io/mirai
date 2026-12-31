@@ -65,9 +65,8 @@ impl Session {
             }
             ("MainThreadWindow", "$getInitialState") => return Reply::Json(json!({ "isFocused": true, "isActive": true })),
             ("MainThreadUrls", "$createAppUri") => return Reply::Json(app_uri(&arg(0))),
-            // No sign-in and no AI through extensions: these APIs stay callable and report nothing.
+            // No AI through extensions: these APIs stay callable and report nothing. (Sign-in is in auth.rs.)
             ("MainThreadLanguageModelTools", "$getTools")
-            | ("MainThreadAuthentication", "$getAccounts")
             | ("MainThreadLanguageModels", "$selectChatModels")
             | ("MainThreadChatAgents2", "$provideCustomAgents" | "$provideInstructions" | "$provideSkills" | "$provideSlashCommands" | "$provideHooks" | "$providePlugins") => {
                 return Reply::Json(json!([]));

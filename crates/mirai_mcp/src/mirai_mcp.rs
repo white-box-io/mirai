@@ -80,6 +80,15 @@ async fn idle_stop_loop() {
 /// A second `mirai <folder or file>` while Mirai runs: queue the path for the window, then wake it with a
 /// harmless hub call (the window reads the queue each time the hub changes).
 async fn open_from_command_line(stream: &mut TcpStream, hub: &HubHandle, message: &Value) -> Result<()> {
+    // `{"uri": "mirai://<extension>/…"}`: a browser handed an extension's sign-in back to a second mirai.exe.
+    if let Some(uri) = message.get("uri").and_then(Value::as_str) {
+        let Some(link) = paths::open_uri::app_link(uri) else {
+            return http::respond(stream, "400 Bad Request", "").await;
+        };
+        paths::open_uri::push(link);
+        hub.send(hub::HubCall::Project(hub::ProjectCall::List));
+        return http::respond_json(stream, &json!({ "queued": true })).await;
+    }
     let Some(path) = message.get("path").and_then(Value::as_str).map(std::path::PathBuf::from) else {
         return http::respond(stream, "400 Bad Request", "").await;
     };

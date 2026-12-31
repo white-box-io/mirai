@@ -77,6 +77,25 @@ impl ExtHost {
         self.reply(request.req, answer);
     }
 
+    /// Whether the extension a `mirai://<publisher.name>/…` link is for registered `registerUriHandler` in this host.
+    pub fn takes_link(&self, link: &str) -> bool {
+        let Some(uri) = vscode_exthost::session::parse_app_uri(link) else { return false };
+        let extension = uri["authority"].as_str().unwrap_or_default().to_lowercase();
+        self.link().is_some_and(|linked| linked.shared.lock().unwrap().uri_handlers.contains(&extension))
+    }
+
+    /// Hands a `mirai://` link (an extension's sign-in coming back from the browser) to the running host, which
+    /// passes it to the extension. False when the host is not running.
+    pub fn hand_app_link(&self, link: &str) -> bool {
+        match self.link() {
+            Some(linked) if linked.is_running() => {
+                linked.handle.open_uri(link);
+                true
+            }
+            _ => false,
+        }
+    }
+
     /// `$tryOpenDocument(uri)`: the host gets the document's text (a file from disk, else from the extension's
     /// content provider), then the answer.
     fn open_document(&mut self, request: UiRequest, cx: &mut Context<Self>) {

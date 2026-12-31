@@ -1,7 +1,7 @@
 //! What extensions registered that the window reads: their commands, the context keys they set with `setContext`,
 //! and the schemes of their text content providers. Shared between the session thread and the UI.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
 use serde_json::Value;
@@ -19,6 +19,8 @@ pub struct ExtensionState {
     pub content_providers: HashMap<u32, String>,
     /// File systems, task providers and the other services extensions registered (`services/`).
     pub services: super::services::Services,
+    /// Lowercase ids of extensions with a `registerUriHandler`, so the window knows which host takes a `mirai://` link.
+    pub uri_handlers: HashSet<String>,
     /// Bumped on every change, so the UI knows when to read again.
     pub version: u64,
 }
@@ -69,12 +71,21 @@ impl ExtensionState {
         self.content_providers.iter().find(|(_, registered)| registered.as_str() == scheme).map(|(handle, _)| *handle)
     }
 
+    pub fn set_uri_handler(&mut self, extension_id: &str, registered: bool) {
+        if registered {
+            self.uri_handlers.insert(extension_id.to_lowercase());
+        } else {
+            self.uri_handlers.remove(&extension_id.to_lowercase());
+        }
+    }
+
     /// The host restarted: what its extensions registered is gone.
     pub fn clear(&mut self) {
         self.commands.clear();
         self.context.clear();
         self.content_providers.clear();
         self.services = Default::default();
+        self.uri_handlers.clear();
         self.changed();
     }
 }

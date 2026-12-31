@@ -83,6 +83,8 @@ pub(crate) enum Command {
     Cancel(CallId),
     /// The window opened another project: the running host gets the new workspace folders (no restart).
     SetFolders(Vec<PathBuf>),
+    /// A `mirai://<extension>/…` link from the browser (an extension's sign-in coming back).
+    OpenUri(String),
 }
 
 /// A cloneable way to reach the host from any thread. Nothing here waits for the host.
@@ -130,6 +132,11 @@ impl HostHandle {
     /// A crash restart after this starts in these folders too.
     pub fn set_folders(&self, folders: Vec<PathBuf>) {
         self.send(Command::SetFolders(folders));
+    }
+
+    /// Hands a `mirai://<publisher.name>/…` link to that extension's `registerUriHandler`.
+    pub fn open_uri(&self, uri: &str) {
+        self.send(Command::OpenUri(uri.to_owned()));
     }
 
     pub fn allocate_call_id(&self) -> CallId {
@@ -400,6 +407,7 @@ fn run_command(session: &mut Session, pending: &mut PendingCalls, command: Comma
             }
         }
         Command::ActivateByEvent(event) => session.start_activation(&event),
+        Command::OpenUri(uri) => session.open_app_uri(&uri),
         Command::Notify { proxy, method, args_json } => session.notify_raw(proxy, method, &args_json),
         Command::NotifyValues { proxy, method, args } => session.notify(&proxy, &method, args),
         Command::Reply { req, result } => session.reply_later(req, result),

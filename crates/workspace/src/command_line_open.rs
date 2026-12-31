@@ -15,6 +15,26 @@ impl MiraiWindow {
                 self.open_file(path, window, cx);
             }
         }
+        for link in paths::open_uri::take() {
+            self.open_app_link(link, cx);
+        }
+    }
+
+    /// A `mirai://<extension>/…` link (an extension's sign-in coming back from the browser) goes to the extension
+    /// host whose extension registered a link handler for it, else to the shared host, which activates the extension.
+    /// While the shared host is still starting the link waits for the next hub change.
+    fn open_app_link(&mut self, link: String, cx: &mut Context<Self>) {
+        let hosts = self.all_ext_hosts();
+        let target = hosts.iter().find(|host| host.read(cx).takes_link(&link)).or(hosts.first());
+        let Some(target) = target else { return };
+        if target.read(cx).hand_app_link(&link) {
+            return;
+        }
+        if target.read(cx).status == ext_host_ui::HostStatus::Starting {
+            paths::open_uri::push(link);
+        } else {
+            eprintln!("[extensions] a mirai:// link came while extensions were not running");
+        }
     }
 
     fn open_command_line_folder(&mut self, folder: String, cx: &mut Context<Self>) {
