@@ -133,6 +133,21 @@ impl LanguageFeatures {
         self.call(uri, "$provideDocumentHighlights", json!([handle, uri_json(uri), position(line, character)]))
     }
 
+    /// `$provideDocumentLinks(handle, resource)`: `{ links: [{ range, url?, cacheId? }], cacheId? }`.
+    pub fn document_links(&self, handle: u64, uri: &DocUri) -> FeatureReply {
+        self.call(uri, "$provideDocumentLinks", json!([handle, uri_json(uri)]))
+    }
+
+    /// `$resolveDocumentLink(handle, cacheId)`: the link with its `url`, for providers that fill it in late.
+    pub fn resolve_document_link(&self, handle: u64, uri: &DocUri, cache_id: &Value) -> FeatureReply {
+        self.call(uri, "$resolveDocumentLink", json!([handle, cache_id]))
+    }
+
+    /// `$releaseDocumentLinks(handle, cacheId)`. No answer is awaited.
+    pub fn release_document_links(&self, handle: u64, cache_id: u64) {
+        self.notify("$releaseDocumentLinks", json!([handle, cache_id]));
+    }
+
     /// A call whose answer nobody waits for.
     fn notify(&self, method: &'static str, args: Value) {
         let id = self.host.allocate_call_id();

@@ -10,7 +10,7 @@ use std::sync::mpsc::RecvTimeoutError;
 use std::time::{Duration, Instant};
 
 use gpui_kit::{Context, EntityId};
-use lsp_types::{CodeLens, Command, DocumentSymbol, InlayHint, InlayHintKind, InlayHintLabel, Position, Range};
+use lsp_types::{CodeLens, Command, DocumentSymbol, InlayHint, InlayHintKind, InlayHintLabel, LocationLink, Position, Range};
 use serde_json::{Value, json};
 use vscode_exthost::app_host::app_host;
 use vscode_exthost::docs::uri::DocUri;
@@ -123,6 +123,43 @@ pub(crate) fn host_document_symbols(path: &Path) -> Option<Vec<DocumentSymbol>> 
 pub(crate) fn host_document_highlights(path: &Path, position: Position) -> Option<Vec<Range>> {
     let (_, _, answers) = ask_each(path, ProviderKind::DocumentHighlights, |features, handle, uri| features.document_highlights(handle, uri, position.line, position.character))?;
     answers.iter().map(|(_, answer)| document_highlights(answer)).find(|ranges| !ranges.is_empty())
+}
+
+/// Ctrl+click on an extension's document link to a file: that file (at the line its `#L12` names), as a definition
+/// link. Links to web addresses are left to the editor's own handling.
+pub(crate) fn host_file_link_at(path: &Path, position: Position) -> Option<LocationLink> {
+    let (features, uri, answers) = ask_each(path, ProviderKind::DocumentLinks, |features, handle, uri| features.document_links(handle, uri))?;
+    let mut found = None;
+    for (handle, answer) in answers {
+        if found.is_none()
+            && let Some((link, origin)) = answer["links"].as_array().into_iter().flatten().find_map(|link| range(&link["range"]).filter(|range| range.start <= position && position <= range.end).map(|range| (link, range)))
+        {
+            let url = if link["url"].is_null() && !link["cacheId"].is_null() {
+                features.resolve_document_link(handle, &uri, &link["cacheId"]).recv_timeout(WAIT).ok().and_then(Result::ok).map(|resolved| resolved["url"].clone()).unwrap_or_default()
+            } else {
+                link["url"].clone()
+            };
+            found = file_link(&url, origin);
+        }
+        if let Some(cache_id) = answer["cacheId"].as_u64() {
+            features.release_document_links(handle, cache_id);
+        }
+    }
+    found
+}
+
+/// A link's `UriComponents` as a definition link, for `file` addresses only.
+fn file_link(url: &Value, origin: Range) -> Option<LocationLink> {
+    if url["scheme"].as_str() != Some("file") {
+        return None;
+    }
+    let path = url["path"].as_str()?;
+    let path = if path.starts_with('/') { path.to_owned() } else { format!("/{path}") };
+    let target_uri = format!("file://{}", path.replace('%', "%25").replace(' ', "%20")).parse().ok()?;
+    // VS Code's `#L12` or `#L12,5` (1-based) names a line.
+    let line = url["fragment"].as_str().map(|fragment| fragment.trim_start_matches('L')).and_then(|fragment| fragment.split(',').next()?.parse::<u32>().ok()).unwrap_or(1);
+    let target = Range::new(Position::new(line.saturating_sub(1), 0), Position::new(line.saturating_sub(1), 0));
+    Some(LocationLink { origin_selection_range: Some(origin), target_uri, target_range: target, target_selection_range: target })
 }
 
 /// A 1-based `IRange` as a zero-based LSP range.
@@ -244,6 +281,16 @@ mod tests {
         let children = symbols[0].children.as_ref().unwrap();
         assert_eq!((children[0].name.as_str(), children[0].kind), ("price", lsp_types::SymbolKind::METHOD));
         assert_eq!(children[0].selection_range.start, Position::new(1, 13));
+    }
+
+    #[::core::prelude::v1::test]
+    fn file_links_read_the_path_and_line() {
+        let origin = Range::new(Position::new(0, 0), Position::new(0, 5));
+        let link = file_link(&json!({ "scheme": "file", "path": "/c:/my app/main.xml", "fragment": "L12,3" }), origin).unwrap();
+        assert_eq!(link.target_uri.as_str(), "file:///c:/my%20app/main.xml");
+        assert_eq!(link.target_range.start, Position::new(11, 0));
+        assert!(file_link(&json!({ "scheme": "https", "path": "/docs" }), origin).is_none());
+        assert_eq!(file_link(&json!({ "scheme": "file", "path": "/a.php" }), origin).unwrap().target_range.start, Position::new(0, 0));
     }
 
     #[::core::prelude::v1::test]

@@ -165,6 +165,8 @@ impl DefinitionProvider for HostProvider {
         let inner = self.definition.as_ref().map(|inner| inner.definitions(text, offset, window, cx));
         let position = text.offset_to_position(offset);
         let path = self.path.clone();
+        // Document links count columns in UTF-16 units.
+        let link_position = crate::text_edits::offset_to_position_rope(text, offset);
         cx.background_spawn(async move {
             let answers = ask_host(&path, ProviderKind::Definition, |features, handle, uri| features.definition(handle, uri, position.line, position.character));
             let mut links: Vec<LocationLink> = answers.iter().flat_map(definition_links).collect();
@@ -172,6 +174,10 @@ impl DefinitionProvider for HostProvider {
                 && let Some(inner) = inner
             {
                 links = inner.await.unwrap_or_default();
+            }
+            // Last: an extension's document link under the caret (a file named in config, an import).
+            if links.is_empty() {
+                links.extend(crate::host_hints::host_file_link_at(&path, link_position));
             }
             Ok(links)
         })

@@ -12,7 +12,7 @@ use crate::rpc::Arg;
 pub type SharedRegistry = Arc<Mutex<FormatterRegistry>>;
 
 /// Every MainThreadLanguageFeatures method `apply_host_call` takes.
-const HOST_METHODS: [&str; 18] = [
+const HOST_METHODS: [&str; 19] = [
     "$registerDocumentFormattingSupport",
     "$registerRangeFormattingSupport",
     "$registerCompletionsProvider",
@@ -28,6 +28,7 @@ const HOST_METHODS: [&str; 18] = [
     "$registerInlayHintsProvider",
     "$registerDocumentSymbolProvider",
     "$registerDocumentHighlightProvider",
+    "$registerDocumentLinkProvider",
     // An extension's code lenses or inlay hints changed: `$emit...Event(eventHandle)`.
     "$emitCodeLensEvent",
     "$emitInlayHintsEvent",
@@ -94,6 +95,8 @@ pub enum ProviderKind {
     DocumentSymbols,
     /// The other uses of the symbol under the caret.
     DocumentHighlights,
+    /// Ranges that open a file or address on Ctrl+click.
+    DocumentLinks,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -167,6 +170,8 @@ impl FormatterRegistry {
             "$registerInlayHintsProvider" => Some((ProviderKind::InlayHints, Value::Null)),
             "$registerDocumentSymbolProvider" => Some((ProviderKind::DocumentSymbols, Value::Null)),
             "$registerDocumentHighlightProvider" => Some((ProviderKind::DocumentHighlights, Value::Null)),
+            // `$registerDocumentLinkProvider(handle, selector, supportsResolve)`
+            "$registerDocumentLinkProvider" => Some((ProviderKind::DocumentLinks, Value::Null)),
             _ => None,
         };
         if let Some((kind, extension_id)) = provider {
