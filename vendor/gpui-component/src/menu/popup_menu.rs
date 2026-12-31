@@ -1584,9 +1584,12 @@ impl PopupMenu {
                     cx,
                 ))
                 .child(
+                    // Mirai patch: the height sits on the inner row, as in custom rows, so plain and custom rows
+                    // in one menu are the same height (the outer height alone came out 21 px).
                     h_flex()
                         .flex_row_dir(cx)
                         .w_full()
+                        .min_h(item_height)
                         .gap_3()
                         .items_center()
                         .justify_between()
