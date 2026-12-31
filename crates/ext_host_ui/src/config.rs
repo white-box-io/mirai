@@ -49,6 +49,8 @@ pub fn prepare(folders: Vec<PathBuf>, only: Option<&str>) -> Result<Config, Stri
     if !entry.is_file() {
         return Err(format!("no extension host bundle at {}", entry.display()));
     }
+    // Folders an uninstall couldn't delete while their programs ran go before anything loads.
+    vscode_ext::finish_pending_removals();
     let mut extensions = scan_installed();
     if let Some(id) = only {
         extensions = with_dependencies(extensions, id);

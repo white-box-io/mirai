@@ -35,7 +35,7 @@ pub(super) enum VsCodeResults {
 /// What happened to an extension, for the notice.
 enum Outcome {
     Installed(InstalledExtension),
-    Removed,
+    Removed(vscode_ext::Removal),
     Toggled { disabled: bool },
 }
 
@@ -98,19 +98,36 @@ impl ExtensionsView {
         self.busy.contains(id)
     }
 
+    /// Whether `id` is installed, enabled and has code: the extension host runs it, and its programs may hold its files.
+    fn runs_in_host(&self, id: &str) -> bool {
+        !self.is_disabled(id) && self.vscode.installed.iter().any(|extension| extension.has_id(id) && extension.has_code)
+    }
+
     pub(super) fn install_vscode(&mut self, id: String, cx: &mut Context<Self>) {
-        self.run_change(id.clone(), cx, move || Ok(Outcome::Installed(vscode_ext::install(&id)?)));
+        // An update replaces files the running extension uses: stop it first, like an uninstall.
+        let stops_host = self.runs_in_host(&id);
+        self.run_change(id.clone(), stops_host, cx, move || {
+            if stops_host {
+                ext_host_ui::stop_hosts_running(&id);
+            }
+            Ok(Outcome::Installed(vscode_ext::install(&id)?))
+        });
     }
 
     pub(super) fn uninstall_vscode(&mut self, id: String, cx: &mut Context<Self>) {
-        self.run_change(id.clone(), cx, move || {
+        let stops_host = self.runs_in_host(&id);
+        self.run_change(id.clone(), stops_host, cx, move || {
+            // Stopped first, so the extension can't start its programs again while its folder is deleted.
+            if stops_host {
+                ext_host_ui::stop_hosts_running(&id);
+            }
             vscode_ext::set_disabled(&id, false)?;
-            vscode_ext::uninstall(&id).map(|()| Outcome::Removed)
+            vscode_ext::uninstall(&id).map(Outcome::Removed)
         });
     }
 
     pub(super) fn set_vscode_disabled(&mut self, id: String, disabled: bool, cx: &mut Context<Self>) {
-        self.run_change(id.clone(), cx, move || vscode_ext::set_disabled(&id, disabled).map(|()| Outcome::Toggled { disabled }));
+        self.run_change(id.clone(), false, cx, move || vscode_ext::set_disabled(&id, disabled).map(|()| Outcome::Toggled { disabled }));
     }
 
     pub(super) fn pick_vsix_file(&mut self, cx: &mut Context<Self>) {
@@ -124,7 +141,7 @@ impl ExtensionsView {
                     cx.notify();
                     return;
                 }
-                this.run_change(VSIX_FILE_JOB.to_string(), cx, move || Ok(Outcome::Installed(vscode_ext::install_vsix_file(&file)?)));
+                this.run_change(VSIX_FILE_JOB.to_string(), false, cx, move || Ok(Outcome::Installed(vscode_ext::install_vsix_file(&file)?)));
             })
             .ok();
         })
@@ -136,18 +153,19 @@ impl ExtensionsView {
     }
 
     /// Runs `change` off the UI thread, then reloads the installed list and restarts the extension host.
-    fn run_change(&mut self, job: String, cx: &mut Context<Self>, change: impl FnOnce() -> Result<Outcome> + Send + 'static) {
+    /// `stops_host`: `change` stops the host first, so it starts again even when the change fails.
+    fn run_change(&mut self, job: String, stops_host: bool, cx: &mut Context<Self>, change: impl FnOnce() -> Result<Outcome> + Send + 'static) {
         self.busy.insert(job.clone());
         self.notice = None;
         cx.notify();
         cx.spawn(async move |this, cx| {
             let outcome = cx.background_executor().spawn(async move { change().map(|outcome| (outcome, vscode_ext::installed_all(), vscode_ext::disabled_ids())) }).await;
-            this.update(cx, |this, cx| this.finish_change(job, outcome, cx)).ok();
+            this.update(cx, |this, cx| this.finish_change(job, stops_host, outcome, cx)).ok();
         })
         .detach();
     }
 
-    fn finish_change(&mut self, job: String, outcome: Result<(Outcome, Vec<InstalledExtension>, Vec<String>)>, cx: &mut Context<Self>) {
+    fn finish_change(&mut self, job: String, stops_host: bool, outcome: Result<(Outcome, Vec<InstalledExtension>, Vec<String>)>, cx: &mut Context<Self>) {
         self.busy.remove(&job);
         match outcome {
             Ok((outcome, installed, disabled)) => {
@@ -161,7 +179,8 @@ impl ExtensionsView {
                         self.select(extension.id.clone(), cx);
                         notice
                     }
-                    Outcome::Removed => format!("Removed {job}. Restart Mirai to drop its themes, snippets and languages."),
+                    Outcome::Removed(vscode_ext::Removal::Done) => format!("Removed {job}. Restart Mirai to drop its themes, snippets and languages."),
+                    Outcome::Removed(vscode_ext::Removal::AtNextStart) => format!("Removed {job}. A few of its files were in use; they go when Mirai restarts."),
                     Outcome::Toggled { disabled: true } => format!("Disabled {job}."),
                     Outcome::Toggled { disabled: false } => format!("Enabled {job}."),
                 });
@@ -170,8 +189,13 @@ impl ExtensionsView {
                 ext_host_ui::ExtHost::global(cx).update(cx, |host, cx| host.restart_current(cx));
                 cx.refresh_windows();
             }
-            Err(error) if job == VSIX_FILE_JOB => self.notice = Some(format!("Could not install the VSIX: {error:#}")),
-            Err(error) => self.notice = Some(format!("Could not change {job}: {error:#}")),
+            Err(error) => {
+                self.notice = Some(if job == VSIX_FILE_JOB { format!("Could not install the VSIX: {error:#}") } else { format!("Could not change {job}: {error:#}") });
+                // The host was stopped for the change: bring the extensions back.
+                if stops_host {
+                    ext_host_ui::ExtHost::global(cx).update(cx, |host, cx| host.restart_current(cx));
+                }
+            }
         }
         cx.notify();
     }

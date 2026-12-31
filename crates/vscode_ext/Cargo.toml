@@ -13,3 +13,6 @@ path = "src/vscode_ext.rs"
 anyhow.workspace = true
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 serde_json.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Threading"] }

@@ -40,6 +40,7 @@ pub use messages::notice_stack;
 pub use status_bar::HostTrouble;
 
 use process::HostProcess;
+pub use process::stop_hosts_running;
 
 /// What the workspace does for extensions.
 #[derive(Debug, Clone)]
@@ -130,7 +131,7 @@ impl ExtHost {
             (shared.covers.clone(), shared.hidden_in.clone())
         };
         cx.new(|cx| {
-            let mut host = ExtHost::new(HostProcess::own(), Some(extension_id), cx);
+            let mut host = ExtHost::new(HostProcess::own(&extension_id), Some(extension_id), cx);
             host.covers = covers;
             host.hidden_in = hidden_in;
             host

@@ -44,16 +44,18 @@ pub(crate) fn install_vsix_from(root: &Path, id: &str, version: &str, vsix: &[u8
         remove_if_present(&partial).ok();
         return Err(error);
     }
-    remove_if_present(&target)?;
+    // An update replaces a folder the extension's own programs may still run from.
+    if let Err(error) = crate::remove::remove_folder(&target) {
+        remove_if_present(&partial).ok();
+        return Err(error).with_context(|| format!("{id} is still in use; restart Mirai and try again"));
+    }
+    // A reinstall of an extension whose removal was pending keeps the new copy.
+    if let Err(error) = crate::remove::set_pending(root, id, false) {
+        remove_if_present(&partial).ok();
+        return Err(error);
+    }
     std::fs::rename(&partial, &target).with_context(|| format!("moving the extension into {}", target.display()))?;
     read_extension(&target)
-}
-
-/// Removes an installed extension.
-pub fn uninstall(id: &str) -> Result<()> {
-    split_id(id)?;
-    let root = vscode_extensions_root().context("could not find your home folder")?;
-    remove_if_present(&root.join(id))
 }
 
 /// Every installed extension that is not disabled, sorted by id: what Mirai loads.
@@ -67,14 +69,16 @@ pub fn installed_all() -> Vec<InstalledExtension> {
     vscode_extensions_root().map(|root| installed_in(&root)).unwrap_or_default()
 }
 
-/// Every extension installed under `root`, sorted by id. Broken ones are skipped.
+/// Every extension installed under `root`, sorted by id. Broken ones are skipped, and so are ones removed while
+/// their files were in use (they are deleted on the next start).
 pub fn installed_in(root: &Path) -> Vec<InstalledExtension> {
     let Ok(entries) = std::fs::read_dir(root) else { return Vec::new() };
+    let pending: Vec<String> = crate::remove::pending_ids(root).iter().map(|id| id.to_lowercase()).collect();
     let mut extensions: Vec<InstalledExtension> = entries
         .flatten()
         .map(|entry| entry.path())
         .filter(|path| path.is_dir() && path.join("package.json").is_file())
-        .filter(|path| path.file_name().and_then(|name| name.to_str()).is_some_and(|name| split_id(name).is_ok()))
+        .filter(|path| path.file_name().and_then(|name| name.to_str()).is_some_and(|name| split_id(name).is_ok() && !pending.contains(&name.to_lowercase())))
         .filter_map(|path| match read_extension(&path) {
             Ok(extension) => Some(extension),
             Err(error) => {
